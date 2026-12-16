@@ -16,8 +16,9 @@ use hzksh::editor::commands::CommandIndex;
 use hzksh::editor::complete::{CompletionState, ShellCompleter, split};
 use hzksh::editor::highlight::ShellHighlighter;
 use hzksh::plugin_host::PluginHost;
-use hzksh::prompt::{PromptConfig, PromptEngine};
+use hzksh::prompt::{PromptConfig, PromptEngine, Style};
 use hzksh::shell::{Shell, Vars};
+use reedline::Prompt;
 use reedline::{Completer, Highlighter};
 
 fn repo_root() -> std::path::PathBuf {
@@ -46,6 +47,24 @@ fn prompt(c: &mut Criterion) {
     c.bench_function("prompt render (repo with git + rust)", |b| {
         b.iter(|| black_box(engine.render(&shell, 120)));
     });
+    for style in [Style::Lean, Style::Rainbow] {
+        let mut config = PromptConfig::from_config(&shell.config);
+        config.style = style;
+        let mut engine = PromptEngine::new(
+            config,
+            Some(std::env::temp_dir().join("hzksh-bench-versions")),
+        );
+        engine.render(&shell, 120);
+        c.bench_function(&format!("prompt render + draw ({style:?})"), |b| {
+            b.iter(|| {
+                let prompt = engine.render(&shell, 120);
+                black_box((
+                    prompt.render_prompt_left().len(),
+                    prompt.render_prompt_right().len(),
+                ))
+            });
+        });
+    }
 }
 
 fn keystroke(c: &mut Criterion) {

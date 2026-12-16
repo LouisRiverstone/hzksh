@@ -4,6 +4,9 @@
 # icons = "nerd"              # "nerd" (needs a Nerd Font), "unicode" or "ascii"
 
 [prompt]
+# style = "lean"              # "classic": one background, thin separators
+#                             # "rainbow": each segment on its own color
+#                             # "minimal": one line, left side only
 # add_newline = true          # blank line before each prompt
 # transient   = true          # past prompts collapse to "❯ command"
 # left  = ["context", "dir", "git"]
@@ -49,6 +52,7 @@
 # operator = 244              # | && ; >
 # comment = 244
 # suggestion = 242            # autosuggestion, completion descriptions
+# prompt_bg = 236             # background of the classic style
 #
 # [colors.segments]           # one color for a whole segment
 # node = "#8cc265"

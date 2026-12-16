@@ -26,6 +26,22 @@ runs. The default file:</p>
 file is reported, and the shell starts with the defaults.</p>
 <pre><code>{{default_config}}</code></pre>
 
+<h3>Prompt styles</h3>
+<p><code>[prompt] style</code> sets how segments are drawn. Colors come from the
+theme either way.</p>
+<ul>
+<li><code>lean</code>: colored text, no background, on two lines.</li>
+<li><code>classic</code>: the whole line on one background
+(<code>[colors] prompt_bg</code>), segments split by thin separators.</li>
+<li><code>rainbow</code>: each segment on a background of its own color, with
+dark or light text, whichever reads better.</li>
+<li><code>minimal</code>: the left side only, on the line you type on.</li>
+</ul>
+<p>The arrows of <code>classic</code> and <code>rainbow</code> need a Nerd Font.
+With <code>icons = "unicode"</code> or <code>"ascii"</code> the blocks touch
+without arrows, and the thin separator becomes <code>│</code> or
+<code>|</code>.</p>
+
 <h3>Themes</h3>
 <p><code>[colors] theme</code> picks <code>dark</code>, <code>light</code>, a
 built-in theme or one of yours. <code>hzksh theme list</code> lists them and

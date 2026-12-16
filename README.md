@@ -183,13 +183,14 @@ After editing, run `reload` to restart the shell with the new config.
 
 ```toml
 [prompt]
+style = "lean"           # or "classic", "rainbow", "minimal"
 add_newline = true
 transient = true
 left  = ["context", "dir", "git"]
 right = ["status", "duration", "jobs", "node", "rust", "go", "python", "kube", "time"]
 
 [colors]                 # 0-255 or "#rrggbb"
-theme = "dark"           # or "light"
+theme = "dark"           # "light", or a theme: `hzksh theme list`
 command = "#5fd700"
 
 [plugins]                # every built-in plugin is on by default
@@ -208,6 +209,11 @@ threshold_ms = 3000
   JetBrainsMono Nerd Font, and select it in your terminal. Without one, set
   `icons = "unicode"` (no Nerd Font glyphs) or `icons = "ascii"` (also an
   ASCII prompt char) at the top of `config.toml`.
+- **Prompt styles**: `[prompt] style` is `lean` (colored text, two lines),
+  `classic` (one background, `[colors] prompt_bg`), `rainbow` (each segment on
+  its own color) or `minimal` (one line, left side only). The arrows need a
+  Nerd Font; with `icons = "unicode"` or `"ascii"` the blocks touch without
+  them.
 - **Themes**: `[colors] theme` picks `dark`, `light` or a built-in theme:
   `catppuccin`, `catppuccin-latte`, `dracula`, `gruvbox`, `nord`, `one-dark`,
   `solarized-dark`, `solarized-light` and `tokyo-night`. `hzksh theme list`
