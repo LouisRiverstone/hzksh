@@ -112,7 +112,12 @@ pub fn test(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, Sh
     if args[0] == "[" && words.pop() != Some("]") {
         return Err(syntax("missing ]"));
     }
-    let truth = evaluate(&shell.cwd, &words)?;
+    // `-v name` needs the shell's variables, which `evaluate` does not see.
+    let truth = match words.as_slice() {
+        ["-v", name] => crate::exec::is_set(shell, name),
+        ["!", "-v", name] => !crate::exec::is_set(shell, name),
+        _ => evaluate(&shell.cwd, &words)?,
+    };
     Ok(i32::from(!truth))
 }
 

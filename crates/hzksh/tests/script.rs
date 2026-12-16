@@ -453,3 +453,23 @@ fn a_builtin_piped_into_a_block_ends() {
     );
     assert_eq!((out.as_str(), status), ("a\nb\n2\n", 0));
 }
+
+#[test]
+fn read_limits_and_timeouts() {
+    let (out, _) = hzksh(
+        "printf 'abcdef\\n' | { read -n 3 x; read y; echo \"[$x][$y]\"; }; \
+         printf 'ab\\ncd\\n' | { read -N 4 x; echo \"[$x]\"; }; \
+         sleep 2 | { read -t 0.2 x; echo st=$?; }; printf 'a\\0b\\0' | { mapfile -d '' -t l; echo ${#l[@]}; }",
+    );
+    assert_eq!(out, "[abc][def]\n[ab\nc]\nst=142\n2\n");
+}
+
+#[test]
+fn set_tests_wait_any_and_cd_flags() {
+    let (out, _) = hzksh(
+        "a=(1); [[ -v a[0] ]] && echo e0; [[ -v a[3] ]] || echo no3; x=1; [ -v x ] && echo x; \
+         [ ! -v nope ] && echo nope; sleep 0.3 & sleep 0.05 & wait -n; echo $?; wait -n; wait -n; \
+         echo $?; cd -L /usr/bin/..; pwd",
+    );
+    assert_eq!(out, "e0\nno3\nx\nnope\n0\n127\n/usr\n");
+}

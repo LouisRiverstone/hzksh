@@ -40,7 +40,7 @@ fn unary(shell: &mut Shell, op: &str, word: &Word) -> Result<bool, ShellError> {
     match op {
         "-z" => Ok(value.is_empty()),
         "-n" => Ok(!value.is_empty()),
-        "-v" => Ok(shell.var(&value).is_some()),
+        "-v" => Ok(crate::exec::is_set(shell, &value)),
         "-t" => Ok(is_terminal(&value)),
         _ => Ok(file_test(op, &shell.cwd.join(&value)).unwrap_or(false)),
     }

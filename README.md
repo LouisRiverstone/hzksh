@@ -315,11 +315,13 @@ every plugin, not only the slowest.
 
 ## Shell builtins
 
-`cd`, `pwd`, `echo`, `export`, `unset`, `alias`, `unalias`, `abbr`, `bind`,
+`cd` (`-L` keeps symbolic links in the path, `CDPATH` is searched for
+plain names), `pwd` (`-P`), `echo`, `export`, `unset`, `alias`, `unalias`, `abbr`, `bind`,
 `source` / `.`, `test` / `[`, `type` (`-a`, `-t`), `command` (`-v`, `-V`),
-`hash`, `rehash`, `reload`, `jobs`, `fg`, `bg`, `wait`, `kill` (`%1`),
-`disown`, `pushd`, `popd`, `dirs`, `read` (`-r`, `-a`, `-p`, `-d`),
-`mapfile` / `readarray` (`-t`), `local`, `declare` / `typeset` (`-a`, `-A`,
+`hash`, `rehash`, `reload`, `jobs`, `fg`, `bg`, `wait` (`-n` for the
+first to end), `kill` (`%1`),
+`disown`, `pushd`, `popd`, `dirs`, `read` (`-r`, `-a`, `-p`, `-d`, `-s`,
+`-n`/`-N` characters, `-t` seconds), `mapfile` / `readarray` (`-t`, `-d`), `local`, `declare` / `typeset` (`-a`, `-A`,
 `-i`, `-x`, `-r`, `-p`, `-l` / `-u` to lower or upper case values, `-n` for
 a reference to another variable), `readonly`, `printf` (`-v name` stores
 the text), `let`, `getopts`, `shift`, `return`, `break`,

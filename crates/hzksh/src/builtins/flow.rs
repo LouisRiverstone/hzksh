@@ -119,6 +119,132 @@ pub fn read_line(input: &mut dyn Read, delimiter: u8) -> std::io::Result<Option<
     }
 }
 
+/// When `read` stops besides the delimiter: `-n` / `-N` characters and
+/// `-t` seconds.
+struct Limits {
+    delimiter: u8,
+    count: Option<usize>,
+    /// `-N`: the delimiter is just another character.
+    exact: bool,
+    deadline: Option<std::time::Instant>,
+    /// The input's descriptor, to wait on with a deadline.
+    fd: std::os::fd::RawFd,
+}
+
+enum ReadEnd {
+    Line(Vec<u8>),
+    Eof(Vec<u8>),
+    Timeout(Vec<u8>),
+}
+
+/// Whether `fd` has input within `wait`.
+fn ready(fd: std::os::fd::RawFd, wait: std::time::Duration) -> bool {
+    let mut poll = nix::libc::pollfd {
+        fd,
+        events: nix::libc::POLLIN,
+        revents: 0,
+    };
+    let millis = i32::try_from(wait.as_millis()).unwrap_or(i32::MAX);
+    // SAFETY: one pollfd that lives for the whole call.
+    unsafe { nix::libc::poll(&mut poll, 1, millis) > 0 }
+}
+
+/// Bytes a UTF-8 character starting with `lead` takes.
+fn char_width(lead: u8) -> usize {
+    match lead.leading_ones() {
+        0 => 1,
+        ones => ones as usize,
+    }
+}
+
+/// Reads up to the delimiter, `count` characters or the deadline, a byte
+/// at a time (the rest stays in the stream).
+fn read_limited(input: &mut dyn Read, limits: &Limits) -> std::io::Result<ReadEnd> {
+    let mut line = Vec::new();
+    let (mut chars, mut pending) = (0usize, 0usize);
+    let mut byte = [0u8];
+    loop {
+        if limits.count.is_some_and(|count| chars >= count) && pending == 0 {
+            return Ok(ReadEnd::Line(line));
+        }
+        if let Some(deadline) = limits.deadline {
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            if !ready(limits.fd, left) {
+                return Ok(ReadEnd::Timeout(line));
+            }
+        }
+        match input.read(&mut byte) {
+            Ok(0) => return Ok(ReadEnd::Eof(line)),
+            Ok(_) if byte[0] == limits.delimiter && !limits.exact => {
+                return Ok(ReadEnd::Line(line));
+            }
+            Ok(_) => {
+                line.push(byte[0]);
+                pending = match byte[0] & 0xC0 == 0x80 {
+                    true => pending.saturating_sub(1),
+                    false => char_width(byte[0]) - 1,
+                };
+                if pending == 0 {
+                    chars += 1;
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(error),
+        }
+    }
+}
+
+/// Puts a terminal in character mode (`-n`, `-N`) and/or without echo
+/// (`-s`) while `read` runs; the settings come back on drop.
+struct TerminalMode {
+    fd: std::os::fd::RawFd,
+    saved: Option<nix::sys::termios::Termios>,
+}
+
+impl TerminalMode {
+    fn new(fd: std::os::fd::RawFd, by_char: bool, silent: bool) -> Self {
+        use nix::sys::termios::{
+            LocalFlags, SetArg, SpecialCharacterIndices, tcgetattr, tcsetattr,
+        };
+        let mut mode = TerminalMode { fd, saved: None };
+        if !by_char && !silent {
+            return mode;
+        }
+        // SAFETY: borrowed only for these calls; `fd` stays open meanwhile.
+        let borrowed = unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) };
+        let Ok(saved) = tcgetattr(borrowed) else {
+            return mode;
+        };
+        let mut changed = saved.clone();
+        if by_char {
+            changed.local_flags.remove(LocalFlags::ICANON);
+            changed.control_chars[SpecialCharacterIndices::VMIN as usize] = 1;
+            changed.control_chars[SpecialCharacterIndices::VTIME as usize] = 0;
+        }
+        if silent {
+            changed.local_flags.remove(LocalFlags::ECHO);
+        }
+        if tcsetattr(borrowed, SetArg::TCSANOW, &changed).is_ok() {
+            mode.saved = Some(saved);
+        }
+        mode
+    }
+}
+
+impl Drop for TerminalMode {
+    fn drop(&mut self) {
+        let Some(saved) = &self.saved else {
+            return;
+        };
+        // SAFETY: as in `new`.
+        let borrowed = unsafe { std::os::fd::BorrowedFd::borrow_raw(self.fd) };
+        let _ = nix::sys::termios::tcsetattr(borrowed, nix::sys::termios::SetArg::TCSANOW, saved);
+    }
+}
+
+/// `read -t` ran out of time: 128 + SIGALRM, as other shells report it.
+const STATUS_TIMEOUT: i32 = 142;
+
 /// Splits `line` on the characters of `ifs` into at most `max` fields; the
 /// last one keeps the rest of the line. Whitespace separators around a
 /// field are dropped, other separators end a field each (`a::b`).
@@ -148,9 +274,18 @@ fn split_fields(line: &str, ifs: &str, max: usize) -> Vec<String> {
 pub fn mapfile(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let mut trim = false;
     let mut name = "MAPFILE";
-    for arg in &args[1..] {
+    let mut delimiter = b'\n';
+    let mut rest = args[1..].iter();
+    while let Some(arg) = rest.next() {
         match arg.as_str() {
             "-t" => trim = true,
+            // `-d ''` splits on NUL bytes (`find -print0`).
+            "-d" => {
+                let value = rest
+                    .next()
+                    .ok_or_else(|| usage(format!("{}: -d: missing value", args[0])))?;
+                delimiter = value.bytes().next().unwrap_or(0);
+            }
             flag if flag.starts_with('-') => {
                 return Err(usage(format!("{}: {flag}: unsupported option", args[0])));
             }
@@ -158,10 +293,10 @@ pub fn mapfile(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
         }
     }
     let mut items = Vec::new();
-    while let Some(line) = read_line(&mut *io.stdin, b'\n').map_err(super::io_error)? {
+    while let Some(line) = read_line(&mut *io.stdin, delimiter).map_err(super::io_error)? {
         let mut line = String::from_utf8_lossy(&line).into_owned();
         if !trim {
-            line.push('\n');
+            line.push(char::from(delimiter));
         }
         items.push((None, line));
     }
@@ -182,12 +317,18 @@ fn unescape(line: &str) -> String {
     text
 }
 
-/// `read [-r] [name...]`: splits a line on whitespace; the last name gets
-/// the rest. Without names the line goes to `REPLY`. Status 1 at end of input.
+/// `read [-rs] [-a name] [-d c] [-n n | -N n] [-p prompt] [-t secs]
+/// [name...]`: splits a line on whitespace; the last name gets the rest.
+/// Without names the line goes to `REPLY`. Status 1 at end of input, 142
+/// when `-t` runs out (what was typed is kept).
 pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let mut raw = false;
+    let mut silent = false;
     let mut array: Option<&str> = None;
     let mut delimiter = b'\n';
+    let mut count: Option<usize> = None;
+    let mut exact = false;
+    let mut timeout: Option<f64> = None;
     let mut names: Vec<&str> = Vec::new();
     let mut rest = args[1..].iter();
     while let Some(arg) = rest.next() {
@@ -211,8 +352,26 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             };
             match flag {
                 'r' => raw = true,
-                // Silent input: nothing to hide when the line is not typed.
-                's' => {}
+                's' => silent = true,
+                'n' | 'N' => {
+                    let text = value()?;
+                    let number = text
+                        .parse::<usize>()
+                        .map_err(|_| usage(format!("read: {text}: invalid number")))?;
+                    count = Some(number);
+                    exact = flag == 'N';
+                    break;
+                }
+                't' => {
+                    let text = value()?;
+                    let seconds = text
+                        .parse::<f64>()
+                        .ok()
+                        .filter(|s| *s >= 0.0 && s.is_finite())
+                        .ok_or_else(|| usage(format!("read: {text}: invalid timeout")))?;
+                    timeout = Some(seconds);
+                    break;
+                }
                 'a' => {
                     array = Some(value()?);
                     break;
@@ -234,7 +393,30 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             }
         }
     }
-    let line = read_line(&mut *io.stdin, delimiter).map_err(super::io_error)?;
+    let fd = match &io.streams.0[0] {
+        crate::exec::redirect::Io::Fd(fd) => std::os::fd::AsRawFd::as_raw_fd(fd),
+        crate::exec::redirect::Io::Inherit => 0,
+    };
+    // `-t 0`: only whether input is waiting.
+    if timeout == Some(0.0) {
+        return Ok(i32::from(!ready(fd, std::time::Duration::ZERO)));
+    }
+    let limits = Limits {
+        delimiter,
+        count,
+        exact,
+        deadline: timeout
+            .map(|s| std::time::Instant::now() + std::time::Duration::from_secs_f64(s)),
+        fd,
+    };
+    let mode = TerminalMode::new(fd, count.is_some(), silent);
+    let end = read_limited(&mut *io.stdin, &limits).map_err(super::io_error);
+    drop(mode);
+    let (line, status) = match end? {
+        ReadEnd::Line(line) => (Some(line), 0),
+        ReadEnd::Eof(line) => ((!line.is_empty()).then_some(line), 0),
+        ReadEnd::Timeout(line) => (Some(line), STATUS_TIMEOUT),
+    };
     let Some(line) = line else {
         for name in &names {
             shell.vars.set(name, "");
@@ -254,15 +436,15 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             .map(|field| (None, field))
             .collect();
         shell.vars.set_list(array, items, false);
-        return Ok(0);
+        return Ok(status);
     }
     if names.is_empty() {
         shell.vars.set("REPLY", &line);
-        return Ok(0);
+        return Ok(status);
     }
     let mut fields = split_fields(&line, &ifs, names.len()).into_iter();
     for name in &names {
         shell.vars.set(name, &fields.next().unwrap_or_default());
     }
-    Ok(0)
+    Ok(status)
 }
