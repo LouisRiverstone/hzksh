@@ -1,4 +1,5 @@
-//! Subcommands of the binary: `hzksh plugin ...` and `hzksh rebuild`.
+//! Subcommands of the binary: `hzksh plugin ...`, `hzksh rebuild` and
+//! `hzksh update`.
 
 mod manifest;
 mod plugin;
@@ -78,17 +79,16 @@ fn env() -> Result<Env, ShellError> {
     })
 }
 
-/// Handles `hzksh plugin ...` and `hzksh rebuild`; `None` for anything
-/// else, which the shell itself runs.
+/// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
+/// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
     let command = args.get(1)?.as_str();
-    if command != "plugin" && command != "rebuild" {
-        return None;
-    }
-    let result = env().and_then(|env| match command {
-        "plugin" => plugin::run(&args[2..], &env, compiled),
-        _ => rebuild::run(&args[2..], &env),
-    });
+    let result = match command {
+        "plugin" => env().and_then(|env| plugin::run(&args[2..], &env, compiled)),
+        "rebuild" => env().and_then(|env| rebuild::run(&args[2..], &env)),
+        "update" => crate::update::run(&args[2..]),
+        _ => return None,
+    };
     Some(match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
