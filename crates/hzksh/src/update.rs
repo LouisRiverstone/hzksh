@@ -252,7 +252,9 @@ pub fn install(version: &str) -> Result<(), ShellError> {
     command
         .arg(&script)
         .args(&args)
-        .env("HZKSH_VERSION", version);
+        .env("HZKSH_VERSION", version)
+        // An update never asks to change the login shell.
+        .env("HZKSH_NO_PROMPT", "1");
     if let Some(install_dir) = install_dir {
         command.env("HZKSH_INSTALL_DIR", install_dir);
     }
