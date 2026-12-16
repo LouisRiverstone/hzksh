@@ -1,0 +1,293 @@
+//! Syntax highlighting while typing (zsh-syntax-highlighting / fish style).
+
+use std::path::PathBuf;
+use std::sync::{Arc, RwLock};
+
+use nu_ansi_term::{Color, Style};
+use reedline::{AbbrExpandContext, Highlighter, StyledText};
+
+use super::commands::{CommandIndex, Known};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Role {
+    Plain,
+    Command,
+    UnknownCommand,
+    Option,
+    Path,
+    Quoted,
+    Variable,
+    Operator,
+    Comment,
+    Assignment,
+}
+
+fn style(role: Role) -> Style {
+    match role {
+        Role::Plain => Style::new(),
+        Role::Command => Color::Fixed(76).normal(),
+        Role::UnknownCommand => Color::Fixed(196).bold(),
+        Role::Option => Color::Fixed(110).normal(),
+        Role::Path => Style::new().underline(),
+        Role::Quoted => Color::Fixed(178).normal(),
+        Role::Variable => Color::Fixed(81).normal(),
+        Role::Operator => Color::Fixed(244).bold(),
+        Role::Comment => Color::Fixed(244).italic(),
+        Role::Assignment => Color::Fixed(81).normal(),
+    }
+}
+
+pub struct ShellHighlighter {
+    pub commands: CommandIndex,
+    pub cwd: Arc<RwLock<PathBuf>>,
+}
+
+/// Accumulates styled text, merging runs of the same role.
+#[derive(Default)]
+struct Painter {
+    runs: Vec<(Role, String)>,
+}
+
+impl Painter {
+    fn push(&mut self, role: Role, text: &str) {
+        if let Some((last, run)) = self.runs.last_mut()
+            && *last == role
+        {
+            run.push_str(text);
+            return;
+        }
+        self.runs.push((role, text.to_owned()));
+    }
+}
+
+fn is_operator(c: char) -> bool {
+    matches!(c, '|' | '&' | ';' | '<' | '>' | '(' | ')')
+}
+
+/// Operators after which a new command starts.
+fn starts_command(op: &str) -> bool {
+    matches!(op, "|" | "||" | "&&" | "&" | ";" | "(" | "|&")
+}
+
+fn is_assignment(word: &str) -> bool {
+    let Some((name, _)) = word.split_once('=') else {
+        return false;
+    };
+    let mut chars = name.chars();
+    chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// Removes quotes and backslashes to get what the shell will see.
+fn unquote(word: &str) -> String {
+    word.chars()
+        .filter(|c| !matches!(c, '\'' | '"' | '\\'))
+        .collect()
+}
+
+fn expand_home(word: &str) -> PathBuf {
+    let home = std::env::var("HOME").unwrap_or_default();
+    match word.strip_prefix('~') {
+        Some(rest) if rest.is_empty() || rest.starts_with('/') => {
+            PathBuf::from(format!("{home}{rest}"))
+        }
+        _ => PathBuf::from(word),
+    }
+}
+
+/// Paints the inside of a word: quoted spans and `$VAR`s get their own color.
+fn paint_word(painter: &mut Painter, word: &str, base: Role) {
+    let mut chars = word.char_indices().peekable();
+    let mut quote: Option<char> = None;
+    while let Some((index, c)) = chars.next() {
+        let text = &word[index..index + c.len_utf8()];
+        match (quote, c) {
+            (None, '\'' | '"') => {
+                quote = Some(c);
+                painter.push(Role::Quoted, text);
+            }
+            (Some(open), _) if c == open => {
+                quote = None;
+                painter.push(Role::Quoted, text);
+            }
+            (Some('\''), _) => painter.push(Role::Quoted, text),
+            (_, '$') => {
+                painter.push(Role::Variable, text);
+                while let Some((next_index, next)) = chars.peek().copied() {
+                    if !(next.is_ascii_alphanumeric() || matches!(next, '_' | '{' | '}' | '?')) {
+                        break;
+                    }
+                    painter.push(
+                        Role::Variable,
+                        &word[next_index..next_index + next.len_utf8()],
+                    );
+                    chars.next();
+                }
+            }
+            (Some(_), _) => painter.push(Role::Quoted, text),
+            (None, _) => painter.push(base, text),
+        }
+    }
+}
+
+/// Splits `line` into a word: up to unquoted whitespace or operator.
+fn word_end(line: &str, start: usize) -> usize {
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    for (offset, c) in line[start..].char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        match (quote, c) {
+            (_, '\\') if quote != Some('\'') => escaped = true,
+            (None, '\'' | '"') => quote = Some(c),
+            (Some(open), _) if c == open => quote = None,
+            (None, c) if c.is_whitespace() || is_operator(c) => return start + offset,
+            _ => {}
+        }
+    }
+    line.len()
+}
+
+impl ShellHighlighter {
+    fn command_role(&self, word: &str) -> Role {
+        let cwd = self.cwd.read().map(|c| c.clone()).unwrap_or_default();
+        let name = unquote(word);
+        match self.commands.knows(&name, &cwd) {
+            Known::Yes => Role::Command,
+            Known::No => Role::UnknownCommand,
+            Known::Unknown => Role::Plain,
+        }
+    }
+
+    fn argument_role(&self, word: &str) -> Role {
+        if word.starts_with('-') {
+            return Role::Option;
+        }
+        let cwd = self.cwd.read().map(|c| c.clone()).unwrap_or_default();
+        let path = expand_home(&unquote(word));
+        if !word.is_empty() && cwd.join(&path).exists() {
+            return Role::Path;
+        }
+        Role::Plain
+    }
+
+    fn paint(&self, line: &str) -> Painter {
+        let mut painter = Painter::default();
+        let mut expect_command = true;
+        let mut pos = 0;
+        while pos < line.len() {
+            let Some(c) = line[pos..].chars().next() else {
+                break;
+            };
+            let char_end = pos + c.len_utf8();
+            if c.is_whitespace() {
+                if c == '\n' {
+                    expect_command = true;
+                }
+                painter.push(Role::Plain, &line[pos..char_end]);
+                pos = char_end;
+                continue;
+            }
+            if c == '#' {
+                painter.push(Role::Comment, &line[pos..]);
+                break;
+            }
+            if is_operator(c) {
+                let len = line[pos..].chars().take_while(|c| is_operator(*c)).count();
+                let op = &line[pos..pos + len];
+                expect_command = starts_command(op);
+                painter.push(Role::Operator, op);
+                pos += len;
+                continue;
+            }
+            let end = word_end(line, pos);
+            let word = &line[pos..end];
+            if expect_command && is_assignment(word) {
+                paint_word(&mut painter, word, Role::Assignment);
+            } else if expect_command {
+                let role = match word {
+                    "!" => Role::Operator,
+                    _ => self.command_role(word),
+                };
+                paint_word(&mut painter, word, role);
+                expect_command = word == "!";
+            } else {
+                paint_word(&mut painter, word, self.argument_role(word));
+            }
+            pos = end;
+        }
+        painter
+    }
+}
+
+impl Highlighter for ShellHighlighter {
+    fn highlight(&self, line: &str, _cursor: usize) -> StyledText {
+        let mut styled = StyledText::new();
+        for (role, text) in self.paint(line).runs {
+            styled.push((style(role), text));
+        }
+        styled
+    }
+
+    /// Abbreviations expand only in command position, like fish. reedline
+    /// passes the byte offset where the word starts.
+    fn should_expand_abbr(&self, line: &str, word_start: usize, _: AbbrExpandContext) -> bool {
+        let before = line.get(..word_start).unwrap_or(line).trim_end();
+        before.is_empty() || before.ends_with(is_operator)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn roles(line: &str) -> Vec<(Role, String)> {
+        let highlighter = ShellHighlighter {
+            commands: CommandIndex::with_names(&["ls", "echo", "git"]),
+            cwd: Arc::new(RwLock::new(PathBuf::from("/"))),
+        };
+        highlighter.paint(line).runs
+    }
+
+    #[test]
+    fn commands_known_and_unknown() {
+        let runs = roles("ls -la | nope x && echo \"hi $USER\"");
+        assert_eq!(runs[0], (Role::Command, "ls".into()));
+        assert_eq!(runs[2], (Role::Option, "-la".into()));
+        assert!(runs.contains(&(Role::UnknownCommand, "nope".into())));
+        assert!(runs.contains(&(Role::Command, "echo".into())));
+        assert!(runs.contains(&(Role::Quoted, "\"hi ".into())));
+        assert!(runs.contains(&(Role::Variable, "$USER".into())));
+    }
+
+    #[test]
+    fn assignments_paths_and_comments() {
+        let runs = roles("FOO=1 ls /tmp # note");
+        assert_eq!(runs[0], (Role::Assignment, "FOO=1".into()));
+        assert!(runs.contains(&(Role::Command, "ls".into())));
+        assert!(runs.contains(&(Role::Path, "/tmp".into())));
+        assert_eq!(runs.last().unwrap(), &(Role::Comment, "# note".into()));
+    }
+
+    #[test]
+    fn directories_are_valid_commands() {
+        assert_eq!(roles("tmp")[0], (Role::Command, "tmp".into()));
+    }
+
+    #[test]
+    fn abbreviations_only_in_command_position() {
+        let highlighter = ShellHighlighter {
+            commands: CommandIndex::with_names(&[]),
+            cwd: Arc::new(RwLock::new(PathBuf::from("/"))),
+        };
+        let context = AbbrExpandContext::WordAbbreviation;
+        assert!(highlighter.should_expand_abbr("gco ", 0, context));
+        assert!(highlighter.should_expand_abbr("ls | gco ", 5, context));
+        assert!(highlighter.should_expand_abbr("a && gco ", 5, context));
+        assert!(!highlighter.should_expand_abbr("echo gco ", 5, context));
+    }
+}

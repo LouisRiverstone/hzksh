@@ -1,9 +1,19 @@
-//! Interactive loop.
+//! Interactive loop: prompt, read a line, run it, repeat.
 
-use std::io::{BufRead, Write};
+use std::collections::HashMap;
+use std::io::BufRead;
+use std::path::Path;
+use std::sync::{Arc, RwLock};
+use std::time::Instant;
 
+use hzksh_api::{HookEvent, Key, KeyOutcome, LineBuffer};
+use reedline::{EditCommand, Reedline, Signal};
+
+use crate::editor::commands::CommandIndex;
+use crate::editor::prompt::SimplePrompt;
+use crate::editor::{self, EditorShared, HOST_PREFIX};
 use crate::exec::run_line;
-use crate::shell::Shell;
+use crate::shell::{Shell, UserBinding};
 
 /// Prints finished background jobs, as zsh does before a prompt.
 pub fn notify_jobs(shell: &mut Shell) {
@@ -13,16 +23,12 @@ pub fn notify_jobs(shell: &mut Shell) {
     }
 }
 
-/// shortcut: plain stdin loop until the line editor lands (step 6).
-pub fn run(shell: &mut Shell, interactive: bool) -> i32 {
+/// Runs commands read from a non-terminal stdin, one line at a time.
+fn run_piped(shell: &mut Shell) -> i32 {
     let stdin = std::io::stdin();
     let mut line = String::new();
     loop {
         notify_jobs(shell);
-        if interactive {
-            print!("❯ ");
-            let _ = std::io::stdout().flush();
-        }
         line.clear();
         match stdin.lock().read_line(&mut line) {
             Ok(0) | Err(_) => return shell.last_status,
@@ -32,5 +38,224 @@ pub fn run(shell: &mut Shell, interactive: bool) -> i32 {
         if let Some(status) = shell.exit_requested {
             return status;
         }
+    }
+}
+
+/// Runs one accepted line with its hooks and records it in history.
+fn execute(shell: &mut Shell, editor: &mut Reedline, line: &str) {
+    if line.trim().is_empty() {
+        return;
+    }
+    shell.fire(&HookEvent::Preexec { line });
+    let started = Instant::now();
+    let status = run_line(shell, line);
+    let duration = started.elapsed();
+    shell.last_duration = Some(duration);
+    shell.fire(&HookEvent::Postexec {
+        line,
+        status,
+        duration,
+    });
+    let _ = editor.update_last_command_context(&|mut item| {
+        item.exit_status = Some(i64::from(status));
+        item.duration = Some(duration);
+        item
+    });
+}
+
+fn set_buffer(editor: &mut Reedline, buffer: &LineBuffer) {
+    editor.run_edit_commands(&[
+        EditCommand::Clear,
+        EditCommand::InsertString(buffer.text.clone()),
+        EditCommand::MoveToPosition {
+            position: buffer.cursor.min(buffer.text.len()),
+            select: false,
+        },
+    ]);
+}
+
+/// `bind key --edit cmd`: opens the current buffer in `cmd` and loads the
+/// edited text back.
+fn edit_buffer(shell: &mut Shell, editor: &mut Reedline, command: &str) {
+    let path = std::env::temp_dir().join(format!("hzksh-edit-{}.sh", std::process::id()));
+    if std::fs::write(&path, editor.current_buffer_contents()).is_err() {
+        return;
+    }
+    run_line(shell, &format!("{command} {}", path.display()));
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let _ = std::fs::remove_file(&path);
+    let text = text.trim_end_matches('\n').to_owned();
+    let cursor = text.len();
+    set_buffer(editor, &LineBuffer { text, cursor });
+}
+
+/// Outcome of a key bound to a host command.
+enum HostOutcome {
+    Continue,
+    /// Run the (already updated) buffer as if Enter was pressed.
+    Accept,
+}
+
+fn run_plugin_binding(shell: &mut Shell, editor: &mut Reedline, index: usize) -> HostOutcome {
+    let host = Arc::clone(&shell.plugins);
+    let Some(binding) = host.registry.bindings.get(index) else {
+        return HostOutcome::Continue;
+    };
+    let mut buffer = LineBuffer {
+        text: editor.current_buffer_contents().to_owned(),
+        cursor: editor.current_insertion_point(),
+    };
+    let action = Arc::clone(&binding.item.1);
+    match host.guard(binding.owner, || action.act(&mut buffer, shell)) {
+        Ok(outcome) => {
+            set_buffer(editor, &buffer);
+            match outcome {
+                KeyOutcome::Accept => HostOutcome::Accept,
+                KeyOutcome::Redraw => HostOutcome::Continue,
+            }
+        }
+        Err(error) => {
+            eprintln!("{error}");
+            HostOutcome::Continue
+        }
+    }
+}
+
+fn run_host_command(shell: &mut Shell, editor: &mut Reedline, command: &str) -> HostOutcome {
+    let Some((kind, index)) = command
+        .strip_prefix(HOST_PREFIX)
+        .and_then(|rest| rest.split_once(':'))
+    else {
+        return HostOutcome::Continue;
+    };
+    let Ok(index) = index.parse::<usize>() else {
+        return HostOutcome::Continue;
+    };
+    if kind == "plugin" {
+        return run_plugin_binding(shell, editor, index);
+    }
+    let Some(binding) = shell.user_bindings.get(index).cloned() else {
+        return HostOutcome::Continue;
+    };
+    match binding.edit {
+        true => edit_buffer(shell, editor, &binding.command),
+        false => {
+            run_line(shell, &binding.command);
+        }
+    }
+    HostOutcome::Continue
+}
+
+/// Key → host command for plugin bindings, then user bindings (which win).
+fn all_bindings(shell: &Shell) -> Vec<(Key, String)> {
+    let plugin = shell
+        .plugins
+        .registry
+        .bindings
+        .iter()
+        .enumerate()
+        .map(|(i, b)| (b.item.0, format!("{HOST_PREFIX}plugin:{i}")));
+    let user = shell
+        .user_bindings
+        .iter()
+        .enumerate()
+        .map(|(i, b)| (b.key, format!("{HOST_PREFIX}user:{i}")));
+    plugin.chain(user).collect()
+}
+
+fn short_dir(cwd: &Path, home: Option<&str>) -> String {
+    let text = cwd.to_string_lossy();
+    match home.and_then(|h| text.strip_prefix(h)) {
+        Some(rest) => format!("~{rest}"),
+        None => text.into_owned(),
+    }
+}
+
+/// Settings that, when changed by builtins, need the editor rebuilt.
+#[derive(PartialEq)]
+struct EditorInputs {
+    abbreviations: HashMap<String, String>,
+    bindings: Vec<UserBinding>,
+}
+
+fn interactive(shell: &mut Shell) -> i32 {
+    let shared = EditorShared {
+        commands: CommandIndex::default(),
+        cwd: Arc::new(RwLock::new(shell.cwd.clone())),
+    };
+    let home = shell.var("HOME");
+    let history = editor::history_path(home.as_deref());
+    let mut editor = match editor::build(&shared, history.clone(), &all_bindings(shell)) {
+        Ok(editor) => editor,
+        Err(error) => {
+            eprintln!("{error}");
+            let Ok(editor) = editor::build(&shared, None, &all_bindings(shell)) else {
+                return run_piped(shell);
+            };
+            editor
+        }
+    };
+    let mut applied: Option<EditorInputs> = None;
+    let mut warned_jobs = false;
+    let mut accept_next = false;
+    loop {
+        notify_jobs(shell);
+        shared.commands.refresh(shell);
+        if let Ok(mut cwd) = shared.cwd.write() {
+            cwd.clone_from(&shell.cwd);
+        }
+        let inputs = EditorInputs {
+            abbreviations: shell.abbreviations.clone(),
+            bindings: shell.user_bindings.clone(),
+        };
+        if applied.as_ref() != Some(&inputs) {
+            let keys = editor::keybindings(&all_bindings(shell));
+            editor = editor
+                .with_edit_mode(Box::new(reedline::Emacs::new(keys)))
+                .with_abbreviations(inputs.abbreviations.clone());
+            applied = Some(inputs);
+        }
+        shell.fire(&HookEvent::Precmd);
+        let cwd = shell.cwd.to_string_lossy().into_owned();
+        editor = editor
+            .with_cwd(Some(cwd))
+            .with_immediately_accept(std::mem::take(&mut accept_next));
+        let prompt = SimplePrompt {
+            left: format!("{}\n", short_dir(&shell.cwd, home.as_deref())),
+            ok: shell.last_status == 0,
+        };
+        match editor.read_line(&prompt) {
+            Ok(Signal::Success(line)) => execute(shell, &mut editor, &line),
+            Ok(Signal::HostCommand(command)) => {
+                accept_next = matches!(
+                    run_host_command(shell, &mut editor, &command),
+                    HostOutcome::Accept
+                );
+            }
+            Ok(Signal::CtrlD) => {
+                let has_stopped = shell.jobs.jobs.iter().any(|job| job.is_stopped());
+                if has_stopped && !warned_jobs {
+                    eprintln!("hzksh: you have suspended jobs.");
+                    warned_jobs = true;
+                    continue;
+                }
+                return shell.last_status;
+            }
+            Ok(_) => {}
+            Err(error) => {
+                eprintln!("hzksh: editor: {error}");
+                return shell.last_status;
+            }
+        }
+        if let Some(status) = shell.exit_requested {
+            return status;
+        }
+    }
+}
+
+pub fn run(shell: &mut Shell, interactive_mode: bool) -> i32 {
+    match interactive_mode {
+        true => interactive(shell),
+        false => run_piped(shell),
     }
 }

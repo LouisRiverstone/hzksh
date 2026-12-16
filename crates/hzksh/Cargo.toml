@@ -20,6 +20,8 @@ path = "src/main.rs"
 glob = "0.3.4"
 hzksh-api = { path = "../hzksh-api" }
 nix = { version = "0.32.0", features = ["signal", "process", "term", "fs"] }
+nu-ansi-term = "0.50"
+reedline = { version = "0.53.0", features = ["sqlite"] }
 toml = "1"
 
 [dev-dependencies]
