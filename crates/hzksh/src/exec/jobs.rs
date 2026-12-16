@@ -1,0 +1,331 @@
+//! Job control: process groups, terminal ownership, `&`, Ctrl+Z, `fg`/`bg`.
+
+use std::io;
+use std::os::fd::AsFd;
+
+use nix::errno::Errno;
+use nix::sys::signal::{SigHandler, Signal, killpg, signal};
+use nix::sys::termios::{SetArg, Termios, tcgetattr, tcsetattr};
+use nix::sys::wait::{WaitPidFlag, WaitStatus, waitpid};
+use nix::unistd::{Pid, getpgrp, getpid, setpgid, tcsetpgrp};
+
+use crate::ShellError;
+
+pub const JOB_NOT_FOUND: &str = "JOB_NOT_FOUND";
+
+/// Signals a shell ignores and its children must get back as default.
+const JOB_SIGNALS: [Signal; 5] = [
+    Signal::SIGINT,
+    Signal::SIGQUIT,
+    Signal::SIGTSTP,
+    Signal::SIGTTIN,
+    Signal::SIGTTOU,
+];
+
+/// Exit status reported for a job stopped by Ctrl+Z (128 + SIGTSTP).
+pub const STATUS_STOPPED: i32 = 128 + Signal::SIGTSTP as i32;
+
+/// Terminal state of an interactive shell with job control enabled.
+pub struct JobControl {
+    pub shell_pgid: Pid,
+    termios: Option<Termios>,
+}
+
+impl JobControl {
+    /// Puts the shell in its own process group in the foreground of the
+    /// terminal and ignores job-control signals.
+    pub fn enable() -> Result<Self, ShellError> {
+        for sig in JOB_SIGNALS {
+            // SAFETY: installing SIG_IGN has no handler code to run.
+            unsafe { signal(sig, SigHandler::SigIgn) }.map_err(job_error)?;
+        }
+        let pid = getpid();
+        // EPERM when the shell already leads its session: nothing to change.
+        let _ = setpgid(pid, pid);
+        let shell_pgid = getpgrp();
+        tcsetpgrp(io::stdin().as_fd(), shell_pgid).map_err(job_error)?;
+        Ok(Self {
+            shell_pgid,
+            termios: tcgetattr(io::stdin().as_fd()).ok(),
+        })
+    }
+
+    /// Takes the terminal back after a foreground job and restores the
+    /// shell's terminal modes (a stopped editor may have left raw mode on).
+    pub fn reclaim_terminal(&self) {
+        let stdin = io::stdin();
+        let _ = tcsetpgrp(stdin.as_fd(), self.shell_pgid);
+        if let Some(termios) = &self.termios {
+            let _ = tcsetattr(stdin.as_fd(), SetArg::TCSADRAIN, termios);
+        }
+    }
+
+    pub fn give_terminal(&self, pgid: Pid) {
+        let _ = tcsetpgrp(io::stdin().as_fd(), pgid);
+    }
+}
+
+fn job_error(errno: Errno) -> ShellError {
+    ShellError::new("JOB_CONTROL_FAILED", errno.desc())
+}
+
+/// Runs in the child between fork and exec: joins the job's process group,
+/// takes the terminal when in the foreground and restores default signals.
+/// Only async-signal-safe calls are made here.
+pub fn child_setup(pgid: Option<Pid>, foreground: bool) -> io::Result<()> {
+    let own = getpid();
+    let group = pgid.unwrap_or(own);
+    setpgid(own, group)?;
+    if foreground {
+        tcsetpgrp(io::stdin().as_fd(), group)?;
+    }
+    reset_signals();
+    Ok(())
+}
+
+/// Restores default dispositions for the job-control signals.
+pub fn reset_signals() {
+    for sig in JOB_SIGNALS {
+        // SAFETY: restoring SIG_DFL runs no handler code.
+        let _ = unsafe { signal(sig, SigHandler::SigDfl) };
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProcState {
+    Running,
+    Stopped,
+    Exited(i32),
+}
+
+#[derive(Debug, Clone)]
+pub struct Job {
+    pub id: usize,
+    pub pgid: Pid,
+    pub procs: Vec<(Pid, ProcState)>,
+    pub text: String,
+}
+
+impl Job {
+    pub fn is_done(&self) -> bool {
+        self.procs
+            .iter()
+            .all(|(_, state)| matches!(state, ProcState::Exited(_)))
+    }
+
+    pub fn is_stopped(&self) -> bool {
+        !self.is_done()
+            && self
+                .procs
+                .iter()
+                .all(|(_, state)| !matches!(state, ProcState::Running))
+    }
+
+    /// Status of the last process of the pipeline.
+    pub fn status(&self) -> i32 {
+        match self.procs.last() {
+            Some((_, ProcState::Exited(code))) => *code,
+            Some((_, ProcState::Stopped)) => STATUS_STOPPED,
+            _ => 0,
+        }
+    }
+
+    fn update(&mut self, pid: Pid, state: ProcState) -> bool {
+        let Some(entry) = self.procs.iter_mut().find(|(p, _)| *p == pid) else {
+            return false;
+        };
+        entry.1 = state;
+        true
+    }
+
+    pub fn mark_running(&mut self) {
+        for (_, state) in &mut self.procs {
+            if *state == ProcState::Stopped {
+                *state = ProcState::Running;
+            }
+        }
+    }
+
+    pub fn describe(&self) -> &'static str {
+        if self.is_done() {
+            return "done";
+        }
+        if self.is_stopped() {
+            return "suspended";
+        }
+        "running"
+    }
+}
+
+fn wait_state(status: WaitStatus) -> Option<(Pid, ProcState)> {
+    match status {
+        WaitStatus::Exited(pid, code) => Some((pid, ProcState::Exited(code))),
+        WaitStatus::Signaled(pid, sig, _) => Some((pid, ProcState::Exited(128 + sig as i32))),
+        WaitStatus::Stopped(pid, _) => Some((pid, ProcState::Stopped)),
+        WaitStatus::Continued(pid) => Some((pid, ProcState::Running)),
+        _ => None,
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct JobTable {
+    pub jobs: Vec<Job>,
+}
+
+impl JobTable {
+    pub fn add(&mut self, pgid: Pid, procs: Vec<Pid>, text: String) -> usize {
+        let id = self.jobs.iter().map(|job| job.id).max().unwrap_or(0) + 1;
+        let procs = procs
+            .into_iter()
+            .map(|pid| (pid, ProcState::Running))
+            .collect();
+        self.jobs.push(Job {
+            id,
+            pgid,
+            procs,
+            text,
+        });
+        id
+    }
+
+    #[cfg(test)]
+    fn record(&mut self, pid: Pid, state: ProcState) {
+        for job in &mut self.jobs {
+            if job.update(pid, state) {
+                return;
+            }
+        }
+    }
+
+    /// Collects state changes of this table's jobs without blocking. Waits
+    /// per process group, so children owned by others are never reaped.
+    pub fn poll(&mut self) {
+        let flags = WaitPidFlag::WNOHANG | WaitPidFlag::WUNTRACED | WaitPidFlag::WCONTINUED;
+        for job in &mut self.jobs {
+            let group = Pid::from_raw(-job.pgid.as_raw());
+            while !job.is_done() {
+                let Ok(status) = waitpid(group, Some(flags)) else {
+                    break;
+                };
+                let Some((pid, state)) = wait_state(status) else {
+                    break;
+                };
+                job.update(pid, state);
+            }
+        }
+    }
+
+    /// Removes finished jobs and returns their notification lines.
+    pub fn take_finished(&mut self) -> Vec<String> {
+        let (done, alive): (Vec<Job>, Vec<Job>) = std::mem::take(&mut self.jobs)
+            .into_iter()
+            .partition(Job::is_done);
+        self.jobs = alive;
+        done.iter().map(format_job).collect()
+    }
+
+    /// `%n`, `n`, or nothing for the most recent job.
+    pub fn find(&self, spec: Option<&str>) -> Result<usize, ShellError> {
+        let Some(spec) = spec else {
+            return self
+                .jobs
+                .len()
+                .checked_sub(1)
+                .ok_or_else(|| ShellError::new(JOB_NOT_FOUND, "no current job"));
+        };
+        let id = spec
+            .trim_start_matches('%')
+            .parse::<usize>()
+            .map_err(|_| ShellError::new(JOB_NOT_FOUND, format!("no such job: {spec}")))?;
+        self.jobs
+            .iter()
+            .position(|job| job.id == id)
+            .ok_or_else(|| ShellError::new(JOB_NOT_FOUND, format!("no such job: {spec}")))
+    }
+}
+
+pub fn format_job(job: &Job) -> String {
+    format!("[{}]  {}  {}", job.id, job.describe(), job.text)
+}
+
+/// Blocks until every process of `job` exited or the job stopped.
+pub fn wait_job(job: &mut Job) {
+    while !job.is_done() && !job.is_stopped() {
+        let status = waitpid(
+            Pid::from_raw(-job.pgid.as_raw()),
+            Some(WaitPidFlag::WUNTRACED),
+        );
+        let Ok(status) = status else {
+            // ECHILD: someone else reaped them; nothing left to wait for.
+            for (_, state) in &mut job.procs {
+                if *state == ProcState::Running {
+                    *state = ProcState::Exited(0);
+                }
+            }
+            return;
+        };
+        if let Some((pid, state)) = wait_state(status) {
+            job.update(pid, state);
+        }
+    }
+}
+
+pub fn continue_job(job: &mut Job) -> Result<(), ShellError> {
+    killpg(job.pgid, Signal::SIGCONT).map_err(job_error)?;
+    job.mark_running();
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pid(n: i32) -> Pid {
+        Pid::from_raw(n)
+    }
+
+    #[test]
+    fn job_states_follow_their_processes() {
+        let mut table = JobTable::default();
+        let id = table.add(pid(10), vec![pid(10), pid(11)], "a | b".into());
+        assert_eq!(id, 1);
+
+        table.record(pid(10), ProcState::Stopped);
+        assert!(!table.jobs[0].is_stopped(), "11 still runs");
+        table.record(pid(11), ProcState::Stopped);
+        assert!(table.jobs[0].is_stopped());
+        assert_eq!(table.jobs[0].status(), STATUS_STOPPED);
+
+        table.jobs[0].mark_running();
+        table.record(pid(10), ProcState::Exited(0));
+        table.record(pid(11), ProcState::Exited(3));
+        assert!(table.jobs[0].is_done());
+        assert_eq!(table.jobs[0].status(), 3);
+        assert_eq!(table.take_finished(), ["[1]  done  a | b"]);
+        assert!(table.jobs.is_empty());
+    }
+
+    #[test]
+    fn find_by_spec() {
+        let mut table = JobTable::default();
+        table.add(pid(1), vec![pid(1)], "one".into());
+        table.add(pid(2), vec![pid(2)], "two".into());
+        assert_eq!(table.find(None).unwrap(), 1);
+        assert_eq!(table.find(Some("%1")).unwrap(), 0);
+        assert_eq!(table.find(Some("2")).unwrap(), 1);
+        assert_eq!(table.find(Some("%9")).unwrap_err().code, JOB_NOT_FOUND);
+        assert_eq!(
+            JobTable::default().find(None).unwrap_err().code,
+            JOB_NOT_FOUND
+        );
+    }
+
+    #[test]
+    fn ids_reuse_after_finish() {
+        let mut table = JobTable::default();
+        table.add(pid(1), vec![pid(1)], "one".into());
+        table.jobs[0].procs[0].1 = ProcState::Exited(0);
+        table.take_finished();
+        assert_eq!(table.add(pid(2), vec![pid(2)], "two".into()), 1);
+    }
+}

@@ -1,5 +1,6 @@
 //! Runs parsed programs: lists, `&&`/`||`, pipelines, builtins, externals.
 
+pub mod jobs;
 pub mod path_hash;
 pub mod redirect;
 
@@ -9,11 +10,14 @@ use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::PathBuf;
 use std::process::{Child, Command as Process};
 
+use nix::unistd::{ForkResult, Pid, fork, setpgid};
+
 use crate::ShellError;
 use crate::parse::ast::{AndOr, Command, Connector, Pipeline, Program, SimpleCommand};
 use crate::parse::expand::{ExpandEnv, expand_joined, expand_words};
 use crate::parse::parse;
 use crate::shell::{Builtin, Shell};
+use jobs::{Job, ProcState};
 use redirect::{Io, StdIo, Streams};
 
 pub const CMD_NOT_FOUND: &str = "CMD_NOT_FOUND";
@@ -104,8 +108,10 @@ pub fn run_line(shell: &mut Shell, source: &str) -> i32 {
 
 pub fn run_program(shell: &mut Shell, program: &Program, base: &Streams) -> i32 {
     for item in &program.items {
-        // shortcut: `&` runs in the foreground until job control (step 4).
-        let status = run_and_or(shell, &item.and_or, base);
+        let status = match item.background {
+            true => run_background(shell, &item.and_or, base),
+            false => run_and_or(shell, &item.and_or, base),
+        };
         shell.last_status = status;
         if shell.exit_requested.is_some() {
             break;
@@ -202,7 +208,9 @@ fn prepare(
     }
 }
 
-fn spawn(shell: &Shell, stage: Stage) -> Result<Child, (ShellError, Io)> {
+/// Starts an external command. With job control, the child joins `pgid`
+/// (or leads a new group) and takes the terminal.
+fn spawn(shell: &Shell, stage: Stage, pgid: Option<Pid>) -> Result<Child, (ShellError, Io)> {
     let Target::External(path) = &stage.target else {
         return Err((
             ShellError::new(EXEC_SPAWN_FAILED, "not an external command"),
@@ -222,6 +230,10 @@ fn spawn(shell: &Shell, stage: Stage) -> Result<Child, (ShellError, Io)> {
         .stdin(stdin.into_stdio())
         .stdout(stdout.into_stdio())
         .stderr(stderr.into_stdio());
+    if shell.job_control.is_some() {
+        // SAFETY: child_setup only makes async-signal-safe calls.
+        unsafe { process.pre_exec(move || jobs::child_setup(pgid, true)) };
+    }
     process.spawn().map_err(|error| {
         let message = format!("{}: {error}", stage.args[0]);
         (ShellError::new(EXEC_SPAWN_FAILED, message), error_stream)
@@ -322,6 +334,7 @@ fn run_stages(shell: &mut Shell, pipeline: &Pipeline, base: &Streams) -> i32 {
         }
     };
     let mut running = Vec::with_capacity(streams.len());
+    let mut group = ForegroundGroup::default();
     for (command, stage_streams) in pipeline.commands.iter().zip(streams) {
         let Command::Simple(simple) = command;
         let state = match prepare(shell, simple, stage_streams) {
@@ -329,16 +342,28 @@ fn run_stages(shell: &mut Shell, pipeline: &Pipeline, base: &Streams) -> i32 {
                 report(&streams.0[2], &error);
                 Running::Done(status_of(&error))
             }
-            Ok(stage) if matches!(stage.target, Target::External(_)) => match spawn(shell, stage) {
-                Ok(child) => Running::Child(child),
-                Err((error, stderr)) => {
-                    report(&stderr, &error);
-                    Running::Done(status_of(&error))
+            Ok(stage) if matches!(stage.target, Target::External(_)) => {
+                group.describe(&stage.args);
+                match spawn(shell, stage, group.pgid) {
+                    Ok(child) => {
+                        group.join(&child);
+                        Running::Child(child)
+                    }
+                    Err((error, stderr)) => {
+                        report(&stderr, &error);
+                        Running::Done(status_of(&error))
+                    }
                 }
-            },
-            Ok(stage) => Running::Pending(stage),
+            }
+            Ok(stage) => {
+                group.describe(&stage.args);
+                Running::Pending(stage)
+            }
         };
         running.push(state);
+    }
+    if let (Some(control), Some(pgid)) = (&shell.job_control, group.pgid) {
+        control.give_terminal(pgid);
     }
 
     // Builtins first: an external writing into a builtin must not be waited
@@ -350,6 +375,9 @@ fn run_stages(shell: &mut Shell, pipeline: &Pipeline, base: &Streams) -> i32 {
             other => other,
         })
         .collect();
+    if shell.job_control.is_some() && group.pgid.is_some() {
+        return wait_foreground(shell, running, group);
+    }
     let statuses: Vec<i32> = running
         .into_iter()
         .map(|state| match state {
@@ -359,6 +387,136 @@ fn run_stages(shell: &mut Shell, pipeline: &Pipeline, base: &Streams) -> i32 {
         })
         .collect();
     statuses.last().copied().unwrap_or(0)
+}
+
+/// Process group of the pipeline being started in the foreground.
+#[derive(Default)]
+struct ForegroundGroup {
+    pgid: Option<Pid>,
+    pids: Vec<Pid>,
+    text: Vec<String>,
+}
+
+impl ForegroundGroup {
+    fn describe(&mut self, args: &[String]) {
+        self.text.push(args.join(" "));
+    }
+
+    /// Records a started child. The parent also moves it into the group, so
+    /// the group exists whichever process runs first.
+    fn join(&mut self, child: &Child) {
+        let Ok(raw) = i32::try_from(child.id()) else {
+            return;
+        };
+        let pid = Pid::from_raw(raw);
+        let pgid = *self.pgid.get_or_insert(pid);
+        let _ = setpgid(pid, pgid);
+        self.pids.push(pid);
+    }
+}
+
+/// Waits for a foreground job. A job stopped with Ctrl+Z goes to the job
+/// table and the pipeline reports `STATUS_STOPPED`.
+fn wait_foreground(shell: &mut Shell, running: Vec<Running>, group: ForegroundGroup) -> i32 {
+    let Some(pgid) = group.pgid else {
+        return STATUS_FAILURE;
+    };
+    let mut job = Job {
+        id: 0,
+        pgid,
+        procs: group
+            .pids
+            .iter()
+            .map(|pid| (*pid, ProcState::Running))
+            .collect(),
+        text: group.text.join(" | "),
+    };
+    jobs::wait_job(&mut job);
+    if let Some(control) = &shell.job_control {
+        control.reclaim_terminal();
+    }
+    if job.is_stopped() {
+        let id = shell.jobs.add(pgid, group.pids, job.text.clone());
+        if let Some(added) = shell.jobs.jobs.last_mut() {
+            added.procs = job.procs.clone();
+        }
+        let _ = writeln!(io::stderr(), "\n[{id}]  suspended  {}", job.text);
+        return jobs::STATUS_STOPPED;
+    }
+    let mut child_states = job.procs.iter().map(|(_, state)| *state);
+    let statuses: Vec<i32> = running
+        .into_iter()
+        .map(|state| match state {
+            Running::Done(status) => status,
+            Running::Pending(_) => STATUS_FAILURE,
+            Running::Child(_) => match child_states.next() {
+                Some(ProcState::Exited(code)) => code,
+                _ => STATUS_FAILURE,
+            },
+        })
+        .collect();
+    statuses.last().copied().unwrap_or(0)
+}
+
+/// Runs `and_or` in the background (`cmd &`) in a forked copy of the shell,
+/// so builtins and `&&` chains work there too.
+fn run_background(shell: &mut Shell, and_or: &AndOr, base: &Streams) -> i32 {
+    // SAFETY: the child only runs shell code and exits; it never returns
+    // into the caller's stack frames beyond this function.
+    let fork_result = unsafe { fork() };
+    let child = match fork_result {
+        Ok(ForkResult::Parent { child }) => child,
+        Ok(ForkResult::Child) => {
+            let _ = setpgid(Pid::from_raw(0), Pid::from_raw(0));
+            jobs::reset_signals();
+            shell.job_control = None;
+            let status = run_and_or(shell, and_or, base);
+            let _ = io::stdout().flush();
+            std::process::exit(status);
+        }
+        Err(errno) => {
+            report(
+                &base.0[2],
+                &ShellError::new(EXEC_SPAWN_FAILED, errno.desc()),
+            );
+            return STATUS_FAILURE;
+        }
+    };
+    let _ = setpgid(child, child);
+    let id = shell.jobs.add(child, vec![child], describe(and_or));
+    shell.last_background = Some(child.as_raw());
+    if shell.job_control.is_some() {
+        let _ = writeln!(io::stderr(), "[{id}] {child}");
+    }
+    0
+}
+
+/// Short text of a command for job listings.
+fn describe(and_or: &AndOr) -> String {
+    let pipeline_text = |pipeline: &Pipeline| {
+        pipeline
+            .commands
+            .iter()
+            .map(|Command::Simple(simple)| {
+                simple
+                    .words
+                    .iter()
+                    .filter_map(crate::parse::ast::literal_text)
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .collect::<Vec<_>>()
+            .join(" | ")
+    };
+    let mut text = pipeline_text(&and_or.first);
+    for (connector, pipeline) in &and_or.rest {
+        text.push_str(match connector {
+            Connector::And => " && ",
+            Connector::Or => " || ",
+        });
+        text.push_str(&pipeline_text(pipeline));
+    }
+    text
 }
 
 fn finish_in_process(shell: &mut Shell, stage: Stage) -> i32 {
