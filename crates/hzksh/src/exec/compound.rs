@@ -39,7 +39,22 @@ fn with_redirects(
     for redirect in redirects {
         let target = expand_joined(&redirect.target, &mut Expander { shell })?;
         let noclobber = shell.options.noclobber;
-        streams.apply(redirect.fd, redirect.kind, &target, &shell.cwd, noclobber)?;
+        let fd = crate::exec::redirect::named_fd(
+            shell,
+            &streams,
+            redirect.fd,
+            redirect.kind,
+            &target,
+            redirect.var.as_deref(),
+        );
+        streams.apply(
+            fd,
+            redirect.kind,
+            &target,
+            &shell.cwd,
+            noclobber,
+            &shell.fds,
+        )?;
     }
     Ok(streams)
 }

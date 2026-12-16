@@ -23,6 +23,8 @@ pub enum Token {
         fd: i32,
         kind: RedirectKind,
     },
+    /// `{name}` right before a redirection: the fd goes in `$name`.
+    NamedFd(String),
     /// `(( expr ))` in command position.
     Arith(String),
     /// `[[ ... ]]` in command position, lexed by its own rules.
@@ -145,6 +147,21 @@ impl Lexer {
             }
             if c == '#' {
                 self.skip_comment();
+                continue;
+            }
+            // `a |& b` is `a 2>&1 | b`.
+            if c == '|' && self.peek_at(1) == Some('&') {
+                self.pos += 2;
+                tokens.push(Token::Redirect {
+                    fd: 2,
+                    kind: RedirectKind::Duplicate,
+                });
+                tokens.push(Token::Word(vec![Part::Lit("1".to_owned())]));
+                tokens.push(Token::Op(Op::Pipe));
+                continue;
+            }
+            if let Some(name) = self.named_fd() {
+                tokens.push(Token::NamedFd(name));
                 continue;
             }
             if let Some(token) = self.operator()? {
@@ -376,6 +393,32 @@ impl Lexer {
         Ok(Some(Token::Op(Op::LParen)))
     }
 
+    /// `{name}` glued to a redirection operator (`{fd}>file`).
+    fn named_fd(&mut self) -> Option<String> {
+        if self.peek() != Some('{') {
+            return None;
+        }
+        let rest = &self.chars[self.pos + 1..];
+        let length = rest
+            .iter()
+            .take_while(|c| c.is_ascii_alphanumeric() || **c == '_')
+            .count();
+        let starts_ok = rest
+            .first()
+            .is_some_and(|c| c.is_ascii_alphabetic() || *c == '_');
+        if !starts_ok || rest.get(length) != Some(&'}') {
+            return None;
+        }
+        let after = rest.get(length + 1).copied();
+        let operator = matches!(after, Some('<' | '>')) && rest.get(length + 2) != Some(&'(');
+        if !operator {
+            return None;
+        }
+        let name: String = rest[..length].iter().collect();
+        self.pos += length + 2;
+        Some(name)
+    }
+
     /// `&>` and `&>>`
     fn redirect_both(&mut self) -> Result<Token, ShellError> {
         self.pos += 2;
@@ -407,6 +450,18 @@ impl Lexer {
         let Some(c) = self.bump() else {
             return Err(incomplete("redirection"));
         };
+        if c == '<' && self.eat('&') {
+            return Ok(Token::Redirect {
+                fd: fd.unwrap_or(0),
+                kind: RedirectKind::Duplicate,
+            });
+        }
+        if c == '<' && self.eat('>') {
+            return Ok(Token::Redirect {
+                fd: fd.unwrap_or(0),
+                kind: RedirectKind::ReadWrite,
+            });
+        }
         if c == '<' {
             let kind = match (self.eat('<'), self.eat('<')) {
                 (true, true) => RedirectKind::HereString,
