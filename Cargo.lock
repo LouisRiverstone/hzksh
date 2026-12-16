@@ -1498,20 +1498,25 @@ dependencies = [
  "hzksh-plugin-sudo",
  "hzksh-plugin-z",
  "hzksh-seg-aws",
+ "hzksh-seg-aws-eb",
+ "hzksh-seg-azure",
  "hzksh-seg-bun",
  "hzksh-seg-context",
+ "hzksh-seg-direnv",
  "hzksh-seg-dotnet",
  "hzksh-seg-duration",
  "hzksh-seg-flutter",
  "hzksh-seg-gcloud",
  "hzksh-seg-git",
  "hzksh-seg-go",
+ "hzksh-seg-google-app-cred",
  "hzksh-seg-haskell",
  "hzksh-seg-java",
  "hzksh-seg-jobs",
  "hzksh-seg-kube",
  "hzksh-seg-laravel",
  "hzksh-seg-lua",
+ "hzksh-seg-nix-shell",
  "hzksh-seg-node",
  "hzksh-seg-package",
  "hzksh-seg-perl",
@@ -1521,7 +1526,9 @@ dependencies = [
  "hzksh-seg-rust",
  "hzksh-seg-scala",
  "hzksh-seg-status",
+ "hzksh-seg-terraform",
  "hzksh-seg-time",
+ "hzksh-seg-toolbox",
  "hzksh-seg-ts",
  "nix",
  "nu-ansi-term",
@@ -1659,6 +1666,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-aws-eb"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-azure"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+ "serde_json",
+]
+
+[[package]]
 name = "hzksh-seg-bun"
 version = "0.1.0"
 dependencies = [
@@ -1675,6 +1697,13 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-context"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-direnv"
 version = "0.1.0"
 dependencies = [
  "hzksh-seg-common",
@@ -1727,6 +1756,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-google-app-cred"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+ "serde_json",
+]
+
+[[package]]
 name = "hzksh-seg-haskell"
 version = "0.1.0"
 dependencies = [
@@ -1770,6 +1807,13 @@ version = "0.1.0"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-nix-shell"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
 ]
 
 [[package]]
@@ -1844,11 +1888,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-terraform"
+version = "0.1.0"
+dependencies = [
+ "hzksh-lang-common",
+ "hzksh-seg-common",
+]
+
+[[package]]
 name = "hzksh-seg-time"
 version = "0.1.0"
 dependencies = [
  "hzksh-seg-common",
  "jiff 0.2.46",
+]
+
+[[package]]
+name = "hzksh-seg-toolbox"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
 ]
 
 [[package]]

@@ -60,6 +60,13 @@ hzksh-seg-status = { path = "../plugins/seg-status" }
 hzksh-seg-duration = { path = "../plugins/seg-duration" }
 hzksh-seg-jobs = { path = "../plugins/seg-jobs" }
 hzksh-seg-time = { path = "../plugins/seg-time" }
+hzksh-seg-azure = { path = "../plugins/seg-azure" }
+hzksh-seg-aws-eb = { path = "../plugins/seg-aws-eb" }
+hzksh-seg-google-app-cred = { path = "../plugins/seg-google-app-cred" }
+hzksh-seg-terraform = { path = "../plugins/seg-terraform" }
+hzksh-seg-nix-shell = { path = "../plugins/seg-nix-shell" }
+hzksh-seg-toolbox = { path = "../plugins/seg-toolbox" }
+hzksh-seg-direnv = { path = "../plugins/seg-direnv" }
 nix = { version = "0.32.0", features = ["signal", "process", "term", "fs"] }
 nu-ansi-term = "0.50"
 reedline = { version = "0.53.0", features = ["sqlite"] }
