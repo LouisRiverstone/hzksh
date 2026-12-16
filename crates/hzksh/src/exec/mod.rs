@@ -258,6 +258,10 @@ fn prepare(
         }
     }
     let mut args = args;
+    // `$_`: the last argument, read by the next command (`mkdir x && cd $_`).
+    if let Some(last) = args.last() {
+        shell.vars.set("_", last);
+    }
     if args.is_empty() {
         return Ok(Stage {
             target: Target::AssignOnly,
