@@ -33,16 +33,46 @@ pub fn process(shell: &dyn Shell, program: &str) -> Option<std::process::Command
     Some(command)
 }
 
-/// First executable named `program` in a `PATH`-style list.
+/// Windows drives mounted by WSL (`/mnt/c/...`): every lookup there is a
+/// slow 9P round trip.
+pub fn is_windows_mount(dir: &Path) -> bool {
+    let mut parts = dir.components().skip(1);
+    let mnt = parts.next().is_some_and(|c| c.as_os_str() == "mnt");
+    let drive = parts.next().is_some_and(|c| {
+        let name = c.as_os_str().to_string_lossy();
+        name.len() == 1 && name.chars().all(|ch| ch.is_ascii_alphabetic())
+    });
+    mnt && drive
+}
+
+/// First executable named `program` in a `PATH`-style list. Windows
+/// programs only run under WSL by their full name (`clip.exe`), so a name
+/// without an extension skips the Windows drives.
 pub fn find_program(path_var: &str, program: &str) -> Option<std::path::PathBuf> {
     use std::os::unix::fs::PermissionsExt;
+    let windows_name = program.contains('.');
     path_var
         .split(':')
         .filter(|dir| !dir.is_empty())
+        .filter(|dir| windows_name || !is_windows_mount(Path::new(dir)))
         .map(|dir| Path::new(dir).join(program))
         .find(|candidate| {
             candidate
                 .metadata()
                 .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn windows_drives_are_recognized() {
+        assert!(is_windows_mount(Path::new("/mnt/c/Windows/System32")));
+        assert!(is_windows_mount(Path::new("/mnt/d")));
+        assert!(!is_windows_mount(Path::new("/mnt/data/bin")));
+        assert!(!is_windows_mount(Path::new("/mnt/wsl/docker-desktop/bin")));
+        assert!(!is_windows_mount(Path::new("/usr/bin")));
+    }
 }
