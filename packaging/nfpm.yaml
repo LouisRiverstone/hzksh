@@ -1,4 +1,5 @@
-# .deb, .rpm and Arch packages of a release build. Expanded from the env:
+# .deb, .rpm and Arch packages of a release build. The release workflow
+# fills these in with envsubst:
 # VERSION (0.1.0), ARCH (amd64 | arm64), BINARY (path of the built hzksh).
 name: hzksh
 arch: ${ARCH}
