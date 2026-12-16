@@ -62,9 +62,12 @@ impl ShellError {
         }
     }
 
-    /// Prints the error on stderr, colored on a terminal.
+    /// Prints the error on stderr, colored on a terminal. Writes fd 2
+    /// directly: this can run in a forked subshell (see `ShellFd`).
     pub fn print(&self) {
-        eprintln!("{}", self.render(stderr_color()));
+        use std::io::Write;
+        let line = format!("{}\n", self.render(stderr_color()));
+        let _ = crate::exec::redirect::ShellFd(2).write_all(line.as_bytes());
     }
 }
 

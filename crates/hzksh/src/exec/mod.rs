@@ -39,7 +39,7 @@ const STATUS_NOT_EXECUTABLE: i32 = 126;
 fn report(stderr: &Io, error: &ShellError) {
     let Io::Fd(fd) = stderr else {
         let line = crate::error::line(&error.message, crate::error::stderr_color());
-        let _ = io::stderr().write_all(line.as_bytes());
+        let _ = redirect::ShellFd(2).write_all(line.as_bytes());
         return;
     };
     let line = crate::error::line(
@@ -593,7 +593,8 @@ fn run_background(shell: &mut Shell, and_or: &AndOr, base: &Streams) -> i32 {
             jobs::reset_signals();
             shell.job_control = None;
             let status = run_and_or(shell, and_or, base);
-            let _ = io::stdout().flush();
+            // Builtins wrote through `ShellFd`: nothing is buffered in
+            // `io::stdout()`, and locking it here could hang (see `ShellFd`).
             std::process::exit(status);
         }
         Err(errno) => {

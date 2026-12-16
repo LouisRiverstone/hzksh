@@ -1,6 +1,5 @@
 //! Blocks (`if`, loops, `case`, `{ }`, `( )`, `(( ))`) and shell functions.
 
-use std::io::{self, Write};
 use std::sync::Arc;
 
 use nix::unistd::{ForkResult, Pid, fork, setpgid};
@@ -268,7 +267,7 @@ pub fn fork_stage(
             }
             shell.job_control = None;
             let status = run_in_shell(shell, command, streams);
-            let _ = io::stdout().flush();
+            // Nothing is buffered in `io::stdout()` (see `ShellFd`).
             std::process::exit(status);
         }
         Err(errno) => Err(ShellError::new(EXEC_SPAWN_FAILED, errno.desc())),
