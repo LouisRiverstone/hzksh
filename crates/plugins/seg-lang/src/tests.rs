@@ -228,3 +228,236 @@ fn venv_names() {
     assert_eq!(venv_name(Path::new("/a/b/venv")).as_deref(), Some("b"));
     assert_eq!(venv_name(Path::new("/a/myenv")).as_deref(), Some("myenv"));
 }
+
+/// An executable file standing for a shim or a real binary.
+fn fake_binary(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, "#!/bin/sh\nexit 1\n").unwrap();
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+fn segment_text(lang: Lang, dir: &DirCtx, env: &[(&str, &str)]) -> Option<String> {
+    with_ctx(dir, env, |ctx| {
+        if !lang.applies(ctx) {
+            return None;
+        }
+        lang.render(ctx).unwrap().map(|out| out.text)
+    })
+}
+
+fn lang_of(plugin: LangPlugin) -> Lang {
+    (plugin.lang)()
+}
+
+#[test]
+fn rbenv_like_shims_read_the_pin_not_the_binary() {
+    let root = temp("rbenv");
+    let home = root.join("home");
+    let shims = home.join(".rbenv/shims");
+    fake_binary(&shims.join("ruby"));
+    let project = root.join("app");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join(".ruby-version"), "3.3.1\n").unwrap();
+    std::fs::write(home.join(".rbenv/version"), "3.1.0\n").unwrap();
+    let path = shims.display().to_string();
+    let home_text = home.display().to_string();
+    let env = [("PATH", path.as_str()), ("HOME", home_text.as_str())];
+
+    let in_project = dir_ctx(&[(&project, &["Gemfile", ".ruby-version"])]);
+    assert_eq!(
+        segment_text(lang_of(ruby()), &in_project, &env).as_deref(),
+        Some("3.3.1")
+    );
+
+    let mut with_env = env.to_vec();
+    with_env.push(("RBENV_VERSION", "3.2.4"));
+    assert_eq!(
+        segment_text(lang_of(ruby()), &in_project, &with_env).as_deref(),
+        Some("3.2.4")
+    );
+
+    let global = dir_ctx(&[(&root, &["Gemfile"])]);
+    assert_eq!(
+        segment_text(lang_of(ruby()), &global, &env).as_deref(),
+        Some("3.1.0")
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn asdf_shims_read_tool_versions() {
+    let root = temp("asdf");
+    let home = root.join("home");
+    let shims = home.join(".asdf/shims");
+    fake_binary(&shims.join("node"));
+    fake_binary(&shims.join("go"));
+    std::fs::write(home.join(".tool-versions"), "golang 1.22.1\n").unwrap();
+    let project = root.join("web");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(
+        project.join(".tool-versions"),
+        "# pins\nnodejs 20.11.0\npython 3.12.1\n",
+    )
+    .unwrap();
+    let path = shims.display().to_string();
+    let home_text = home.display().to_string();
+    let env = [("PATH", path.as_str()), ("HOME", home_text.as_str())];
+    let dir = dir_ctx(&[(&project, &["package.json", ".tool-versions", "go.mod"])]);
+
+    assert_eq!(
+        segment_text(lang_of(node()), &dir, &env).as_deref(),
+        Some("20.11.0")
+    );
+    assert_eq!(
+        segment_text(lang_of(go()), &dir, &env).as_deref(),
+        Some("1.22.1")
+    );
+    let mut with_env = env.to_vec();
+    with_env.push(("ASDF_NODEJS_VERSION", "18.0.0"));
+    assert_eq!(
+        segment_text(lang_of(node()), &dir, &with_env).as_deref(),
+        Some("18.0.0")
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn install_paths_name_the_version() {
+    use super::managers::install_dir_version;
+    assert_eq!(
+        install_dir_version(
+            Path::new("/h/.rvm/rubies/ruby-3.3.0/bin/ruby"),
+            "rubies",
+            "ruby-"
+        )
+        .as_deref(),
+        Some("3.3.0")
+    );
+    assert_eq!(
+        install_dir_version(
+            Path::new("/h/perl5/perlbrew/perls/perl-5.38.2/bin/perl"),
+            "perls",
+            "perl-"
+        )
+        .as_deref(),
+        Some("5.38.2")
+    );
+    assert_eq!(
+        install_dir_version(Path::new("/usr/bin/ruby"), "rubies", "ruby-"),
+        None
+    );
+    let dir = dir_ctx(&[(Path::new("/p"), &["cpanfile"])]);
+    assert_eq!(
+        segment_text(lang_of(perl()), &dir, &[("PERLBREW_PERL", "perl-5.36.0")]).as_deref(),
+        Some("5.36.0")
+    );
+}
+
+#[test]
+fn versions_from_project_files() {
+    let root = temp("files");
+    let jdk = root.join("jdk");
+    std::fs::create_dir_all(&jdk).unwrap();
+    std::fs::write(
+        jdk.join("release"),
+        "IMPLEMENTOR=\"Eclipse\"\nJAVA_VERSION=\"21.0.2\"\n",
+    )
+    .unwrap();
+    let jdk_text = jdk.display().to_string();
+    let java_dir = dir_ctx(&[(&root, &["pom.xml"])]);
+    assert_eq!(
+        segment_text(
+            lang_of(java()),
+            &java_dir,
+            &[("JAVA_HOME", jdk_text.as_str())]
+        )
+        .as_deref(),
+        Some("21.0.2")
+    );
+
+    std::fs::write(
+        root.join("global.json"),
+        r#"{"sdk": {"version": "8.0.204", "rollForward": "latestFeature"}}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("build.sbt"),
+        "name := \"x\"\nThisBuild / scalaVersion := \"3.3.3\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("stack.yaml"),
+        "resolver: lts-22.7\npackages:\n- .\n",
+    )
+    .unwrap();
+    std::fs::write(root.join(".fvmrc"), r#"{"flutter": "3.22.1"}"#).unwrap();
+    std::fs::write(
+        root.join("package.json"),
+        r#"{"name": "web-app", "version": "1.4.0", "repository": {"name": "other"}}"#,
+    )
+    .unwrap();
+    std::fs::write(root.join("artisan"), "").unwrap();
+    let framework = root.join("vendor/laravel/framework/src/Illuminate/Foundation");
+    std::fs::create_dir_all(&framework).unwrap();
+    std::fs::write(
+        framework.join("Application.php"),
+        "<?php\nclass Application\n{\n    const VERSION = '11.9.2';\n}\n",
+    )
+    .unwrap();
+    let names = [
+        "global.json",
+        "build.sbt",
+        "stack.yaml",
+        ".fvmrc",
+        "package.json",
+        "artisan",
+    ];
+    let dir = dir_ctx(&[(&root.join("sub"), &[]), (&root, &names)]);
+    let check = |lang: Lang, expected: &str| {
+        assert_eq!(segment_text(lang, &dir, &[]).as_deref(), Some(expected));
+    };
+    check(lang_of(dotnet()), "8.0.204");
+    check(lang_of(scala()), "3.3.3");
+    check(lang_of(haskell()), "lts-22.7");
+    check(lang_of(flutter()), "3.22.1");
+    check(lang_of(package()), "web-app@1.4.0");
+    check(lang_of(laravel()), "11.9.2");
+
+    std::fs::remove_file(root.join(".fvmrc")).unwrap();
+    std::fs::create_dir_all(root.join(".fvm")).unwrap();
+    std::fs::write(
+        root.join(".fvm/fvm_config.json"),
+        r#"{"flutterSdkVersion": "3.10.0"}"#,
+    )
+    .unwrap();
+    let legacy = dir_ctx(&[(&root, &[".fvm"])]);
+    assert_eq!(
+        segment_text(lang_of(flutter()), &legacy, &[]).as_deref(),
+        Some("3.10.0")
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn new_languages_apply_only_in_their_projects() {
+    let empty = dir_ctx(&[(Path::new("/x"), &["README"])]);
+    for plugin in [
+        java(),
+        dotnet(),
+        ruby(),
+        lua(),
+        perl(),
+        scala(),
+        haskell(),
+        flutter(),
+        laravel(),
+        package(),
+    ] {
+        let lang = lang_of(plugin);
+        let applies = with_ctx(&empty, &[], |ctx| lang.applies(ctx));
+        assert!(!applies, "{}", lang.name);
+    }
+    let csharp = dir_ctx(&[(Path::new("/x"), &["App.csproj"])]);
+    assert!(with_ctx(&csharp, &[], |ctx| lang_of(dotnet()).applies(ctx)));
+}

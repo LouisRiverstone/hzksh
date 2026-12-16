@@ -10,3 +10,4 @@ workspace = true
 
 [dependencies]
 hzksh-api = { path = "../../hzksh-api" }
+serde_json = "1"

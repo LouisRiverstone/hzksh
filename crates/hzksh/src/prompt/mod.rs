@@ -83,7 +83,8 @@ impl PromptConfig {
                 "right",
                 &[
                     "status", "duration", "jobs", "node", "ts", "bun", "rust", "go", "php",
-                    "python", "aws", "kube", "gcloud", "time",
+                    "python", "java", "dotnet", "ruby", "lua", "perl", "scala", "haskell",
+                    "flutter", "laravel", "aws", "kube", "gcloud", "time",
                 ],
             ),
             char_ok: text("char_ok", "❯"),
