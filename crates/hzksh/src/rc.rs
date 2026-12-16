@@ -72,7 +72,7 @@ fn source_with(shell: &mut Shell, path: &Path, base: &Streams) -> Result<i32, Sh
     Ok(run_script(shell, &path.display().to_string(), &text, base))
 }
 
-/// `source file` / `. file`
+/// `source file [args]` / `. file [args]`
 pub fn source(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let Some(file) = args.get(1) else {
         return Err(ShellError::new(
@@ -81,7 +81,14 @@ pub fn source(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
         ));
     };
     let path = shell.cwd.join(file);
-    source_with(shell, &path, &io.streams)
+    // `source file a b`: `$1`, `$2` are `a`, `b` while it runs, then back.
+    if args.len() <= 2 {
+        return source_with(shell, &path, &io.streams);
+    }
+    let saved = std::mem::replace(&mut shell.positional, args[2..].to_vec());
+    let status = source_with(shell, &path, &io.streams);
+    shell.positional = saved;
+    status
 }
 
 fn write_new(path: &Path, text: &str) -> Result<bool, ShellError> {

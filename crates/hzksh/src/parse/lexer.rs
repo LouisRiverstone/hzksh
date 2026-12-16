@@ -490,6 +490,77 @@ impl Lexer {
         Ok(())
     }
 
+    /// `$'...'`: single quotes where backslash escapes (`\n`, `\t`, `\x41`,
+    /// `\u00e9`, `\033`, `\'`) are decoded.
+    fn ansi_quoted(&mut self, word: &mut Word) -> Result<(), ShellError> {
+        let mut text = String::new();
+        loop {
+            match self.bump() {
+                None => return Err(incomplete("single quote")),
+                Some('\'') => break,
+                Some('\\') => {
+                    let Some(c) = self.bump() else {
+                        return Err(incomplete("single quote"));
+                    };
+                    self.ansi_escape(c, &mut text);
+                }
+                Some(c) => text.push(c),
+            }
+        }
+        word.push(Part::Quoted(text));
+        Ok(())
+    }
+
+    /// Up to `max` hex (or octal) digits as a number.
+    fn digits(&mut self, radix: u32, max: usize) -> Option<u32> {
+        let mut value: Option<u32> = None;
+        for _ in 0..max {
+            let Some(digit) = self.peek().and_then(|c| c.to_digit(radix)) else {
+                break;
+            };
+            self.pos += 1;
+            value = Some(value.unwrap_or(0) * radix + digit);
+        }
+        value
+    }
+
+    fn ansi_escape(&mut self, c: char, text: &mut String) {
+        let simple = match c {
+            'n' => Some('\n'),
+            't' => Some('\t'),
+            'r' => Some('\r'),
+            'a' => Some('\x07'),
+            'b' => Some('\x08'),
+            'f' => Some('\x0c'),
+            'v' => Some('\x0b'),
+            'e' | 'E' => Some('\x1b'),
+            '\\' | '\'' | '"' | '?' => Some(c),
+            _ => None,
+        };
+        if let Some(simple) = simple {
+            text.push(simple);
+            return;
+        }
+        let code = match c {
+            'x' => self.digits(16, 2),
+            'u' => self.digits(16, 4),
+            'U' => self.digits(16, 8),
+            '0'..='7' => {
+                self.pos -= 1;
+                self.digits(8, 3)
+            }
+            _ => None,
+        };
+        match code.and_then(char::from_u32) {
+            Some(decoded) => text.push(decoded),
+            // Unknown escapes stay as written.
+            None => {
+                text.push('\\');
+                text.push(c);
+            }
+        }
+    }
+
     fn double_quoted(&mut self, word: &mut Word) -> Result<(), ShellError> {
         // An empty "" still produces an (empty) argument.
         word.push(Part::Quoted(String::new()));
@@ -522,6 +593,9 @@ impl Lexer {
     }
 
     fn dollar(&mut self, word: &mut Word, quoted: bool) -> Result<(), ShellError> {
+        if !quoted && self.eat('\'') {
+            return self.ansi_quoted(word);
+        }
         match self.peek() {
             Some('(') if self.peek_at(1) == Some('(') => {
                 let start = self.pos;

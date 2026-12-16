@@ -282,10 +282,7 @@ fn run_case(
 fn arm_matches(shell: &mut Shell, arm: &CaseArm, text: &str) -> Result<bool, ShellError> {
     for pattern in &arm.patterns {
         let pattern = expand_pattern(pattern, &mut Expander { shell })?;
-        // An invalid pattern (a lone `[`) can still match literally.
-        let matches =
-            glob::Pattern::new(&pattern).map_or(pattern == text, |compiled| compiled.matches(text));
-        if matches {
+        if crate::parse::pattern::Pattern::new(&pattern).matches(text) {
             return Ok(true);
         }
     }

@@ -60,9 +60,7 @@ fn binary(shell: &mut Shell, left: &Word, op: &str, right: &Word) -> Result<bool
         "==" | "=" | "!=" => {
             let value = text(shell, left)?;
             let pattern = expand_pattern(right, &mut Expander { shell })?;
-            let matched = glob::Pattern::new(&pattern).map_or(value == pattern, |glob| {
-                glob.matches_with(&value, MATCH_ALL)
-            });
+            let matched = crate::parse::pattern::Pattern::new(&pattern).matches(&value);
             Ok(matched == (op != "!="))
         }
         "=~" => regex_match(shell, left, right),
@@ -91,14 +89,6 @@ fn binary(shell: &mut Shell, left: &Word, op: &str, right: &Word) -> Result<bool
         _ => Ok(false),
     }
 }
-
-/// `*` and `?` match `/` and leading dots too: `[[` compares strings, not
-/// paths.
-const MATCH_ALL: glob::MatchOptions = glob::MatchOptions {
-    case_sensitive: true,
-    require_literal_separator: false,
-    require_literal_leading_dot: false,
-};
 
 fn modified_at(path: &Path) -> Option<std::time::SystemTime> {
     modified(&path.to_string_lossy()).ok().flatten()

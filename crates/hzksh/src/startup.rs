@@ -31,8 +31,65 @@ struct Args {
     arg0: Option<String>,
 }
 
+const HELP: &str = "usage: hzksh [options] [script [args...]]
+       hzksh <command> [args...]
+
+options:
+  -c CMD [NAME [ARGS...]]  run CMD; NAME is $0, ARGS are $1, $2...
+  -i                       read the rc files even with -c or a script
+  --rcfile FILE            read FILE instead of ~/.hzkshrc
+  --norc                   skip the rc files
+  -l, --login              accepted for login shells
+  --version                print the version
+  -h, --help               print this help
+
+commands:
+  update [--check]         install the latest release
+  theme list|show NAME     list the themes or preview one
+  profile [--all]          time plugins, rc and prompt segments
+  plugin new|add|remove    manage plugins
+  rebuild                  rebuild the binary with the plugins in config.toml
+";
+
+/// `-lic` as `-l -i -c`, as editors and terminals call shells, up to the
+/// first word that is not a flag cluster (a script or `-c`'s command).
+fn split_flags(raw: &[String]) -> Vec<String> {
+    let mut out = Vec::with_capacity(raw.len());
+    let mut words = raw.iter();
+    out.extend(words.next().cloned());
+    while let Some(word) = words.next() {
+        let cluster = word.len() > 2
+            && word.starts_with('-')
+            && !word.starts_with("--")
+            && word[1..].chars().all(|c| matches!(c, 'c' | 'i' | 'l'));
+        if !cluster {
+            let takes_value = word == "-c" || word == "--rcfile";
+            out.push(word.clone());
+            if !word.starts_with('-') {
+                break;
+            }
+            if takes_value {
+                out.extend(words.next().cloned());
+            }
+            // What follows `-c cmd` is `$0` and the arguments.
+            if word == "-c" {
+                break;
+            }
+            continue;
+        }
+        out.extend(word[1..].chars().map(|c| format!("-{c}")));
+        if word.contains('c') {
+            out.extend(words.next().cloned());
+            break;
+        }
+    }
+    out.extend(words.cloned());
+    out
+}
+
 fn parse_args(raw: &[String]) -> Result<Args, ShellError> {
     let mut args = Args::default();
+    let raw = split_flags(raw);
     let mut rest = raw.iter().skip(1);
     let missing = |flag: &str| ShellError::new("BAD_ARGS", format!("{flag} needs a value"));
     while let Some(arg) = rest.next() {
@@ -47,6 +104,16 @@ fn parse_args(raw: &[String]) -> Result<Args, ShellError> {
             "--version" => {
                 println!("hzksh {}", env!("CARGO_PKG_VERSION"));
                 return Err(ShellError::new("EXIT", ""));
+            }
+            "-h" | "--help" => {
+                print!("{HELP}");
+                return Err(ShellError::new("EXIT", ""));
+            }
+            flag if flag.starts_with('-') && flag.len() > 1 && args.command.is_none() => {
+                return Err(ShellError::new(
+                    "BAD_ARGS",
+                    format!("unknown option {flag} (see hzksh --help)"),
+                ));
             }
             word if args.command.is_some() => {
                 // `-c cmd [name [args...]]`: `name` is `$0`.
@@ -263,6 +330,16 @@ mod tests {
         assert_eq!(args.script, Some(PathBuf::from("script.sh")));
         assert!(args.command.is_none());
         assert_eq!(args.positional, ["-c"]);
+        let args = parse(&["hzksh", "-lic", "echo $0", "-lc", "x"]);
+        assert!(args.force_interactive);
+        assert_eq!(args.command.as_deref(), Some("echo $0"));
+        assert_eq!(args.arg0.as_deref(), Some("-lc"));
+        assert_eq!(args.positional, ["x"]);
+        let raw: Vec<String> = ["hzksh", "--nope"]
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect();
+        assert_eq!(parse_args(&raw).unwrap_err().code, "BAD_ARGS");
         let args = parse(&["hzksh", "run.sh", "a", "-c", "b"]);
         assert_eq!(args.script, Some(PathBuf::from("run.sh")));
         assert_eq!(args.positional, ["a", "-c", "b"]);

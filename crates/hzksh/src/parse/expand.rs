@@ -9,7 +9,9 @@
 use super::arith::{ArithVars, evaluate};
 use super::ast::{Part, ReplaceMode, VarOp, Word};
 use super::lexer::lex_word;
+use super::pattern::Pattern;
 use crate::ShellError;
+use std::path::Path;
 
 pub const NO_MATCH: &str = "NO_MATCH";
 pub const VAR_UNBOUND: &str = "VAR_UNBOUND";
@@ -162,7 +164,7 @@ struct Field {
 impl Field {
     fn push_quoted(&mut self, text: &str) {
         self.text.push_str(text);
-        self.pattern.push_str(&glob::Pattern::escape(text));
+        self.pattern.push_str(&super::pattern::escape(text));
     }
 
     fn push_unquoted(&mut self, text: &str) {
@@ -260,10 +262,8 @@ fn tilde(text: &str, is_first: bool, env: &dyn ExpandEnv) -> Option<String> {
 
 /// A pattern operand (`${X#pattern}`) as a glob. Quoted parts match
 /// literally; an invalid pattern matches itself.
-fn glob_pattern(word: &Word, env: &mut dyn ExpandEnv) -> Result<glob::Pattern, ShellError> {
-    let text = expand_pattern(word, env)?;
-    Ok(glob::Pattern::new(&text)
-        .unwrap_or_else(|_| glob::Pattern::new(&glob::Pattern::escape(&text)).unwrap_or_default()))
+fn glob_pattern(word: &Word, env: &mut dyn ExpandEnv) -> Result<Pattern, ShellError> {
+    Ok(Pattern::new(&expand_pattern(word, env)?))
 }
 
 /// Every char boundary of `value`, `0` and `len` included.
@@ -275,7 +275,7 @@ fn boundaries(value: &str) -> Vec<usize> {
         .collect()
 }
 
-fn trim_prefix(value: &str, pattern: &glob::Pattern, longest: bool) -> String {
+fn trim_prefix(value: &str, pattern: &Pattern, longest: bool) -> String {
     let mut ends = boundaries(value);
     if longest {
         ends.reverse();
@@ -285,7 +285,7 @@ fn trim_prefix(value: &str, pattern: &glob::Pattern, longest: bool) -> String {
         .map_or_else(|| value.to_owned(), |end| value[end..].to_owned())
 }
 
-fn trim_suffix(value: &str, pattern: &glob::Pattern, longest: bool) -> String {
+fn trim_suffix(value: &str, pattern: &Pattern, longest: bool) -> String {
     let mut starts = boundaries(value);
     if !longest {
         starts.reverse();
@@ -298,7 +298,7 @@ fn trim_suffix(value: &str, pattern: &glob::Pattern, longest: bool) -> String {
 
 /// `${X/pattern/with}`: replaces the longest match at the first (or every)
 /// position where one starts.
-fn replace(value: &str, pattern: &glob::Pattern, with: &str, mode: ReplaceMode) -> String {
+fn replace(value: &str, pattern: &Pattern, with: &str, mode: ReplaceMode) -> String {
     let bounds = boundaries(value);
     let mut out = String::with_capacity(value.len());
     let mut index = 0;
@@ -641,76 +641,24 @@ pub fn expand_regex(word: &Word, env: &mut dyn ExpandEnv) -> Result<String, Shel
     Ok(regex)
 }
 
-/// Whether a pattern component asks for hidden names: it starts with a
-/// literal dot, written or quoted (`.g*`, `'.'g*`).
-fn wants_hidden(component: &str) -> bool {
-    component.starts_with('.') || component.starts_with("[.]")
-}
-
-/// Hidden names match only components that ask for them; `*` and `?` never
-/// match a leading dot. Done here because the glob library also hides them
-/// from patterns that start with a dot. Components under `**` must not be
-/// hidden.
-fn visible_for(pattern: &str, path: &str) -> bool {
-    let pattern: Vec<&str> = pattern.split('/').collect();
-    let path: Vec<&str> = path.split('/').collect();
-    let hidden = |name: &str| name.starts_with('.') && name != "." && name != "..";
-    let first_deep = pattern.iter().position(|c| *c == "**");
-    let Some(first_deep) = first_deep else {
-        return pattern.len() != path.len()
-            || pattern
-                .iter()
-                .zip(&path)
-                .all(|(p, n)| wants_hidden(p) || !hidden(n));
-    };
-    let last_deep = pattern
-        .iter()
-        .rposition(|c| *c == "**")
-        .unwrap_or(first_deep);
-    let tail = pattern.len() - last_deep - 1;
-    if path.len() < first_deep + tail {
-        return true;
-    }
-    let head_ok = pattern[..first_deep]
-        .iter()
-        .zip(&path)
-        .all(|(p, n)| wants_hidden(p) || !hidden(n));
-    let tail_ok = pattern[last_deep + 1..]
-        .iter()
-        .zip(&path[path.len() - tail..])
-        .all(|(p, n)| wants_hidden(p) || !hidden(n));
-    let middle_ok = path[first_deep..path.len() - tail]
-        .iter()
-        .all(|n| !hidden(n));
-    head_ok && tail_ok && middle_ok
-}
-
 fn glob_field(field: Field, out: &mut Vec<String>) -> Result<(), ShellError> {
     if !field.has_glob {
         out.push(field.text);
         return Ok(());
     }
-    let options = glob::MatchOptions {
-        require_literal_leading_dot: false,
-        ..glob::MatchOptions::new()
-    };
-    // An invalid pattern (e.g. a lone `[`) is kept as plain text.
-    let Ok(paths) = glob::glob_with(&field.pattern, options) else {
+    if !super::pattern::has_wildcard(&field.pattern) {
         out.push(field.text);
         return Ok(());
-    };
-    let mut matches: Vec<String> = paths
-        .filter_map(Result::ok)
-        .map(|path| path.to_string_lossy().into_owned())
-        .filter(|path| visible_for(&field.pattern, path))
-        .collect();
+    }
+    // Relative patterns resolve against the shell's directory, which is
+    // also the process's.
+    let matches = super::pattern::glob(&field.pattern, Path::new("."));
     if matches.is_empty() {
         return Err(ShellError::new(
             NO_MATCH,
             format!("no matches found: {}", field.text),
         ));
     }
-    matches.sort();
     out.extend(matches);
     Ok(())
 }
@@ -1121,21 +1069,8 @@ mod tests {
             _ => unreachable!(),
         };
         assert_eq!(expand_pattern(&word("*.rs"), &mut env).unwrap(), "*.rs");
-        assert_eq!(expand_pattern(&word("'*'.rs"), &mut env).unwrap(), "[*].rs");
-        assert_eq!(expand_pattern(&word("$STAR"), &mut env).unwrap(), "[*]");
-    }
-
-    #[test]
-    fn hidden_names_follow_the_pattern() {
-        assert!(visible_for("src/.g*", "src/.github"));
-        assert!(!visible_for("src/*", "src/.github"));
-        assert!(!visible_for("*/x", ".cache/x"));
-        assert!(visible_for(".cache/*", ".cache/x"));
-        assert!(!visible_for(".cache/*", ".cache/.y"));
-        assert!(visible_for("a/**/*.rs", "a/b/c/d.rs"));
-        assert!(!visible_for("a/**/*.rs", "a/.git/c/d.rs"));
-        assert!(!visible_for("a/**/*.rs", "a/b/.d.rs"));
-        assert!(visible_for("a/**/.d*", "a/b/.d.rs"));
+        assert_eq!(expand_pattern(&word("'*'.rs"), &mut env).unwrap(), "\\*.rs");
+        assert_eq!(expand_pattern(&word("$STAR"), &mut env).unwrap(), "\\*");
     }
 
     #[test]
