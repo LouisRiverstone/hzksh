@@ -236,4 +236,11 @@ impl hzksh_api::Shell for Shell {
             .as_ref()
             .map_or_else(Vec::new, |history| history(limit))
     }
+
+    fn env(&self) -> Vec<(String, String)> {
+        self.vars
+            .exported()
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .collect()
+    }
 }

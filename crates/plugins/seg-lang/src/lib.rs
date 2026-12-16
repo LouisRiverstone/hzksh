@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use hzksh_api::{
     Plugin, PluginConfig, PluginError, PromptCtx, Registry, Segment, SegmentOut, Side,
 };
-use tools::{find_in_path, first_version, package_version, run_version};
+use tools::{first_version, package_version, run_version};
 
 /// A language segment as data: when it applies and how to read the version.
 struct Lang {
@@ -62,7 +62,7 @@ impl Plugin for LangPlugin {
 }
 
 fn binary(ctx: &PromptCtx<'_>, name: &str) -> Option<PathBuf> {
-    find_in_path(&(ctx.env)("PATH")?, name)
+    hzksh_api::find_program(&(ctx.env)("PATH")?, name)
 }
 
 /// `~/.nvm/versions/node/v22.1.0/bin/node` → `22.1.0`.

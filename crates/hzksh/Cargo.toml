@@ -21,7 +21,9 @@ crossterm = "0.29"
 glob = "0.3.4"
 hzksh-api = { path = "../hzksh-api" }
 hzksh-plugin-essentials = { path = "../plugins/essentials" }
+hzksh-plugin-extract = { path = "../plugins/extract" }
 hzksh-plugin-git = { path = "../plugins/git" }
+hzksh-plugin-tools = { path = "../plugins/tools" }
 hzksh-seg-git = { path = "../plugins/seg-git" }
 hzksh-seg-lang = { path = "../plugins/seg-lang" }
 hzksh-seg-sys = { path = "../plugins/seg-sys" }

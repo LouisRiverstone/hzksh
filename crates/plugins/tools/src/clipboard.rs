@@ -1,0 +1,187 @@
+//! `copypath [path]` and `copyfile <file>`: put a path or a file's contents
+//! on the system clipboard.
+//!
+//! Order: `wl-copy` (Wayland), `xclip`/`xsel` (X11), `clip.exe` (WSL), then
+//! the OSC 52 escape, which asks the terminal itself to copy (works over
+//! SSH and in Windows Terminal, no program needed).
+
+use std::io::Write;
+use std::path::Path;
+use std::process::Stdio;
+
+use hzksh_api::{Command, Io, Plugin, PluginConfig, PluginError, Registry, Shell, process};
+
+const SERVICE_UNAVAILABLE: &str = "SERVICE_UNAVAILABLE";
+
+pub struct Clipboard;
+
+impl Plugin for Clipboard {
+    fn name(&self) -> &'static str {
+        "clipboard"
+    }
+    fn init(&self, registry: &mut Registry, _: &PluginConfig) -> Result<(), PluginError> {
+        registry.command("copypath", CopyPath);
+        registry.command("copyfile", CopyFile);
+        Ok(())
+    }
+}
+
+/// Programs that read the text to copy from stdin, in order of preference,
+/// with the variable that must be set for each to work.
+const PROGRAMS: [(&str, &[&str], Option<&str>); 4] = [
+    ("wl-copy", &[], Some("WAYLAND_DISPLAY")),
+    ("xclip", &["-selection", "clipboard"], Some("DISPLAY")),
+    ("xsel", &["--clipboard", "--input"], Some("DISPLAY")),
+    ("clip.exe", &[], None),
+];
+
+fn pipe_to(mut command: std::process::Command, args: &[&str], bytes: &[u8]) -> bool {
+    let child = command
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+    let Ok(mut child) = child else {
+        return false;
+    };
+    let written = child
+        .stdin
+        .take()
+        .is_some_and(|mut stdin| stdin.write_all(bytes).is_ok());
+    child.wait().is_ok_and(|status| status.success()) && written
+}
+
+fn utf16_with_bom(text: &str) -> Vec<u8> {
+    let mut bytes = vec![0xFF, 0xFE];
+    bytes.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
+    bytes
+}
+
+const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+pub fn base64(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        for i in 0..4 {
+            match i <= chunk.len() {
+                true => out.push(char::from(BASE64[(n >> (18 - 6 * i)) as usize & 63])),
+                false => out.push('='),
+            }
+        }
+    }
+    out
+}
+
+/// OSC 52 goes to the terminal directly, so it works inside pipelines too.
+fn osc52(text: &str) -> bool {
+    let Ok(mut tty) = std::fs::OpenOptions::new().write(true).open("/dev/tty") else {
+        return false;
+    };
+    write!(tty, "\x1b]52;c;{}\x07", base64(text.as_bytes())).is_ok()
+}
+
+fn copy(shell: &dyn Shell, text: &str) -> Result<(), PluginError> {
+    for (program, args, needs) in PROGRAMS {
+        if needs.is_some_and(|var| shell.var(var).is_none_or(|v| v.is_empty())) {
+            continue;
+        }
+        // clip.exe reads the Windows code page unless given UTF-16 with a BOM.
+        let bytes = match program {
+            "clip.exe" => utf16_with_bom(text),
+            _ => text.as_bytes().to_vec(),
+        };
+        if let Some(command) = process(shell, program)
+            && pipe_to(command, args, &bytes)
+        {
+            return Ok(());
+        }
+    }
+    if osc52(text) {
+        return Ok(());
+    }
+    Err(PluginError::new(
+        SERVICE_UNAVAILABLE,
+        "no clipboard available",
+    ))
+}
+
+struct CopyPath;
+
+impl Command for CopyPath {
+    fn run(
+        &self,
+        args: &[String],
+        io: &mut Io<'_>,
+        shell: &mut dyn Shell,
+    ) -> Result<i32, PluginError> {
+        let path = match args.get(1) {
+            Some(arg) => shell.cwd().join(arg),
+            None => shell.cwd().to_owned(),
+        };
+        let path = path.canonicalize().unwrap_or(path);
+        let text = path.to_string_lossy().into_owned();
+        copy(shell, &text)?;
+        writeln!(io.stdout, "{text} copied to clipboard.").map_err(super::io_error)?;
+        Ok(0)
+    }
+}
+
+struct CopyFile;
+
+impl Command for CopyFile {
+    fn run(
+        &self,
+        args: &[String],
+        io: &mut Io<'_>,
+        shell: &mut dyn Shell,
+    ) -> Result<i32, PluginError> {
+        let Some(name) = args.get(1) else {
+            writeln!(io.stderr, "usage: copyfile <file>").map_err(super::io_error)?;
+            return Ok(2);
+        };
+        let file = shell.cwd().join(name);
+        let text = match std::fs::read_to_string(&file) {
+            Ok(text) => text,
+            Err(error) => {
+                writeln!(
+                    io.stderr,
+                    "copyfile: {}: {error}",
+                    Path::new(name).display()
+                )
+                .map_err(super::io_error)?;
+                return Ok(1);
+            }
+        };
+        copy(shell, &text)?;
+        writeln!(io.stdout, "{name} copied to clipboard.").map_err(super::io_error)?;
+        Ok(0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::base64;
+
+    #[test]
+    fn base64_matches_rfc4648_vectors() {
+        let cases = [
+            ("", ""),
+            ("f", "Zg=="),
+            ("fo", "Zm8="),
+            ("foo", "Zm9v"),
+            ("foob", "Zm9vYg=="),
+            ("fooba", "Zm9vYmE="),
+            ("foobar", "Zm9vYmFy"),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(base64(input.as_bytes()), expected, "{input}");
+        }
+    }
+}

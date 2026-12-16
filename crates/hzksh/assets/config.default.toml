@@ -26,6 +26,11 @@
 # history = true                # `history [n]`
 # colored-man-pages = true
 # command-not-found = true
+# z = true                      # `z foo` jumps to a frecent dir matching foo
+# extract = true                # `extract [-r] file.tar.gz`
+# clipboard = true              # copypath, copyfile
+# fzf = true                    # Ctrl+R, Ctrl+T, Alt+C
+# nvm = true                    # nvm use/ls/current native, rest via nvm.sh
 # node = true                   # also ts, bun, rust, go, php
 
 # Options of a plugin go in its own table:
@@ -42,4 +47,12 @@
 # conflict = 196
 #
 # [plugins.nvm]
-# auto_use_nvmrc = false
+# auto_use_nvmrc = false      # switch node when cd finds an .nvmrc
+#
+# [plugins.fzf]
+# history_key = "ctrl-r"
+# file_key = "ctrl-t"
+# cd_key = "alt-c"
+#
+# [plugins.z]
+# command = "z"
