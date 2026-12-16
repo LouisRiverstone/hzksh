@@ -103,10 +103,12 @@ jobs:
             export BINARY="dist/hzksh-$VERSION-$target-unknown-linux-gnu/hzksh"
             export ARCH=amd64
             [ "$target" = aarch64 ] && ARCH=arm64
+            # nfpm does not expand variables in file paths: fill them in first.
+            envsubst '$VERSION $ARCH $BINARY' < ../packaging/nfpm.yaml > ../nfpm.yaml
             (cd .. &&
-              nfpm package -f packaging/nfpm.yaml -p deb -t "dist/hzksh_${VERSION}-1_${ARCH}.deb" &&
-              nfpm package -f packaging/nfpm.yaml -p rpm -t "dist/hzksh-${VERSION}-1.${target}.rpm" &&
-              nfpm package -f packaging/nfpm.yaml -p archlinux -t "dist/hzksh-${VERSION}-1-${target}.pkg.tar.zst")
+              nfpm package -f nfpm.yaml -p deb -t "dist/hzksh_${VERSION}-1_${ARCH}.deb" &&
+              nfpm package -f nfpm.yaml -p rpm -t "dist/hzksh-${VERSION}-1.${target}.rpm" &&
+              nfpm package -f nfpm.yaml -p archlinux -t "dist/hzksh-${VERSION}-1-${target}.pkg.tar.zst")
             rm -rf "hzksh-$VERSION-$target-unknown-linux-gnu"
           done
           cp ../packaging/arch/hzksh.install ../install.sh .
