@@ -22,7 +22,7 @@ pub use config::PluginConfig;
 pub use error::PluginError;
 pub use hook::{Hook, HookEvent};
 pub use key::{Key, KeyCode, KeyParseError};
-pub use registry::{Command, Io, KeyAction, KeyOutcome, LineBuffer, Owned, Registry};
+pub use registry::{ANY_COMMAND, Command, Io, KeyAction, KeyOutcome, LineBuffer, Owned, Registry};
 pub use segment::{DirCtx, PromptCtx, Segment, SegmentOut, Side, VersionCache};
 pub use shell::{
     HISTORY_SCOPE_VAR, Shell, find_program, is_windows_mount, process, scoped_history,

@@ -69,6 +69,10 @@ pub struct Owned<T> {
     pub item: T,
 }
 
+/// Name for [`Registry::completer`] of the completer used for commands
+/// without one of their own.
+pub const ANY_COMMAND: &str = "*";
+
 /// Collects what plugins provide during [`crate::Plugin::init`].
 #[derive(Default)]
 pub struct Registry {
@@ -138,7 +142,8 @@ impl Registry {
     }
 
     /// Completes the arguments of `command` (also when typed through one of
-    /// its aliases).
+    /// its aliases). [`ANY_COMMAND`] completes commands that have no
+    /// completer of their own.
     pub fn completer(&mut self, command: &str, completer: impl Completer + 'static) {
         let item = self.own(Arc::new(completer) as Arc<dyn Completer>);
         self.completers.insert(command.to_owned(), item);

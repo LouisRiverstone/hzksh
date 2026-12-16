@@ -1,13 +1,32 @@
-//! Argument completion for git, docker and the JavaScript package managers
-//! (npm, bun, pnpm, yarn). An empty answer lets the shell complete paths.
+//! Argument completion: git, docker, the JavaScript package managers (npm,
+//! bun, pnpm, yarn), cargo, make, ssh/scp/rsync hosts, kill, systemctl and
+//! kubectl; any other installed command gets its options and subcommands
+//! from its man page or `--help`. An empty answer lets the shell complete
+//! paths.
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod cargo;
 mod docker;
 mod git;
+mod help;
+mod kubectl;
+mod make;
 mod node;
+mod process;
+mod ssh;
+mod systemctl;
 
-use hzksh_api::{Candidate, Plugin, PluginConfig, PluginError, Registry};
+use std::io::Read;
+use std::os::unix::process::CommandExt;
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+use hzksh_api::{ANY_COMMAND, Candidate, Plugin, PluginConfig, PluginError, Registry};
+
+/// How long a tool asked for names (systemctl, kubectl) may take.
+const SLOW_TOOL: Duration = Duration::from_secs(3);
 
 pub struct Completions;
 
@@ -21,6 +40,17 @@ impl Plugin for Completions {
         for manager in node::MANAGERS {
             registry.completer(manager, node::PackageManager(manager));
         }
+        registry.completer("cargo", cargo::Cargo);
+        registry.completer("make", make::Make);
+        for command in ssh::COMMANDS {
+            registry.completer(command, ssh::Ssh(command));
+        }
+        registry.completer("kill", process::Kill);
+        registry.completer("pkill", process::ByName);
+        registry.completer("killall", process::ByName);
+        registry.completer("systemctl", systemctl::Systemctl);
+        registry.completer("kubectl", kubectl::Kubectl);
+        registry.completer(ANY_COMMAND, help::Help::default());
         Ok(())
     }
 }
@@ -32,20 +62,102 @@ fn described(list: &[(&str, &str)]) -> Vec<Candidate> {
 }
 
 /// Output lines of a command run in `cwd`, or nothing if it fails.
-fn lines_of(program: &str, args: &[&str], cwd: &std::path::Path) -> Vec<String> {
-    let output = std::process::Command::new(program)
+fn lines_of(program: &str, args: &[&str], cwd: &Path) -> Vec<String> {
+    lines_within(program, args, cwd, SLOW_TOOL)
+}
+
+/// Runs `program` in its own process group, killed after `timeout`.
+/// Returns whether it succeeded, its stdout and its stderr.
+fn run_within(
+    program: &str,
+    args: &[&str],
+    cwd: &Path,
+    timeout: Duration,
+) -> (bool, String, String) {
+    let child = Command::new(program)
         .args(args)
         .current_dir(cwd)
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output();
-    match output {
-        Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout)
-            .lines()
-            .map(str::trim)
-            .filter(|l| !l.is_empty())
-            .map(str::to_owned)
-            .collect(),
-        _ => Vec::new(),
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .process_group(0)
+        .spawn();
+    let Ok(mut child) = child else {
+        return (false, String::new(), String::new());
+    };
+    // Read on threads: a full pipe would otherwise stall the program.
+    let drain = |pipe: Option<Box<dyn Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut bytes = Vec::new();
+            if let Some(mut pipe) = pipe {
+                let _ = pipe.read_to_end(&mut bytes);
+            }
+            String::from_utf8_lossy(&bytes).into_owned()
+        })
+    };
+    let stdout = drain(
+        child
+            .stdout
+            .take()
+            .map(|p| Box::new(p) as Box<dyn Read + Send>),
+    );
+    let stderr = drain(
+        child
+            .stderr
+            .take()
+            .map(|p| Box::new(p) as Box<dyn Read + Send>),
+    );
+    let deadline = Instant::now() + timeout;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break Some(status),
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(5)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break None;
+            }
+        }
+    };
+    let out = stdout.join().unwrap_or_default();
+    let err = stderr.join().unwrap_or_default();
+    (status.is_some_and(|s| s.success()), out, err)
+}
+
+/// Trimmed, non-empty output lines of a successful run.
+fn lines_within(program: &str, args: &[&str], cwd: &Path, timeout: Duration) -> Vec<String> {
+    let (ok, out, _) = run_within(program, args, cwd, timeout);
+    if !ok {
+        return Vec::new();
+    }
+    out.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// What a program printed, success or not: its stdout, or its stderr when
+/// stdout is empty (some print their help there).
+fn output_within(program: &str, args: &[&str], cwd: &Path, timeout: Duration) -> String {
+    let (_, out, err) = run_within(program, args, cwd, timeout);
+    match out.trim().is_empty() {
+        true => err,
+        false => out,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slow_programs_are_cut_off() {
+        let started = Instant::now();
+        let lines = lines_within("sleep", &["10"], Path::new("/"), Duration::from_millis(200));
+        assert!(lines.is_empty());
+        assert!(started.elapsed() < Duration::from_secs(2));
+        let lines = lines_within("printf", &["a\\n\\nb\\n"], Path::new("/"), SLOW_TOOL);
+        assert_eq!(lines, ["a", "b"]);
     }
 }

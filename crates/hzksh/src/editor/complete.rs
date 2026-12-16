@@ -274,7 +274,10 @@ impl ShellCompleter {
 
     /// Candidates of the plugin completer for `words[0]`, if any.
     fn plugin(&self, words: &[String], cwd: &Path) -> Option<Vec<Item>> {
-        let completer = self.plugins.registry.completers.get(words.first()?)?;
+        let completers = &self.plugins.registry.completers;
+        let completer = completers
+            .get(words.first()?)
+            .or_else(|| completers.get(hzksh_api::ANY_COMMAND))?;
         if self.plugins.is_disabled(completer.owner) {
             return None;
         }
