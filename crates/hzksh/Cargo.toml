@@ -67,6 +67,13 @@ hzksh-seg-terraform = { path = "../plugins/seg-terraform" }
 hzksh-seg-nix-shell = { path = "../plugins/seg-nix-shell" }
 hzksh-seg-toolbox = { path = "../plugins/seg-toolbox" }
 hzksh-seg-direnv = { path = "../plugins/seg-direnv" }
+hzksh-seg-os-icon = { path = "../plugins/seg-os-icon" }
+hzksh-seg-cpu-arch = { path = "../plugins/seg-cpu-arch" }
+hzksh-seg-battery = { path = "../plugins/seg-battery" }
+hzksh-seg-load = { path = "../plugins/seg-load" }
+hzksh-seg-ram = { path = "../plugins/seg-ram" }
+hzksh-seg-swap = { path = "../plugins/seg-swap" }
+hzksh-seg-disk-usage = { path = "../plugins/seg-disk-usage" }
 nix = { version = "0.32.0", features = ["signal", "process", "term", "fs"] }
 nu-ansi-term = "0.50"
 reedline = { version = "0.53.0", features = ["sqlite"] }

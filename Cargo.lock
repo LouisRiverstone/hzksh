@@ -1500,9 +1500,12 @@ dependencies = [
  "hzksh-seg-aws",
  "hzksh-seg-aws-eb",
  "hzksh-seg-azure",
+ "hzksh-seg-battery",
  "hzksh-seg-bun",
  "hzksh-seg-context",
+ "hzksh-seg-cpu-arch",
  "hzksh-seg-direnv",
+ "hzksh-seg-disk-usage",
  "hzksh-seg-dotnet",
  "hzksh-seg-duration",
  "hzksh-seg-flutter",
@@ -1515,17 +1518,21 @@ dependencies = [
  "hzksh-seg-jobs",
  "hzksh-seg-kube",
  "hzksh-seg-laravel",
+ "hzksh-seg-load",
  "hzksh-seg-lua",
  "hzksh-seg-nix-shell",
  "hzksh-seg-node",
+ "hzksh-seg-os-icon",
  "hzksh-seg-package",
  "hzksh-seg-perl",
  "hzksh-seg-php",
  "hzksh-seg-python",
+ "hzksh-seg-ram",
  "hzksh-seg-ruby",
  "hzksh-seg-rust",
  "hzksh-seg-scala",
  "hzksh-seg-status",
+ "hzksh-seg-swap",
  "hzksh-seg-terraform",
  "hzksh-seg-time",
  "hzksh-seg-toolbox",
@@ -1681,6 +1688,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-battery"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
 name = "hzksh-seg-bun"
 version = "0.1.0"
 dependencies = [
@@ -1703,10 +1717,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-cpu-arch"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
 name = "hzksh-seg-direnv"
 version = "0.1.0"
 dependencies = [
  "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-disk-usage"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+ "nix",
 ]
 
 [[package]]
@@ -1802,6 +1831,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-load"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
 name = "hzksh-seg-lua"
 version = "0.1.0"
 dependencies = [
@@ -1822,6 +1858,13 @@ version = "0.1.0"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-os-icon"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
 ]
 
 [[package]]
@@ -1857,6 +1900,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-ram"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
 name = "hzksh-seg-ruby"
 version = "0.1.0"
 dependencies = [
@@ -1882,6 +1932,13 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-status"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-swap"
 version = "0.1.0"
 dependencies = [
  "hzksh-seg-common",
