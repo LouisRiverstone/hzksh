@@ -19,3 +19,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      - name: Plugin API docs build without warnings
+        run: cargo doc -p hzksh-api --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings

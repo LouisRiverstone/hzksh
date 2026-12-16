@@ -1,13 +1,18 @@
+//! The error type of every plugin call.
+
 use std::fmt;
 
 /// Error returned by any plugin call. `code` is stable and machine-readable.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginError {
+    /// `SCREAMING_SNAKE_CASE` code, e.g. `EXTRACT_UNSUPPORTED`.
     pub code: &'static str,
+    /// Human-readable detail, shown to the user.
     pub message: String,
 }
 
 impl PluginError {
+    /// An error with a stable `code` and a message for the user.
     pub fn new(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             code,

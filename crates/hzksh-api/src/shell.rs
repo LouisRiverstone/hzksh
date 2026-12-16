@@ -1,15 +1,23 @@
+//! The running shell, as plugins see it.
+
 use std::path::Path;
 
 use crate::PluginError;
 
 /// What a plugin may read or change in the running shell.
 pub trait Shell {
+    /// The working directory.
     fn cwd(&self) -> &Path;
     /// Changes directory and fires `chpwd` hooks.
     fn chdir(&mut self, path: &Path) -> Result<(), PluginError>;
+    /// A shell variable, exported or not.
     fn var(&self, name: &str) -> Option<String>;
+    /// Sets a variable; `export` also puts it in the environment of the
+    /// programs the shell starts.
     fn set_var(&mut self, name: &str, value: &str, export: bool);
+    /// Removes a variable.
     fn unset_var(&mut self, name: &str);
+    /// Exit status of the last command (`$?`).
     fn last_status(&self) -> i32;
     /// Command history, newest first.
     fn history(&self, limit: usize) -> Vec<String>;

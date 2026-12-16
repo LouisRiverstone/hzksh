@@ -1,32 +1,56 @@
+//! Key combinations for bindings, parsed from names like `ctrl-r`.
+
 use std::fmt;
 use std::str::FromStr;
 
+/// The key pressed, without modifiers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum KeyCode {
+    /// A printable character (`a`, `/`; `space` and `minus` by name).
     Char(char),
+    /// `left`
     Left,
+    /// `right`
     Right,
+    /// `up`
     Up,
+    /// `down`
     Down,
+    /// `home`
     Home,
+    /// `end`
     End,
+    /// `enter`
     Enter,
+    /// `tab`
     Tab,
+    /// `esc`
     Esc,
+    /// `backspace`
     Backspace,
+    /// `delete`
     Delete,
+    /// `f1` to `f12`.
     F(u8),
 }
 
 /// A key combination such as `ctrl-r`, `alt-left` or `alt-esc`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+///
+/// Parse one with `"ctrl-r".parse::<Key>()`: modifiers `ctrl`, `alt` and
+/// `shift` joined by `-`, then the key name, case-insensitive.
 pub struct Key {
+    /// Control held.
     pub ctrl: bool,
+    /// Alt (Meta) held.
     pub alt: bool,
+    /// Shift held.
     pub shift: bool,
+    /// The key itself.
     pub code: KeyCode,
 }
 
+/// A key name that does not parse; holds the input.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyParseError(pub String);
 
