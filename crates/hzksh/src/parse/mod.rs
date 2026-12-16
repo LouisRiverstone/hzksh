@@ -22,6 +22,10 @@ pub type AliasLookup<'a> = &'a dyn Fn(&str) -> Option<String>;
 struct Parser<'a> {
     tokens: VecDeque<Token>,
     aliases: AliasLookup<'a>,
+    /// Aliases already expanded in the current command. Kept across the
+    /// assignments an alias may start with (`alias man='X=1 man'`), so the
+    /// name at its end is not expanded again.
+    expanded: HashSet<String>,
 }
 
 fn unexpected(token: &Token) -> ShellError {
@@ -239,6 +243,7 @@ impl Parser<'_> {
         if let Some(name) = self.function_name() {
             return self.function_body(name);
         }
+        self.expanded.clear();
         self.expand_alias();
         if let Some(compound) = self.compound()? {
             let redirects = self.redirects()?;
@@ -519,7 +524,6 @@ impl Parser<'_> {
     /// Replaces an alias in command position by its tokens. A name already
     /// expanded in this chain is left alone (`alias ls='ls --color'`).
     fn expand_alias(&mut self) {
-        let mut seen = HashSet::new();
         loop {
             let Some(Token::Word(word)) = self.peek() else {
                 return;
@@ -527,7 +531,7 @@ impl Parser<'_> {
             let Some(name) = unquoted_text(word).map(str::to_owned) else {
                 return;
             };
-            if seen.contains(&name) {
+            if self.expanded.contains(&name) {
                 return;
             }
             let Some(replacement) = (self.aliases)(&name) else {
@@ -541,7 +545,7 @@ impl Parser<'_> {
             for token in tokens.into_iter().rev() {
                 self.tokens.push_front(token);
             }
-            seen.insert(name);
+            self.expanded.insert(name);
         }
     }
 }
@@ -553,6 +557,7 @@ pub fn parse(source: &str, aliases: AliasLookup<'_>) -> Result<Program, ShellErr
     Parser {
         tokens: tokens.into(),
         aliases,
+        expanded: HashSet::new(),
     }
     .program()
 }
@@ -617,6 +622,25 @@ mod tests {
     fn negation() {
         let program = parse("! false", &no_alias).unwrap();
         assert!(program.items[0].and_or.first.negated);
+    }
+
+    #[test]
+    fn an_alias_starting_with_assignments_ends_at_its_own_name() {
+        let aliases = |name: &str| match name {
+            "man" => Some("PAGER=less GROFF_NO_SGR=1 man".to_owned()),
+            "help" => Some("man".to_owned()),
+            _ => None,
+        };
+        for line in ["man ls", "help ls"] {
+            let program = parse(line, &aliases).unwrap();
+            let command = simple(&program, 0);
+            assert_eq!(names(command), ["man", "ls"], "{line}");
+            assert_eq!(command.assignments.len(), 2, "{line}");
+        }
+        // Each command of a line expands its aliases afresh.
+        let program = parse("man a; man b", &aliases).unwrap();
+        assert_eq!(names(simple(&program, 1)), ["man", "b"]);
+        assert_eq!(simple(&program, 1).assignments.len(), 2);
     }
 
     #[test]
