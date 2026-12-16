@@ -13,8 +13,27 @@ pub trait Shell {
     fn last_status(&self) -> i32;
     /// Command history, newest first.
     fn history(&self, limit: usize) -> Vec<String>;
+    /// Commands that were run in `dir`, newest first. A shell that does not
+    /// record directories gives the whole history.
+    fn history_in(&self, dir: &Path, limit: usize) -> Vec<String> {
+        let _ = dir;
+        self.history(limit)
+    }
     /// Exported variables: the environment of programs the shell starts.
     fn env(&self) -> Vec<(String, String)>;
+}
+
+/// Shell variable that picks the history that history-based keys use:
+/// `directory` for the commands run in the current directory, anything
+/// else for all of them.
+pub const HISTORY_SCOPE_VAR: &str = "HZKSH_HISTORY_SCOPE";
+
+/// The history in the scope [`HISTORY_SCOPE_VAR`] selects, newest first.
+pub fn scoped_history(shell: &dyn Shell, limit: usize) -> Vec<String> {
+    match shell.var(HISTORY_SCOPE_VAR).as_deref() {
+        Some("directory") => shell.history_in(shell.cwd(), limit),
+        _ => shell.history(limit),
+    }
 }
 
 /// A [`std::process::Command`] for `program` as the shell would run it: found

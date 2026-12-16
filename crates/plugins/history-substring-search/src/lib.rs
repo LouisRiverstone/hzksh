@@ -105,7 +105,7 @@ impl KeyAction for Step {
             if !self.older {
                 return Ok(KeyOutcome::Redraw);
             }
-            search.start(&buffer.text, shell.history(SEARCH_DEPTH));
+            search.start(&buffer.text, hzksh_api::scoped_history(shell, SEARCH_DEPTH));
         }
         if let Some(text) = search.step(self.older) {
             buffer.cursor = text.len();
