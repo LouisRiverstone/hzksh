@@ -84,6 +84,13 @@ fn test_builtin_in_conditions() {
 }
 
 #[test]
+fn test_t_checks_for_a_terminal() {
+    let mut shell = shell();
+    assert_eq!(run_line(&mut shell, "[ -t 99 ]"), 1);
+    assert_eq!(run_line(&mut shell, "[ -t x ]"), 1);
+}
+
+#[test]
 fn type_and_exit() {
     let mut shell = shell();
     run_line(&mut shell, "alias l=ls");

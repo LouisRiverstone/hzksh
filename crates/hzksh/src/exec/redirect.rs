@@ -1,6 +1,7 @@
 //! File descriptors of a command: inherited, pipes, or redirected files.
 
 use std::fs::{File, OpenOptions};
+use std::io::IsTerminal;
 use std::io::{self, Read, Write};
 use std::os::fd::{AsFd, OwnedFd};
 use std::path::Path;
@@ -143,6 +144,8 @@ pub struct StdIo {
     pub stdin: Box<dyn Read>,
     pub stdout: Box<dyn Write>,
     pub stderr: Box<dyn Write>,
+    /// stdout is a terminal (the caller also checks `NO_COLOR`).
+    pub tty: bool,
 }
 
 impl StdIo {
@@ -151,6 +154,10 @@ impl StdIo {
         let stdin: Box<dyn Read> = match stdin {
             Io::Inherit => Box::new(ShellStdin),
             Io::Fd(fd) => Box::new(File::from(fd)),
+        };
+        let tty = match &stdout {
+            Io::Inherit => io::stdout().is_terminal(),
+            Io::Fd(fd) => fd.is_terminal(),
         };
         let stdout: Box<dyn Write> = match stdout {
             Io::Inherit => Box::new(io::stdout()),
@@ -164,6 +171,7 @@ impl StdIo {
             stdin,
             stdout,
             stderr,
+            tty,
         }
     }
 }

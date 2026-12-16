@@ -10,6 +10,7 @@ use reedline::{Completer, CompletionResult, Span, Suggestion};
 
 use super::commands::CommandIndex;
 use crate::plugin_host::PluginHost;
+use crate::theme::{IconMode, file_icon};
 
 /// What completion needs from the shell, refreshed before each prompt (the
 /// completer runs inside the line editor, away from the shell itself).
@@ -20,6 +21,35 @@ pub struct CompletionState {
     pub aliases: HashMap<String, String>,
     pub builtins: Vec<String>,
     pub vars: Vec<String>,
+    /// `LS_COLORS`, colors path candidates.
+    pub ls_colors: Option<String>,
+    pub icons: IconMode,
+}
+
+/// How path candidates look in the menu.
+pub struct PathLook {
+    pub ls_colors: Option<lscolors::LsColors>,
+    /// Icons in front of names (Nerd Font mode only).
+    pub icons: bool,
+}
+
+impl PathLook {
+    pub fn plain() -> Self {
+        PathLook {
+            ls_colors: None,
+            icons: false,
+        }
+    }
+
+    fn from_state(state: &CompletionState) -> Self {
+        PathLook {
+            ls_colors: state
+                .ls_colors
+                .as_deref()
+                .map(lscolors::LsColors::from_string),
+            icons: state.icons == IconMode::Nerd,
+        }
+    }
 }
 
 pub struct ShellCompleter {
@@ -137,6 +167,10 @@ pub struct Item {
     pub complete: bool,
     /// Inserted as is: `$VAR` must stay a variable.
     pub verbatim: bool,
+    pub style: Option<nu_ansi_term::Style>,
+    /// Characters of `display` matching the typed text, from `matched.0`
+    /// (after an icon) for `matched.1` characters.
+    pub matched: Option<(usize, usize)>,
 }
 
 /// Names starting with `prefix`; case-insensitive when nothing matches
@@ -153,7 +187,13 @@ fn filter_prefix<'a, T>(items: Vec<T>, prefix: &str, key: impl Fn(&T) -> &str + 
         .collect()
 }
 
-pub fn paths(word: &str, cwd: &Path, home: Option<&Path>, dirs_only: bool) -> Vec<Item> {
+pub fn paths(
+    word: &str,
+    cwd: &Path,
+    home: Option<&Path>,
+    dirs_only: bool,
+    look: &PathLook,
+) -> Vec<Item> {
     let (dir_part, prefix) = match word.rfind('/') {
         Some(i) => (&word[..=i], &word[i + 1..]),
         None => ("", word),
@@ -181,12 +221,23 @@ pub fn paths(word: &str, cwd: &Path, home: Option<&Path>, dirs_only: bool) -> Ve
         .into_iter()
         .map(|(name, is_dir)| {
             let slash = if is_dir { "/" } else { "" };
+            let style = look
+                .ls_colors
+                .as_ref()
+                .and_then(|colors| colors.style_for_path(base.join(&name)))
+                .map(lscolors::Style::to_nu_ansi_term_style);
+            let (display, offset) = match look.icons {
+                true => (format!("{} {name}{slash}", file_icon(&name, is_dir)), 2),
+                false => (format!("{name}{slash}"), 0),
+            };
             Item {
                 value: format!("{dir_part}{name}{slash}"),
-                display: format!("{name}{slash}"),
+                display,
                 description: None,
                 complete: !is_dir,
                 verbatim: false,
+                style,
+                matched: Some((offset, prefix.chars().count())),
             }
         })
         .collect()
@@ -211,6 +262,8 @@ impl ShellCompleter {
                     description,
                     complete: true,
                     verbatim: false,
+                    style: None,
+                    matched: None,
                 }
             })
             .collect();
@@ -243,6 +296,8 @@ impl ShellCompleter {
                 description: c.description,
                 complete: true,
                 verbatim: false,
+                style: None,
+                matched: None,
             })
             .collect();
         (!items.is_empty()).then_some(items)
@@ -264,7 +319,8 @@ impl ShellCompleter {
         }
         if words.len() <= 1 {
             if word.contains('/') || word.starts_with('~') || word.starts_with('.') {
-                return paths(word, &state.cwd, state.home.as_deref(), false);
+                let look = PathLook::from_state(&state);
+                return paths(word, &state.cwd, state.home.as_deref(), false, &look);
             }
             return self.commands(word, &state);
         }
@@ -278,6 +334,8 @@ impl ShellCompleter {
                     description: None,
                     complete: true,
                     verbatim: true,
+                    style: None,
+                    matched: None,
                 })
                 .collect();
         }
@@ -290,7 +348,8 @@ impl ShellCompleter {
             return items;
         }
         let dirs_only = matches!(words[0].as_str(), "cd" | "pushd" | "rmdir");
-        paths(word, &state.cwd, state.home.as_deref(), dirs_only)
+        let look = PathLook::from_state(&state);
+        paths(word, &state.cwd, state.home.as_deref(), dirs_only, &look)
     }
 }
 
@@ -305,11 +364,13 @@ fn suggestion(item: Item, line: &Line, pos: usize) -> Suggestion {
         value,
         display_override: Some(item.display),
         description: item.description,
-        style: None,
+        style: item.style,
         extra: None,
         span: Span::new(line.word_start.min(pos), pos),
         append_whitespace: item.complete,
-        match_indices: None,
+        match_indices: item
+            .matched
+            .map(|(start, len)| (start..start + len).collect()),
     }
 }
 

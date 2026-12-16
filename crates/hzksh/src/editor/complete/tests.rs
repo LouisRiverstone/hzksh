@@ -47,7 +47,7 @@ fn tree(name: &str) -> PathBuf {
 fn path_completion_rules() {
     let dir = tree("t1");
     let names = |word: &str, dirs_only: bool| -> Vec<String> {
-        paths(word, &dir, None, dirs_only)
+        paths(word, &dir, None, dirs_only, &PathLook::plain())
             .into_iter()
             .map(|i| i.value)
             .collect()
@@ -58,9 +58,36 @@ fn path_completion_rules() {
     assert_eq!(names(".h", false), [".hidden/"]);
     assert_eq!(names("src/m", false), ["src/main.rs"]);
     assert!(names("", false).iter().all(|n| !n.starts_with('.')));
-    let home = paths("~/do", Path::new("/"), Some(&dir), false);
+    let home = paths(
+        "~/do",
+        Path::new("/"),
+        Some(&dir),
+        false,
+        &PathLook::plain(),
+    );
     assert_eq!(home[0].value, "~/docs/");
     assert!(!home[0].complete, "a directory keeps completing");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn path_candidates_get_icons_and_ls_colors() {
+    let dir = tree("t1-look");
+    let look = PathLook {
+        ls_colors: Some(lscolors::LsColors::from_string(
+            crate::theme::DEFAULT_LS_COLORS,
+        )),
+        icons: true,
+    };
+    let found = paths("sr", &dir, None, false, &look);
+    let src = &found[0];
+    assert_eq!(src.value, "src/");
+    assert_eq!(src.display, "\u{f07b} src/");
+    assert_eq!(src.matched, Some((2, 2)), "the match skips the icon");
+    let blue_bold = nu_ansi_term::Color::Blue.bold();
+    assert_eq!(src.style, Some(blue_bold));
+    let suggestion = suggestion(src.clone(), &split("cd sr"), 5);
+    assert_eq!(suggestion.match_indices, Some(vec![2, 3]));
     std::fs::remove_dir_all(dir).unwrap();
 }
 

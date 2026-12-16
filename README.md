@@ -173,9 +173,9 @@ transient = true
 left  = ["context", "dir", "git"]
 right = ["status", "duration", "jobs", "node", "rust", "go", "python", "kube", "time"]
 
-[colors]                 # ANSI 256 colors
-dir = 31
-error = 196
+[colors]                 # 0-255 or "#rrggbb"
+theme = "dark"           # or "light"
+command = "#5fd700"
 
 [plugins]                # every built-in plugin is on by default
 fzf = false
@@ -184,6 +184,25 @@ time = false
 [plugins.duration]       # options of one plugin
 threshold_ms = 3000
 ```
+
+### Colors, icons and fonts
+
+- **Icons**: the prompt and the completion menu use Nerd Font icons. Install
+  a Nerd Font that also has ligatures, such as
+  [FiraCode Nerd Font](https://www.nerdfonts.com/font-downloads) or
+  JetBrainsMono Nerd Font, and select it in your terminal. Without one, set
+  `icons = "unicode"` (no Nerd Font glyphs) or `icons = "ascii"` (also an
+  ASCII prompt char) at the top of `config.toml`.
+- **Colors**: `[colors] theme` picks `dark` or `light`. Every color can be
+  changed by name: the prompt (`ok`, `error`, `muted`, `dir`...) and the
+  syntax highlighting (`command`, `unknown_command`, `keyword`, `option`,
+  `string`, `variable`, `operator`, `comment`, `suggestion`). Values are
+  256-color numbers or truecolor `"#rrggbb"`.
+- **Files**: when `LS_COLORS` is not set, hzksh sets a default one, and `ls`
+  runs with `--color=auto`. Path completions use the same colors.
+- **Ligatures**: highlighting never puts a color change inside `&&`, `||`,
+  `!=` or `==`, so ligature fonts draw them joined.
+- **`NO_COLOR`**: when set, builtins and error messages print without colors.
 
 ## Prompt segments
 

@@ -159,22 +159,30 @@ pub fn quote(value: &str) -> String {
 /// `type name...`: says what each name runs.
 pub fn type_of(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let mut status = 0;
+    let color = io.tty && shell.var("NO_COLOR").is_none();
+    // The kind of name, in its highlight color when `color`.
+    let paint = |code: &str, text: String| match color {
+        true => format!("\x1b[{code}m{text}\x1b[0m"),
+        false => text,
+    };
     for name in &args[1..] {
+        let shown = paint("1", name.clone());
         let line = if let Some(alias) = shell.aliases.get(name) {
-            format!("{name} is an alias for {alias}")
+            format!("{shown} is an alias for {}", paint("36", alias.clone()))
         } else if crate::parse::KEYWORDS.contains(&name.as_str()) {
-            format!("{name} is a reserved word")
+            format!("{shown} is a {}", paint("35", "reserved word".into()))
         } else if shell.functions.contains_key(name) {
-            format!("{name} is a shell function")
+            format!("{shown} is a {}", paint("34", "shell function".into()))
         } else if shell.builtins.contains_key(name.as_str()) {
-            format!("{name} is a shell builtin")
+            format!("{shown} is a {}", paint("32", "shell builtin".into()))
         } else if let Some(entry) = shell.plugins.registry.commands.get(name) {
-            format!("{name} is a command from plugin {}", entry.owner)
+            let owner = paint("33", entry.owner.to_owned());
+            format!("{shown} is a command from plugin {owner}")
         } else if let Some(path) = shell.find_executable(name) {
-            format!("{name} is {}", path.display())
+            format!("{shown} is {}", paint("32", path.display().to_string()))
         } else {
             status = 1;
-            format!("{name} not found")
+            format!("{shown} {}", paint("31", "not found".into()))
         };
         writeln!(io.stdout, "{line}").map_err(io_error)?;
     }

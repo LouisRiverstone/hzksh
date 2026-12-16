@@ -18,6 +18,7 @@ use crate::editor::{self, EditorShared, HOST_PREFIX};
 use crate::exec::run_line;
 use crate::prompt::{LeanPrompt, PromptConfig, PromptEngine, cache_file};
 use crate::shell::{HistoryReader, Shell, UserBinding};
+use crate::theme::Theme;
 
 /// Gives plugins the history, newest first, through a second read-only
 /// connection to the editor's database, opened on first use.
@@ -48,6 +49,8 @@ fn completion_state(shell: &Shell) -> CompletionState {
         aliases: shell.aliases.clone(),
         builtins: shell.builtins.keys().map(|k| (*k).to_owned()).collect(),
         vars,
+        ls_colors: shell.var("LS_COLORS").filter(|colors| !colors.is_empty()),
+        icons: crate::theme::IconMode::from_config(&shell.config),
     }
 }
 
@@ -153,7 +156,7 @@ fn run_plugin_binding(shell: &mut Shell, editor: &mut Reedline, index: usize) ->
             }
         }
         Err(error) => {
-            eprintln!("{error}");
+            error.print();
             HostOutcome::Continue
         }
     }
@@ -215,6 +218,7 @@ fn interactive(shell: &mut Shell) -> i32 {
         completion: Arc::default(),
         plugins: Arc::clone(&shell.plugins),
         typed: Arc::default(),
+        theme: Arc::new(RwLock::new(Theme::from_config(&shell.config))),
     };
     let home = shell.var("HOME");
     let history = editor::history_path(home.as_deref());
@@ -222,7 +226,7 @@ fn interactive(shell: &mut Shell) -> i32 {
     let mut editor = match editor::build(&shared, history.clone(), &all_bindings(shell), style) {
         Ok(editor) => editor,
         Err(error) => {
-            eprintln!("{error}");
+            error.print();
             let Ok(editor) = editor::build(&shared, None, &all_bindings(shell), style) else {
                 return run_piped(shell);
             };
@@ -255,6 +259,9 @@ fn interactive(shell: &mut Shell) -> i32 {
         }
         if let Ok(mut completion) = shared.completion.write() {
             *completion = completion_state(shell);
+        }
+        if let Ok(mut theme) = shared.theme.write() {
+            *theme = Theme::from_config(&shell.config);
         }
         let inputs = EditorInputs {
             abbreviations: shell.abbreviations.clone(),

@@ -9,6 +9,8 @@ pub struct Io<'a> {
     pub stdin: &'a mut dyn Read,
     pub stdout: &'a mut dyn Write,
     pub stderr: &'a mut dyn Write,
+    /// stdout is a terminal and `NO_COLOR` is not set: output may use color.
+    pub color: bool,
 }
 
 /// A command implemented in Rust, callable like any builtin.

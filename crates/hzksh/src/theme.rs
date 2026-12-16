@@ -1,0 +1,304 @@
+//! Colors and icons: `[colors]` (a theme plus per-role overrides, 256-color
+//! numbers or `#rrggbb`) and the top-level `icons` mode of `config.toml`.
+
+use crate::config::Config;
+
+/// A foreground color: one of the 256 terminal colors or a truecolor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Paint {
+    Fixed(u8),
+    Rgb(u8, u8, u8),
+}
+
+impl Paint {
+    /// `76`, or `"#5fd700"`.
+    pub fn parse(value: &toml::Value) -> Option<Paint> {
+        if let Some(number) = value.as_integer() {
+            return u8::try_from(number).ok().map(Paint::Fixed);
+        }
+        let hex = value.as_str()?.strip_prefix('#')?;
+        if hex.len() != 6 || !hex.is_ascii() {
+            return None;
+        }
+        let channel = |at: usize| u8::from_str_radix(&hex[at..at + 2], 16).ok();
+        Some(Paint::Rgb(channel(0)?, channel(2)?, channel(4)?))
+    }
+
+    /// SGR parameters for the foreground, e.g. `38;5;76`.
+    pub fn sgr(self) -> String {
+        match self {
+            Paint::Fixed(n) => format!("38;5;{n}"),
+            Paint::Rgb(r, g, b) => format!("38;2;{r};{g};{b}"),
+        }
+    }
+
+    /// `text` in this color, then a reset.
+    pub fn wrap(self, text: &str) -> String {
+        format!("\x1b[{}m{text}\x1b[0m", self.sgr())
+    }
+
+    pub fn to_nu(self) -> nu_ansi_term::Color {
+        match self {
+            Paint::Fixed(n) => nu_ansi_term::Color::Fixed(n),
+            Paint::Rgb(r, g, b) => nu_ansi_term::Color::Rgb(r, g, b),
+        }
+    }
+}
+
+/// Which glyphs the prompt and the completion menu may use.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum IconMode {
+    /// Nerd Font icons.
+    #[default]
+    Nerd,
+    /// No Nerd Font icons; other Unicode (❯, ⇡) stays.
+    Unicode,
+    /// ASCII only.
+    Ascii,
+}
+
+impl IconMode {
+    pub fn from_config(config: &Config) -> Self {
+        match config.table.get("icons").and_then(toml::Value::as_str) {
+            Some("unicode") => IconMode::Unicode,
+            Some("ascii") => IconMode::Ascii,
+            _ => IconMode::Nerd,
+        }
+    }
+
+    /// Whether `glyph` can be drawn in this mode.
+    pub fn allows(self, glyph: &str) -> bool {
+        match self {
+            IconMode::Nerd => true,
+            IconMode::Unicode => !glyph.chars().any(is_private_use),
+            IconMode::Ascii => glyph.is_ascii(),
+        }
+    }
+}
+
+/// Nerd Font icons live in the Private Use Areas.
+fn is_private_use(c: char) -> bool {
+    matches!(c, '\u{e000}'..='\u{f8ff}' | '\u{f0000}'..='\u{10ffff}')
+}
+
+/// `LS_COLORS` set at startup when there is none, so `ls`, `tree` and path
+/// completions come out colored: directories blue, links cyan, executables
+/// green, archives red, images and video magenta, audio cyan.
+pub const DEFAULT_LS_COLORS: &str = "rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:\
+bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=00:tw=30;42:ow=34;42:st=37;44:\
+ex=01;32:*.tar=01;31:*.tgz=01;31:*.zip=01;31:*.gz=01;31:*.xz=01;31:*.zst=01;31:*.bz2=01;31:\
+*.7z=01;31:*.rar=01;31:*.deb=01;31:*.rpm=01;31:*.jpg=01;35:*.jpeg=01;35:*.png=01;35:\
+*.gif=01;35:*.svg=01;35:*.webp=01;35:*.bmp=01;35:*.ico=01;35:*.mp4=01;35:*.mkv=01;35:\
+*.webm=01;35:*.mov=01;35:*.mp3=00;36:*.flac=00;36:*.ogg=00;36:*.wav=00;36";
+
+/// Nerd Font icon for a file or directory in the completion menu.
+pub fn file_icon(name: &str, is_dir: bool) -> &'static str {
+    if is_dir {
+        return match name {
+            ".git" => "\u{e5fb}",
+            ".github" => "\u{e5fd}",
+            "node_modules" => "\u{e5fa}",
+            _ => "\u{f07b}",
+        };
+    }
+    match name {
+        "Cargo.toml" | "Cargo.lock" => return "\u{e7a8}",
+        "package.json" | "package-lock.json" => return "\u{e71e}",
+        "Dockerfile" | "docker-compose.yml" | "compose.yaml" => return "\u{f308}",
+        "Makefile" | "justfile" => return "\u{f489}",
+        ".gitignore" | ".gitattributes" | ".gitmodules" => return "\u{f1d3}",
+        _ => {}
+    }
+    let extension = name
+        .rsplit_once('.')
+        .map(|(_, ext)| ext.to_ascii_lowercase());
+    match extension.as_deref() {
+        Some("rs") => "\u{e7a8}",
+        Some("js" | "mjs" | "cjs" | "jsx") => "\u{e74e}",
+        Some("ts" | "tsx" | "mts") => "\u{e628}",
+        Some("vue") => "\u{e6a0}",
+        Some("go") => "\u{e627}",
+        Some("php") => "\u{e73d}",
+        Some("py") => "\u{e73c}",
+        Some("rb") => "\u{e739}",
+        Some("lua") => "\u{e620}",
+        Some("java" | "jar") => "\u{e738}",
+        Some("c" | "h") => "\u{e61e}",
+        Some("cpp" | "cc" | "hpp") => "\u{e61d}",
+        Some("sh" | "bash") => "\u{f489}",
+        Some("html" | "htm") => "\u{e736}",
+        Some("css" | "scss" | "sass" | "less") => "\u{e749}",
+        Some("json") => "\u{e60b}",
+        Some("toml" | "yml" | "yaml" | "ini" | "conf" | "env") => "\u{e615}",
+        Some("md") => "\u{f48a}",
+        Some("txt" | "log") => "\u{f15c}",
+        Some("lock") => "\u{f023}",
+        Some("pdf") => "\u{f1c1}",
+        Some("png" | "jpg" | "jpeg" | "gif" | "svg" | "webp" | "bmp" | "ico") => "\u{f1c5}",
+        Some("mp4" | "mkv" | "webm" | "mov") => "\u{f1c8}",
+        Some("mp3" | "flac" | "ogg" | "wav") => "\u{f1c7}",
+        Some(
+            "zip" | "tar" | "gz" | "tgz" | "xz" | "zst" | "bz2" | "7z" | "rar" | "deb" | "rpm",
+        ) => "\u{f410}",
+        Some("sql" | "sqlite" | "db") => "\u{f1c0}",
+        _ => "\u{f15b}",
+    }
+}
+
+/// Every color the shell draws with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Theme {
+    /// Prompt char after success / failure, and muted text (stale
+    /// segments, the continuation mark).
+    pub ok: Paint,
+    pub error: Paint,
+    pub muted: Paint,
+    /// Current directory: its path, the bold last part, shortened parts.
+    pub dir: Paint,
+    pub dir_anchor: Paint,
+    pub dir_short: Paint,
+    /// Syntax highlighting.
+    pub command: Paint,
+    pub unknown_command: Paint,
+    pub keyword: Paint,
+    pub option: Paint,
+    pub string: Paint,
+    pub variable: Paint,
+    pub operator: Paint,
+    pub comment: Paint,
+    /// Autosuggestion and completion descriptions.
+    pub suggestion: Paint,
+}
+
+impl Theme {
+    pub const DARK: Theme = Theme {
+        ok: Paint::Fixed(76),
+        error: Paint::Fixed(196),
+        muted: Paint::Fixed(244),
+        dir: Paint::Fixed(31),
+        dir_anchor: Paint::Fixed(39),
+        dir_short: Paint::Fixed(103),
+        command: Paint::Fixed(76),
+        unknown_command: Paint::Fixed(196),
+        keyword: Paint::Fixed(170),
+        option: Paint::Fixed(110),
+        string: Paint::Fixed(178),
+        variable: Paint::Fixed(81),
+        operator: Paint::Fixed(244),
+        comment: Paint::Fixed(244),
+        suggestion: Paint::Fixed(242),
+    };
+
+    /// Darker colors that read on a light background.
+    pub const LIGHT: Theme = Theme {
+        ok: Paint::Fixed(28),
+        error: Paint::Fixed(160),
+        muted: Paint::Fixed(245),
+        dir: Paint::Fixed(25),
+        dir_anchor: Paint::Fixed(19),
+        dir_short: Paint::Fixed(60),
+        command: Paint::Fixed(28),
+        unknown_command: Paint::Fixed(160),
+        keyword: Paint::Fixed(90),
+        option: Paint::Fixed(25),
+        string: Paint::Fixed(130),
+        variable: Paint::Fixed(31),
+        operator: Paint::Fixed(240),
+        comment: Paint::Fixed(245),
+        suggestion: Paint::Fixed(248),
+    };
+
+    /// `[colors] theme = "dark" | "light"`, then any color set by name.
+    pub fn from_config(config: &Config) -> Self {
+        let colors = config.section("colors");
+        let base = match colors
+            .and_then(|t| t.get("theme"))
+            .and_then(toml::Value::as_str)
+        {
+            Some("light") => Theme::LIGHT,
+            _ => Theme::DARK,
+        };
+        let pick = |key: &str, default: Paint| {
+            colors
+                .and_then(|t| t.get(key))
+                .and_then(Paint::parse)
+                .unwrap_or(default)
+        };
+        Theme {
+            ok: pick("ok", base.ok),
+            error: pick("error", base.error),
+            muted: pick("muted", base.muted),
+            dir: pick("dir", base.dir),
+            dir_anchor: pick("dir_anchor", base.dir_anchor),
+            dir_short: pick("dir_short", base.dir_short),
+            command: pick("command", base.command),
+            unknown_command: pick("unknown_command", base.unknown_command),
+            keyword: pick("keyword", base.keyword),
+            option: pick("option", base.option),
+            string: pick("string", base.string),
+            variable: pick("variable", base.variable),
+            operator: pick("operator", base.operator),
+            comment: pick("comment", base.comment),
+            suggestion: pick("suggestion", base.suggestion),
+        }
+    }
+}
+
+impl Default for Theme {
+    fn default() -> Self {
+        Theme::DARK
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_256_and_truecolor() {
+        assert_eq!(
+            Paint::parse(&toml::Value::Integer(76)),
+            Some(Paint::Fixed(76))
+        );
+        assert_eq!(
+            Paint::parse(&toml::Value::String("#5fD700".into())),
+            Some(Paint::Rgb(0x5f, 0xd7, 0))
+        );
+        assert_eq!(Paint::parse(&toml::Value::Integer(300)), None);
+        assert_eq!(Paint::parse(&toml::Value::String("#12345".into())), None);
+        assert_eq!(Paint::parse(&toml::Value::String("green".into())), None);
+        assert_eq!(Paint::Rgb(1, 2, 3).wrap("x"), "\x1b[38;2;1;2;3mx\x1b[0m");
+    }
+
+    #[test]
+    fn theme_then_overrides() {
+        let config = Config::parse("[colors]\ntheme = \"light\"\ncommand = \"#00ff00\"\n").unwrap();
+        let theme = Theme::from_config(&config);
+        assert_eq!(theme.command, Paint::Rgb(0, 255, 0));
+        assert_eq!(theme.keyword, Theme::LIGHT.keyword);
+        assert_eq!(Theme::from_config(&Config::default()), Theme::DARK);
+    }
+
+    #[test]
+    fn file_icons() {
+        assert_eq!(file_icon("src", true), "\u{f07b}");
+        assert_eq!(file_icon(".git", true), "\u{e5fb}");
+        assert_eq!(file_icon("main.RS", false), "\u{e7a8}");
+        assert_eq!(file_icon("Cargo.toml", false), "\u{e7a8}");
+        assert_eq!(file_icon("archive.tar.gz", false), "\u{f410}");
+        assert_eq!(file_icon("README", false), "\u{f15b}");
+        let colors = lscolors::LsColors::from_string(DEFAULT_LS_COLORS);
+        assert!(colors.style_for_str("photo.png").is_some());
+    }
+
+    #[test]
+    fn icon_modes() {
+        let nerd_branch = "\u{f126}";
+        assert!(IconMode::Nerd.allows(nerd_branch));
+        assert!(!IconMode::Unicode.allows(nerd_branch));
+        assert!(IconMode::Unicode.allows("⇡"));
+        assert!(!IconMode::Ascii.allows("⇡"));
+        let config = Config::parse("icons = \"ascii\"\n").unwrap();
+        assert_eq!(IconMode::from_config(&config), IconMode::Ascii);
+    }
+}

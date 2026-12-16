@@ -16,8 +16,9 @@ fn spec(args: &[String]) -> Option<&str> {
 
 pub fn jobs(shell: &mut Shell, _: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     shell.jobs.poll();
+    let color = io.tty && shell.var("NO_COLOR").is_none();
     for job in &shell.jobs.jobs {
-        writeln!(io.stdout, "{}", format_job(job)).map_err(io_error)?;
+        writeln!(io.stdout, "{}", format_job(job, color)).map_err(io_error)?;
     }
     Ok(0)
 }
