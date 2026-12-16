@@ -9,7 +9,8 @@
 #          "php", "python", "java", "dotnet", "ruby", "lua", "perl",
 #          "scala", "haskell", "flutter", "laravel", "aws", "kube",
 #          "gcloud", "azure", "aws_eb", "google_app_cred", "terraform",
-#          "nix_shell", "toolbox", "direnv", "vpn_ip", "proxy", "time"]
+#          "nix_shell", "toolbox", "direnv", "vpn_ip", "proxy", "vim_shell",
+#          "mc", "ranger", "nnn", "lf", "yazi", "xplr", "chezmoi", "time"]
 # Also available (add them to `left` or `right`):
 #   "package"     name@version of package.json
 #   "os_icon"     logo of the distribution (left side)
@@ -63,6 +64,8 @@
 # vpn_ip = true                 # address of a VPN interface (wg, tun, tailscale...)
 # proxy = true                  # host of all_proxy / https_proxy / http_proxy
 # ip = true                     # also public_ip, wifi, nordvpn
+# vim_shell = true              # shell opened from vim/neovim; likewise mc, ranger,
+#                               # nnn, lf, yazi, xplr and chezmoi (`chezmoi cd`)
 
 # Options of a plugin go in its own table:
 # [plugins.duration]

@@ -1502,6 +1502,7 @@ dependencies = [
  "hzksh-seg-azure",
  "hzksh-seg-battery",
  "hzksh-seg-bun",
+ "hzksh-seg-chezmoi",
  "hzksh-seg-context",
  "hzksh-seg-cpu-arch",
  "hzksh-seg-direnv",
@@ -1519,9 +1520,12 @@ dependencies = [
  "hzksh-seg-jobs",
  "hzksh-seg-kube",
  "hzksh-seg-laravel",
+ "hzksh-seg-lf",
  "hzksh-seg-load",
  "hzksh-seg-lua",
+ "hzksh-seg-mc",
  "hzksh-seg-nix-shell",
+ "hzksh-seg-nnn",
  "hzksh-seg-node",
  "hzksh-seg-nordvpn",
  "hzksh-seg-os-icon",
@@ -1532,6 +1536,7 @@ dependencies = [
  "hzksh-seg-public-ip",
  "hzksh-seg-python",
  "hzksh-seg-ram",
+ "hzksh-seg-ranger",
  "hzksh-seg-ruby",
  "hzksh-seg-rust",
  "hzksh-seg-scala",
@@ -1541,8 +1546,11 @@ dependencies = [
  "hzksh-seg-time",
  "hzksh-seg-toolbox",
  "hzksh-seg-ts",
+ "hzksh-seg-vim-shell",
  "hzksh-seg-vpn-ip",
  "hzksh-seg-wifi",
+ "hzksh-seg-xplr",
+ "hzksh-seg-yazi",
  "nix",
  "nu-ansi-term",
  "reedline",
@@ -1709,6 +1717,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-chezmoi"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
 name = "hzksh-seg-common"
 version = "0.1.0"
 dependencies = [
@@ -1845,6 +1860,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-lf"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
 name = "hzksh-seg-load"
 version = "0.1.0"
 dependencies = [
@@ -1860,7 +1882,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-mc"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
 name = "hzksh-seg-nix-shell"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-nnn"
 version = "0.1.0"
 dependencies = [
  "hzksh-seg-common",
@@ -1942,6 +1978,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-ranger"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
 name = "hzksh-seg-ruby"
 version = "0.1.0"
 dependencies = [
@@ -2011,6 +2054,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-vim-shell"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
 name = "hzksh-seg-vpn-ip"
 version = "0.1.0"
 dependencies = [
@@ -2019,6 +2069,20 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-wifi"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-xplr"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-yazi"
 version = "0.1.0"
 dependencies = [
  "hzksh-seg-common",

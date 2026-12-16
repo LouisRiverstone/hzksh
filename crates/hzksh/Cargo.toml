@@ -80,6 +80,14 @@ hzksh-seg-vpn-ip = { path = "../plugins/seg-vpn-ip" }
 hzksh-seg-proxy = { path = "../plugins/seg-proxy" }
 hzksh-seg-wifi = { path = "../plugins/seg-wifi" }
 hzksh-seg-nordvpn = { path = "../plugins/seg-nordvpn" }
+hzksh-seg-vim-shell = { path = "../plugins/seg-vim-shell" }
+hzksh-seg-mc = { path = "../plugins/seg-mc" }
+hzksh-seg-ranger = { path = "../plugins/seg-ranger" }
+hzksh-seg-nnn = { path = "../plugins/seg-nnn" }
+hzksh-seg-lf = { path = "../plugins/seg-lf" }
+hzksh-seg-yazi = { path = "../plugins/seg-yazi" }
+hzksh-seg-xplr = { path = "../plugins/seg-xplr" }
+hzksh-seg-chezmoi = { path = "../plugins/seg-chezmoi" }
 nix = { version = "0.32.0", features = ["signal", "process", "term", "fs"] }
 nu-ansi-term = "0.50"
 reedline = { version = "0.53.0", features = ["sqlite"] }
