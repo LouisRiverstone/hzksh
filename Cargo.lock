@@ -1560,6 +1560,7 @@ dependencies = [
  "nu-ansi-term",
  "reedline",
  "toml",
+ "unicode-width",
 ]
 
 [[package]]

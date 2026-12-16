@@ -23,6 +23,7 @@ use dir::{DirColors, DirIndex, render_dir};
 use crate::theme::{IconMode, Paint, SegmentColors, Theme};
 pub use style::Style;
 use style::{Part, Side};
+use unicode_width::UnicodeWidthStr;
 use versions::DiskVersionCache;
 
 /// How long the prompt waits for slow segments before drawing.
@@ -178,6 +179,9 @@ enum Slot {
         out: Option<SegmentOut>,
         /// Still the value from the last prompt in this directory.
         stale: bool,
+        /// The value is from another directory: only its width is drawn, so
+        /// the line does not jump when the real value arrives.
+        placeholder: bool,
         /// Shown only while one of these commands is typed; empty: always.
         on_command: &'static [&'static str],
     },
@@ -226,6 +230,18 @@ struct Look {
     colors: SegmentColors,
 }
 
+/// Room for `part`, drawn as spaces: the skeleton of a segment still
+/// being measured.
+fn blank(part: &Part) -> Part {
+    let spaces = " ".repeat(UnicodeWidthStr::width(part.plain.as_str()));
+    Part {
+        styled: spaces.clone(),
+        plain: spaces,
+        color: part.color,
+        bold: false,
+    }
+}
+
 /// The slots to draw: those with a value, and on-command ones only while
 /// one of their commands is typed.
 fn parts(slots: &[Slot], look: &Look, typed: &[String]) -> Vec<Part> {
@@ -242,11 +258,16 @@ fn parts(slots: &[Slot], look: &Look, typed: &[String]) -> Vec<Part> {
                 name,
                 out: Some(out),
                 stale,
+                placeholder,
                 on_command,
             } if on_command.is_empty()
                 || typed.iter().any(|c| on_command.contains(&c.as_str())) =>
             {
-                Some(paint(name, out, *stale, look))
+                let part = paint(name, out, *stale, look);
+                match *placeholder && *stale {
+                    true => Some(blank(&part)),
+                    false => Some(part),
+                }
             }
             Slot::Segment { .. } => None,
         })
@@ -256,6 +277,32 @@ fn parts(slots: &[Slot], look: &Look, typed: &[String]) -> Vec<Part> {
 
 type Shared = Arc<(Mutex<State>, Condvar)>;
 
+/// Each segment's last value, per directory and anywhere.
+#[derive(Debug, Default)]
+struct LastValues {
+    by_dir: HashMap<(String, PathBuf), SegmentOut>,
+    by_name: HashMap<String, SegmentOut>,
+}
+
+impl LastValues {
+    fn insert(&mut self, name: String, dir: PathBuf, out: SegmentOut) {
+        self.by_name.insert(name.clone(), out.clone());
+        self.by_dir.insert((name, dir), out);
+    }
+
+    /// The value to show until the segment answers, and whether it is only
+    /// a placeholder (it came from another directory).
+    fn lookup(&self, name: &str, dir: &Path) -> (Option<SegmentOut>, bool) {
+        if let Some(out) = self.by_dir.get(&(name.to_owned(), dir.to_owned())) {
+            return (Some(out.clone()), false);
+        }
+        match self.by_name.get(name) {
+            Some(out) => (Some(out.clone()), true),
+            None => (None, false),
+        }
+    }
+}
+
 pub struct PromptEngine {
     pub config: PromptConfig,
     dirs: DirIndex,
@@ -264,7 +311,7 @@ pub struct PromptEngine {
     generation: AtomicU64,
     /// Last value of each segment per directory, shown dimmed while a new
     /// one is computed.
-    last_values: Arc<Mutex<HashMap<(String, PathBuf), SegmentOut>>>,
+    last_values: Arc<Mutex<LastValues>>,
     repaint: Option<RepaintSignal>,
     typed: TypedCommands,
 }
@@ -323,7 +370,7 @@ impl PromptEngine {
             versions: Arc::new(DiskVersionCache::open(cache_file)),
             shared: Arc::new((Mutex::new(State::default()), Condvar::new())),
             generation: AtomicU64::new(0),
-            last_values: Arc::new(Mutex::new(HashMap::new())),
+            last_values: Arc::default(),
             repaint: None,
             typed: TypedCommands::default(),
         }
@@ -384,16 +431,17 @@ impl PromptEngine {
                 if !job.applies() {
                     continue;
                 }
-                let stale = self
+                let (stale, placeholder) = self
                     .last_values
                     .lock()
-                    .ok()
-                    .and_then(|values| values.get(&(name.clone(), shell.cwd.clone())).cloned());
+                    .map(|values| values.lookup(name, &shell.cwd))
+                    .unwrap_or_default();
                 jobs.push((is_left, slots.len(), job));
                 slots.push(Slot::Segment {
                     name: segment.item.name(),
                     out: stale,
                     stale: true,
+                    placeholder,
                     on_command: segment.item.show_on_command(),
                 });
             }
@@ -434,7 +482,7 @@ impl PromptEngine {
             let out = job.render();
             let name = job.segment.item.name().to_owned();
             if let (Some(out), Ok(mut values)) = (&out, last_values.lock()) {
-                values.insert((name, cwd), out.clone());
+                values.insert(name, cwd, out.clone());
             }
             let (lock, ready) = &*shared;
             let Ok(mut state) = lock.lock() else {
@@ -449,11 +497,15 @@ impl PromptEngine {
                 &mut state.right
             };
             if let Some(Slot::Segment {
-                out: value, stale, ..
+                out: value,
+                stale,
+                placeholder,
+                ..
             }) = slots.get_mut(index)
             {
                 *value = out;
                 *stale = false;
+                *placeholder = false;
             }
             state.pending = state.pending.saturating_sub(1);
             if state.drawn
@@ -697,6 +749,7 @@ mod tests {
             name: "x",
             out,
             stale,
+            placeholder: false,
             on_command: &[],
         };
         let slots = vec![
@@ -712,12 +765,44 @@ mod tests {
     }
 
     #[test]
+    fn placeholders_keep_the_width_until_the_value_arrives() {
+        let mut values = LastValues::default();
+        let out = SegmentOut::new("main !2", 76).icon("I");
+        values.insert("git".into(), "/a".into(), out.clone());
+        assert_eq!(
+            values.lookup("git", Path::new("/a")),
+            (Some(out.clone()), false)
+        );
+        assert_eq!(
+            values.lookup("git", Path::new("/b")),
+            (Some(out.clone()), true)
+        );
+        assert_eq!(values.lookup("node", Path::new("/b")), (None, false));
+        let slot = |stale, placeholder| Slot::Segment {
+            name: "git",
+            out: Some(out.clone()),
+            stale,
+            placeholder,
+            on_command: &[],
+        };
+        let drawn = join(
+            &[fixed("dir"), slot(true, true), fixed("12:00")],
+            &look(),
+            &[],
+        );
+        assert_eq!(drawn, "dir           12:00", "9 cells of `I main !2`");
+        let real = join(&[fixed("dir"), slot(false, true)], &look(), &[]);
+        assert!(real.contains("main !2"), "a fresh value is drawn");
+    }
+
+    #[test]
     fn on_command_segments_show_only_while_typed() {
         let slots = vec![
             Slot::Segment {
                 name: "x",
                 out: Some(SegmentOut::new("prod", 134)),
                 stale: false,
+                placeholder: false,
                 on_command: &["kubectl", "helm"],
             },
             fixed("12:00"),
