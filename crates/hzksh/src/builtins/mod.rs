@@ -2,6 +2,7 @@
 
 mod alias;
 mod core;
+mod flow;
 
 pub use core::current_binary;
 mod job;
@@ -20,7 +21,7 @@ pub fn io_error(error: io::Error) -> ShellError {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 23] = [
+    let core: [(&'static str, crate::shell::Builtin); 29] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -44,9 +45,14 @@ pub fn install(shell: &mut Shell) {
         ("jobs", job::jobs),
         ("fg", job::fg),
         ("bg", job::bg),
+        ("return", flow::return_),
+        ("break", flow::break_),
+        ("continue", flow::continue_),
+        ("local", flow::local),
+        ("shift", flow::shift),
+        ("read", flow::read),
     ];
     shell.builtins.extend(core);
-    shell.builtins.insert("bg", job::bg);
 }
 
 #[cfg(test)]

@@ -1,5 +1,6 @@
 //! Runs parsed programs: lists, `&&`/`||`, pipelines, builtins, externals.
 
+pub mod compound;
 pub mod jobs;
 pub mod path_hash;
 pub mod redirect;
@@ -13,6 +14,7 @@ use std::sync::Arc;
 
 use hzksh_api::Command as PluginCommand;
 
+use nix::sys::wait::{WaitStatus, waitpid};
 use nix::unistd::{ForkResult, Pid, fork, setpgid};
 
 use crate::ShellError;
@@ -60,6 +62,10 @@ impl ExpandEnv for Expander<'_> {
     fn command_output(&mut self, source: &str) -> Result<String, ShellError> {
         capture(self.shell, source)
     }
+
+    fn positional(&self) -> Vec<String> {
+        self.shell.positional.clone()
+    }
 }
 
 /// Runs `source` with stdout captured, like `$(...)`. Variable and directory
@@ -75,9 +81,13 @@ pub fn capture(shell: &mut Shell, source: &str) -> Result<String, ShellError> {
 
     let saved_vars = shell.vars.clone();
     let saved_cwd = shell.cwd.clone();
+    // `$(break)` or `$(return)` must not reach the loop or function around.
+    let saved_loops = std::mem::take(&mut shell.loop_depth);
     let base = Streams([Io::Inherit, Io::Fd(writer.into()), Io::Inherit]);
     let status = run_program(shell, &program, &base);
     drop(base);
+    shell.loop_depth = saved_loops;
+    shell.flow = None;
     shell.vars = saved_vars;
     if shell.cwd != saved_cwd {
         let _ = shell.set_cwd(&saved_cwd);
@@ -106,7 +116,26 @@ pub fn run_line(shell: &mut Shell, source: &str) -> i32 {
             return STATUS_FAILURE;
         }
     };
-    run_program(shell, &program, &Streams::inherit())
+    jobs::clear_interrupt();
+    let status = run_program(shell, &program, &Streams::inherit());
+    finish_top_level(shell);
+    status
+}
+
+/// After a full command line: a `return` outside a function has nothing
+/// left to leave, and a Ctrl+C has done its job.
+pub fn finish_top_level(shell: &mut Shell) {
+    shell.flow = None;
+    if jobs::interrupted() {
+        jobs::clear_interrupt();
+        shell.last_status = jobs::STATUS_INTERRUPTED;
+    }
+}
+
+/// Whether the rest of a list must be skipped: `exit`, `return`, `break`,
+/// `continue` or Ctrl+C.
+fn must_stop(shell: &Shell) -> bool {
+    shell.exit_requested.is_some() || shell.flow.is_some() || jobs::interrupted()
 }
 
 pub fn run_program(shell: &mut Shell, program: &Program, base: &Streams) -> i32 {
@@ -116,7 +145,7 @@ pub fn run_program(shell: &mut Shell, program: &Program, base: &Streams) -> i32 
             false => run_and_or(shell, &item.and_or, base),
         };
         shell.last_status = status;
-        if shell.exit_requested.is_some() {
+        if must_stop(shell) {
             break;
         }
     }
@@ -131,7 +160,7 @@ fn run_and_or(shell: &mut Shell, and_or: &AndOr, base: &Streams) -> i32 {
             Connector::And => status == 0,
             Connector::Or => status != 0,
         };
-        if should_run && shell.exit_requested.is_none() {
+        if should_run && !must_stop(shell) {
             status = run_pipeline(shell, pipeline, base);
         }
     }
@@ -139,6 +168,7 @@ fn run_and_or(shell: &mut Shell, and_or: &AndOr, base: &Streams) -> i32 {
 }
 
 enum Target {
+    Function(Arc<Command>),
     Builtin(Builtin),
     Plugin(&'static str, Arc<dyn PluginCommand>),
     External(PathBuf),
@@ -171,6 +201,9 @@ fn plugin_command(shell: &Shell, name: &str) -> Option<Target> {
 /// with its own name).
 fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellError> {
     let name = args[0].as_str();
+    if let Some(body) = shell.functions.get(name) {
+        return Ok(Target::Function(Arc::clone(body)));
+    }
     if let Some(builtin) = shell.builtins.get(name) {
         return Ok(Target::Builtin(*builtin));
     }
@@ -285,6 +318,13 @@ fn run_in_process(shell: &mut Shell, stage: Stage) -> i32 {
             (name.clone(), previous)
         })
         .collect();
+    if let Target::Function(body) = &stage.target {
+        let status = compound::call_function(shell, body, &stage.args, &stage.streams);
+        for (name, previous) in saved {
+            shell.vars.restore(&name, previous);
+        }
+        return status;
+    }
     let mut stdio = StdIo::from_streams(stage.streams);
     let result = match stage.target {
         Target::Builtin(builtin) => builtin(shell, &stage.args, &mut stdio),
@@ -300,7 +340,7 @@ fn run_in_process(shell: &mut Shell, stage: Stage) -> i32 {
         Target::AutoCd => shell
             .set_cwd(std::path::Path::new(&stage.args[0]))
             .map(|()| 0),
-        Target::External(_) | Target::AssignOnly => Ok(STATUS_FAILURE),
+        Target::External(_) | Target::AssignOnly | Target::Function(_) => Ok(STATUS_FAILURE),
     };
     let status = result.unwrap_or_else(|error| {
         report(&error_stream, &error);
@@ -331,6 +371,8 @@ fn status_of(error: &ShellError) -> i32 {
 /// Per-stage outcome while the pipeline is running.
 enum Running {
     Child(Child),
+    /// A block forked into a copy of the shell.
+    Forked(Pid),
     Pending(Stage),
     Done(i32),
 }
@@ -358,7 +400,7 @@ fn pipeline_streams(count: usize, base: &Streams) -> Result<Vec<Streams>, ShellE
 }
 
 fn run_pipeline(shell: &mut Shell, pipeline: &Pipeline, base: &Streams) -> i32 {
-    let status = run_stages(shell, pipeline, base);
+    let status = run_commands(shell, &pipeline.commands, base);
     match pipeline.negated {
         true => i32::from(status == 0),
         false => status,
@@ -370,8 +412,13 @@ fn run_pipeline(shell: &mut Shell, pipeline: &Pipeline, base: &Streams) -> i32 {
 // shortcut: two adjacent builtins share a kernel pipe (64 KiB); a builtin
 // writing more than that to another builtin would block. Use a thread per
 // builtin if that ever matters.
-fn run_stages(shell: &mut Shell, pipeline: &Pipeline, base: &Streams) -> i32 {
-    let streams = match pipeline_streams(pipeline.commands.len(), base) {
+pub fn run_commands(shell: &mut Shell, commands: &[Command], base: &Streams) -> i32 {
+    if let [command] = commands
+        && compound::runs_in_shell(command)
+    {
+        return compound::run_in_shell(shell, command, base);
+    }
+    let streams = match pipeline_streams(commands.len(), base) {
         Ok(streams) => streams,
         Err(error) => {
             report(&base.0[2], &error);
@@ -380,8 +427,22 @@ fn run_stages(shell: &mut Shell, pipeline: &Pipeline, base: &Streams) -> i32 {
     };
     let mut running = Vec::with_capacity(streams.len());
     let mut group = ForegroundGroup::default();
-    for (command, stage_streams) in pipeline.commands.iter().zip(streams) {
-        let Command::Simple(simple) = command;
+    for (command, stage_streams) in commands.iter().zip(streams) {
+        let Command::Simple(simple) = command else {
+            group.describe(&[describe_command(command)]);
+            let state = match compound::fork_stage(shell, command, &stage_streams, group.pgid) {
+                Ok(pid) => {
+                    group.join_pid(pid);
+                    Running::Forked(pid)
+                }
+                Err(error) => {
+                    report(&stage_streams.0[2], &error);
+                    Running::Done(STATUS_FAILURE)
+                }
+            };
+            running.push(state);
+            continue;
+        };
         let state = match prepare(shell, simple, stage_streams) {
             Err((error, streams)) => {
                 report(&streams.0[2], &error);
@@ -428,7 +489,13 @@ fn run_stages(shell: &mut Shell, pipeline: &Pipeline, base: &Streams) -> i32 {
         .map(|state| match state {
             Running::Done(status) => status,
             Running::Pending(_) => STATUS_FAILURE,
-            Running::Child(mut child) => child.wait().map_or(STATUS_FAILURE, exit_code),
+            Running::Child(mut child) => child.wait().map_or(STATUS_FAILURE, |status| {
+                if status.signal() == Some(nix::libc::SIGINT) {
+                    jobs::note_interrupt();
+                }
+                exit_code(status)
+            }),
+            Running::Forked(pid) => wait_forked(pid),
         })
         .collect();
     statuses.last().copied().unwrap_or(0)
@@ -453,7 +520,10 @@ impl ForegroundGroup {
         let Ok(raw) = i32::try_from(child.id()) else {
             return;
         };
-        let pid = Pid::from_raw(raw);
+        self.join_pid(Pid::from_raw(raw));
+    }
+
+    fn join_pid(&mut self, pid: Pid) {
         let pgid = *self.pgid.get_or_insert(pid);
         let _ = setpgid(pid, pgid);
         self.pids.push(pid);
@@ -494,7 +564,7 @@ fn wait_foreground(shell: &mut Shell, running: Vec<Running>, group: ForegroundGr
         .map(|state| match state {
             Running::Done(status) => status,
             Running::Pending(_) => STATUS_FAILURE,
-            Running::Child(_) => match child_states.next() {
+            Running::Child(_) | Running::Forked(_) => match child_states.next() {
                 Some(ProcState::Exited(code)) => code,
                 _ => STATUS_FAILURE,
             },
@@ -542,14 +612,7 @@ fn describe(and_or: &AndOr) -> String {
         pipeline
             .commands
             .iter()
-            .map(|Command::Simple(simple)| {
-                simple
-                    .words
-                    .iter()
-                    .filter_map(crate::parse::ast::literal_text)
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            })
+            .map(describe_command)
             .collect::<Vec<_>>()
             .join(" | ")
     };
@@ -562,6 +625,47 @@ fn describe(and_or: &AndOr) -> String {
         text.push_str(&pipeline_text(pipeline));
     }
     text
+}
+
+/// Short text of one command for job listings.
+fn describe_command(command: &Command) -> String {
+    let compound = match command {
+        Command::Simple(simple) => {
+            return simple
+                .words
+                .iter()
+                .filter_map(crate::parse::ast::literal_text)
+                .collect::<Vec<_>>()
+                .join(" ");
+        }
+        Command::Function { name, .. } => return format!("{name}()"),
+        Command::Compound(compound, _) => compound,
+    };
+    let text = match compound {
+        crate::parse::ast::Compound::Group(_) => "{ ... }",
+        crate::parse::ast::Compound::Subshell(_) => "( ... )",
+        crate::parse::ast::Compound::If { .. } => "if",
+        crate::parse::ast::Compound::For { .. } => "for",
+        crate::parse::ast::Compound::While { until: false, .. } => "while",
+        crate::parse::ast::Compound::While { until: true, .. } => "until",
+        crate::parse::ast::Compound::Case { .. } => "case",
+        crate::parse::ast::Compound::Arith(_) => "(( ))",
+    };
+    text.to_owned()
+}
+
+/// Waits for a forked block when there is no job control.
+fn wait_forked(pid: Pid) -> i32 {
+    match waitpid(pid, None) {
+        Ok(WaitStatus::Exited(_, code)) => code,
+        Ok(WaitStatus::Signaled(_, signal, _)) => {
+            if signal == nix::sys::signal::Signal::SIGINT {
+                jobs::note_interrupt();
+            }
+            128 + signal as i32
+        }
+        _ => STATUS_FAILURE,
+    }
 }
 
 fn finish_in_process(shell: &mut Shell, stage: Stage) -> i32 {

@@ -9,7 +9,7 @@ use crate::exec::redirect::{StdIo, Streams};
 use crate::exec::run_program;
 use crate::parse::lexer::PARSE_INCOMPLETE;
 use crate::parse::parse;
-use crate::shell::Shell;
+use crate::shell::{Flow, Shell};
 
 pub const RC_LINE_FAILED: &str = "RC_LINE_FAILED";
 pub const SOURCE_NOT_FOUND: &str = "SOURCE_NOT_FOUND";
@@ -41,8 +41,14 @@ pub fn run_script(shell: &mut Shell, name: &str, text: &str) -> i32 {
         };
         pending.clear();
         run_program(shell, &program, &Streams::inherit());
-        if shell.exit_requested.is_some() {
+        if shell.exit_requested.is_some() || crate::exec::jobs::interrupted() {
             return shell.last_status;
+        }
+        // `return` at the top of a sourced file leaves the file.
+        if let Some(Flow::Return(status)) = shell.flow {
+            shell.flow = None;
+            shell.last_status = status;
+            return status;
         }
     }
     if !pending.is_empty() {

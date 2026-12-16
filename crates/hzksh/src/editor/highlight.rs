@@ -12,6 +12,7 @@ use super::commands::{CommandIndex, Known};
 enum Role {
     Plain,
     Command,
+    Keyword,
     UnknownCommand,
     Option,
     Path,
@@ -26,6 +27,7 @@ fn style(role: Role) -> Style {
     match role {
         Role::Plain => Style::new(),
         Role::Command => Color::Fixed(76).normal(),
+        Role::Keyword => Color::Fixed(170).normal(),
         Role::UnknownCommand => Color::Fixed(196).bold(),
         Role::Option => Color::Fixed(110).normal(),
         Role::Path => Style::new().underline(),
@@ -208,6 +210,14 @@ impl ShellHighlighter {
             let word = &line[pos..end];
             if expect_command && is_assignment(word) {
                 paint_word(&mut painter, word, Role::Assignment);
+            } else if expect_command && crate::parse::KEYWORDS.contains(&word) {
+                painter.push(Role::Keyword, word);
+                // A command follows `then`, `do`, `{`...; a name follows
+                // `for`/`function`, a word `case`, a separator `fi`/`done`.
+                expect_command = !matches!(
+                    word,
+                    "for" | "function" | "case" | "in" | "fi" | "done" | "esac" | "}"
+                );
             } else if expect_command {
                 let role = match word {
                     "!" => Role::Operator,
@@ -251,6 +261,32 @@ mod tests {
             cwd: Arc::new(RwLock::new(PathBuf::from("/"))),
         };
         highlighter.paint(line).runs
+    }
+
+    #[test]
+    fn keywords_start_commands() {
+        let runs = roles("if ls; then nope; fi; for x in a; do echo $x; done");
+        let keywords: Vec<&str> = runs
+            .iter()
+            .filter(|(role, _)| *role == Role::Keyword)
+            .map(|(_, text)| text.as_str())
+            .collect();
+        assert_eq!(keywords, ["if", "then", "fi", "for", "do", "done"]);
+        assert!(runs.contains(&(Role::Command, "ls".into())));
+        assert!(runs.contains(&(Role::UnknownCommand, "nope".into())));
+        assert!(runs.contains(&(Role::Command, "echo".into())));
+        // `x` after `for` is a name, not a command.
+        assert!(
+            !runs
+                .iter()
+                .any(|(role, text)| text == "x" && *role == Role::UnknownCommand)
+        );
+        // As an argument, a keyword is a plain word.
+        assert!(
+            !roles("echo if")
+                .iter()
+                .any(|(role, _)| *role == Role::Keyword)
+        );
     }
 
     #[test]

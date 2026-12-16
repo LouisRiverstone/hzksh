@@ -57,6 +57,7 @@ impl CommandIndex {
         let mut names: HashSet<String> = shell.builtins.keys().map(|k| (*k).to_owned()).collect();
         names.extend(shell.aliases.keys().cloned());
         names.extend(shell.plugins.registry.commands.keys().cloned());
+        names.extend(shell.functions.keys().cloned());
         let path_var = shell.vars.get("PATH").unwrap_or_default().to_owned();
         let Ok(mut index) = self.inner.write() else {
             return;

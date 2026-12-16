@@ -23,6 +23,10 @@ struct Args {
     norc: bool,
     /// `-i`: read the rc files even with `-c` or a script, as zsh does.
     force_interactive: bool,
+    /// Words after the script (or after `-c cmd`): `$1`, `$2`, ...
+    positional: Vec<String>,
+    /// `-c cmd name`: the `$0` given.
+    arg0: Option<String>,
 }
 
 fn parse_args(raw: &[String]) -> Result<Args, ShellError> {
@@ -42,8 +46,15 @@ fn parse_args(raw: &[String]) -> Result<Args, ShellError> {
                 println!("hzksh {}", env!("CARGO_PKG_VERSION"));
                 return Err(ShellError::new("EXIT", ""));
             }
+            word if args.command.is_some() => {
+                // `-c cmd [name [args...]]`, as in zsh.
+                args.arg0 = Some(word.to_owned());
+                args.positional = rest.cloned().collect();
+                break;
+            }
             script => {
                 args.script = Some(script.into());
+                args.positional = rest.cloned().collect();
                 break;
             }
         }
@@ -104,7 +115,7 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
     if let Some(code) = crate::cli::dispatch(&raw, &plugins) {
         return code;
     }
-    let args = match parse_args(&raw) {
+    let mut args = match parse_args(&raw) {
         Ok(args) => args,
         Err(error) if error.code == "EXIT" => return ExitCode::SUCCESS,
         Err(error) => {
@@ -137,6 +148,13 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
         load_plugins(&mut shell, &plugins, config_file);
     }
 
+    shell.positional = std::mem::take(&mut args.positional);
+    if let Some(name) = args.arg0.take() {
+        shell.arg0 = name;
+    }
+    if let Some(script) = &args.script {
+        shell.arg0 = script.display().to_string();
+    }
     if args.force_interactive && !args.norc && !interactive {
         run_rc_files(&mut shell, &args, home.as_deref());
     }
@@ -184,5 +202,12 @@ mod tests {
         assert_eq!(args.rcfile, Some(PathBuf::from("/tmp/rc")));
         assert_eq!(args.script, Some(PathBuf::from("script.sh")));
         assert!(args.command.is_none());
+        assert_eq!(args.positional, ["-c"]);
+        let args = parse(&["hzksh", "run.sh", "a", "-c", "b"]);
+        assert_eq!(args.script, Some(PathBuf::from("run.sh")));
+        assert_eq!(args.positional, ["a", "-c", "b"]);
+        let args = parse(&["hzksh", "-c", "echo $0 $1", "name", "x"]);
+        assert_eq!(args.arg0.as_deref(), Some("name"));
+        assert_eq!(args.positional, ["x"]);
     }
 }

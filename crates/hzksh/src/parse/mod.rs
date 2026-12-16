@@ -1,14 +1,16 @@
 //! Command-line parser: tokens → [`ast::Program`], with alias expansion.
 
+pub mod arith;
 pub mod ast;
 pub mod expand;
 pub mod lexer;
 
 use std::collections::{HashSet, VecDeque};
+use std::sync::Arc;
 
 use ast::{
-    AndOr, Assignment, Command, Connector, ListItem, Pipeline, Program, Redirect, SimpleCommand,
-    Word, unquoted_text,
+    AndOr, Assignment, CaseArm, Command, Compound, Connector, ListItem, Pipeline, Program,
+    Redirect, SimpleCommand, Word, unquoted_text,
 };
 use lexer::{Op, PARSE_INCOMPLETE, PARSE_UNEXPECTED_TOKEN, Token, tokenize};
 
@@ -33,7 +35,16 @@ fn unexpected(token: &Token) -> ShellError {
         Token::Op(Op::LParen) => "(",
         Token::Op(Op::RParen) => ")",
         Token::Redirect { .. } => "redirection",
-        Token::Word(_) => "word",
+        Token::Arith(_) => "((",
+        Token::Word(word) => {
+            return ShellError::new(
+                PARSE_UNEXPECTED_TOKEN,
+                format!(
+                    "parse error near `{}'",
+                    unquoted_text(word).unwrap_or("word")
+                ),
+            );
+        }
     };
     ShellError::new(
         PARSE_UNEXPECTED_TOKEN,
@@ -44,6 +55,18 @@ fn unexpected(token: &Token) -> ShellError {
 fn incomplete(after: &str) -> ShellError {
     ShellError::new(PARSE_INCOMPLETE, format!("input ended after {after}"))
 }
+
+/// Words that close a block: never a command name.
+const CLOSERS: [&str; 8] = ["then", "elif", "else", "fi", "do", "done", "esac", "}"];
+
+/// Words that start a block in command position.
+pub const KEYWORDS: [&str; 16] = [
+    "if", "then", "elif", "else", "fi", "for", "in", "do", "done", "while", "until", "case",
+    "esac", "function", "{", "}",
+];
+
+/// `)` stands for the closing parenthesis of a subshell in a closer list.
+const RPAREN: &str = ")";
 
 fn is_valid_name(name: &str) -> bool {
     let mut chars = name.chars();
@@ -93,29 +116,79 @@ impl Parser<'_> {
     }
 
     fn program(&mut self) -> Result<Program, ShellError> {
+        let program = self.list(&[])?;
+        match self.tokens.pop_front() {
+            None => Ok(program),
+            Some(token) => Err(unexpected(&token)),
+        }
+    }
+
+    /// Unquoted text of the next token when it is a plain word.
+    fn peek_word(&self) -> Option<&str> {
+        match self.peek() {
+            Some(Token::Word(word)) => unquoted_text(word),
+            _ => None,
+        }
+    }
+
+    fn at_closer(&self, closers: &[&str]) -> bool {
+        if self.peek_op() == Some(Op::RParen) {
+            return closers.contains(&RPAREN);
+        }
+        // `;;` ends a `case` arm.
+        if closers.contains(&";;")
+            && self.peek_op() == Some(Op::Semi)
+            && matches!(self.tokens.get(1), Some(Token::Op(Op::Semi)))
+        {
+            return true;
+        }
+        self.peek_word().is_some_and(|word| closers.contains(&word))
+    }
+
+    /// Commands up to one of `closers` (left unconsumed) or the end.
+    fn list(&mut self, closers: &[&str]) -> Result<Program, ShellError> {
         let mut program = Program::default();
         loop {
-            while matches!(self.peek_op(), Some(Op::Newline | Op::Semi)) {
+            while matches!(self.peek_op(), Some(Op::Newline | Op::Semi)) && !self.at_closer(closers)
+            {
                 self.tokens.pop_front();
             }
-            if self.peek().is_none() {
+            if self.peek().is_none() || self.at_closer(closers) {
                 return Ok(program);
             }
             let and_or = self.and_or()?;
-            let background = match self.tokens.pop_front() {
-                None => {
-                    program.items.push(ListItem {
-                        and_or,
-                        background: false,
-                    });
-                    return Ok(program);
+            let background = match self.peek() {
+                None => false,
+                Some(Token::Op(Op::Amp)) => {
+                    self.tokens.pop_front();
+                    true
                 }
-                Some(Token::Op(Op::Amp)) => true,
-                Some(Token::Op(Op::Semi | Op::Newline)) => false,
-                Some(token) => return Err(unexpected(&token)),
+                Some(Token::Op(Op::Semi)) if self.at_closer(closers) => false,
+                Some(Token::Op(Op::Semi | Op::Newline)) => {
+                    self.tokens.pop_front();
+                    false
+                }
+                Some(_) if self.at_closer(closers) => false,
+                Some(token) => return Err(unexpected(token)),
             };
             program.items.push(ListItem { and_or, background });
         }
+    }
+
+    /// Consumes the keyword `word`, or fails: incomplete at the end.
+    fn expect_word(&mut self, word: &str) -> Result<(), ShellError> {
+        match self.tokens.pop_front() {
+            Some(Token::Word(found)) if unquoted_text(&found) == Some(word) => Ok(()),
+            Some(token) => Err(unexpected(&token)),
+            None => Err(incomplete(word)),
+        }
+    }
+
+    /// A list that must end at `closer`, which is consumed.
+    fn block(&mut self, closer: &str) -> Result<Program, ShellError> {
+        let body = self.list(&[closer])?;
+        self.expect_word(closer)?;
+        Ok(body)
     }
 
     fn and_or(&mut self) -> Result<AndOr, ShellError> {
@@ -163,7 +236,28 @@ impl Parser<'_> {
     }
 
     fn command(&mut self) -> Result<Command, ShellError> {
+        if let Some(name) = self.function_name() {
+            return self.function_body(name);
+        }
         self.expand_alias();
+        if let Some(compound) = self.compound()? {
+            let redirects = self.redirects()?;
+            return Ok(Command::Compound(compound, redirects));
+        }
+        if let Some(word) = self.peek_word()
+            && CLOSERS.contains(&word)
+            && let Some(token) = self.tokens.pop_front()
+        {
+            return Err(unexpected(&token));
+        }
+        if self.peek_word() == Some("function") {
+            self.tokens.pop_front();
+            return self.keyword_function();
+        }
+        self.simple()
+    }
+
+    fn simple(&mut self) -> Result<Command, ShellError> {
         let mut simple = SimpleCommand::default();
         loop {
             match self.peek() {
@@ -182,6 +276,218 @@ impl Parser<'_> {
             return Err(incomplete("operator"));
         }
         Ok(Command::Simple(simple))
+    }
+
+    /// Redirections after a block: `done < file`, `} > out`.
+    fn redirects(&mut self) -> Result<Vec<Redirect>, ShellError> {
+        let mut redirects = Vec::new();
+        while matches!(self.peek(), Some(Token::Redirect { .. })) {
+            redirects.push(self.redirect()?);
+        }
+        Ok(redirects)
+    }
+
+    fn compound(&mut self) -> Result<Option<Compound>, ShellError> {
+        if let Some(Token::Arith(_)) = self.peek()
+            && let Some(Token::Arith(expr)) = self.tokens.pop_front()
+        {
+            return Ok(Some(Compound::Arith(expr)));
+        }
+        if self.peek_op() == Some(Op::LParen) {
+            self.tokens.pop_front();
+            let body = self.list(&[RPAREN])?;
+            return match self.tokens.pop_front() {
+                Some(Token::Op(Op::RParen)) => Ok(Some(Compound::Subshell(body))),
+                Some(token) => Err(unexpected(&token)),
+                None => Err(incomplete("(")),
+            };
+        }
+        let Some(keyword) = self.peek_word() else {
+            return Ok(None);
+        };
+        let parse = match keyword {
+            "{" => Self::group,
+            "if" => Self::if_clause,
+            "for" => Self::for_clause,
+            "while" | "until" => Self::while_clause,
+            "case" => Self::case_clause,
+            _ => return Ok(None),
+        };
+        parse(self).map(Some)
+    }
+
+    fn group(&mut self) -> Result<Compound, ShellError> {
+        self.tokens.pop_front();
+        Ok(Compound::Group(self.block("}")?))
+    }
+
+    fn if_clause(&mut self) -> Result<Compound, ShellError> {
+        self.tokens.pop_front();
+        let mut branches = Vec::new();
+        loop {
+            let condition = self.block("then")?;
+            let body = self.list(&["elif", "else", "fi"])?;
+            branches.push((condition, body));
+            let Some(Token::Word(word)) = self.tokens.pop_front() else {
+                return Err(incomplete("fi"));
+            };
+            match unquoted_text(&word) {
+                Some("elif") => continue,
+                Some("else") => {
+                    let otherwise = Some(self.block("fi")?);
+                    return Ok(Compound::If {
+                        branches,
+                        otherwise,
+                    });
+                }
+                _ => {
+                    return Ok(Compound::If {
+                        branches,
+                        otherwise: None,
+                    });
+                }
+            }
+        }
+    }
+
+    /// `for name [in words]; do list; done`
+    fn for_clause(&mut self) -> Result<Compound, ShellError> {
+        self.tokens.pop_front();
+        let var = match self.tokens.pop_front() {
+            Some(Token::Word(word)) => match unquoted_text(&word).filter(|n| is_valid_name(n)) {
+                Some(name) => name.to_owned(),
+                None => return Err(unexpected(&Token::Word(word))),
+            },
+            Some(token) => return Err(unexpected(&token)),
+            None => return Err(incomplete("for")),
+        };
+        self.skip_newlines();
+        let mut words = None;
+        if self.peek_word() == Some("in") {
+            self.tokens.pop_front();
+            let mut list = Vec::new();
+            while let Some(Token::Word(_)) = self.peek() {
+                if let Some(Token::Word(word)) = self.tokens.pop_front() {
+                    list.push(word);
+                }
+            }
+            words = Some(list);
+        }
+        while matches!(self.peek_op(), Some(Op::Semi | Op::Newline)) {
+            self.tokens.pop_front();
+        }
+        self.expect_word("do")?;
+        let body = self.block("done")?;
+        Ok(Compound::For { var, words, body })
+    }
+
+    fn while_clause(&mut self) -> Result<Compound, ShellError> {
+        let until = self.peek_word() == Some("until");
+        self.tokens.pop_front();
+        let condition = self.block("do")?;
+        let body = self.block("done")?;
+        Ok(Compound::While {
+            condition,
+            body,
+            until,
+        })
+    }
+
+    /// `case word in [(]pattern[|pattern]) list ;; ... esac`
+    fn case_clause(&mut self) -> Result<Compound, ShellError> {
+        self.tokens.pop_front();
+        let subject = match self.tokens.pop_front() {
+            Some(Token::Word(word)) => word,
+            Some(token) => return Err(unexpected(&token)),
+            None => return Err(incomplete("case")),
+        };
+        self.skip_newlines();
+        self.expect_word("in")?;
+        let mut arms = Vec::new();
+        loop {
+            self.skip_newlines();
+            if self.peek_word() == Some("esac") {
+                self.tokens.pop_front();
+                return Ok(Compound::Case { subject, arms });
+            }
+            let patterns = self.case_patterns()?;
+            let body = self.list(&[";;", "esac"])?;
+            arms.push(CaseArm { patterns, body });
+            if self.peek_op() == Some(Op::Semi) {
+                self.tokens.pop_front();
+                self.tokens.pop_front();
+                continue;
+            }
+            if self.peek().is_none() {
+                return Err(incomplete("esac"));
+            }
+        }
+    }
+
+    fn case_patterns(&mut self) -> Result<Vec<Word>, ShellError> {
+        if self.peek_op() == Some(Op::LParen) {
+            self.tokens.pop_front();
+        }
+        let mut patterns = Vec::new();
+        loop {
+            match self.tokens.pop_front() {
+                Some(Token::Word(word)) => patterns.push(word),
+                Some(token) => return Err(unexpected(&token)),
+                None => return Err(incomplete("case")),
+            }
+            match self.tokens.pop_front() {
+                Some(Token::Op(Op::Pipe)) => continue,
+                Some(Token::Op(Op::RParen)) => return Ok(patterns),
+                Some(token) => return Err(unexpected(&token)),
+                None => return Err(incomplete("case")),
+            }
+        }
+    }
+
+    /// `name ()` ahead: the name of a function being defined. Checked before
+    /// alias expansion, so an alias can be redefined as a function.
+    fn function_name(&mut self) -> Option<String> {
+        let name = self.peek_word().filter(|n| is_valid_name(n))?.to_owned();
+        let is_definition = matches!(self.tokens.get(1), Some(Token::Op(Op::LParen)))
+            && matches!(self.tokens.get(2), Some(Token::Op(Op::RParen)));
+        if !is_definition || KEYWORDS.contains(&name.as_str()) {
+            return None;
+        }
+        self.tokens.drain(..3);
+        Some(name)
+    }
+
+    /// `function name [()] body`
+    fn keyword_function(&mut self) -> Result<Command, ShellError> {
+        let name = match self.tokens.pop_front() {
+            Some(Token::Word(word)) => match unquoted_text(&word) {
+                Some(name) => name.to_owned(),
+                None => return Err(unexpected(&Token::Word(word))),
+            },
+            Some(token) => return Err(unexpected(&token)),
+            None => return Err(incomplete("function")),
+        };
+        if self.peek_op() == Some(Op::LParen) {
+            self.tokens.pop_front();
+            match self.tokens.pop_front() {
+                Some(Token::Op(Op::RParen)) => {}
+                Some(token) => return Err(unexpected(&token)),
+                None => return Err(incomplete("(")),
+            }
+        }
+        self.function_body(name)
+    }
+
+    fn function_body(&mut self, name: String) -> Result<Command, ShellError> {
+        self.skip_newlines();
+        if self.peek().is_none() {
+            return Err(incomplete("()"));
+        }
+        let body = self.command()?;
+        Ok(Command::Function {
+            name,
+            body: Arc::new(body),
+        })
     }
 
     fn command_word(&mut self, simple: &mut SimpleCommand) {
@@ -261,8 +567,17 @@ mod tests {
     }
 
     fn simple(program: &Program, item: usize) -> &SimpleCommand {
-        let Command::Simple(cmd) = &program.items[item].and_or.first.commands[0];
+        let Command::Simple(cmd) = &program.items[item].and_or.first.commands[0] else {
+            panic!("not a simple command");
+        };
         cmd
+    }
+
+    fn compound(program: &Program, item: usize) -> &Compound {
+        let Command::Compound(compound, _) = &program.items[item].and_or.first.commands[0] else {
+            panic!("not a compound command");
+        };
+        compound
     }
 
     fn names(cmd: &SimpleCommand) -> Vec<String> {
@@ -315,9 +630,13 @@ mod tests {
         };
         let program = parse("ll ll | gst; X=1 ll; 'll'", &aliases).unwrap();
         let first = &program.items[0].and_or.first.commands;
-        let Command::Simple(left) = &first[0];
+        let Command::Simple(left) = &first[0] else {
+            panic!()
+        };
         assert_eq!(names(left), ["ls", "--color", "-lh", "ll"]);
-        let Command::Simple(right) = &first[1];
+        let Command::Simple(right) = &first[1] else {
+            panic!()
+        };
         assert_eq!(names(right), ["git", "status"]);
         assert_eq!(names(simple(&program, 1)), ["ls", "--color", "-lh"]);
         assert_eq!(names(simple(&program, 2)), ["ll"]);
@@ -337,6 +656,143 @@ mod tests {
             let error = parse(source, &no_alias).unwrap_err();
             assert_eq!(error.code, PARSE_UNEXPECTED_TOKEN, "{source}");
         }
+    }
+
+    #[test]
+    fn if_elif_else() {
+        let program = parse(
+            "if a; then b; elif c\nthen d; e; else f; fi > out; g",
+            &no_alias,
+        )
+        .unwrap();
+        assert_eq!(program.items.len(), 2);
+        let Command::Compound(
+            Compound::If {
+                branches,
+                otherwise,
+            },
+            redirects,
+        ) = &program.items[0].and_or.first.commands[0]
+        else {
+            panic!()
+        };
+        assert_eq!(branches.len(), 2);
+        assert_eq!(branches[1].1.items.len(), 2);
+        assert!(otherwise.is_some());
+        assert_eq!(redirects.len(), 1);
+    }
+
+    #[test]
+    fn loops() {
+        let program = parse("for x in a 'b c'; do echo $x; done | cat", &no_alias).unwrap();
+        assert_eq!(program.items[0].and_or.first.commands.len(), 2);
+        let Compound::For { var, words, body } = compound(&program, 0) else {
+            panic!()
+        };
+        assert_eq!(var, "x");
+        assert_eq!(words.as_ref().map(Vec::len), Some(2));
+        assert_eq!(body.items.len(), 1);
+
+        let program = parse("for arg\ndo\n  echo\ndone", &no_alias).unwrap();
+        assert!(matches!(
+            compound(&program, 0),
+            Compound::For { words: None, .. }
+        ));
+
+        let program = parse("until false; do :; done < in", &no_alias).unwrap();
+        assert!(matches!(
+            compound(&program, 0),
+            Compound::While { until: true, .. }
+        ));
+    }
+
+    #[test]
+    fn functions_groups_and_subshells() {
+        let aliases = |name: &str| (name == "ll").then(|| "ls -l".to_owned());
+        let program = parse(
+            "ll() { echo hi; }\nfunction g { :; }; function h() (cd /); { a; b; } && (c)",
+            &aliases,
+        )
+        .unwrap();
+        let names: Vec<&str> = program.items[..3]
+            .iter()
+            .map(|item| match &item.and_or.first.commands[0] {
+                Command::Function { name, .. } => name.as_str(),
+                _ => panic!(),
+            })
+            .collect();
+        assert_eq!(names, ["ll", "g", "h"]);
+        assert!(matches!(compound(&program, 3), Compound::Group(_)));
+        assert!(matches!(
+            program.items[3].and_or.rest[0].1.commands[0],
+            Command::Compound(Compound::Subshell(_), _)
+        ));
+    }
+
+    #[test]
+    fn case_arms() {
+        let program = parse(
+            "case $1 in\n  a|b) one;;\n  (*.rs) two; three ;;\n  *) ;;\nesac",
+            &no_alias,
+        )
+        .unwrap();
+        let Compound::Case { arms, .. } = compound(&program, 0) else {
+            panic!()
+        };
+        assert_eq!(arms.len(), 3);
+        assert_eq!(arms[0].patterns.len(), 2);
+        assert_eq!(arms[1].body.items.len(), 2);
+        assert!(arms[2].body.items.is_empty());
+        let last = parse("case x in x) y; esac", &no_alias).unwrap();
+        assert!(matches!(compound(&last, 0), Compound::Case { .. }));
+    }
+
+    #[test]
+    fn arithmetic_command() {
+        let program = parse("(( i++ )) && ((a); b)", &no_alias).unwrap();
+        assert_eq!(compound(&program, 0), &Compound::Arith(" i++ ".into()));
+        assert!(matches!(
+            program.items[0].and_or.rest[0].1.commands[0],
+            Command::Compound(Compound::Subshell(_), _)
+        ));
+    }
+
+    #[test]
+    fn unfinished_blocks_ask_for_more() {
+        for source in [
+            "if true; then",
+            "if a; then b; else",
+            "for x in a b; do echo",
+            "while true",
+            "f() {",
+            "f()",
+            "{ echo",
+            "(echo",
+            "case x in",
+            "case x in a) b;;",
+        ] {
+            let error = parse(source, &no_alias).unwrap_err();
+            assert_eq!(error.code, PARSE_INCOMPLETE, "{source}");
+        }
+    }
+
+    #[test]
+    fn misplaced_keywords() {
+        for source in [
+            "fi",
+            "then echo",
+            "echo a; done",
+            "if a; fi",
+            "for 1 in x; do :; done",
+        ] {
+            let error = parse(source, &no_alias).unwrap_err();
+            assert_eq!(error.code, PARSE_UNEXPECTED_TOKEN, "{source}");
+        }
+        // As arguments, keywords are plain words.
+        assert_eq!(
+            names(simple(&parse("echo if then fi }", &no_alias).unwrap(), 0)),
+            ["echo", "if", "then", "fi", "}"]
+        );
     }
 
     #[test]
