@@ -87,10 +87,17 @@ fn facts() -> Vec<PluginFacts> {
                     .map(|s| s.item.name().to_owned())
                     .collect(),
                 commands: sorted(registry.commands.keys().cloned().collect()),
+                // Pairs are keys too: `(` types `()`.
                 keys: registry
                     .bindings
                     .iter()
                     .map(|b| b.item.0.to_string())
+                    .chain(
+                        registry
+                            .pairs
+                            .iter()
+                            .map(|p| format!("{}{}", p.item.0, p.item.1)),
+                    )
                     .collect(),
                 completes: sorted(registry.completers.keys().cloned().collect()),
                 aliases: registry.aliases.iter().map(|a| a.item.0.clone()).collect(),

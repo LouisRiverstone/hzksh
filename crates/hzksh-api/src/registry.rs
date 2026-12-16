@@ -87,6 +87,9 @@ pub struct Registry {
     pub completers: HashMap<String, Owned<Arc<dyn Completer>>>,
     /// Hooks, see [`Registry::hook`].
     pub hooks: Vec<Owned<Arc<dyn Hook>>>,
+    /// `(open, close)` characters the editor types in pairs, see
+    /// [`Registry::pair`].
+    pub pairs: Vec<Owned<(char, char)>>,
 }
 
 impl Registry {
@@ -147,6 +150,14 @@ impl Registry {
         self.hooks.push(item);
     }
 
+    /// Typing `open` in the line editor also types `close` after the
+    /// cursor; typing `close` over it moves past it, and Backspace between
+    /// an empty pair deletes both.
+    pub fn pair(&mut self, open: char, close: char) {
+        let item = self.own((open, close));
+        self.pairs.push(item);
+    }
+
     /// Drops everything registered by `owner` (used when its `init` fails).
     pub fn remove_owner(&mut self, owner: &str) {
         self.aliases.retain(|o| o.owner != owner);
@@ -156,5 +167,6 @@ impl Registry {
         self.segments.retain(|o| o.owner != owner);
         self.completers.retain(|_, o| o.owner != owner);
         self.hooks.retain(|o| o.owner != owner);
+        self.pairs.retain(|o| o.owner != owner);
     }
 }

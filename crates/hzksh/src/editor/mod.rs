@@ -228,7 +228,9 @@ pub fn build(
             vi_normal: Some(SetCursorStyle::SteadyBlock),
             ..CursorConfig::default()
         })
-        .with_history_session_id(session);
+        .with_history_session_id(session)
+        // A paste arrives as one insert: not auto-paired, not run line by line.
+        .use_bracketed_paste(true);
     if let Some(file) = history_file {
         let history =
             SqliteBackedHistory::with_file(file, session, Some(reedline::HistoryTimestamp::now()))

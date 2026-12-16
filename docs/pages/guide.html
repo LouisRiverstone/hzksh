@@ -74,6 +74,12 @@ name runs.</p>
   <li><kbd>Tab</kbd> opens the completion menu, and <kbd>Shift+Tab</kbd> moves
   back. It completes commands, paths, <code>$VARS</code>, and the arguments of
   git, docker and npm/bun/pnpm/yarn.</li>
+  <li>Brackets and quotes are typed in pairs (the <code>autopair</code>
+  plugin): <code>(</code> also types <code>)</code> after the cursor, typing
+  <code>)</code> over it moves past it, and <kbd>Backspace</kbd> in an empty
+  pair deletes both. No pair is added before a word, after a backslash, or for a
+  quote right after a letter (<code>don't</code>). Pasted text is never
+  changed. <code>[plugins.autopair] pairs = "()[]{}"</code> picks the pairs.</li>
 </ul>
 
 <h3>Keys added by plugins</h3>
@@ -122,6 +128,18 @@ z -l rust     # list matches with their scores
 z -x          # forget the current directory</code></pre>
 <p><kbd>Alt+←</kbd> and <kbd>Alt+→</kbd> walk back and forward through visited
 directories, and <kbd>Alt+↑</kbd> goes to the parent directory.</p>
+
+<h2>Notifications for long commands</h2>
+<p>When a command runs for 30&nbsp;seconds or more, the <code>bgnotify</code>
+plugin sends a desktop notification when it ends: <em>Finished in 1m 2s</em> or
+<em>Failed (status 2) after 1m 2s</em>, with the command. Under WSL it shows a
+Windows notification; elsewhere it uses <code>notify-send</code>, or a terminal
+notification escape if that is missing. Editors, pagers, <code>ssh</code> and
+other programs you work inside are left out.</p>
+<pre><code>[plugins.bgnotify]
+threshold = 60              # seconds
+ignore = ["vim", "ssh"]     # replaces the built-in list
+method = "terminal"         # auto, notify-send, windows or terminal</code></pre>
 
 <h2>Finding what is slow</h2>
 <p><code>hzksh profile</code> loads your config and rc files and runs each

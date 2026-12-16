@@ -9,7 +9,8 @@ use std::time::Instant;
 
 use hzksh_api::{HookEvent, Key, KeyOutcome, LineBuffer};
 use reedline::{
-    EditCommand, History, Reedline, SearchDirection, SearchQuery, Signal, SqliteBackedHistory,
+    AutoPairs, EditCommand, History, Reedline, SearchDirection, SearchQuery, Signal,
+    SqliteBackedHistory,
 };
 
 use crate::ShellError;
@@ -250,6 +251,19 @@ fn all_bindings(shell: &Shell) -> Vec<(Key, String)> {
 struct EditorInputs {
     abbreviations: HashMap<String, String>,
     bindings: Vec<UserBinding>,
+    pairs: Vec<(char, char)>,
+}
+
+/// The pairs plugins typed in pairs (`autopair`), skipping disabled ones.
+fn auto_pairs(shell: &Shell) -> Vec<(char, char)> {
+    shell
+        .plugins
+        .registry
+        .pairs
+        .iter()
+        .filter(|pair| !shell.plugins.is_disabled(pair.owner))
+        .map(|pair| pair.item)
+        .collect()
 }
 
 fn interactive(shell: &mut Shell) -> i32 {
@@ -309,11 +323,16 @@ fn interactive(shell: &mut Shell) -> i32 {
         let inputs = EditorInputs {
             abbreviations: shell.abbreviations.clone(),
             bindings: shell.user_bindings.clone(),
+            pairs: auto_pairs(shell),
         };
         if applied.as_ref() != Some(&inputs) {
             editor = editor
                 .with_edit_mode(editor::edit_mode(style, &all_bindings(shell)))
                 .with_abbreviations(inputs.abbreviations.clone());
+            editor = match inputs.pairs.is_empty() {
+                true => editor.disable_auto_pairs(),
+                false => editor.with_auto_pairs(AutoPairs::new(inputs.pairs.clone())),
+            };
             applied = Some(inputs);
         }
         if !resumed {
