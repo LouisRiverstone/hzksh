@@ -73,7 +73,15 @@ name runs.</p>
   accepts it, and so do <kbd>Ctrl+E</kbd> and <kbd>Ctrl+F</kbd>.</li>
   <li><kbd>Tab</kbd> opens the completion menu, and <kbd>Shift+Tab</kbd> moves
   back. It completes commands, paths, <code>$VARS</code>, and the arguments of
-  git, docker and npm/bun/pnpm/yarn.</li>
+  git, docker, npm/bun/pnpm/yarn (with the <code>package.json</code> scripts),
+  cargo (crates after <code>-p</code>, targets after <code>--bin</code> and
+  <code>--example</code>), make targets, ssh/scp/rsync hosts from
+  <code>~/.ssh/config</code> and <code>known_hosts</code>, <code>kill</code>
+  with your processes, <code>systemctl</code> units and <code>kubectl</code>
+  resources of the current context. Any other command gets its options and
+  subcommands from its man page, or from <code>--help</code> when it is an
+  installed program (never a script of the project). That list is cached in
+  <code>~/.cache/hzksh/help</code> until the program changes.</li>
   <li>Brackets and quotes are typed in pairs (the <code>autopair</code>
   plugin): <code>(</code> also types <code>)</code> after the cursor, typing
   <code>)</code> over it moves past it, and <kbd>Backspace</kbd> in an empty

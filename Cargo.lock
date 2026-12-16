@@ -1650,6 +1650,7 @@ dependencies = [
  "gix",
  "hzksh-api",
  "serde_json",
+ "toml",
 ]
 
 [[package]]

@@ -313,7 +313,7 @@ every plugin, not only the slowest.
 | `command-not-found` | For a missing command, suggests up to 3 close names (`gti` → `git`), or the package that provides it. |
 | `autopair` | Types `(`, `[`, `{` and quotes in pairs; typing the closer moves past it and `Backspace` deletes an empty pair. Not before a word, after `\`, or for a quote after a letter (`don't`). |
 | `bgnotify` | A desktop notification when a command that ran 30 s or more ends, with its status and duration: Windows notifications under WSL, else `notify-send`. Editors, pagers and `ssh` are left out. Set `threshold`, `ignore` and `method` in `[plugins.bgnotify]`. |
-| `completions` | `Tab` completes files, commands, git, docker and npm/bun/pnpm/yarn. |
+| `completions` | `Tab` completes files and commands, and the arguments of git, docker, npm/bun/pnpm/yarn (with the `package.json` scripts), cargo (`-p`, `--bin`, `--example`...), make targets, ssh/scp/rsync hosts, kill, systemctl units and kubectl resources. Other commands get their options and subcommands from their man page or `--help` (run only for installed programs), cached in `~/.cache/hzksh/help`. |
 
 ## Shell builtins
 
