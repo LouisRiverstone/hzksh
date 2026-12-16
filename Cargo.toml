@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/hzksh"]
+members = ["crates/hzksh", "crates/hzksh-api"]
 
 [workspace.package]
 version = "0.1.0"
