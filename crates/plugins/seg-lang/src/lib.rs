@@ -1,5 +1,6 @@
 //! Language prompt segments: `node`, `ts`, `bun`, `rust`, `go`, `php`,
-//! `python`.
+//! `python`, `java`, `dotnet`, `ruby`, `lua`, `perl`, `scala`, `haskell`,
+//! `flutter`, `laravel`, `package`.
 //!
 //! Each one shows only inside a matching project. Versions come from files
 //! when possible (nvm install path, `node_modules/typescript`, toolchain
@@ -8,6 +9,8 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod langs;
+pub mod managers;
 mod tools;
 
 use std::path::{Path, PathBuf};
@@ -15,6 +18,12 @@ use std::path::{Path, PathBuf};
 use hzksh_api::{
     Plugin, PluginConfig, PluginError, PromptCtx, Registry, Segment, SegmentOut, Side,
 };
+use langs::{
+    dotnet_version, flutter_version, haskell_version, java_version, laravel_version, lua_version,
+    package_text, perl_version, ruby_version, scala_version,
+};
+pub use langs::{release_version, sbt_scala_version};
+use managers::{GOENV, Manager, NODENV, PHPENV};
 use tools::{first_version, package_version, run_version};
 
 /// A language segment as data: when it applies and how to read the version.
@@ -66,6 +75,23 @@ fn binary(ctx: &PromptCtx<'_>, name: &str) -> Option<PathBuf> {
     hzksh_api::find_program(&(ctx.env)("PATH")?, name)
 }
 
+/// Version of the `name` on `$PATH`: the one its version manager pins when
+/// it is a shim, else what `name args` prints (cached per binary).
+fn managed_version(
+    ctx: &PromptCtx<'_>,
+    name: &str,
+    manager: Option<&Manager>,
+    asdf_tool: &str,
+    args: &[&str],
+) -> Option<String> {
+    let path = binary(ctx, name)?;
+    if let Some(pin) = managers::pinned(ctx, &path, manager, asdf_tool) {
+        return Some(pin);
+    }
+    ctx.versions
+        .get_or_compute(name, &path, &|| first_version(&run_version(&path, args)?))
+}
+
 /// `~/.nvm/versions/node/v22.1.0/bin/node` → `22.1.0`.
 pub fn nvm_version(node: &Path) -> Option<String> {
     let dir = node.parent()?.parent()?;
@@ -79,9 +105,7 @@ fn node_version(ctx: &PromptCtx<'_>) -> Option<String> {
     if let Some(version) = nvm_version(&node) {
         return Some(version);
     }
-    ctx.versions.get_or_compute("node", &node, &|| {
-        run_version(&node, &["--version"]).map(|v| v.trim_start_matches('v').to_owned())
-    })
+    managed_version(ctx, "node", Some(&NODENV), "nodejs", &["--version"])
 }
 
 fn ts_version(ctx: &PromptCtx<'_>) -> Option<String> {
@@ -168,17 +192,11 @@ fn rust_version(ctx: &PromptCtx<'_>) -> Option<String> {
 }
 
 fn go_version(ctx: &PromptCtx<'_>) -> Option<String> {
-    let go = binary(ctx, "go")?;
-    ctx.versions.get_or_compute("go", &go, &|| {
-        run_version(&go, &["version"]).and_then(|out| first_version(&out))
-    })
+    managed_version(ctx, "go", Some(&GOENV), "golang", &["version"])
 }
 
 fn php_version(ctx: &PromptCtx<'_>) -> Option<String> {
-    let php = binary(ctx, "php")?;
-    ctx.versions.get_or_compute("php", &php, &|| {
-        run_version(&php, &["-v"]).and_then(|out| first_version(&out))
-    })
+    managed_version(ctx, "php", Some(&PHPENV), "php", &["-v"])
 }
 
 macro_rules! lang_plugin {
@@ -244,6 +262,104 @@ lang_plugin!(
     ["composer.json"],
     ["php"],
     php_version
+);
+
+lang_plugin!(
+    java,
+    "java",
+    "\u{e738}",
+    32,
+    [
+        "pom.xml",
+        "build.gradle",
+        "build.gradle.kts",
+        "settings.gradle",
+        "settings.gradle.kts",
+        ".java-version"
+    ],
+    ["java"],
+    java_version
+);
+lang_plugin!(
+    dotnet,
+    "dotnet",
+    "\u{e77f}",
+    134,
+    ["global.json", "Directory.Build.props"],
+    ["csproj", "fsproj", "vbproj", "sln", "slnx"],
+    dotnet_version
+);
+lang_plugin!(
+    ruby,
+    "ruby",
+    "\u{e791}",
+    168,
+    ["Gemfile", "Rakefile", ".ruby-version"],
+    ["rb"],
+    ruby_version
+);
+lang_plugin!(
+    lua,
+    "lua",
+    "\u{e620}",
+    32,
+    [".lua-version"],
+    ["lua", "rockspec"],
+    lua_version
+);
+lang_plugin!(
+    perl,
+    "perl",
+    "\u{e769}",
+    67,
+    ["cpanfile", "Makefile.PL", "Build.PL", ".perl-version"],
+    ["pl", "pm"],
+    perl_version
+);
+lang_plugin!(
+    scala,
+    "scala",
+    "\u{e737}",
+    160,
+    ["build.sbt", ".scala-version"],
+    ["scala", "sc"],
+    scala_version
+);
+lang_plugin!(
+    haskell,
+    "haskell",
+    "\u{e777}",
+    172,
+    ["stack.yaml", "cabal.project"],
+    ["cabal", "hs"],
+    haskell_version
+);
+lang_plugin!(
+    flutter,
+    "flutter",
+    "\u{e798}",
+    38,
+    [".fvmrc", ".fvm"],
+    [],
+    flutter_version
+);
+lang_plugin!(
+    laravel,
+    "laravel",
+    "\u{e73f}",
+    161,
+    ["artisan"],
+    [],
+    laravel_version
+);
+lang_plugin!(
+    package,
+    "package",
+    "\u{f487}",
+    117,
+    ["package.json"],
+    [],
+    package_text
 );
 
 /// Files that mark a Python project.
@@ -339,6 +455,16 @@ pub fn all() -> Vec<Box<dyn Plugin>> {
         Box::new(rust()),
         Box::new(go()),
         Box::new(php()),
+        Box::new(java()),
+        Box::new(dotnet()),
+        Box::new(ruby()),
+        Box::new(lua()),
+        Box::new(perl()),
+        Box::new(scala()),
+        Box::new(haskell()),
+        Box::new(flutter()),
+        Box::new(laravel()),
+        Box::new(package()),
     ]
 }
 
