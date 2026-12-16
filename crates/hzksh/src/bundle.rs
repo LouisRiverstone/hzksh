@@ -46,5 +46,12 @@ pub fn bundled_plugins() -> Vec<Box<dyn Plugin>> {
         Box::new(hzksh_seg_aws::plugin()),
         Box::new(hzksh_seg_kube::plugin()),
         Box::new(hzksh_seg_gcloud::plugin()),
+        Box::new(hzksh_seg_azure::plugin()),
+        Box::new(hzksh_seg_aws_eb::plugin()),
+        Box::new(hzksh_seg_google_app_cred::plugin()),
+        Box::new(hzksh_seg_terraform::plugin()),
+        Box::new(hzksh_seg_nix_shell::plugin()),
+        Box::new(hzksh_seg_toolbox::plugin()),
+        Box::new(hzksh_seg_direnv::plugin()),
     ]
 }
