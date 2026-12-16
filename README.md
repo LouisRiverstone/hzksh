@@ -213,7 +213,8 @@ threshold_ms = 3000
   [FiraCode Nerd Font](https://www.nerdfonts.com/font-downloads) or
   JetBrainsMono Nerd Font, and select it in your terminal. Without one, set
   `icons = "unicode"` (no Nerd Font glyphs) or `icons = "ascii"` (also an
-  ASCII prompt char) at the top of `config.toml`.
+  ASCII prompt char, and ASCII symbols in segments: `x1` for a failed status,
+  `v1^2` for git behind/ahead) at the top of `config.toml`.
 - **Prompt styles**: `[prompt] style` is `lean` (colored text, two lines),
   `classic` (one background, `[colors] prompt_bg`), `rainbow` (each segment on
   its own color) or `minimal` (one line, left side only). The arrows need a
@@ -256,11 +257,11 @@ variables and files. When a segment needs to run a tool, such as
 | `node`, `ts`, `bun`, `rust`, `go`, `php`, `python`, `java`, `dotnet`, `ruby`, `lua`, `perl`, `scala`, `haskell`, `flutter`, `laravel` | The language version, only inside a project of that language. Versions pinned by nvm, nodenv, goenv, phpenv, jenv, rbenv, rvm, luaenv, perlbrew, plenv, scalaenv, asdf, fvm, `global.json`, `stack.yaml` or `build.sbt` are honored. |
 | `package` | `name@version` of the nearest `package.json`. Off by default. |
 | `aws` | The profile and region, while you type `aws`, `terraform`, `cdk`, `pulumi` and similar. |
-| `kube` | The context and namespace, while you type `kubectl`, `helm`, `k9s`, `flux` and similar. |
-| `gcloud` | The project, while you type `gcloud` or `gsutil`. |
+| `kube` | The context and namespace, while you type `kubectl`, `helm`, `k9s`, `flux` and similar, also through an alias such as `k`. Contexts matching `[plugins.kube] alert` (default `["prod"]`) are red. |
+| `gcloud` | The project id and its display name (fetched once in the background, then cached), while you type `gcloud` or `gsutil`. |
 | `azure`, `aws_eb`, `google_app_cred`, `terraform`, `nix_shell`, `toolbox`, `direnv` | Cloud and infrastructure context: the Azure subscription, the Elastic Beanstalk environment, the Google service account, the Terraform workspace and version, and whether a nix shell, toolbox container or direnv is active. |
 | `os_icon`, `cpu_arch`, `battery`, `load`, `ram`, `swap`, `disk_usage` | System state. Off by default: add them to `[prompt] right`. |
-| `ip`, `public_ip`, `vpn_ip`, `proxy`, `wifi`, `nordvpn` | Network: the IP of an interface, the public IP (fetched in the background), VPN, proxy and Wi-Fi. Only `vpn_ip` and `proxy` are on by default. |
+| `ip`, `public_ip`, `vpn_ip`, `proxy`, `wifi`, `nordvpn` | Network: the IP of an interface, the public IP (fetched in the background), VPN, proxy, and the Wi-Fi network name and signal. Only `vpn_ip` and `proxy` are on by default. |
 | `vim_shell`, `mc`, `ranger`, `nnn`, `lf`, `yazi`, `xplr`, `chezmoi` | Shown when the shell runs inside one of these programs. |
 | `todo`, `taskwarrior`, `timewarrior` | Open todo.txt tasks, pending Taskwarrior tasks, the Timewarrior interval being tracked. |
 | `per_directory_history` | `local` while `Ctrl+G` limits history to the current directory. |

@@ -214,7 +214,7 @@ fn paint(name: &str, out: &SegmentOut, stale: bool, look: &Look) -> Part {
         .filter(|icon| look.icons.allows(icon))
         .map(|i| format!("{i} "))
         .unwrap_or_default();
-    let plain = format!("{icon}{}", out.text);
+    let plain = format!("{icon}{}", look.icons.text(&out.text));
     Part {
         styled: format!("\x1b[{weight}{}m{plain}\x1b[0m", color.sgr()),
         plain,

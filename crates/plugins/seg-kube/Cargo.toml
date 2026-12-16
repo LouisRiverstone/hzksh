@@ -11,3 +11,4 @@ workspace = true
 
 [dependencies]
 hzksh-seg-common = { path = "../seg-common" }
+toml = "1"

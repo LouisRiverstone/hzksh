@@ -79,7 +79,9 @@ keywords, yellow for strings, orange for variables. Your
 FiraCode Nerd Font and JetBrainsMono Nerd Font also have ligatures, and the
 highlighting never splits <code>&amp;&amp;</code>, <code>||</code>,
 <code>!=</code> or <code>==</code> with a color change. Without a Nerd Font,
-use <code>icons = "unicode"</code> or <code>icons = "ascii"</code>. When
+use <code>icons = "unicode"</code> or <code>icons = "ascii"</code>; in ASCII
+mode the symbols in segments become ASCII too (<code>✘</code> as
+<code>x</code>, git's <code>⇣⇡</code> as <code>v^</code>). When
 <code>NO_COLOR</code> is set, builtins and errors print without colors.</p>
 
 <h2>Plugins and segments</h2>
@@ -96,6 +98,14 @@ available segments:</p>
 version managers (nvm, nodenv, goenv, phpenv, jenv, rbenv, rvm, luaenv,
 perlbrew, plenv, scalaenv, asdf, fvm). The <code>aws</code>, <code>kube</code>,
 <code>gcloud</code>, <code>azure</code> and <code>terraform</code> segments show
-while you type a command of their tool. Segments read environment variables and
-files, and never run cloud CLIs. Versions that need a binary
-(<code>rustc --version</code>) are cached per binary.</p>
+while you type a command of their tool, also through an alias such as
+<code>alias k=kubectl</code>. Segments read environment variables and files.
+The one exception is the gcloud project's display name, asked of
+<code>gcloud</code> once per project in the background and cached; the prompt
+never waits for it. Versions that need a binary (<code>rustc --version</code>)
+are cached per binary.</p>
+<p>A <code>kube</code> context whose name or cluster contains
+<code>prod</code> is drawn in red. <code>[plugins.kube] alert = ["prod",
+"live"]</code> changes the list, and <code>alert = []</code> turns it off. The
+<code>wifi</code> segment shows the network name before the signal;
+<code>[plugins.wifi] ssid = false</code> leaves only the signal.</p>

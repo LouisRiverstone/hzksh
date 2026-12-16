@@ -1,12 +1,18 @@
 //! `kube` prompt segment: the current kubeconfig context (its cluster name
 //! when it is a GKE or EKS one) and namespace, while a Kubernetes tool is
 //! typed. Read from the kubeconfig files, never from running `kubectl`.
+//!
+//! `[plugins.kube] alert = ["prod"]`: a context whose name or cluster
+//! contains one of these (any case) is drawn in red, so a command about to
+//! hit production stands out. `alert = []` turns it off.
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 use std::path::PathBuf;
 
-use hzksh_seg_common::hzksh_api::{PluginError, PromptCtx, Segment, SegmentOut, Side};
+use hzksh_seg_common::hzksh_api::{
+    Plugin, PluginConfig, PluginError, PromptCtx, Registry, Segment, SegmentOut, Side,
+};
 use hzksh_seg_common::{env, home};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -103,9 +109,36 @@ pub fn short_cluster(cluster: &str) -> Option<String> {
     None
 }
 
+/// The usual color of the segment, and the one of an alert context.
+const COLOR: u8 = 134;
+const ALERT_COLOR: u8 = 160;
+const DEFAULT_ALERT: &[&str] = &["prod"];
+
 /// `kube`: the current kubeconfig context (its cluster name when it is a
 /// GKE/EKS one) and namespace when not `default`.
-pub struct Kube;
+pub struct Kube {
+    /// Lowercase texts that mark a context as one to be careful with.
+    pub alert: Vec<String>,
+}
+
+impl Default for Kube {
+    fn default() -> Self {
+        Self {
+            alert: DEFAULT_ALERT.iter().map(|a| (*a).to_owned()).collect(),
+        }
+    }
+}
+
+impl Kube {
+    /// Whether `context` (name or cluster) matches one of the alerts.
+    pub fn is_alert(&self, context: &KubeContext) -> bool {
+        let names = [Some(&context.name), context.cluster.as_ref()];
+        names.into_iter().flatten().any(|name| {
+            let name = name.to_lowercase();
+            self.alert.iter().any(|alert| name.contains(alert.as_str()))
+        })
+    }
+}
 
 fn kubeconfigs(ctx: &PromptCtx<'_>) -> Vec<PathBuf> {
     match env(ctx, "KUBECONFIG") {
@@ -134,6 +167,10 @@ impl Segment for Kube {
         let Some(context) = kube_context(&texts) else {
             return Ok(None);
         };
+        let color = match self.is_alert(&context) {
+            true => ALERT_COLOR,
+            false => COLOR,
+        };
         let mut text = context
             .cluster
             .as_deref()
@@ -142,7 +179,7 @@ impl Segment for Kube {
         if let Some(namespace) = context.namespace.filter(|ns| ns != "default") {
             text = format!("{text}/{namespace}");
         }
-        Ok(Some(SegmentOut::new(text, 134).icon("\u{2388}")))
+        Ok(Some(SegmentOut::new(text, color).icon("\u{2388}")))
     }
     fn show_on_command(&self) -> &'static [&'static str] {
         &[
@@ -168,7 +205,30 @@ impl Segment for Kube {
     }
 }
 
-hzksh_seg_common::segment_plugin!("kube", Kube);
+/// The plugin that registers the `kube` segment with its `alert` list.
+pub struct SegmentPlugin;
+
+pub fn plugin() -> SegmentPlugin {
+    SegmentPlugin
+}
+
+impl Plugin for SegmentPlugin {
+    fn name(&self) -> &'static str {
+        "kube"
+    }
+    fn init(&self, registry: &mut Registry, config: &PluginConfig) -> Result<(), PluginError> {
+        let mut kube = Kube::default();
+        if let Some(list) = config.raw().get("alert").and_then(toml::Value::as_array) {
+            kube.alert = list
+                .iter()
+                .filter_map(toml::Value::as_str)
+                .map(str::to_lowercase)
+                .collect();
+        }
+        registry.segment(kube);
+        Ok(())
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -223,7 +283,7 @@ users:
         std::fs::write(home.join(".kube/config"), KUBECONFIG).unwrap();
         let home_text = home.display().to_string();
         assert_eq!(
-            render(&Kube, &[("HOME", &home_text)]).as_deref(),
+            render(&Kube::default(), &[("HOME", &home_text)]).as_deref(),
             Some("prod-cluster/payments")
         );
         let dev = home.join("dev.yaml");
@@ -234,10 +294,10 @@ users:
         .unwrap();
         let list = format!("{}:/nonexistent", dev.display());
         assert_eq!(
-            render(&Kube, &[("KUBECONFIG", &list)]).as_deref(),
+            render(&Kube::default(), &[("KUBECONFIG", &list)]).as_deref(),
             Some("dev")
         );
-        assert_eq!(render(&Kube, &[("HOME", "/nonexistent")]), None);
+        assert_eq!(render(&Kube::default(), &[("HOME", "/nonexistent")]), None);
         std::fs::remove_dir_all(home).unwrap();
     }
 
@@ -256,6 +316,21 @@ users:
 
     #[test]
     fn shown_on_kubernetes_tools() {
-        assert!(Kube.show_on_command().contains(&"kubectl"));
+        assert!(Kube::default().show_on_command().contains(&"kubectl"));
+    }
+
+    #[test]
+    fn alert_contexts() {
+        let context = |name: &str, cluster: Option<&str>| super::KubeContext {
+            name: name.to_owned(),
+            cluster: cluster.map(String::from),
+            namespace: None,
+        };
+        let kube = super::Kube::default();
+        assert!(kube.is_alert(&context("Prod-EU", None)));
+        assert!(kube.is_alert(&context("main", Some("arn:aws:eks:x:cluster/production"))));
+        assert!(!kube.is_alert(&context("staging", None)));
+        let off = super::Kube { alert: Vec::new() };
+        assert!(!off.is_alert(&context("prod", None)));
     }
 }

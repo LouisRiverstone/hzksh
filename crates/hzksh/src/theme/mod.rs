@@ -93,6 +93,35 @@ impl IconMode {
         }
     }
 
+    /// `text` as this mode draws it: in ASCII mode the symbols segments use
+    /// (`✘`, git's `⇣⇡`, arrows, `…`) become ASCII. Letters stay, so a
+    /// branch or network named `café` keeps its name.
+    pub fn text(self, text: &str) -> std::borrow::Cow<'_, str> {
+        const SYMBOLS: [(char, &str); 10] = [
+            ('✘', "x"),
+            ('✔', "ok"),
+            ('✓', "ok"),
+            ('⇣', "v"),
+            ('⇡', "^"),
+            ('↓', "v"),
+            ('↑', "^"),
+            ('→', "->"),
+            ('←', "<-"),
+            ('…', "..."),
+        ];
+        if self != IconMode::Ascii || text.is_ascii() {
+            return std::borrow::Cow::Borrowed(text);
+        }
+        let mut out = String::with_capacity(text.len());
+        for c in text.chars() {
+            match SYMBOLS.iter().find(|(symbol, _)| *symbol == c) {
+                Some((_, ascii)) => out.push_str(ascii),
+                None => out.push(c),
+            }
+        }
+        std::borrow::Cow::Owned(out)
+    }
+
     /// Whether `glyph` can be drawn in this mode.
     pub fn allows(self, glyph: &str) -> bool {
         match self {
@@ -358,6 +387,15 @@ impl Default for Theme {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ascii_mode_rewrites_symbols_only() {
+        assert_eq!(IconMode::Ascii.text("main ⇣1⇡2 *1"), "main v1^2 *1");
+        assert_eq!(IconMode::Ascii.text("✘127"), "x127");
+        assert_eq!(IconMode::Ascii.text("café"), "café");
+        assert_eq!(IconMode::Unicode.text("✘1"), "✘1");
+        assert_eq!(IconMode::Nerd.text("⇡1"), "⇡1");
+    }
 
     #[test]
     fn parses_256_and_truecolor() {
