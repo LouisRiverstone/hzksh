@@ -512,8 +512,8 @@ pub struct Shell {
     pub calls: Vec<(String, usize)>,
     /// `complete` definitions, by command name.
     pub completions: HashMap<String, CompleteSpec>,
-    /// When the shell started (`$SECONDS`).
-    started: std::time::Instant,
+    /// When the shell started (`$SECONDS`, `printf '%(...)T' -2`).
+    pub started: std::time::Instant,
     /// State of the `$RANDOM` generator.
     random: std::cell::Cell<u64>,
 }

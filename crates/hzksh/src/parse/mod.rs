@@ -68,9 +68,9 @@ fn incomplete(after: &str) -> ShellError {
 const CLOSERS: [&str; 8] = ["then", "elif", "else", "fi", "do", "done", "esac", "}"];
 
 /// Words that start a block in command position.
-pub const KEYWORDS: [&str; 18] = [
+pub const KEYWORDS: [&str; 20] = [
     "if", "then", "elif", "else", "fi", "for", "in", "do", "done", "while", "until", "case",
-    "esac", "function", "{", "}", "[[", "select",
+    "esac", "function", "{", "}", "[[", "select", "time", "coproc",
 ];
 
 /// `)` stands for the closing parenthesis of a subshell in a closer list.
@@ -299,6 +299,7 @@ impl Parser<'_> {
     }
 
     fn pipeline(&mut self) -> Result<Pipeline, ShellError> {
+        let timed = self.eat_time();
         let negated = self.eat_bang();
         let mut commands = vec![self.command()?];
         while self.peek_op() == Some(Op::Pipe) {
@@ -309,7 +310,38 @@ impl Parser<'_> {
             }
             commands.push(self.command()?);
         }
-        Ok(Pipeline { negated, commands })
+        Ok(Pipeline {
+            negated,
+            commands,
+            timed,
+        })
+    }
+
+    /// `time` and `time -p` before a pipeline. With nothing after it,
+    /// `time` stays a plain word.
+    fn eat_time(&mut self) -> Option<crate::parse::ast::Timed> {
+        let word_at = |parser: &Self, index: usize| match parser.tokens.get(index) {
+            Some(Token::Word(word)) => unquoted_text(word).map(str::to_owned),
+            _ => None,
+        };
+        if word_at(self, 0).as_deref() != Some("time") {
+            return None;
+        }
+        let posix = word_at(self, 1).as_deref() == Some("-p");
+        let next = usize::from(posix) + 1;
+        if !matches!(
+            self.tokens.get(next),
+            Some(Token::Word(_) | Token::Arith(_))
+        ) {
+            return None;
+        }
+        for _ in 0..next {
+            self.tokens.pop_front();
+        }
+        Some(match posix {
+            true => crate::parse::ast::Timed::Posix,
+            false => crate::parse::ast::Timed::Format,
+        })
     }
 
     fn eat_bang(&mut self) -> bool {
@@ -405,9 +437,42 @@ impl Parser<'_> {
             "for" | "select" => Self::for_clause,
             "while" | "until" => Self::while_clause,
             "case" => Self::case_clause,
+            "coproc" => Self::coproc,
             _ => return Ok(None),
         };
         parse(self).map(Some)
+    }
+
+    /// `coproc command` (named `COPROC`) or `coproc NAME compound`.
+    fn coproc(&mut self) -> Result<Compound, ShellError> {
+        self.tokens.pop_front();
+        let named = match (self.tokens.front(), self.tokens.get(1)) {
+            (Some(Token::Word(name)), Some(next)) => {
+                let starts_compound = match next {
+                    Token::Word(word) => matches!(
+                        unquoted_text(word),
+                        Some("{" | "if" | "for" | "while" | "until" | "case" | "select")
+                    ),
+                    Token::Op(Op::LParen) | Token::Arith(_) | Token::Cond(_) => true,
+                    _ => false,
+                };
+                unquoted_text(name)
+                    .filter(|name| starts_compound && is_valid_name(name))
+                    .map(str::to_owned)
+            }
+            _ => None,
+        };
+        if named.is_some() {
+            self.tokens.pop_front();
+        }
+        if self.peek().is_none() {
+            return Err(incomplete("coproc"));
+        }
+        let body = self.command()?;
+        Ok(Compound::Coproc {
+            name: named.unwrap_or_else(|| "COPROC".to_owned()),
+            body: Box::new(body),
+        })
     }
 
     fn group(&mut self) -> Result<Compound, ShellError> {
@@ -444,11 +509,39 @@ impl Parser<'_> {
         }
     }
 
+    /// The rest of `for ((init; condition; step))`: the body.
+    fn arith_for(&mut self, header: &str) -> Result<Compound, ShellError> {
+        let parts: Vec<&str> = header.split(';').collect();
+        let [init, condition, step] = parts.as_slice() else {
+            return Err(ShellError::new(
+                PARSE_UNEXPECTED_TOKEN,
+                format!("for (({header})): expected three expressions separated by `;'"),
+            ));
+        };
+        while matches!(self.peek_op(), Some(Op::Semi | Op::Newline)) {
+            self.tokens.pop_front();
+        }
+        self.expect_word("do")?;
+        let body = self.block("done")?;
+        Ok(Compound::ArithFor {
+            init: init.trim().to_owned(),
+            condition: condition.trim().to_owned(),
+            step: step.trim().to_owned(),
+            body,
+        })
+    }
+
     /// `for name [in words]; do list; done`
     /// `for` and `select`, which share their syntax.
     fn for_clause(&mut self) -> Result<Compound, ShellError> {
         let select = self.peek_word() == Some("select");
         self.tokens.pop_front();
+        if !select
+            && let Some(Token::Arith(_)) = self.peek()
+            && let Some(Token::Arith(header)) = self.tokens.pop_front()
+        {
+            return self.arith_for(&header);
+        }
         let var = match self.tokens.pop_front() {
             Some(Token::Word(word)) => match unquoted_text(&word).filter(|n| is_valid_name(n)) {
                 Some(name) => name.to_owned(),

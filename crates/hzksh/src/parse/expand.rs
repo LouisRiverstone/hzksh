@@ -68,6 +68,10 @@ pub trait ExpandEnv {
     fn is_assoc(&self, _name: &str) -> bool {
         false
     }
+    /// Names of every set variable (`${!prefix*}`).
+    fn var_names(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// Starts `<(source)` (or `>(source)`) and returns the path that
     /// reaches it.
     fn process_substitution(&mut self, _source: &str, _output: bool) -> Result<String, ShellError> {
@@ -414,9 +418,54 @@ fn transform(
             replace(value, &pattern, &with, *mode)
         }
         VarOp::Case { upper, all } => change_case(value, *upper, *all),
+        VarOp::Transform('Q') => quote_for_input(value),
+        VarOp::Transform('E') => super::lexer::decode_escapes(value),
+        VarOp::Transform('U') => value.to_uppercase(),
+        VarOp::Transform('u') => change_case(value, true, false),
+        VarOp::Transform('L') => value.to_lowercase(),
         _ => return Ok(None),
     };
     Ok(Some(result))
+}
+
+/// `value` in single quotes, ready to be read back as one word.
+fn quote_for_input(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "'\\''"))
+}
+
+/// Variables whose name starts with `prefix`, sorted.
+fn names_with(prefix: &str, env: &dyn ExpandEnv) -> Vec<String> {
+    let mut names: Vec<String> = env
+        .var_names()
+        .into_iter()
+        .filter(|name| name.starts_with(prefix))
+        .collect();
+    names.sort();
+    names
+}
+
+/// `${X@A}`: an assignment that recreates X.
+fn assignment_for(name: &str, env: &dyn ExpandEnv) -> String {
+    let (base, _) = split_subscript(name);
+    let Some(values) = env.values(base) else {
+        return String::new();
+    };
+    let keys = env.keys(base);
+    let is_array = env.is_assoc(base) || keys.len() != 1 || keys.first().is_some_and(|k| k != "0");
+    if !is_array {
+        let value = values.into_iter().next().unwrap_or_default();
+        return format!("{base}={}", quote_for_input(&value));
+    }
+    let flag = match env.is_assoc(base) {
+        true => "-A",
+        false => "-a",
+    };
+    let items: Vec<String> = keys
+        .iter()
+        .zip(&values)
+        .map(|(key, value)| format!("[{key}]={}", quote_for_input(value)))
+        .collect();
+    format!("declare {flag} {base}=({})", items.join(" "))
 }
 
 /// Whether `name` stands for a list of words: `$@`, `${a[@]}`, or `$*` /
@@ -450,8 +499,18 @@ fn list_items(
                 | VarOp::Error { .. }
         )
     );
+    if let Some(VarOp::Names { at }) = op {
+        let names = names_with(name, env);
+        return Ok(Some(match *at || !quoted {
+            true => names,
+            false => vec![names.join(" ")],
+        }));
+    }
     if joined || !is_list(name, quoted) {
         return Ok(None);
+    }
+    if let Some(VarOp::Transform('A')) = op {
+        return Ok(Some(vec![assignment_for(name, env)]));
     }
     let (base, sub) = split_subscript(name);
     let mut items = match (sub, op) {
@@ -545,6 +604,12 @@ fn var_value(
             let target = value.unwrap_or_default();
             Ok(lookup(&target, env)?.unwrap_or_default())
         }
+        VarOp::Names { .. } => Ok(names_with(name, env).join(" ")),
+        VarOp::Transform('A') => Ok(match value {
+            Some(_) => assignment_for(name, env),
+            None => String::new(),
+        }),
+        VarOp::Transform(_) => Ok(value.unwrap_or_default()),
         // Handled by `transform`.
         VarOp::TrimPrefix { .. }
         | VarOp::TrimSuffix { .. }

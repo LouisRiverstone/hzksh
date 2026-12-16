@@ -889,6 +889,10 @@ fn var_op(rest: &str, quoted: bool) -> Result<Option<VarOp>, ShellError> {
             upper: false,
             all: after.starts_with(','),
         },
+        Some('@') => match after.chars().collect::<Vec<char>>().as_slice() {
+            [c @ ('Q' | 'E' | 'U' | 'u' | 'L' | 'A')] => VarOp::Transform(*c),
+            _ => return Ok(None),
+        },
         _ => return Ok(None),
     };
     Ok(Some(op))
@@ -940,6 +944,19 @@ fn braced_var(body: &str, quoted: bool) -> Result<Part, ShellError> {
             quoted,
         });
     }
+    if let Some(rest) = body.strip_prefix('!')
+        && let Some(at) = rest
+            .strip_suffix('@')
+            .map(|_| true)
+            .or_else(|| rest.strip_suffix('*').map(|_| false))
+        && is_name(&rest[..rest.len() - 1])
+    {
+        return Ok(Part::Var {
+            name: rest[..rest.len() - 1].to_owned(),
+            op: Some(VarOp::Names { at }),
+            quoted,
+        });
+    }
     if let Some(name) = body.strip_prefix('!').filter(|n| is_name(n)) {
         return Ok(Part::Var {
             name: name.to_owned(),
@@ -964,6 +981,28 @@ fn braced_var(body: &str, quoted: bool) -> Result<Part, ShellError> {
         op,
         quoted,
     })
+}
+
+/// `text` with backslash escapes decoded as in `$'...'` (`${X@E}`).
+pub fn decode_escapes(text: &str) -> String {
+    let mut lexer = Lexer {
+        chars: text.chars().collect(),
+        pos: 0,
+    };
+    let mut out = String::with_capacity(text.len());
+    while let Some(c) = lexer.bump() {
+        match (c, lexer.bump()) {
+            ('\\', Some(next)) => lexer.ansi_escape(next, &mut out),
+            ('\\', None) => out.push('\\'),
+            (c, next) => {
+                out.push(c);
+                if next.is_some() {
+                    lexer.pos -= 1;
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Lexes `text` as the inside of one word (used for `${X:-word}` operands

@@ -69,7 +69,19 @@ fn source_with(shell: &mut Shell, path: &Path, base: &Streams) -> Result<i32, Sh
     let text = std::fs::read_to_string(path).map_err(|error| {
         ShellError::new(SOURCE_NOT_FOUND, format!("{}: {error}", path.display()))
     })?;
-    Ok(run_script(shell, &path.display().to_string(), &text, base))
+    let name = path.display().to_string();
+    // `$HZKSH_SOURCE`: the file being run, while it runs.
+    let outer = shell.var("HZKSH_SOURCE");
+    shell.vars.set("HZKSH_SOURCE", &name);
+    let status = run_script(shell, &name, &text, base);
+    crate::builtins::trap::run_return(shell, base);
+    match outer {
+        Some(outer) => shell.vars.set("HZKSH_SOURCE", &outer),
+        None => {
+            shell.vars.unset("HZKSH_SOURCE");
+        }
+    }
+    Ok(status)
 }
 
 /// `source file [args]` / `. file [args]`

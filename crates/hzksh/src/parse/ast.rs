@@ -56,6 +56,13 @@ pub enum VarOp {
     Case { upper: bool, all: bool },
     /// `${!X}`: the value of the variable whose name is X's value.
     Indirect,
+    /// `${!prefix*}` / `${!prefix@}`: names of the variables that start
+    /// with the prefix (`at`: one word each, even inside quotes).
+    Names { at: bool },
+    /// `${X@Q}` and friends: `Q` quoted for reuse as input, `E` escapes
+    /// decoded, `U` / `u` / `L` upper, first upper and lower case, `A` an
+    /// assignment that recreates X.
+    Transform(char),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -216,6 +223,14 @@ pub enum Compound {
         words: Option<Vec<Word>>,
         body: Program,
     },
+    /// `for ((init; condition; step)); do ...; done`: the three
+    /// arithmetic expressions, raw. An empty condition is true.
+    ArithFor {
+        init: String,
+        condition: String,
+        step: String,
+        body: Program,
+    },
     While {
         condition: Program,
         body: Program,
@@ -230,6 +245,12 @@ pub enum Compound {
     Cond(CondExpr),
     /// `(( expr ))`: status 0 when the result is not zero.
     Arith(String),
+    /// `coproc [NAME] command`: runs the command in the background with a
+    /// pipe to its stdin and one from its stdout.
+    Coproc {
+        name: String,
+        body: Box<Command>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -237,6 +258,17 @@ pub struct Pipeline {
     /// `! cmd`: inverts the exit status.
     pub negated: bool,
     pub commands: Vec<Command>,
+    /// `time pipeline`: reports how long it took.
+    pub timed: Option<Timed>,
+}
+
+/// How `time` reports.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Timed {
+    /// In `$TIMEFORMAT`.
+    Format,
+    /// `time -p`: the POSIX format.
+    Posix,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
