@@ -59,26 +59,26 @@ The script reads `/etc/os-release` to pick an install method:
 It checks the SHA256 of every download. Two options change what it does:
 
 - `sh install.sh --binary` always installs the static binary.
-- `HZKSH_VERSION=0.4.0` installs a specific version.
+- `HZKSH_VERSION=0.5.0` installs a specific version.
 
 ### Debian / Ubuntu
 
 ```sh
-curl -fsSLO https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh_0.4.0-1_amd64.deb
-sudo apt install ./hzksh_0.4.0-1_amd64.deb
+curl -fsSLO https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh_0.5.0-1_amd64.deb
+sudo apt install ./hzksh_0.5.0-1_amd64.deb
 ```
 
 ### Fedora / RHEL
 
 ```sh
-sudo dnf install https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh-0.4.0-1.x86_64.rpm
+sudo dnf install https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh-0.5.0-1.x86_64.rpm
 ```
 
 ### Arch Linux
 
 ```sh
-curl -fsSLO https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh-0.4.0-1-x86_64.pkg.tar.zst
-sudo pacman -U hzksh-0.4.0-1-x86_64.pkg.tar.zst
+curl -fsSLO https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh-0.5.0-1-x86_64.pkg.tar.zst
+sudo pacman -U hzksh-0.5.0-1-x86_64.pkg.tar.zst
 ```
 
 Each release also has a `PKGBUILD` for an `hzksh-bin` package. To use it,
@@ -132,7 +132,7 @@ release is out. If one is, the next shell you open asks before its first
 prompt:
 
 ```
-hzksh 0.5.0 is available (you have 0.4.0). Install it now? [Y/n]
+hzksh 0.6.0 is available (you have 0.5.0). Install it now? [Y/n]
 ```
 
 If you answer yes, hzksh installs the update the same way it was first
