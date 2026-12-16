@@ -108,7 +108,7 @@ impl KeyAction for HistoryPick {
     ) -> Result<KeyOutcome, PluginError> {
         let mut seen = std::collections::HashSet::new();
         let mut input = Vec::new();
-        for entry in shell.history(HISTORY_LIMIT) {
+        for entry in hzksh_api::scoped_history(shell, HISTORY_LIMIT) {
             if seen.insert(entry.clone()) {
                 input.extend_from_slice(entry.as_bytes());
                 input.push(0);

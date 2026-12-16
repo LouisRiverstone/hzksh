@@ -17,13 +17,13 @@ use crate::editor::complete::CompletionState;
 use crate::editor::{self, EditorShared, HOST_PREFIX};
 use crate::exec::run_line;
 use crate::prompt::{LeanPrompt, PromptConfig, PromptEngine, cache_file};
-use crate::shell::{Shell, UserBinding};
+use crate::shell::{HistoryReader, Shell, UserBinding};
 
 /// Gives plugins the history, newest first, through a second read-only
 /// connection to the editor's database, opened on first use.
-fn history_reader(file: PathBuf) -> Box<dyn Fn(usize) -> Vec<String>> {
+fn history_reader(file: PathBuf) -> HistoryReader {
     let reader: OnceCell<Option<SqliteBackedHistory>> = OnceCell::new();
-    Box::new(move |limit| {
+    Box::new(move |limit, dir| {
         let history =
             reader.get_or_init(|| SqliteBackedHistory::with_file(file.clone(), None, None).ok());
         let Some(history) = history else {
@@ -31,6 +31,7 @@ fn history_reader(file: PathBuf) -> Box<dyn Fn(usize) -> Vec<String>> {
         };
         let mut query = SearchQuery::everything(SearchDirection::Backward, None);
         query.limit = i64::try_from(limit).ok();
+        query.filter.cwd_exact = dir.map(|dir| dir.to_string_lossy().into_owned());
         history
             .search(query)
             .map(|items| items.into_iter().map(|item| item.command_line).collect())
@@ -82,6 +83,7 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, line: &str) {
         return;
     }
     shell.fire(&HookEvent::Preexec { line });
+    let cwd = shell.cwd.to_string_lossy().into_owned();
     let started = Instant::now();
     let status = run_line(shell, line);
     let duration = started.elapsed();
@@ -94,6 +96,7 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, line: &str) {
     let _ = editor.update_last_command_context(&|mut item| {
         item.exit_status = Some(i64::from(status));
         item.duration = Some(duration);
+        item.cwd = Some(cwd.clone());
         item
     });
 }

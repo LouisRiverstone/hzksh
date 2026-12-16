@@ -113,6 +113,10 @@ pub struct UserBinding {
     pub edit: bool,
 }
 
+/// Reads the history, newest first: `limit` entries, only those run in a
+/// directory when one is given.
+pub type HistoryReader = Box<dyn Fn(usize, Option<&Path>) -> Vec<String>>;
+
 pub struct Shell {
     pub vars: Vars,
     pub aliases: HashMap<String, String>,
@@ -134,7 +138,7 @@ pub struct Shell {
     /// How long the last command line took (for the prompt).
     pub last_duration: Option<std::time::Duration>,
     /// Supplies history to plugins once the line editor exists.
-    pub history: Option<Box<dyn Fn(usize) -> Vec<String>>>,
+    pub history: Option<HistoryReader>,
     pub functions: HashMap<String, Arc<crate::parse::ast::Command>>,
     /// `$1`, `$2`, ...
     pub positional: Vec<String>,
@@ -267,7 +271,13 @@ impl hzksh_api::Shell for Shell {
     fn history(&self, limit: usize) -> Vec<String> {
         self.history
             .as_ref()
-            .map_or_else(Vec::new, |history| history(limit))
+            .map_or_else(Vec::new, |history| history(limit, None))
+    }
+
+    fn history_in(&self, dir: &Path, limit: usize) -> Vec<String> {
+        self.history
+            .as_ref()
+            .map_or_else(Vec::new, |history| history(limit, Some(dir)))
     }
 
     fn env(&self) -> Vec<(String, String)> {

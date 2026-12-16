@@ -1495,6 +1495,7 @@ dependencies = [
  "hzksh-plugin-history",
  "hzksh-plugin-history-substring-search",
  "hzksh-plugin-nvm",
+ "hzksh-plugin-per-directory-history",
  "hzksh-plugin-sudo",
  "hzksh-plugin-z",
  "hzksh-seg-aws",
@@ -1542,8 +1543,11 @@ dependencies = [
  "hzksh-seg-scala",
  "hzksh-seg-status",
  "hzksh-seg-swap",
+ "hzksh-seg-taskwarrior",
  "hzksh-seg-terraform",
  "hzksh-seg-time",
+ "hzksh-seg-timewarrior",
+ "hzksh-seg-todo",
  "hzksh-seg-toolbox",
  "hzksh-seg-ts",
  "hzksh-seg-vim-shell",
@@ -1660,6 +1664,13 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-nvm"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-plugin-per-directory-history"
 version = "0.1.0"
 dependencies = [
  "hzksh-api",
@@ -2023,6 +2034,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-taskwarrior"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+ "rusqlite",
+]
+
+[[package]]
 name = "hzksh-seg-terraform"
 version = "0.1.0"
 dependencies = [
@@ -2036,6 +2055,21 @@ version = "0.1.0"
 dependencies = [
  "hzksh-seg-common",
  "jiff 0.2.46",
+]
+
+[[package]]
+name = "hzksh-seg-timewarrior"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+ "jiff 0.2.46",
+]
+
+[[package]]
+name = "hzksh-seg-todo"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
 ]
 
 [[package]]

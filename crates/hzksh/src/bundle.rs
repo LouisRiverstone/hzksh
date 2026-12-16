@@ -74,5 +74,9 @@ pub fn bundled_plugins() -> Vec<Box<dyn Plugin>> {
         Box::new(hzksh_seg_yazi::plugin()),
         Box::new(hzksh_seg_xplr::plugin()),
         Box::new(hzksh_seg_chezmoi::plugin()),
+        Box::new(hzksh_seg_todo::plugin()),
+        Box::new(hzksh_seg_taskwarrior::plugin()),
+        Box::new(hzksh_seg_timewarrior::plugin()),
+        Box::new(hzksh_plugin_per_directory_history::PerDirectoryHistory),
     ]
 }
