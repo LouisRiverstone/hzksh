@@ -21,7 +21,7 @@ struct Args {
     script: Option<PathBuf>,
     rcfile: Option<PathBuf>,
     norc: bool,
-    /// `-i`: read the rc files even with `-c` or a script, as zsh does.
+    /// `-i`: read the rc files even with `-c` or a script.
     force_interactive: bool,
     /// Words after the script (or after `-c cmd`): `$1`, `$2`, ...
     positional: Vec<String>,
@@ -47,7 +47,7 @@ fn parse_args(raw: &[String]) -> Result<Args, ShellError> {
                 return Err(ShellError::new("EXIT", ""));
             }
             word if args.command.is_some() => {
-                // `-c cmd [name [args...]]`, as in zsh.
+                // `-c cmd [name [args...]]`: `name` is `$0`.
                 args.arg0 = Some(word.to_owned());
                 args.positional = rest.cloned().collect();
                 break;

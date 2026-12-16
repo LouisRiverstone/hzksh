@@ -71,7 +71,7 @@ fn unescape(text: &str) -> (String, bool) {
     (out, false)
 }
 
-/// `echo [-neE] args...`. Escapes are on by default, as in zsh.
+/// `echo [-neE] args...`. Escapes are on by default.
 pub fn echo(_: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let mut newline = true;
     let mut escapes = true;

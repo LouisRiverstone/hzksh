@@ -1,4 +1,4 @@
-//! Remembers where commands live, like zsh's command hash table, so `$PATH`
+//! Remembers where commands live, so `$PATH`
 //! is not searched again on every run.
 
 use std::collections::HashMap;

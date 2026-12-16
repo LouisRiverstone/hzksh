@@ -1,6 +1,6 @@
 //! Cloud prompt segments: `aws`, `kube`, `gcloud`.
 //!
-//! As in powerlevel10k, each one shows only while a command of its tool is
+//! Each one shows only while a command of its tool is
 //! being typed (`kubectl`, `aws`, `gcloud`...). Values come from env vars and
 //! the tools' own config files, never from running the tools.
 
@@ -27,7 +27,7 @@ fn home(ctx: &PromptCtx<'_>) -> Option<PathBuf> {
 /// `AWS_DEFAULT_PROFILE`) and its region.
 pub struct Aws;
 
-/// The profile in use, in powerlevel10k's order of precedence.
+/// The profile in use, in order of precedence.
 pub fn aws_profile(env: &dyn Fn(&str) -> Option<String>) -> Option<String> {
     [
         "AWS_VAULT",

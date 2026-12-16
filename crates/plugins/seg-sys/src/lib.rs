@@ -157,7 +157,7 @@ impl Segment for Clock {
     }
 }
 
-/// `user@host`, only over SSH or as root (as powerlevel10k does).
+/// `user@host`, only over SSH or as root.
 struct Context;
 
 impl Segment for Context {
@@ -188,7 +188,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn durations_read_like_p10k() {
+    fn durations_read_compactly() {
         assert_eq!(format_duration(Duration::from_millis(3200)), "3.2s");
         assert_eq!(format_duration(Duration::from_secs(42)), "42s");
         assert_eq!(format_duration(Duration::from_secs(65)), "1m 5s");

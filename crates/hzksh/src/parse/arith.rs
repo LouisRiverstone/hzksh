@@ -1,4 +1,4 @@
-//! Integer arithmetic of `$(( ))` and `(( ))`, with C precedence as in zsh.
+//! Integer arithmetic of `$(( ))` and `(( ))`, with C precedence.
 //!
 //! The text reaching [`evaluate`] is already expanded (`$x`, `$(cmd)`), so
 //! only bare variable names are left to resolve here.

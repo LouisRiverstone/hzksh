@@ -38,7 +38,7 @@ fn scan(path_var: &str) -> HashSet<String> {
         let Ok(entries) = std::fs::read_dir(dir) else {
             continue;
         };
-        // Like zsh's hash table: every non-directory entry counts, the
+        // Every non-directory entry counts, the
         // executable bit is checked only when the command runs.
         for entry in entries.flatten() {
             let is_dir = entry.file_type().is_ok_and(|t| t.is_dir());

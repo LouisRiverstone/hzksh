@@ -1,4 +1,4 @@
-//! oh-my-zsh's git plugin: its aliases, plus the helper functions they call
+//! Git aliases, plus the helper functions they call
 //! (`git_current_branch`, `git_main_branch`, `git_develop_branch`) as
 //! native commands that read the repository in-process.
 
@@ -31,7 +31,7 @@ impl Plugin for Git {
 }
 
 /// `None` = not a repository (prints nothing, status 1). `Some((name, ok))`
-/// prints `name`; `ok = false` marks a fallback guess, status 1 as in omz.
+/// prints `name`; `ok = false` marks a fallback guess, status 1.
 type Lookup = fn(&gix::Repository) -> Option<(String, bool)>;
 
 struct BranchCommand(Lookup);

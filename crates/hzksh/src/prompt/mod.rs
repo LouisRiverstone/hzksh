@@ -1,6 +1,6 @@
-//! Lean prompt, powerlevel10k style. Segments render in parallel; those
+//! Lean two-line prompt. Segments render in parallel; those
 //! that miss the time budget show their last value dimmed and the prompt is
-//! repainted in place when they finish (like p10k's async gitstatus).
+//! repainted in place when they finish (async git status).
 
 pub mod dir;
 pub mod versions;

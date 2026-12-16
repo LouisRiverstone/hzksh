@@ -1,4 +1,4 @@
-//! `fzf` key bindings, as fzf's own zsh integration: Ctrl+R picks a command
+//! `fzf` key bindings, as fzf's own shell integration: Ctrl+R picks a command
 //! from history, Ctrl+T inserts files, Alt+C enters a directory. Honors
 //! `FZF_CTRL_T_COMMAND`, `FZF_ALT_C_COMMAND` and the `FZF_*_OPTS` variables.
 

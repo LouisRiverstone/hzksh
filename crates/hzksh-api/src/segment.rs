@@ -103,7 +103,7 @@ pub trait Segment: Send + Sync {
     /// `Ok(None)` hides the segment.
     fn render(&self, ctx: &PromptCtx<'_>) -> Result<Option<SegmentOut>, PluginError>;
     /// Commands that make the segment visible while one of them is being
-    /// typed (powerlevel10k's `SHOW_ON_COMMAND`). Empty: always visible.
+    /// typed. Empty: always visible.
     fn show_on_command(&self) -> &'static [&'static str] {
         &[]
     }
