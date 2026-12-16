@@ -31,6 +31,8 @@ hzksh-plugin-nvm = { path = "../plugins/nvm" }
 hzksh-plugin-sudo = { path = "../plugins/sudo" }
 hzksh-plugin-dirhistory = { path = "../plugins/dirhistory" }
 hzksh-plugin-history = { path = "../plugins/history" }
+hzksh-plugin-bat = { path = "../plugins/bat" }
+hzksh-plugin-jsontools = { path = "../plugins/jsontools" }
 hzksh-plugin-you-should-use = { path = "../plugins/you-should-use" }
 hzksh-plugin-history-substring-search = { path = "../plugins/history-substring-search" }
 hzksh-plugin-common-aliases = { path = "../plugins/common-aliases" }
