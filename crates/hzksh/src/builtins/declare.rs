@@ -7,7 +7,7 @@ use crate::ShellError;
 use crate::builtins::core::quote;
 use crate::exec::assign;
 use crate::exec::redirect::StdIo;
-use crate::shell::{Shell, Var};
+use crate::shell::{Array, Shell, Var};
 
 const DECLARE_BAD_OPTION: &str = "DECLARE_BAD_OPTION";
 
@@ -23,6 +23,9 @@ struct Change {
     functions: bool,
     /// `-g`: global even inside a function.
     global: bool,
+    /// `-a` (`Some(false)`) or `-A` (`Some(true)`): an indexed or an
+    /// associative array.
+    array: Option<bool>,
 }
 
 fn parse_flags<'a>(
@@ -53,6 +56,8 @@ fn parse_flags<'a>(
                 'p' => change.print = true,
                 'f' | 'F' => change.functions = true,
                 'g' => change.global = true,
+                'a' if on => change.array = Some(false),
+                'A' if on => change.array = Some(true),
                 other => {
                     let message = format!("{command}: -{other}: unsupported option");
                     return Err(ShellError::new(DECLARE_BAD_OPTION, message));
@@ -64,11 +69,19 @@ fn parse_flags<'a>(
 }
 
 fn flags_of(var: &Var) -> String {
-    let flags: String = [(var.integer, 'i'), (var.readonly, 'r'), (var.exported, 'x')]
-        .iter()
-        .filter(|(on, _)| *on)
-        .map(|(_, flag)| *flag)
-        .collect();
+    let indexed = matches!(var.array, Some(Array::Indexed(_)));
+    let assoc = matches!(var.array, Some(Array::Assoc(_)));
+    let flags: String = [
+        (indexed, 'a'),
+        (assoc, 'A'),
+        (var.integer, 'i'),
+        (var.readonly, 'r'),
+        (var.exported, 'x'),
+    ]
+    .iter()
+    .filter(|(on, _)| *on)
+    .map(|(_, flag)| *flag)
+    .collect();
     match flags.is_empty() {
         true => "--".to_owned(),
         false => format!("-{flags}"),
@@ -89,28 +102,31 @@ fn print_vars(
                 status = 1;
                 continue;
             };
-            writeln!(
-                io.stdout,
-                "declare {} {name}={}",
-                flags_of(var),
-                quote(&var.value)
-            )
-            .map_err(io_error)?;
+            writeln!(io.stdout, "declare {} {name}={}", flags_of(var), shown(var))
+                .map_err(io_error)?;
         }
         return Ok(status);
     }
     let mut vars: Vec<_> = shell.vars.iter().filter(|(_, var)| keep(var)).collect();
     vars.sort_unstable_by(|a, b| a.0.cmp(b.0));
     for (name, var) in vars {
-        writeln!(
-            io.stdout,
-            "declare {} {name}={}",
-            flags_of(var),
-            quote(&var.value)
-        )
-        .map_err(io_error)?;
+        writeln!(io.stdout, "declare {} {name}={}", flags_of(var), shown(var)).map_err(io_error)?;
     }
     Ok(status)
+}
+
+/// A variable's value as it is written back: `([0]=a [1]=b)` for arrays.
+fn shown(var: &Var) -> String {
+    let Some(array) = &var.array else {
+        return quote(&var.value);
+    };
+    let items: Vec<String> = array
+        .keys()
+        .into_iter()
+        .zip(array.values())
+        .map(|(key, value)| format!("[{}]={}", quote(&key), quote(&value)))
+        .collect();
+    format!("({})", items.join(" "))
 }
 
 /// Saves the outer value of `name` in the running function's frame, so it
@@ -141,6 +157,9 @@ fn declare_one(shell: &mut Shell, arg: &str, change: &Change) -> Result<(), Shel
     }
     if let Some(exported) = change.exported {
         var.exported = exported;
+    }
+    if let Some(assoc) = change.array {
+        shell.vars.declare_array(name, assoc);
     }
     if let Some(value) = value {
         assign(shell, name, value)?;

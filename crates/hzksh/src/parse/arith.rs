@@ -9,7 +9,8 @@ pub const ARITH_ERROR: &str = "ARITH_ERROR";
 
 /// Variables an expression reads and assigns.
 pub trait ArithVars {
-    fn get(&self, name: &str) -> Option<String>;
+    /// `&mut`: reading `a[i]` evaluates the subscript.
+    fn get(&mut self, name: &str) -> Option<String>;
     fn set(&mut self, name: &str, value: i64);
 }
 
@@ -39,6 +40,24 @@ fn number(text: &str) -> Result<i64, ShellError> {
     parsed.map_err(|_| error(format!("bad number: {text}")))
 }
 
+/// Length of `[...]` at the start of `text`, nested brackets included.
+fn subscript_len(text: &str) -> Result<usize, ShellError> {
+    let mut depth = 0usize;
+    for (index, c) in text.char_indices() {
+        match c {
+            '[' => depth += 1,
+            ']' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Ok(index + 1);
+                }
+            }
+            _ => {}
+        }
+    }
+    Err(error("bad math expression: missing `]'"))
+}
+
 fn tokenize(expr: &str) -> Result<Vec<Token>, ShellError> {
     let mut tokens = Vec::new();
     let mut rest = expr.trim_start();
@@ -50,9 +69,13 @@ fn tokenize(expr: &str) -> Result<Vec<Token>, ShellError> {
             tokens.push(Token::Num(number(&rest[..len])?));
             len
         } else if c.is_ascii_alphabetic() || c == '_' {
-            let len = rest
+            let mut len = rest
                 .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
                 .unwrap_or(rest.len());
+            // `a[i + 1]`: the subscript is part of the name.
+            if rest[len..].starts_with('[') {
+                len += subscript_len(&rest[len..])?;
+            }
             tokens.push(Token::Name(rest[..len].to_owned()));
             len
         } else if c == '(' || c == ')' {
@@ -379,7 +402,7 @@ mod tests {
     struct Vars(HashMap<String, String>);
 
     impl ArithVars for Vars {
-        fn get(&self, name: &str) -> Option<String> {
+        fn get(&mut self, name: &str) -> Option<String> {
             self.0.get(name).cloned()
         }
         fn set(&mut self, name: &str, value: i64) {

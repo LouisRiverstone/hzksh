@@ -164,13 +164,23 @@ pub fn unset(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
             shell.functions.remove(name);
             continue;
         }
-        if shell.vars.is_readonly(name) {
-            let line = crate::error::line(&format!("unset: {name}: readonly variable"), false);
+        let (base, index) = crate::parse::expand::split_subscript(name);
+        if shell.vars.is_readonly(base) {
+            let line = crate::error::line(&format!("unset: {base}: readonly variable"), false);
             io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
             status = 1;
             continue;
         }
-        shell.vars.unset(name);
+        // `unset 'a[1]'` removes one element; `a[@]` the whole array.
+        match index.filter(|index| !matches!(*index, "@" | "*")) {
+            Some(index) => {
+                let key = crate::exec::resolve_key(shell, base, index)?;
+                shell.vars.unset_element(base, &key);
+            }
+            None => {
+                shell.vars.unset(base);
+            }
+        }
     }
     Ok(status)
 }

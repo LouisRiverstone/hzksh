@@ -731,6 +731,32 @@ fn var_op(rest: &str, quoted: bool) -> Result<Option<VarOp>, ShellError> {
 
 /// Body of `${...}`: a name or special parameter, optionally preceded by
 /// `#` (length) or `!` (indirection), and followed by an operator.
+/// Length of the name at the start of `text`, with its `[subscript]`
+/// (brackets may nest: `a[${b[0]}]`).
+fn name_len(text: &str) -> usize {
+    let len = text
+        .char_indices()
+        .find(|(_, c)| !is_name_char(*c))
+        .map_or(text.len(), |(i, _)| i);
+    if len == 0 || !text[len..].starts_with('[') {
+        return len;
+    }
+    let mut depth = 0usize;
+    for (index, c) in text[len..].char_indices() {
+        match c {
+            '[' => depth += 1,
+            ']' => {
+                depth -= 1;
+                if depth == 0 {
+                    return len + index + 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    len
+}
+
 fn braced_var(body: &str, quoted: bool) -> Result<Part, ShellError> {
     let bad = || {
         ShellError::new(
@@ -738,7 +764,7 @@ fn braced_var(body: &str, quoted: bool) -> Result<Part, ShellError> {
             format!("bad substitution: ${{{body}}}"),
         )
     };
-    let is_name = |text: &str| !text.is_empty() && text.chars().all(is_name_char);
+    let is_name = |text: &str| !text.is_empty() && name_len(text) == text.len();
     if let Some(name) = body
         .strip_prefix('#')
         .filter(|n| is_name(n) || matches!(*n, "@" | "*"))
@@ -756,11 +782,7 @@ fn braced_var(body: &str, quoted: bool) -> Result<Part, ShellError> {
             quoted,
         });
     }
-    let name_len = body
-        .char_indices()
-        .find(|(_, c)| !is_name_char(*c))
-        .map_or(body.len(), |(i, _)| i);
-    let name_len = match (name_len, body.chars().next()) {
+    let name_len = match (name_len(body), body.chars().next()) {
         (0, Some('?' | '$' | '#' | '@' | '*' | '!' | '-')) => 1,
         (len, _) => len,
     };
