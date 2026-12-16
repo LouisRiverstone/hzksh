@@ -19,7 +19,7 @@ use crate::plugin_host::PluginHost;
 use crate::shell::Shell;
 use dir::{DirColors, DirIndex, render_dir};
 
-use crate::theme::{IconMode, Paint, Theme};
+use crate::theme::{IconMode, Paint, SegmentColors, Theme};
 use versions::DiskVersionCache;
 
 /// How long the prompt waits for slow segments before drawing.
@@ -41,6 +41,7 @@ pub struct PromptConfig {
     pub muted: Paint,
     pub dir: DirColors,
     pub icons: IconMode,
+    pub segment_colors: SegmentColors,
 }
 
 fn list(table: Option<&toml::Table>, key: &str, default: &[&str]) -> Vec<String> {
@@ -146,6 +147,7 @@ impl PromptConfig {
                 short: theme.dir_short,
             },
             icons,
+            segment_colors: SegmentColors::from_config(config),
         }
     }
 }
@@ -155,6 +157,8 @@ impl PromptConfig {
 enum Slot {
     Fixed(String),
     Segment {
+        /// The segment's name, for its theme color.
+        name: &'static str,
         out: Option<SegmentOut>,
         /// Still the value from the last prompt in this directory.
         stale: bool,
@@ -178,10 +182,10 @@ struct State {
     drawn: bool,
 }
 
-fn paint(out: &SegmentOut, stale: bool, look: &Look) -> String {
+fn paint(name: &str, out: &SegmentOut, stale: bool, look: &Look) -> String {
     let color = match stale {
         true => look.muted,
-        false => Paint::Fixed(out.color),
+        false => look.colors.paint(name, out.color),
     };
     let weight = if out.bold { "1;" } else { "" };
     let icon = out
@@ -197,6 +201,7 @@ fn paint(out: &SegmentOut, stale: bool, look: &Look) -> String {
 struct Look {
     muted: Paint,
     icons: IconMode,
+    colors: SegmentColors,
 }
 
 fn join(slots: &[Slot], look: &Look, typed: &[String]) -> String {
@@ -205,13 +210,14 @@ fn join(slots: &[Slot], look: &Look, typed: &[String]) -> String {
         .filter_map(|slot| match slot {
             Slot::Fixed(text) => Some(text.clone()),
             Slot::Segment {
+                name,
                 out: Some(out),
                 stale,
                 on_command,
             } if on_command.is_empty()
                 || typed.iter().any(|c| on_command.contains(&c.as_str())) =>
             {
-                Some(paint(out, *stale, look))
+                Some(paint(name, out, *stale, look))
             }
             Slot::Segment { .. } => None,
         })
@@ -354,6 +360,7 @@ impl PromptEngine {
                     .and_then(|values| values.get(&(name.clone(), shell.cwd.clone())).cloned());
                 jobs.push((is_left, slots.len(), job));
                 slots.push(Slot::Segment {
+                    name: segment.item.name(),
                     out: stale,
                     stale: true,
                     on_command: segment.item.show_on_command(),
@@ -494,6 +501,7 @@ impl LeanPrompt {
                 let look = Look {
                     muted: self.config.muted,
                     icons: self.config.icons,
+                    colors: self.config.segment_colors.clone(),
                 };
                 join(slots, &look, &typed)
             })
@@ -592,21 +600,21 @@ mod tests {
         assert_eq!(prompt.right.last().map(String::as_str), Some("time"));
     }
 
-    const LOOK: Look = Look {
-        muted: Paint::Fixed(244),
-        icons: IconMode::Nerd,
-    };
+    fn look() -> Look {
+        Look {
+            muted: Paint::Fixed(244),
+            icons: IconMode::Nerd,
+            colors: SegmentColors::default(),
+        }
+    }
 
     #[test]
     fn icons_follow_the_icon_mode() {
         let out = SegmentOut::new("main", 76).icon("\u{f126}");
-        let look = |icons| Look {
-            muted: Paint::Fixed(244),
-            icons,
-        };
-        assert!(paint(&out, false, &look(IconMode::Nerd)).contains("\u{f126} main"));
+        let look = |icons| Look { icons, ..look() };
+        assert!(paint("git", &out, false, &look(IconMode::Nerd)).contains("\u{f126} main"));
         assert_eq!(
-            paint(&out, false, &look(IconMode::Unicode)),
+            paint("git", &out, false, &look(IconMode::Unicode)),
             "\x1b[38;5;76mmain\x1b[0m"
         );
         let config = crate::config::Config::parse("icons = \"ascii\"\n").unwrap();
@@ -616,6 +624,7 @@ mod tests {
     #[test]
     fn stale_segments_are_muted_and_empty_ones_skipped() {
         let segment = |out, stale| Slot::Segment {
+            name: "x",
             out,
             stale,
             on_command: &[],
@@ -627,7 +636,7 @@ mod tests {
             segment(Some(SegmentOut::new("1s", 101)), false),
         ];
         assert_eq!(
-            join(&slots, &LOOK, &[]),
+            join(&slots, &look(), &[]),
             "dir \x1b[38;5;244mI main\x1b[0m \x1b[38;5;101m1s\x1b[0m"
         );
     }
@@ -636,16 +645,17 @@ mod tests {
     fn on_command_segments_show_only_while_typed() {
         let slots = vec![
             Slot::Segment {
+                name: "x",
                 out: Some(SegmentOut::new("prod", 134)),
                 stale: false,
                 on_command: &["kubectl", "helm"],
             },
             Slot::Fixed("12:00".into()),
         ];
-        assert_eq!(join(&slots, &LOOK, &[]), "12:00");
-        assert_eq!(join(&slots, &LOOK, &["ls".into()]), "12:00");
+        assert_eq!(join(&slots, &look(), &[]), "12:00");
+        assert_eq!(join(&slots, &look(), &["ls".into()]), "12:00");
         assert_eq!(
-            join(&slots, &LOOK, &["cat".into(), "helm".into()]),
+            join(&slots, &look(), &["cat".into(), "helm".into()]),
             "\x1b[38;5;134mprod\x1b[0m 12:00"
         );
     }

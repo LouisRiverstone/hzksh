@@ -26,6 +26,37 @@ runs. The default file:</p>
 file is reported, and the shell starts with the defaults.</p>
 <pre><code>{{default_config}}</code></pre>
 
+<h3>Themes</h3>
+<p><code>[colors] theme</code> picks <code>dark</code>, <code>light</code>, a
+built-in theme or one of yours. <code>hzksh theme list</code> lists them and
+<code>hzksh theme show &lt;name&gt;</code> draws a sample prompt. A theme file
+lives in <code>~/.config/hzksh/themes/&lt;name&gt;.toml</code>. It replaces a
+built-in theme of the same name:</p>
+<pre><code>base = "dark"               # or "light": colors not given come from it
+
+[palette]                   # every 256-color the prompt uses is drawn with
+red = "#ff5555"             # the entry of nearest hue, so segments and git
+orange = "#ffb86c"          # states follow the theme
+yellow = "#f1fa8c"
+green = "#50fa7b"
+cyan = "#8be9fd"
+blue = "#bd93f9"
+purple = "#bd93f9"
+pink = "#ff79c6"
+foreground = "#f8f8f2"      # light grays
+muted = "#6272a4"           # dark grays: comments, suggestions, stale segments
+
+[colors]                    # any key of [colors]; derived from the palette otherwise
+keyword = "#ff79c6"
+
+[segments]                  # one color for a whole segment
+node = "#50fa7b"</code></pre>
+<p>The roles come from the palette: green for commands and success, red for
+errors and unknown commands, blue and cyan for the directory, purple for
+keywords, yellow for strings, orange for variables. Your
+<code>[colors]</code> and <code>[colors.segments]</code> in
+<code>config.toml</code> override the theme.</p>
+
 <h3>Icons and fonts</h3>
 <p>The prompt and the completion menu use
 <a href="https://www.nerdfonts.com/font-downloads">Nerd Font</a> icons.

@@ -208,7 +208,15 @@ threshold_ms = 3000
   JetBrainsMono Nerd Font, and select it in your terminal. Without one, set
   `icons = "unicode"` (no Nerd Font glyphs) or `icons = "ascii"` (also an
   ASCII prompt char) at the top of `config.toml`.
-- **Colors**: `[colors] theme` picks `dark` or `light`. Every color can be
+- **Themes**: `[colors] theme` picks `dark`, `light` or a built-in theme:
+  `catppuccin`, `catppuccin-latte`, `dracula`, `gruvbox`, `nord`, `one-dark`,
+  `solarized-dark`, `solarized-light` and `tokyo-night`. `hzksh theme list`
+  lists them and `hzksh theme show <name>` draws a sample. Your own themes go
+  in `~/.config/hzksh/themes/<name>.toml`: a `[palette]` of named colors
+  (`red`, `green`, `blue`... plus `foreground` and `muted`), and every color
+  the prompt uses is drawn with the closest one. A user theme with the name of
+  a built-in one replaces it.
+- **Colors**: every color can be
   changed by name: the prompt (`ok`, `error`, `muted`, `dir`...) and the
   syntax highlighting (`command`, `unknown_command`, `keyword`, `option`,
   `string`, `variable`, `operator`, `comment`, `suggestion`). Values are

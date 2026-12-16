@@ -13,6 +13,8 @@ pub const DEFAULT_CONFIG: &str = include_str!("../assets/config.default.toml");
 #[derive(Debug, Default)]
 pub struct Config {
     pub table: toml::Table,
+    /// The theme file `[colors] theme` names, read once at load.
+    pub theme_file: Option<crate::theme::ThemeFile>,
     enabled: HashMap<String, bool>,
     plugin_configs: HashMap<String, PluginConfig>,
 }
@@ -60,7 +62,11 @@ impl Config {
             return (Config::default(), None);
         };
         match Config::parse(&text) {
-            Ok(config) => (config, None),
+            Ok(mut config) => {
+                let themes = path.parent().map(|dir| dir.join("themes"));
+                let error = config.resolve_theme(themes.as_deref()).err();
+                (config, error)
+            }
             Err(error) => {
                 let message = format!("{}: {}", path.display(), error.message);
                 (
@@ -69,6 +75,22 @@ impl Config {
                 )
             }
         }
+    }
+
+    /// Reads the theme file `[colors] theme` names, from `user_dir` or the
+    /// built-in ones. An unknown or broken theme leaves the default colors.
+    pub fn resolve_theme(&mut self, user_dir: Option<&Path>) -> Result<(), ShellError> {
+        let name = self
+            .section("colors")
+            .and_then(|colors| colors.get("theme"))
+            .and_then(toml::Value::as_str)
+            .map(str::to_owned);
+        self.theme_file = None;
+        let Some(name) = name else {
+            return Ok(());
+        };
+        self.theme_file = crate::theme::ThemeFile::find(&name, user_dir)?;
+        Ok(())
     }
 
     pub fn is_enabled(&self, plugin: &str) -> bool {
