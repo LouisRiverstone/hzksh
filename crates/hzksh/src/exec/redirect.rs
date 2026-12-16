@@ -128,15 +128,33 @@ fn open_for_write(path: &Path, append: bool) -> io::Result<File> {
 /// Streams of a builtin running inside the shell process.
 /// The shell's own fd 0, read without the buffer of `io::stdin()`: what a
 /// builtin does not read stays for the next command (`read` in a loop).
-struct ShellStdin;
+/// One of the shell's own streams (0, 1 or 2), used directly instead of
+/// through `io::stdin()` / `io::stdout()` / `io::stderr()`. Those hold
+/// process-wide locks: a subshell forked while another thread held one
+/// would wait on it forever, since the owner does not exist in the child.
+pub struct ShellFd(pub i32);
 
-impl Read for ShellStdin {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+impl ShellFd {
+    fn file(&self) -> std::mem::ManuallyDrop<File> {
         use std::os::fd::FromRawFd;
-        // SAFETY: fd 0 stays open for the whole life of the shell, and
-        // ManuallyDrop keeps this File from closing it.
-        let mut stdin = std::mem::ManuallyDrop::new(unsafe { File::from_raw_fd(0) });
-        stdin.read(buf)
+        // SAFETY: fds 0-2 stay open for the whole life of the shell, and
+        // ManuallyDrop keeps this File from closing them.
+        std::mem::ManuallyDrop::new(unsafe { File::from_raw_fd(self.0) })
+    }
+}
+
+impl Read for ShellFd {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.file().read(buf)
+    }
+}
+
+impl Write for ShellFd {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.file().write(buf)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
     }
 }
 
@@ -152,19 +170,22 @@ impl StdIo {
     pub fn from_streams(streams: Streams) -> Self {
         let [stdin, stdout, stderr] = streams.0;
         let stdin: Box<dyn Read> = match stdin {
-            Io::Inherit => Box::new(ShellStdin),
+            Io::Inherit => Box::new(ShellFd(0)),
             Io::Fd(fd) => Box::new(File::from(fd)),
         };
         let tty = match &stdout {
             Io::Inherit => io::stdout().is_terminal(),
             Io::Fd(fd) => fd.is_terminal(),
         };
+        // Line-buffered like `io::stdout()`: a line goes out in one write,
+        // and the rest when the builtin's StdIo is dropped.
         let stdout: Box<dyn Write> = match stdout {
-            Io::Inherit => Box::new(io::stdout()),
+            Io::Inherit => Box::new(io::LineWriter::new(ShellFd(1))),
             Io::Fd(fd) => Box::new(File::from(fd)),
         };
         let stderr: Box<dyn Write> = match stderr {
-            Io::Inherit => Box::new(io::stderr()),
+            // Unbuffered like `io::stderr()`: `read -p` prompts show at once.
+            Io::Inherit => Box::new(ShellFd(2)),
             Io::Fd(fd) => Box::new(File::from(fd)),
         };
         StdIo {
