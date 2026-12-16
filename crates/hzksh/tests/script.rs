@@ -211,8 +211,10 @@ fn process_substitution() {
         echo hi > >(tr a-z A-Z); sleep 0.2
         head -1 <(yes)
         f() { cat "$1"; }; f <(echo func)
-        for i in $(seq 100); do cat <(echo $i) >/dev/null; done; ls /proc/self/fd | wc -l"#;
-    let expected = "diff=1\num\ndois\nn=5\nHI\ny\nfunc\n4\n";
+        before=$(ls /proc/self/fd | wc -l)
+        for i in $(seq 100); do cat <(echo $i) >/dev/null; done
+        [ "$(ls /proc/self/fd | wc -l)" = "$before" ] && echo "no leak""#;
+    let expected = "diff=1\num\ndois\nn=5\nHI\ny\nfunc\nno leak\n";
     assert_eq!(hzksh(script), (expected.into(), 0));
 }
 
