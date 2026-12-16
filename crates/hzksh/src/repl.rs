@@ -13,6 +13,7 @@ use reedline::{
 };
 
 use crate::editor::commands::CommandIndex;
+use crate::editor::complete::CompletionState;
 use crate::editor::{self, EditorShared, HOST_PREFIX};
 use crate::exec::run_line;
 use crate::prompt::{LeanPrompt, PromptConfig, PromptEngine, cache_file};
@@ -35,6 +36,18 @@ fn history_reader(file: PathBuf) -> Box<dyn Fn(usize) -> Vec<String>> {
             .map(|items| items.into_iter().map(|item| item.command_line).collect())
             .unwrap_or_default()
     })
+}
+
+fn completion_state(shell: &Shell) -> CompletionState {
+    let mut vars: Vec<String> = shell.vars.iter().map(|(name, _)| name.clone()).collect();
+    vars.sort_unstable();
+    CompletionState {
+        cwd: shell.cwd.clone(),
+        home: shell.var("HOME").map(PathBuf::from),
+        aliases: shell.aliases.clone(),
+        builtins: shell.builtins.keys().map(|k| (*k).to_owned()).collect(),
+        vars,
+    }
 }
 
 /// Prints finished background jobs, as zsh does before a prompt.
@@ -196,6 +209,8 @@ fn interactive(shell: &mut Shell) -> i32 {
     let shared = EditorShared {
         commands: CommandIndex::default(),
         cwd: Arc::new(RwLock::new(shell.cwd.clone())),
+        completion: Arc::default(),
+        plugins: Arc::clone(&shell.plugins),
     };
     let home = shell.var("HOME");
     let history = editor::history_path(home.as_deref());
@@ -231,6 +246,9 @@ fn interactive(shell: &mut Shell) -> i32 {
         shared.commands.refresh(shell);
         if let Ok(mut cwd) = shared.cwd.write() {
             cwd.clone_from(&shell.cwd);
+        }
+        if let Ok(mut completion) = shared.completion.write() {
+            *completion = completion_state(shell);
         }
         let inputs = EditorInputs {
             abbreviations: shell.abbreviations.clone(),

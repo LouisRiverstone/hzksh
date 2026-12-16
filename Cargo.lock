@@ -1332,6 +1332,7 @@ dependencies = [
  "crossterm",
  "glob",
  "hzksh-api",
+ "hzksh-plugin-completions",
  "hzksh-plugin-essentials",
  "hzksh-plugin-extract",
  "hzksh-plugin-git",
@@ -1350,6 +1351,15 @@ name = "hzksh-api"
 version = "0.1.0"
 dependencies = [
  "toml",
+]
+
+[[package]]
+name = "hzksh-plugin-completions"
+version = "0.1.0"
+dependencies = [
+ "gix",
+ "hzksh-api",
+ "serde_json",
 ]
 
 [[package]]

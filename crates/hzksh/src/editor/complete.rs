@@ -1,0 +1,333 @@
+//! Tab completion: commands in command position, `$VARS`, plugin
+//! completers (git, docker, npm...) for their arguments, paths otherwise.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, RwLock};
+
+use hzksh_api::{Candidate, CompletionCtx};
+use reedline::{Completer, CompletionResult, Span, Suggestion};
+
+use super::commands::CommandIndex;
+use crate::plugin_host::PluginHost;
+
+/// What completion needs from the shell, refreshed before each prompt (the
+/// completer runs inside the line editor, away from the shell itself).
+#[derive(Debug, Default, Clone)]
+pub struct CompletionState {
+    pub cwd: PathBuf,
+    pub home: Option<PathBuf>,
+    pub aliases: HashMap<String, String>,
+    pub builtins: Vec<String>,
+    pub vars: Vec<String>,
+}
+
+pub struct ShellCompleter {
+    pub commands: CommandIndex,
+    pub state: Arc<RwLock<CompletionState>>,
+    pub plugins: Arc<PluginHost>,
+}
+
+/// The command being typed, split into unquoted words up to the cursor.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Line {
+    /// Last item is the word under the cursor (may be empty).
+    pub words: Vec<String>,
+    /// Byte offset where the word under the cursor starts.
+    pub word_start: usize,
+    /// Quote left open in the current word.
+    pub quote: Option<char>,
+}
+
+pub fn split(line: &str) -> Line {
+    let mut words = Vec::new();
+    let mut current = String::new();
+    let mut start = line.len();
+    let mut in_word = false;
+    let mut quote: Option<char> = None;
+    let mut chars = line.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        if let Some(q) = quote {
+            match c {
+                c if c == q => quote = None,
+                '\\' if q == '"' => {
+                    if let Some((_, next)) = chars.next() {
+                        current.push(next);
+                    }
+                }
+                c => current.push(c),
+            }
+            continue;
+        }
+        match c {
+            ' ' | '\t' | '\n' => {
+                if in_word {
+                    words.push(std::mem::take(&mut current));
+                    in_word = false;
+                }
+                continue;
+            }
+            '|' | ';' | '&' | '(' | ')' => {
+                words.clear();
+                current.clear();
+                in_word = false;
+                continue;
+            }
+            // A redirect target is completed like any path.
+            '<' | '>' if !in_word => continue,
+            _ => {}
+        }
+        if !in_word {
+            start = i;
+            in_word = true;
+        }
+        match c {
+            '\'' | '"' => quote = Some(c),
+            '\\' => {
+                if let Some((_, next)) = chars.next() {
+                    current.push(next);
+                }
+            }
+            c => current.push(c),
+        }
+    }
+    if !in_word {
+        start = line.len();
+    }
+    words.push(current);
+    Line {
+        words,
+        word_start: start,
+        quote,
+    }
+}
+
+fn is_assignment(word: &str) -> bool {
+    let Some((name, _)) = word.split_once('=') else {
+        return false;
+    };
+    let mut chars = name.chars();
+    chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// Backslash-escapes what the shell would otherwise interpret.
+pub fn escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for (i, c) in text.char_indices() {
+        let tilde_home = c == '~' && i == 0;
+        if !tilde_home && " \t'\"\\$`!&|;()<>*?[]{}#".contains(c) {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Item {
+    /// Full replacement for the word (unescaped).
+    pub value: String,
+    /// Shown in the menu (file name only, for paths).
+    pub display: String,
+    pub description: Option<String>,
+    /// Directories and partial words take no trailing space.
+    pub complete: bool,
+    /// Inserted as is: `$VAR` must stay a variable.
+    pub verbatim: bool,
+}
+
+/// Names starting with `prefix`; case-insensitive when nothing matches
+/// exactly.
+fn filter_prefix<'a, T>(items: Vec<T>, prefix: &str, key: impl Fn(&T) -> &str + 'a) -> Vec<T> {
+    let (exact, rest): (Vec<T>, Vec<T>) =
+        items.into_iter().partition(|i| key(i).starts_with(prefix));
+    if !exact.is_empty() {
+        return exact;
+    }
+    let lower = prefix.to_lowercase();
+    rest.into_iter()
+        .filter(|i| key(i).to_lowercase().starts_with(&lower))
+        .collect()
+}
+
+pub fn paths(word: &str, cwd: &Path, home: Option<&Path>, dirs_only: bool) -> Vec<Item> {
+    let (dir_part, prefix) = match word.rfind('/') {
+        Some(i) => (&word[..=i], &word[i + 1..]),
+        None => ("", word),
+    };
+    let base = match (dir_part.strip_prefix('~'), home) {
+        (Some(rest), Some(home)) => home.join(rest.trim_start_matches('/')),
+        _ => cwd.join(dir_part),
+    };
+    let Ok(entries) = std::fs::read_dir(&base) else {
+        return Vec::new();
+    };
+    let show_hidden = prefix.starts_with('.');
+    let mut found: Vec<(String, bool)> = entries
+        .flatten()
+        .map(|e| {
+            (
+                e.file_name().to_string_lossy().into_owned(),
+                e.path().is_dir(),
+            )
+        })
+        .filter(|(name, is_dir)| (show_hidden || !name.starts_with('.')) && (*is_dir || !dirs_only))
+        .collect();
+    found.sort();
+    filter_prefix(found, prefix, |(name, _)| name)
+        .into_iter()
+        .map(|(name, is_dir)| {
+            let slash = if is_dir { "/" } else { "" };
+            Item {
+                value: format!("{dir_part}{name}{slash}"),
+                display: format!("{name}{slash}"),
+                description: None,
+                complete: !is_dir,
+                verbatim: false,
+            }
+        })
+        .collect()
+}
+
+impl ShellCompleter {
+    fn commands(&self, prefix: &str, state: &CompletionState) -> Vec<Item> {
+        let mut found: Vec<Item> = self
+            .commands
+            .matching(prefix)
+            .into_iter()
+            .map(|(name, own)| {
+                let description = match (own, state.aliases.get(&name)) {
+                    (true, Some(value)) => Some(value.clone()),
+                    (true, None) if state.builtins.contains(&name) => Some("builtin".to_owned()),
+                    (true, None) => Some("plugin".to_owned()),
+                    (false, _) => None,
+                };
+                Item {
+                    display: name.clone(),
+                    value: name,
+                    description,
+                    complete: true,
+                    verbatim: false,
+                }
+            })
+            .collect();
+        found.sort_by(|a, b| a.value.cmp(&b.value));
+        found.dedup_by(|a, b| a.value == b.value);
+        found
+    }
+
+    /// Candidates of the plugin completer for `words[0]`, if any.
+    fn plugin(&self, words: &[String], cwd: &Path) -> Option<Vec<Item>> {
+        let completer = self.plugins.registry.completers.get(words.first()?)?;
+        if self.plugins.is_disabled(completer.owner) {
+            return None;
+        }
+        let ctx = CompletionCtx {
+            words,
+            current: words.len() - 1,
+            cwd,
+        };
+        let found = self
+            .plugins
+            .guard(completer.owner, || completer.item.complete(&ctx))
+            .ok()?;
+        let prefix = words.last().map_or("", String::as_str);
+        let items: Vec<Item> = filter_prefix(found, prefix, |c: &Candidate| &c.value)
+            .into_iter()
+            .map(|c| Item {
+                display: c.value.clone(),
+                value: c.value,
+                description: c.description,
+                complete: true,
+                verbatim: false,
+            })
+            .collect();
+        (!items.is_empty()).then_some(items)
+    }
+
+    pub fn items(&self, line: &Line) -> Vec<Item> {
+        let Ok(state) = self.state.read() else {
+            return Vec::new();
+        };
+        let word = line.words.last().map_or("", String::as_str);
+        let mut words: Vec<String> = line
+            .words
+            .iter()
+            .skip_while(|w| is_assignment(w))
+            .cloned()
+            .collect();
+        if words.first().is_some_and(|w| w == "sudo") && words.len() > 1 {
+            words.remove(0);
+        }
+        if words.len() <= 1 {
+            if word.contains('/') || word.starts_with('~') || word.starts_with('.') {
+                return paths(word, &state.cwd, state.home.as_deref(), false);
+            }
+            return self.commands(word, &state);
+        }
+        if let Some(name) = word.strip_prefix('$') {
+            let vars: Vec<String> = filter_prefix(state.vars.clone(), name, String::as_str);
+            return vars
+                .into_iter()
+                .map(|v| Item {
+                    value: format!("${v}"),
+                    display: format!("${v}"),
+                    description: None,
+                    complete: true,
+                    verbatim: true,
+                })
+                .collect();
+        }
+        // `gco <Tab>` completes like `git checkout <Tab>`.
+        if let Some(value) = state.aliases.get(&words[0]) {
+            let expanded: Vec<String> = value.split_whitespace().map(str::to_owned).collect();
+            words.splice(0..1, expanded.into_iter().skip_while(|w| is_assignment(w)));
+        }
+        if let Some(items) = self.plugin(&words, &state.cwd) {
+            return items;
+        }
+        let dirs_only = matches!(words[0].as_str(), "cd" | "pushd" | "rmdir");
+        paths(word, &state.cwd, state.home.as_deref(), dirs_only)
+    }
+}
+
+fn suggestion(item: Item, line: &Line, pos: usize) -> Suggestion {
+    let value = match line.quote {
+        _ if item.verbatim => item.value,
+        Some(q) if item.complete => format!("{q}{}{q}", item.value),
+        Some(q) => format!("{q}{}", item.value),
+        None => escape(&item.value),
+    };
+    Suggestion {
+        value,
+        display_override: Some(item.display),
+        description: item.description,
+        style: None,
+        extra: None,
+        span: Span::new(line.word_start.min(pos), pos),
+        append_whitespace: item.complete,
+        match_indices: None,
+    }
+}
+
+impl Completer for ShellCompleter {
+    fn complete(&mut self, text: &str, pos: usize) -> CompletionResult {
+        let pos = pos.min(text.len());
+        let line = split(&text[..pos]);
+        let suggestions: Vec<Suggestion> = self
+            .items(&line)
+            .into_iter()
+            .map(|item| suggestion(item, &line, pos))
+            .collect();
+        CompletionResult::Fresh {
+            suggestions: suggestions.into(),
+            partial: None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

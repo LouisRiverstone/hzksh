@@ -98,6 +98,26 @@ impl CommandIndex {
         }
     }
 
+    /// Every known command name starting with `prefix`; `true` when it
+    /// belongs to the shell (builtin, alias, plugin) rather than `$PATH`.
+    pub fn matching(&self, prefix: &str) -> Vec<(String, bool)> {
+        let Ok(index) = self.inner.read() else {
+            return Vec::new();
+        };
+        let shell = index
+            .shell
+            .iter()
+            .filter(|n| n.starts_with(prefix))
+            .map(|n| (n.clone(), true));
+        let path = index
+            .path
+            .iter()
+            .flatten()
+            .filter(|n| n.starts_with(prefix) && !index.shell.contains(*n))
+            .map(|n| (n.clone(), false));
+        shell.chain(path).collect()
+    }
+
     #[cfg(test)]
     pub fn with_names(names: &[&str]) -> Self {
         let index = Index {
