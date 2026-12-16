@@ -1,0 +1,10 @@
+# ~/.hzkshrc: runs at the start of every interactive hzksh.
+# Shell syntax: export, alias, abbr, bind, source, `cond && cmd`.
+#
+#   alias ll='ls -lh'
+#   abbr gco 'git checkout'          # expands when you type a space
+#   bind ctrl-g 'lazygit'            # key runs a command
+#   bind alt-e --edit 'nvim'         # key opens the current line in an editor
+#   [ -f ~/.hzkshrc.local ] && source ~/.hzkshrc.local
+#
+# Prompt, colors and plugins live in ~/.config/hzksh/config.toml.

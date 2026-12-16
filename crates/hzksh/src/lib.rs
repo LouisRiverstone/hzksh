@@ -3,10 +3,15 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 pub mod builtins;
+pub mod config;
 pub mod error;
 pub mod exec;
 pub mod parse;
 pub mod plugin_host;
+pub mod rc;
+pub mod repl;
 pub mod shell;
+mod startup;
 
 pub use error::ShellError;
+pub use startup::run;

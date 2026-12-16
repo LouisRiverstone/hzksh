@@ -1,0 +1,34 @@
+# hzksh configuration. Every value below is the default; uncomment to change.
+# Shell things (env, PATH, aliases, abbreviations, key bindings) go in ~/.hzkshrc.
+
+[prompt]
+# add_newline = true          # blank line before each prompt
+# transient   = true          # past prompts collapse to "❯ command"
+# left  = ["dir", "git"]
+# right = ["status", "duration", "jobs", "node", "ts", "bun", "rust", "go", "php", "python", "aws", "kube", "gcloud", "time"]
+# char_ok  = "❯"
+# char_err = "❯"
+
+[colors]                      # ANSI 256 colors
+# dir = 31
+# dir_anchor = 39
+# dir_short = 103
+# git_clean = 76
+# git_dirty = 178
+# ok = 76
+# error = 196
+# muted = 244
+
+[segments.duration]
+# threshold_ms = 3000
+
+[plugins]                     # built-in plugins, all on by default
+# git = true
+# sudo = true
+# z = true
+# fzf = true
+# dirhistory = true
+
+# Options of a plugin go in its own table:
+# [plugins.nvm]
+# auto_use_nvmrc = false

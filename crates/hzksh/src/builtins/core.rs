@@ -1,0 +1,208 @@
+//! `cd`, `pwd`, `echo`, `exit`, `export`, `unset`, `type`, `rehash`,
+//! `reload`, `true`, `false`, `:`.
+
+use std::io::Write;
+use std::os::unix::process::CommandExt;
+use std::path::Path;
+
+use super::io_error;
+use crate::ShellError;
+use crate::exec::redirect::StdIo;
+use crate::shell::Shell;
+
+const USAGE: &str = "BUILTIN_USAGE";
+
+fn usage(message: impl Into<String>) -> ShellError {
+    ShellError::new(USAGE, message)
+}
+
+pub fn colon(_: &mut Shell, _: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+    Ok(0)
+}
+
+pub fn falsy(_: &mut Shell, _: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+    Ok(1)
+}
+
+/// `cd [dir | -]`: no argument goes home, `-` goes back to `$OLDPWD`.
+pub fn cd(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    let target = match args.get(1).map(String::as_str) {
+        None => shell.var("HOME").ok_or_else(|| usage("cd: HOME not set"))?,
+        Some("-") => {
+            let previous = shell
+                .var("OLDPWD")
+                .ok_or_else(|| usage("cd: OLDPWD not set"))?;
+            writeln!(io.stdout, "{previous}").map_err(io_error)?;
+            previous
+        }
+        Some(dir) => dir.to_owned(),
+    };
+    shell.set_cwd(Path::new(&target))?;
+    Ok(0)
+}
+
+pub fn pwd(shell: &mut Shell, _: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    writeln!(io.stdout, "{}", shell.cwd.display()).map_err(io_error)?;
+    Ok(0)
+}
+
+fn unescape(text: &str) -> (String, bool) {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('n') => out.push('\n'),
+            Some('t') => out.push('\t'),
+            Some('e') => out.push('\x1b'),
+            Some('\\') => out.push('\\'),
+            // `\c` stops output, newline included.
+            Some('c') => return (out, true),
+            Some(other) => {
+                out.push('\\');
+                out.push(other);
+            }
+            None => out.push('\\'),
+        }
+    }
+    (out, false)
+}
+
+/// `echo [-neE] args...`. Escapes are on by default, as in zsh.
+pub fn echo(_: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    let mut newline = true;
+    let mut escapes = true;
+    let mut rest = &args[1..];
+    while let Some(flag) = rest.first().filter(|a| a.len() > 1 && a.starts_with('-')) {
+        if !flag[1..].chars().all(|c| matches!(c, 'n' | 'e' | 'E')) {
+            break;
+        }
+        newline &= !flag.contains('n');
+        escapes = match (flag.contains('E'), flag.contains('e')) {
+            (true, _) => false,
+            (_, true) => true,
+            _ => escapes,
+        };
+        rest = &rest[1..];
+    }
+    let joined = rest.join(" ");
+    let (text, stopped) = match escapes {
+        true => unescape(&joined),
+        false => (joined, false),
+    };
+    write!(io.stdout, "{text}").map_err(io_error)?;
+    if newline && !stopped {
+        writeln!(io.stdout).map_err(io_error)?;
+    }
+    Ok(0)
+}
+
+pub fn exit(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+    let status = match args.get(1) {
+        Some(code) => code
+            .parse::<i32>()
+            .map_err(|_| usage(format!("exit: bad status {code}")))?,
+        None => shell.last_status,
+    };
+    shell.exit_requested = Some(status);
+    Ok(status)
+}
+
+/// `export NAME=value`, `export NAME`, or `export` alone to list.
+pub fn export(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    let names: Vec<&String> = args[1..].iter().filter(|a| *a != "-p").collect();
+    if names.is_empty() {
+        let mut exported: Vec<_> = shell.vars.exported().collect();
+        exported.sort_unstable();
+        for (name, value) in exported {
+            writeln!(io.stdout, "export {name}={}", quote(value)).map_err(io_error)?;
+        }
+        return Ok(0);
+    }
+    for arg in names {
+        match arg.split_once('=') {
+            Some((name, value)) => shell.vars.export(name, Some(value)),
+            None => shell.vars.export(arg, None),
+        }
+    }
+    shell.path_cache.clear();
+    Ok(0)
+}
+
+pub fn unset(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+    for name in &args[1..] {
+        shell.vars.unset(name);
+    }
+    Ok(0)
+}
+
+/// Quotes a value for display so it can be pasted back.
+pub fn quote(value: &str) -> String {
+    let plain = value
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || "-_./:@%+=,".contains(c));
+    if plain && !value.is_empty() {
+        return value.to_owned();
+    }
+    format!("'{}'", value.replace('\'', r"'\''"))
+}
+
+/// `type name...`: says what each name runs.
+pub fn type_of(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    let mut status = 0;
+    for name in &args[1..] {
+        let line = if let Some(alias) = shell.aliases.get(name) {
+            format!("{name} is an alias for {alias}")
+        } else if shell.builtins.contains_key(name.as_str()) {
+            format!("{name} is a shell builtin")
+        } else if let Some(entry) = shell.plugins.registry.commands.get(name) {
+            format!("{name} is a command from plugin {}", entry.owner)
+        } else if let Some(path) = shell.find_executable(name) {
+            format!("{name} is {}", path.display())
+        } else {
+            status = 1;
+            format!("{name} not found")
+        };
+        writeln!(io.stdout, "{line}").map_err(io_error)?;
+    }
+    Ok(status)
+}
+
+pub fn rehash(shell: &mut Shell, _: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+    shell.path_cache.clear();
+    Ok(0)
+}
+
+/// Replaces the shell with a fresh copy that re-reads every config file.
+pub fn reload(shell: &mut Shell, _: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+    let binary = std::env::current_exe().map_err(io_error)?;
+    let error = std::process::Command::new(binary)
+        .env_clear()
+        .envs(shell.vars.exported())
+        .current_dir(&shell.cwd)
+        .exec();
+    Err(io_error(error))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unescape_handles_sequences() {
+        assert_eq!(unescape(r"a\nb\tc\\d"), ("a\nb\tc\\d".into(), false));
+        assert_eq!(unescape(r"x\cy"), ("x".into(), true));
+        assert_eq!(unescape(r"\q"), (r"\q".into(), false));
+    }
+
+    #[test]
+    fn quote_only_when_needed() {
+        assert_eq!(quote("/usr/bin:/bin"), "/usr/bin:/bin");
+        assert_eq!(quote("a b"), "'a b'");
+        assert_eq!(quote("it's"), r"'it'\''s'");
+        assert_eq!(quote(""), "''");
+    }
+}

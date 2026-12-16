@@ -1,6 +1,9 @@
 //! Commands implemented inside the shell.
 
+mod alias;
+mod core;
 mod job;
+pub mod test;
 
 use std::io;
 
@@ -15,7 +18,34 @@ pub fn io_error(error: io::Error) -> ShellError {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    shell.builtins.insert("jobs", job::jobs);
-    shell.builtins.insert("fg", job::fg);
+    let core: [(&'static str, crate::shell::Builtin); 23] = [
+        (":", core::colon),
+        ("true", core::colon),
+        ("false", core::falsy),
+        ("cd", core::cd),
+        ("pwd", core::pwd),
+        ("echo", core::echo),
+        ("exit", core::exit),
+        ("export", core::export),
+        ("unset", core::unset),
+        ("type", core::type_of),
+        ("rehash", core::rehash),
+        ("reload", core::reload),
+        ("alias", alias::alias),
+        ("unalias", alias::unalias),
+        ("abbr", alias::abbr),
+        ("bind", alias::bind),
+        ("test", test::test),
+        ("[", test::test),
+        ("source", crate::rc::source),
+        (".", crate::rc::source),
+        ("jobs", job::jobs),
+        ("fg", job::fg),
+        ("bg", job::bg),
+    ];
+    shell.builtins.extend(core);
     shell.builtins.insert("bg", job::bg);
 }
+
+#[cfg(test)]
+mod tests;
