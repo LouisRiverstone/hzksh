@@ -41,6 +41,24 @@ impl Paint {
         }
     }
 
+    /// SGR parameters for the background, e.g. `48;5;236`.
+    pub fn bg_sgr(self) -> String {
+        match self {
+            Paint::Fixed(n) => format!("48;5;{n}"),
+            Paint::Rgb(r, g, b) => format!("48;2;{r};{g};{b}"),
+        }
+    }
+
+    /// Whether text on this color reads better dark than light.
+    pub fn is_light(self) -> bool {
+        let (r, g, b) = match self {
+            Paint::Fixed(n) => xterm_rgb(n),
+            Paint::Rgb(r, g, b) => (r, g, b),
+        };
+        let luma = 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
+        luma > 140.0
+    }
+
     /// `text` in this color, then a reset.
     pub fn wrap(self, text: &str) -> String {
         format!("\x1b[{}m{text}\x1b[0m", self.sgr())
@@ -177,6 +195,8 @@ pub struct Theme {
     pub comment: Paint,
     /// Autosuggestion and completion descriptions.
     pub suggestion: Paint,
+    /// Background of the `classic` prompt style.
+    pub prompt_bg: Paint,
 }
 
 impl Theme {
@@ -196,6 +216,7 @@ impl Theme {
         operator: Paint::Fixed(244),
         comment: Paint::Fixed(244),
         suggestion: Paint::Fixed(242),
+        prompt_bg: Paint::Fixed(236),
     };
 
     /// Darker colors that read on a light background.
@@ -215,6 +236,7 @@ impl Theme {
         operator: Paint::Fixed(240),
         comment: Paint::Fixed(245),
         suggestion: Paint::Fixed(248),
+        prompt_bg: Paint::Fixed(254),
     };
 
     /// The roles a palette gives: green for success, red for errors, and
@@ -237,6 +259,7 @@ impl Theme {
             operator: palette.muted,
             comment: palette.muted,
             suggestion: palette.muted,
+            prompt_bg: Theme::DARK.prompt_bg,
         }
     }
 
@@ -251,7 +274,10 @@ impl Theme {
         let light = file.map_or(named_base == Some("light"), |file| file.light);
         let mut base = if light { Theme::LIGHT } else { Theme::DARK };
         if let Some(palette) = file.and_then(|file| file.palette.as_ref()) {
-            base = Theme::from_palette(palette);
+            base = Theme {
+                prompt_bg: base.prompt_bg,
+                ..Theme::from_palette(palette)
+            };
         }
         // The user's [colors] win over the theme file's.
         let pick = |key: &str, default: Paint| {
@@ -277,6 +303,7 @@ impl Theme {
             operator: pick("operator", base.operator),
             comment: pick("comment", base.comment),
             suggestion: pick("suggestion", base.suggestion),
+            prompt_bg: pick("prompt_bg", base.prompt_bg),
         }
     }
 }
