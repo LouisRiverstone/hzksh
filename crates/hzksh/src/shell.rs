@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::ShellError;
+use crate::exec::jobs::{JobControl, JobTable};
 use crate::exec::path_hash::PathCache;
 use crate::exec::redirect::StdIo;
 
@@ -97,6 +98,11 @@ pub struct Shell {
     pub path_cache: PathCache,
     /// Set by `exit`: the REPL stops after the current line.
     pub exit_requested: Option<i32>,
+    pub jobs: JobTable,
+    /// `None` when not interactive: no process groups, no terminal handoff.
+    pub job_control: Option<JobControl>,
+    /// Pid of the last `&` job (`$!`).
+    pub last_background: Option<i32>,
 }
 
 impl Shell {
@@ -109,6 +115,9 @@ impl Shell {
             last_status: 0,
             path_cache: PathCache::default(),
             exit_requested: None,
+            jobs: JobTable::default(),
+            job_control: None,
+            last_background: None,
         }
     }
 
@@ -118,6 +127,7 @@ impl Shell {
             "?" => Some(self.last_status.to_string()),
             "$" => Some(std::process::id().to_string()),
             "0" => Some("hzksh".to_owned()),
+            "!" => self.last_background.map(|pid| pid.to_string()),
             "PWD" => Some(self.cwd.to_string_lossy().into_owned()),
             _ => self.vars.get(name).map(str::to_owned),
         }

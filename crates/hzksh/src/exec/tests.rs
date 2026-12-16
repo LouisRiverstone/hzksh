@@ -144,3 +144,43 @@ fn parse_errors_fail_without_running() {
     let mut shell = shell();
     assert_eq!(run_line(&mut shell, "echo a && ; echo b"), 1);
 }
+
+fn wait_for_jobs(shell: &mut Shell) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !shell.jobs.jobs.iter().all(|job| job.is_done()) {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "background job never finished"
+        );
+        shell.jobs.poll();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn background_jobs_do_not_block() {
+    let mut shell = shell();
+    let started = std::time::Instant::now();
+    assert_eq!(run_line(&mut shell, "sleep 0.3 &"), 0);
+    assert!(started.elapsed() < std::time::Duration::from_millis(250));
+    assert_eq!(shell.jobs.jobs.len(), 1);
+    assert_eq!(shell.var("!"), Some(shell.jobs.jobs[0].pgid.to_string()));
+    wait_for_jobs(&mut shell);
+    assert_eq!(shell.jobs.take_finished(), ["[1]  done  sleep 0.3"]);
+}
+
+#[test]
+fn background_runs_builtins_and_chains() {
+    let dir = temp_dir("bg");
+    let file = dir.join("out").to_string_lossy().into_owned();
+    let mut shell = shell();
+    run_line(
+        &mut shell,
+        &format!("X=ok && echo hi | upper > {file} || echo no &"),
+    );
+    wait_for_jobs(&mut shell);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "HI\n");
+    assert_eq!(shell.jobs.jobs[0].status(), 0);
+    assert!(shell.vars.get("X").is_none(), "background runs in a copy");
+    std::fs::remove_dir_all(dir).unwrap();
+}
