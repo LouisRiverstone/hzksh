@@ -1,6 +1,7 @@
 //! Line editor: reedline with hzksh's highlighter, hints, history and keys.
 
 pub mod commands;
+pub mod complete;
 pub mod highlight;
 
 use std::path::PathBuf;
@@ -8,15 +9,20 @@ use std::sync::{Arc, RwLock};
 
 use hzksh_api::{Key, KeyCode as ApiKey};
 use reedline::{
-    CwdAwareHinter, Emacs, KeyCode, KeyModifiers, Keybindings, Reedline, ReedlineEvent,
-    SqliteBackedHistory, ValidationResult, Validator, default_emacs_keybindings,
+    ColumnarMenu, CwdAwareHinter, Emacs, KeyCode, KeyModifiers, Keybindings, MenuBuilder, Reedline,
+    ReedlineEvent, ReedlineMenu, SqliteBackedHistory, ValidationResult, Validator,
+    default_emacs_keybindings,
 };
 
 use crate::ShellError;
 use crate::parse::lexer::PARSE_INCOMPLETE;
 use crate::parse::parse;
+use crate::plugin_host::PluginHost;
 use commands::CommandIndex;
+use complete::{CompletionState, ShellCompleter};
 use highlight::ShellHighlighter;
+
+const COMPLETION_MENU: &str = "completion_menu";
 
 /// Prefix of host commands sent by key bindings: `hzk:<kind>:<index>`.
 pub const HOST_PREFIX: &str = "hzk:";
@@ -69,6 +75,8 @@ pub fn to_reedline(key: Key) -> (KeyModifiers, KeyCode) {
 pub struct EditorShared {
     pub commands: CommandIndex,
     pub cwd: Arc<RwLock<PathBuf>>,
+    pub completion: Arc<RwLock<CompletionState>>,
+    pub plugins: Arc<PluginHost>,
 }
 
 pub fn history_path(home: Option<&str>) -> Option<PathBuf> {
@@ -80,16 +88,45 @@ pub fn history_path(home: Option<&str>) -> Option<PathBuf> {
     Some(data.join("hzksh/history.db"))
 }
 
-/// Base keymap: emacs, plus host commands for plugin and user bindings.
+/// What a key does in the completion menu before its binding applies:
+/// ↑/↓ move in the menu and Esc closes it.
+fn menu_event(code: KeyCode, modifiers: KeyModifiers) -> Option<ReedlineEvent> {
+    if modifiers != KeyModifiers::NONE {
+        return None;
+    }
+    match code {
+        KeyCode::Up => Some(ReedlineEvent::MenuUp),
+        KeyCode::Down => Some(ReedlineEvent::MenuDown),
+        KeyCode::Esc => Some(ReedlineEvent::Esc),
+        _ => None,
+    }
+}
+
+/// Base keymap: emacs, Tab completion, plus host commands for plugin and
+/// user bindings.
 pub fn keybindings(bindings: &[(Key, String)]) -> Keybindings {
     let mut keys = default_emacs_keybindings();
+    keys.add_binding(
+        KeyModifiers::NONE,
+        KeyCode::Tab,
+        ReedlineEvent::UntilFound(vec![
+            ReedlineEvent::Menu(COMPLETION_MENU.to_owned()),
+            ReedlineEvent::MenuNext,
+        ]),
+    );
+    keys.add_binding(
+        KeyModifiers::SHIFT,
+        KeyCode::BackTab,
+        ReedlineEvent::MenuPrevious,
+    );
     for (key, host_command) in bindings {
         let (modifiers, code) = to_reedline(*key);
-        keys.add_binding(
-            modifiers,
-            code,
-            ReedlineEvent::ExecuteHostCommand(host_command.clone()),
-        );
+        let host = ReedlineEvent::ExecuteHostCommand(host_command.clone());
+        let event = match menu_event(code, modifiers) {
+            Some(menu) => ReedlineEvent::UntilFound(vec![menu, host]),
+            None => host,
+        };
+        keys.add_binding(modifiers, code, event);
     }
     keys
 }
@@ -109,6 +146,19 @@ pub fn build(
             CwdAwareHinter::default().with_style(nu_ansi_term::Color::Fixed(242).normal()),
         ))
         .with_validator(Box::new(ShellValidator))
+        .with_completer(Box::new(ShellCompleter {
+            commands: shared.commands.clone(),
+            state: Arc::clone(&shared.completion),
+            plugins: Arc::clone(&shared.plugins),
+        }))
+        .with_menu(ReedlineMenu::EngineCompleter(Box::new(
+            ColumnarMenu::default()
+                .with_name(COMPLETION_MENU)
+                .with_marker("❯ ")
+                .with_description_text_style(nu_ansi_term::Color::Fixed(244).normal()),
+        )))
+        .with_quick_completions(true)
+        .with_partial_completions(true)
         .with_edit_mode(Box::new(Emacs::new(keybindings(bindings))))
         .with_history_session_id(session);
     if let Some(file) = history_file {

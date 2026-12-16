@@ -31,6 +31,7 @@
 # clipboard = true              # copypath, copyfile
 # fzf = true                    # Ctrl+R, Ctrl+T, Alt+C
 # nvm = true                    # nvm use/ls/current native, rest via nvm.sh
+# completions = true            # Tab for git, docker, npm/bun/pnpm/yarn
 # node = true                   # also ts, bun, rust, go, php
 
 # Options of a plugin go in its own table:

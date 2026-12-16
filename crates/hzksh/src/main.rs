@@ -9,6 +9,7 @@ fn plugins() -> Vec<Box<dyn Plugin>> {
         Box::new(hzksh_seg_git::GitStatus),
         Box::new(hzksh_plugin_git::Git),
         Box::new(hzksh_plugin_extract::Extract),
+        Box::new(hzksh_plugin_completions::Completions),
     ];
     plugins.extend(hzksh_plugin_tools::all());
     plugins.extend(hzksh_plugin_essentials::all());

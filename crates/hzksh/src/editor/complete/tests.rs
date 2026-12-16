@@ -1,0 +1,156 @@
+use std::sync::Arc;
+
+use hzksh_api::{
+    Candidate, Completer as ApiCompleter, CompletionCtx, Plugin, PluginConfig, PluginError,
+    Registry,
+};
+
+use super::*;
+
+#[test]
+fn splits_the_current_command_into_words() {
+    let line = split("ls -l | git che");
+    assert_eq!(line.words, ["git", "che"]);
+    assert_eq!(line.word_start, 12);
+    let trailing = split("git ");
+    assert_eq!(trailing.words, ["git", ""]);
+    assert_eq!(trailing.word_start, 4);
+    let quoted = split("cat 'my fi");
+    assert_eq!(quoted.words, ["cat", "my fi"]);
+    assert_eq!(quoted.quote, Some('\''));
+    assert_eq!(quoted.word_start, 4);
+    let escaped = split(r"cat my\ fi");
+    assert_eq!(escaped.words, ["cat", "my fi"]);
+    let redirect = split("echo hi >ou");
+    assert_eq!(redirect.words, ["echo", "hi", "ou"]);
+    assert_eq!(redirect.word_start, 9);
+}
+
+#[test]
+fn escapes_special_characters_but_not_home() {
+    assert_eq!(escape("~/my file (1).txt"), r"~/my\ file\ \(1\).txt");
+    assert_eq!(escape("plain/path"), "plain/path");
+}
+
+fn tree(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("hzksh-complete-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    for sub in ["src", "Spec", ".hidden", "docs"] {
+        std::fs::create_dir_all(dir.join(sub)).unwrap();
+    }
+    std::fs::write(dir.join("setup.sh"), "").unwrap();
+    std::fs::write(dir.join("src/main.rs"), "").unwrap();
+    dir
+}
+
+#[test]
+fn path_completion_rules() {
+    let dir = tree("t1");
+    let names = |word: &str, dirs_only: bool| -> Vec<String> {
+        paths(word, &dir, None, dirs_only)
+            .into_iter()
+            .map(|i| i.value)
+            .collect()
+    };
+    assert_eq!(names("s", false), ["setup.sh", "src/"]);
+    assert_eq!(names("s", true), ["src/"]);
+    assert_eq!(names("sp", false), ["Spec/"], "case-insensitive fallback");
+    assert_eq!(names(".h", false), [".hidden/"]);
+    assert_eq!(names("src/m", false), ["src/main.rs"]);
+    assert!(names("", false).iter().all(|n| !n.starts_with('.')));
+    let home = paths("~/do", Path::new("/"), Some(&dir), false);
+    assert_eq!(home[0].value, "~/docs/");
+    assert!(!home[0].complete, "a directory keeps completing");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+struct Branches;
+impl ApiCompleter for Branches {
+    fn complete(&self, ctx: &CompletionCtx<'_>) -> Result<Vec<Candidate>, PluginError> {
+        if ctx.words.get(1).map(String::as_str) != Some("checkout") {
+            return Ok(Vec::new());
+        }
+        Ok(vec![
+            Candidate::described("main", "branch"),
+            Candidate::new("feature"),
+        ])
+    }
+}
+
+struct GitPlugin;
+impl Plugin for GitPlugin {
+    fn name(&self) -> &'static str {
+        "test-git"
+    }
+    fn init(&self, registry: &mut Registry, _: &PluginConfig) -> Result<(), PluginError> {
+        registry.completer("git", Branches);
+        Ok(())
+    }
+}
+
+fn completer(cwd: PathBuf) -> ShellCompleter {
+    let plugins: Vec<Box<dyn Plugin>> = vec![Box::new(GitPlugin)];
+    let loaded = crate::plugin_host::PluginHost::load(&plugins, &HashMap::new(), |_| true);
+    let state = CompletionState {
+        cwd,
+        aliases: HashMap::from([("gco".to_owned(), "git checkout".to_owned())]),
+        builtins: vec!["cd".to_owned()],
+        vars: vec!["HOME".to_owned(), "HZK".to_owned(), "PATH".to_owned()],
+        ..CompletionState::default()
+    };
+    ShellCompleter {
+        commands: CommandIndex::with_names(&["cd", "gco", "git", "grep"]),
+        state: Arc::new(RwLock::new(state)),
+        plugins: Arc::new(loaded.host),
+    }
+}
+
+fn values(completer: &ShellCompleter, text: &str) -> Vec<String> {
+    completer
+        .items(&split(text))
+        .into_iter()
+        .map(|i| i.value)
+        .collect()
+}
+
+#[test]
+fn completes_commands_vars_plugins_and_aliases() {
+    let dir = tree("t2");
+    let completer = completer(dir.clone());
+    assert_eq!(values(&completer, "g"), ["gco", "git", "grep"]);
+    assert_eq!(values(&completer, "FOO=1 gi"), ["git"]);
+    assert_eq!(values(&completer, "echo $H"), ["$HOME", "$HZK"]);
+    assert_eq!(values(&completer, "git checkout ma"), ["main"]);
+    assert_eq!(
+        values(&completer, "gco f"),
+        ["feature"],
+        "alias expands to git checkout"
+    );
+    assert_eq!(values(&completer, "sudo git checkout m"), ["main"]);
+    assert_eq!(
+        values(&completer, "git add s"),
+        ["setup.sh", "src/"],
+        "empty plugin answer → files"
+    );
+    assert_eq!(values(&completer, "cd s"), ["src/"]);
+    let alias = completer.items(&split("gco"));
+    assert_eq!(alias[0].description.as_deref(), Some("git checkout"));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn suggestions_replace_the_word_and_quote_it() {
+    let dir = tree("t3");
+    std::fs::write(dir.join("my file.txt"), "").unwrap();
+    let mut completer = completer(dir.clone());
+    let result = completer.complete("cat my", 6);
+    let first = &result.suggestions()[0];
+    assert_eq!(first.value, r"my\ file.txt");
+    assert_eq!((first.span.start, first.span.end), (4, 6));
+    assert!(first.append_whitespace);
+    let var = completer.complete("echo $HZ", 8);
+    assert_eq!(var.suggestions()[0].value, "$HZK");
+    let quoted = completer.complete("cat 'my", 7);
+    assert_eq!(quoted.suggestions()[0].value, "'my file.txt'");
+    std::fs::remove_dir_all(dir).unwrap();
+}
