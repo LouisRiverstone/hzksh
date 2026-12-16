@@ -29,6 +29,19 @@ pub trait Shell {
     }
     /// Exported variables: the environment of programs the shell starts.
     fn env(&self) -> Vec<(String, String)>;
+    /// Every command name the shell knows: builtins, aliases, functions,
+    /// plugin commands and, once scanned, the programs in `$PATH`.
+    fn command_names(&self) -> Vec<String> {
+        Vec::new()
+    }
+    /// `(name, value)` of every alias, the user's and the plugins'.
+    fn aliases(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
+    /// `(name, expansion)` of every abbreviation.
+    fn abbreviations(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
 }
 
 /// Shell variable that picks the history that history-based keys use:

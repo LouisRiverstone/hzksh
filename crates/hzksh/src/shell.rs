@@ -117,6 +117,9 @@ pub struct UserBinding {
 /// directory when one is given.
 pub type HistoryReader = Box<dyn Fn(usize, Option<&Path>) -> Vec<String>>;
 
+/// Lists every command name, `$PATH` included (the editor's index).
+pub type CommandLister = Box<dyn Fn() -> Vec<String>>;
+
 pub struct Shell {
     pub vars: Vars,
     pub aliases: HashMap<String, String>,
@@ -139,6 +142,9 @@ pub struct Shell {
     pub last_duration: Option<std::time::Duration>,
     /// Supplies history to plugins once the line editor exists.
     pub history: Option<HistoryReader>,
+    /// Set by the interactive shell; without it only the shell's own names
+    /// are known (no `$PATH` scan).
+    pub command_lister: Option<CommandLister>,
     pub functions: HashMap<String, Arc<crate::parse::ast::Command>>,
     /// `$1`, `$2`, ...
     pub positional: Vec<String>,
@@ -168,6 +174,7 @@ impl Shell {
             abbreviations: HashMap::new(),
             user_bindings: Vec::new(),
             history: None,
+            command_lister: None,
             config: Config::default(),
             last_duration: None,
             functions: HashMap::new(),
@@ -284,6 +291,31 @@ impl hzksh_api::Shell for Shell {
         self.vars
             .exported()
             .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .collect()
+    }
+
+    fn command_names(&self) -> Vec<String> {
+        if let Some(lister) = &self.command_lister {
+            return lister();
+        }
+        let mut names: Vec<String> = self.builtins.keys().map(|k| (*k).to_owned()).collect();
+        names.extend(self.aliases.keys().cloned());
+        names.extend(self.functions.keys().cloned());
+        names.extend(self.plugins.registry.commands.keys().cloned());
+        names
+    }
+
+    fn aliases(&self) -> Vec<(String, String)> {
+        self.aliases
+            .iter()
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect()
+    }
+
+    fn abbreviations(&self) -> Vec<(String, String)> {
+        self.abbreviations
+            .iter()
+            .map(|(name, value)| (name.clone(), value.clone()))
             .collect()
     }
 }

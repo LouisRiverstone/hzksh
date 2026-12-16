@@ -277,7 +277,7 @@ variables and files. When a segment needs to run a tool, such as
 | `nvm` | `nvm use`, `nvm ls` and `nvm current` run natively. Other `nvm` commands run through `nvm.sh`. |
 | `clipboard` | `copypath` and `copyfile`. |
 | `colored-man-pages` | Colors in `man`. |
-| `command-not-found` | Suggests the package that provides a missing command. |
+| `command-not-found` | For a missing command, suggests up to 3 close names (`gti` → `git`), or the package that provides it. |
 | `completions` | `Tab` completes files, commands, git, docker and npm/bun/pnpm/yarn. |
 
 ## Shell builtins

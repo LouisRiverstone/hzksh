@@ -236,6 +236,8 @@ fn interactive(shell: &mut Shell) -> i32 {
     if let Some(file) = history.clone() {
         shell.history = Some(history_reader(file));
     }
+    let commands = shared.commands.clone();
+    shell.command_lister = Some(Box::new(move || commands.all()));
     let mut engine = PromptEngine::new(
         PromptConfig::from_config(&shell.config),
         cache_file(home.as_deref().map(Path::new)),
@@ -315,7 +317,7 @@ fn interactive(shell: &mut Shell) -> i32 {
             Ok(Signal::CtrlD) => {
                 let has_stopped = shell.jobs.jobs.iter().any(|job| job.is_stopped());
                 if has_stopped && !warned_jobs {
-                    eprintln!("hzksh: you have suspended jobs.");
+                    eprintln!("hzksh: there are suspended jobs; press Ctrl+D again to leave");
                     warned_jobs = true;
                     continue;
                 }

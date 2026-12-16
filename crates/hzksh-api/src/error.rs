@@ -2,7 +2,8 @@
 
 use std::fmt;
 
-/// Error returned by any plugin call. `code` is stable and machine-readable.
+/// Error returned by any plugin call. `code` is stable and machine-readable;
+/// only `message` is shown to the user.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginError {
     /// `SCREAMING_SNAKE_CASE` code, e.g. `EXTRACT_UNSUPPORTED`.
@@ -23,7 +24,7 @@ impl PluginError {
 
 impl fmt::Display for PluginError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.code, self.message)
+        write!(f, "{}", self.message)
     }
 }
 
