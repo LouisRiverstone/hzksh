@@ -7,7 +7,7 @@
 //! then split on its characters.
 
 use super::arith::{ArithVars, evaluate};
-use super::ast::{Part, VarOp, Word};
+use super::ast::{Part, ReplaceMode, VarOp, Word};
 use super::lexer::lex_word;
 use crate::ShellError;
 
@@ -162,32 +162,187 @@ fn tilde(text: &str, is_first: bool, env: &dyn ExpandEnv) -> Option<String> {
     Some(format!("{base}{rest}"))
 }
 
+/// A pattern operand (`${X#pattern}`) as a glob. Quoted parts match
+/// literally; an invalid pattern matches itself.
+fn glob_pattern(word: &Word, env: &mut dyn ExpandEnv) -> Result<glob::Pattern, ShellError> {
+    let text = expand_pattern(word, env)?;
+    Ok(glob::Pattern::new(&text)
+        .unwrap_or_else(|_| glob::Pattern::new(&glob::Pattern::escape(&text)).unwrap_or_default()))
+}
+
+/// Every char boundary of `value`, `0` and `len` included.
+fn boundaries(value: &str) -> Vec<usize> {
+    value
+        .char_indices()
+        .map(|(index, _)| index)
+        .chain(std::iter::once(value.len()))
+        .collect()
+}
+
+fn trim_prefix(value: &str, pattern: &glob::Pattern, longest: bool) -> String {
+    let mut ends = boundaries(value);
+    if longest {
+        ends.reverse();
+    }
+    ends.into_iter()
+        .find(|end| pattern.matches(&value[..*end]))
+        .map_or_else(|| value.to_owned(), |end| value[end..].to_owned())
+}
+
+fn trim_suffix(value: &str, pattern: &glob::Pattern, longest: bool) -> String {
+    let mut starts = boundaries(value);
+    if !longest {
+        starts.reverse();
+    }
+    starts
+        .into_iter()
+        .find(|start| pattern.matches(&value[*start..]))
+        .map_or_else(|| value.to_owned(), |start| value[..start].to_owned())
+}
+
+/// `${X/pattern/with}`: replaces the longest match at the first (or every)
+/// position where one starts.
+fn replace(value: &str, pattern: &glob::Pattern, with: &str, mode: ReplaceMode) -> String {
+    let bounds = boundaries(value);
+    let mut out = String::with_capacity(value.len());
+    let mut index = 0;
+    while index + 1 < bounds.len() {
+        let start = bounds[index];
+        let anchored_out = mode == ReplaceMode::Prefix && start > 0;
+        let end = bounds[index + 1..]
+            .iter()
+            .rev()
+            .filter(|end| mode != ReplaceMode::Suffix || **end == value.len())
+            .find(|end| !anchored_out && pattern.matches(&value[start..**end]));
+        let Some(end) = end else {
+            out.push_str(&value[start..bounds[index + 1]]);
+            index += 1;
+            continue;
+        };
+        out.push_str(with);
+        if mode != ReplaceMode::All {
+            out.push_str(&value[*end..]);
+            return out;
+        }
+        index = bounds.iter().position(|b| b == end).unwrap_or(bounds.len());
+    }
+    out
+}
+
+/// `${X:offset:length}` over characters; negative values count from the end.
+fn slice<T: Clone>(items: &[T], offset: i64, length: Option<i64>) -> Vec<T> {
+    let len = items.len() as i64;
+    let start = match offset {
+        o if o < 0 => (len + o).max(0),
+        o => o.min(len),
+    };
+    let end = match length {
+        None => len,
+        Some(l) if l < 0 => (len + l).max(start),
+        Some(l) => (start + l).min(len),
+    };
+    items[start as usize..end.max(start) as usize].to_vec()
+}
+
+fn slice_bounds(
+    offset: &str,
+    length: Option<&String>,
+    env: &mut dyn ExpandEnv,
+) -> Result<(i64, Option<i64>), ShellError> {
+    let offset = arithmetic_status(offset, env)?;
+    let length = length.map(|raw| arithmetic_status(raw, env)).transpose()?;
+    Ok((offset, length))
+}
+
+fn change_case(value: &str, upper: bool, all: bool) -> String {
+    let convert = |text: &str| match upper {
+        true => text.to_uppercase(),
+        false => text.to_lowercase(),
+    };
+    if all {
+        return convert(value);
+    }
+    let mut chars = value.chars();
+    let Some(first) = chars.next() else {
+        return String::new();
+    };
+    format!("{}{}", convert(&first.to_string()), chars.as_str())
+}
+
 fn var_value(
     name: &str,
     op: Option<&VarOp>,
     env: &mut dyn ExpandEnv,
 ) -> Result<String, ShellError> {
     let value = env.var(name);
-    let plain = matches!(op, None | Some(VarOp::Length));
-    if plain && value.is_none() && env.nounset() {
+    let tests_value = matches!(
+        op,
+        Some(
+            VarOp::Default { .. }
+                | VarOp::Assign { .. }
+                | VarOp::Alternative { .. }
+                | VarOp::Error { .. }
+        )
+    );
+    if !tests_value && value.is_none() && env.nounset() {
         let message = format!("{name}: unbound variable");
         return Err(ShellError::new(VAR_UNBOUND, message));
     }
-    let is_set = value.as_deref().is_some_and(|v| !v.is_empty());
     let Some(op) = op else {
         return Ok(value.unwrap_or_default());
     };
+    // With the colon, an empty value counts as unset.
+    let present = |colon: bool| value.as_deref().is_some_and(|v| !colon || !v.is_empty());
     match op {
+        VarOp::Length if matches!(name, "@" | "*") => Ok(env.positional().len().to_string()),
         VarOp::Length => Ok(value.unwrap_or_default().chars().count().to_string()),
-        VarOp::Default(_) | VarOp::Assign(_) if is_set => Ok(value.unwrap_or_default()),
-        VarOp::Default(word) => expand_joined(word, env),
-        VarOp::Assign(word) => {
+        VarOp::Default { colon, .. } | VarOp::Assign { colon, .. } if present(*colon) => {
+            Ok(value.unwrap_or_default())
+        }
+        VarOp::Default { word, .. } => expand_joined(word, env),
+        VarOp::Assign { word, .. } => {
             let fallback = expand_joined(word, env)?;
             env.set_var(name, &fallback);
             Ok(fallback)
         }
-        VarOp::Alternative(word) if is_set => expand_joined(word, env),
-        VarOp::Alternative(_) => Ok(String::new()),
+        VarOp::Alternative { word, colon } if present(*colon) => expand_joined(word, env),
+        VarOp::Alternative { .. } => Ok(String::new()),
+        VarOp::Error { colon, .. } if present(*colon) => Ok(value.unwrap_or_default()),
+        VarOp::Error { word, .. } => {
+            let message = expand_joined(word, env)?;
+            let message = match message.is_empty() {
+                true => "parameter null or not set".to_owned(),
+                false => message,
+            };
+            Err(ShellError::new(VAR_UNBOUND, format!("{name}: {message}")))
+        }
+        VarOp::TrimPrefix { pattern, longest } => {
+            let pattern = glob_pattern(pattern, env)?;
+            Ok(trim_prefix(&value.unwrap_or_default(), &pattern, *longest))
+        }
+        VarOp::TrimSuffix { pattern, longest } => {
+            let pattern = glob_pattern(pattern, env)?;
+            Ok(trim_suffix(&value.unwrap_or_default(), &pattern, *longest))
+        }
+        VarOp::Replace {
+            pattern,
+            with,
+            mode,
+        } => {
+            let pattern = glob_pattern(pattern, env)?;
+            let with = expand_joined(with, env)?;
+            Ok(replace(&value.unwrap_or_default(), &pattern, &with, *mode))
+        }
+        VarOp::Slice { offset, length } => {
+            let (offset, length) = slice_bounds(offset, length.as_ref(), env)?;
+            let chars: Vec<char> = value.unwrap_or_default().chars().collect();
+            Ok(slice(&chars, offset, length).into_iter().collect())
+        }
+        VarOp::Case { upper, all } => Ok(change_case(&value.unwrap_or_default(), *upper, *all)),
+        VarOp::Indirect => {
+            let target = value.unwrap_or_default();
+            Ok(env.var(&target).unwrap_or_default())
+        }
     }
 }
 
@@ -217,13 +372,19 @@ fn expand_parts(
                 expansion.keep_empty = true;
                 expansion.current().push_quoted(text);
             }
-            Part::Var {
-                name,
-                op: None,
-                quoted,
-            } if name == "@" || (name == "*" && !quoted) => {
+            Part::Var { name, op, quoted }
+                if (name == "@" || (name == "*" && !quoted))
+                    && matches!(op, None | Some(VarOp::Slice { .. })) =>
+            {
                 // Each parameter is its own argument, never split further.
-                let params = env.positional();
+                // `${@:2}` keeps the parameters from the second one; offset 0
+                // includes `$0`.
+                let mut params = env.positional();
+                if let Some(VarOp::Slice { offset, length }) = op {
+                    let (offset, length) = slice_bounds(offset, length.as_ref(), env)?;
+                    params.insert(0, env.var("0").unwrap_or_default());
+                    params = slice(&params, offset, length);
+                }
                 expansion.keep_empty |= *quoted && !params.is_empty();
                 for (index, param) in params.iter().enumerate() {
                     if index > 0 {
@@ -351,24 +512,206 @@ fn glob_field(field: Field, out: &mut Vec<String>) -> Result<(), ShellError> {
     Ok(())
 }
 
+/// A word cut into unquoted characters, where brace expansion looks for
+/// `{`, `,`, `..` and `}`, and the other parts, which it keeps whole.
+#[derive(Clone)]
+enum Atom<'a> {
+    Char(char),
+    Part(&'a Part),
+}
+
+/// Brace expansions produce at most this many words; past it the braces
+/// stay as written.
+const MAX_BRACE_WORDS: usize = 100_000;
+
+fn atoms(word: &Word) -> Vec<Atom<'_>> {
+    let mut atoms = Vec::new();
+    for part in word {
+        match part {
+            Part::Lit(text) => atoms.extend(text.chars().map(Atom::Char)),
+            other => atoms.push(Atom::Part(other)),
+        }
+    }
+    atoms
+}
+
+fn to_word(atoms: &[Atom<'_>]) -> Word {
+    let mut word = Word::new();
+    for atom in atoms {
+        match (atom, word.last_mut()) {
+            (Atom::Char(c), Some(Part::Lit(text))) => text.push(*c),
+            (Atom::Char(c), _) => word.push(Part::Lit(c.to_string())),
+            (Atom::Part(part), _) => word.push((*part).clone()),
+        }
+    }
+    word
+}
+
+/// The words of `{1..5}`, `{01..10}`, `{10..1..2}`, `{a..e}`.
+fn sequence(text: &str) -> Option<Vec<String>> {
+    let mut pieces = text.split("..");
+    let (start, end) = (pieces.next()?, pieces.next()?);
+    let step = match pieces.next() {
+        Some(step) => step.parse::<i64>().ok()?.unsigned_abs().max(1),
+        None => 1,
+    };
+    if pieces.next().is_some() {
+        return None;
+    }
+    let as_letter = |text: &str| {
+        let mut chars = text.chars();
+        let c = chars.next()?;
+        (chars.next().is_none() && c.is_ascii_alphabetic()).then_some(c as i64)
+    };
+    if let (Some(first), Some(last)) = (as_letter(start), as_letter(end)) {
+        return Some(
+            range(first, last, step)?
+                .iter()
+                .filter_map(|c| u8::try_from(*c).ok())
+                .map(|c| (c as char).to_string())
+                .collect(),
+        );
+    }
+    let (first, last) = (start.parse::<i64>().ok()?, end.parse::<i64>().ok()?);
+    let padded = |text: &str| {
+        text.trim_start_matches('-').len() > 1 && text.trim_start_matches('-').starts_with('0')
+    };
+    let width = match padded(start) || padded(end) {
+        true => start.len().max(end.len()),
+        false => 0,
+    };
+    Some(
+        range(first, last, step)?
+            .iter()
+            .map(|n| format!("{n:0width$}"))
+            .collect(),
+    )
+}
+
+/// `first` to `last` (either direction) by `step`, bounded in size.
+fn range(first: i64, last: i64, step: u64) -> Option<Vec<i64>> {
+    let count = first.abs_diff(last) / step + 1;
+    if count > MAX_BRACE_WORDS as u64 {
+        return None;
+    }
+    let step = step as i64 * if last < first { -1 } else { 1 };
+    Some((0..count as i64).map(|i| first + i * step).collect())
+}
+
+/// The alternatives of the brace group opening at `open`, and where it
+/// closes. `None` when it is not a group (`{}`, `{a}`, no closing brace).
+fn brace_group<'a>(atoms: &[Atom<'a>], open: usize) -> Option<(Vec<Vec<Atom<'a>>>, usize)> {
+    let mut depth = 0;
+    let mut commas = Vec::new();
+    let mut close = None;
+    for (index, atom) in atoms.iter().enumerate().skip(open) {
+        match atom {
+            Atom::Char('{') => depth += 1,
+            Atom::Char('}') => {
+                depth -= 1;
+                if depth == 0 {
+                    close = Some(index);
+                    break;
+                }
+            }
+            Atom::Char(',') if depth == 1 => commas.push(index),
+            _ => {}
+        }
+    }
+    let close = close?;
+    if !commas.is_empty() {
+        let mut bounds = vec![open];
+        bounds.extend(&commas);
+        bounds.push(close);
+        let alternatives = bounds
+            .windows(2)
+            .map(|pair| atoms[pair[0] + 1..pair[1]].to_vec())
+            .collect();
+        return Some((alternatives, close));
+    }
+    let inner: Option<String> = atoms[open + 1..close]
+        .iter()
+        .map(|atom| match atom {
+            Atom::Char(c) => Some(*c),
+            Atom::Part(_) => None,
+        })
+        .collect();
+    let words = sequence(&inner?)?;
+    let alternatives = words
+        .into_iter()
+        .map(|word| word.chars().map(Atom::Char).collect())
+        .collect();
+    Some((alternatives, close))
+}
+
+fn expand_braces<'a>(atoms: Vec<Atom<'a>>, out: &mut Vec<Vec<Atom<'a>>>) {
+    let group = (0..atoms.len())
+        .filter(|index| matches!(atoms[*index], Atom::Char('{')))
+        .find_map(|open| {
+            brace_group(&atoms, open).map(|(alternatives, close)| (open, alternatives, close))
+        });
+    let Some((open, alternatives, close)) = group else {
+        out.push(atoms);
+        return;
+    };
+    for alternative in alternatives {
+        if out.len() >= MAX_BRACE_WORDS {
+            return;
+        }
+        let mut combined = atoms[..open].to_vec();
+        combined.extend(alternative);
+        combined.extend_from_slice(&atoms[close + 1..]);
+        expand_braces(combined, out);
+    }
+}
+
+/// `pre{a,b}post` → `prea`, `preb`... and `{1..3}` → `1`, `2`, `3`. Only
+/// unquoted braces count.
+pub fn brace_expand(word: &Word) -> Vec<Word> {
+    let mut out = Vec::new();
+    expand_braces(atoms(word), &mut out);
+    out.iter().map(|atoms| to_word(atoms)).collect()
+}
+
+fn has_braces(word: &Word) -> bool {
+    word.iter()
+        .any(|part| matches!(part, Part::Lit(text) if text.contains('{')))
+}
+
 /// Expands command words into arguments.
 pub fn expand_words(words: &[Word], env: &mut dyn ExpandEnv) -> Result<Vec<String>, ShellError> {
     let mut args = Vec::with_capacity(words.len());
     for word in words {
-        let expansion = expand_parts(word, env, true)?;
-        let is_empty = expansion.fields.iter().all(|f| f.text.is_empty());
-        if is_empty && !expansion.keep_empty {
+        if has_braces(word) {
+            for expanded in brace_expand(word) {
+                expand_word(&expanded, env, &mut args)?;
+            }
             continue;
         }
-        if expansion.fields.is_empty() {
-            args.push(String::new());
-            continue;
-        }
-        for field in expansion.fields {
-            glob_field(field, &mut args)?;
-        }
+        expand_word(word, env, &mut args)?;
     }
     Ok(args)
+}
+
+/// Expands one word (after brace expansion) into `args`.
+fn expand_word(
+    word: &Word,
+    env: &mut dyn ExpandEnv,
+    args: &mut Vec<String>,
+) -> Result<(), ShellError> {
+    let expansion = expand_parts(word, env, true)?;
+    let is_empty = expansion.fields.iter().all(|f| f.text.is_empty());
+    if is_empty && !expansion.keep_empty {
+        return Ok(());
+    }
+    if expansion.fields.is_empty() {
+        args.push(String::new());
+        return Ok(());
+    }
+    for field in expansion.fields {
+        glob_field(field, args)?;
+    }
+    Ok(())
 }
 
 /// Builtins whose `name=value` arguments are assignments: their values are
@@ -641,6 +984,108 @@ mod tests {
         assert_eq!(
             expand_command(&words("echo x=$(list)"), &mut env).unwrap(),
             ["echo", "x=a", "b", "c"]
+        );
+    }
+
+    #[test]
+    fn trim_and_replace_operators() {
+        let mut env = env();
+        env.set_var("F", "/a/b/file.tar.gz");
+        assert_eq!(
+            expand("${F#*/} ${F##*/} ${F%.*} ${F%%.*}", &mut env).unwrap(),
+            [
+                "a/b/file.tar.gz",
+                "file.tar.gz",
+                "/a/b/file.tar",
+                "/a/b/file"
+            ]
+        );
+        assert_eq!(
+            expand(
+                "${F/a/X} ${F//\\//_} ${F/#\\/a/R} ${F/%gz/bz2} ${F/nope/x}",
+                &mut env
+            )
+            .unwrap(),
+            [
+                "/X/b/file.tar.gz",
+                "_a_b_file.tar.gz",
+                "R/b/file.tar.gz",
+                "/a/b/file.tar.bz2",
+                "/a/b/file.tar.gz"
+            ]
+        );
+        assert_eq!(expand("\"${F##*/}\"", &mut env).unwrap(), ["file.tar.gz"]);
+        env.set_var("P", "*.gz");
+        assert_eq!(
+            expand("${F%\"$P\"}", &mut env).unwrap(),
+            ["/a/b/file.tar.gz"]
+        );
+    }
+
+    #[test]
+    fn slice_case_and_indirect_operators() {
+        let mut env = env();
+        env.set_var("S", "Hello");
+        assert_eq!(
+            expand("${S:1} ${S:1:3} ${S: -3} ${S:0:-1} ${S:9}x", &mut env).unwrap(),
+            ["ello", "ell", "llo", "Hell", "x"]
+        );
+        assert_eq!(
+            expand("${S^^} ${S,,} ${S,} ${EMPTY^}x", &mut env).unwrap(),
+            ["HELLO", "hello", "hello", "x"]
+        );
+        env.set_var("REF", "S");
+        assert_eq!(expand("${!REF}", &mut env).unwrap(), ["Hello"]);
+        assert_eq!(
+            expand("\"${@:2}\" ${#@}", &mut env).unwrap(),
+            ["", "c", "3"]
+        );
+    }
+
+    #[test]
+    fn operators_without_colon_only_test_unset() {
+        let mut env = env();
+        assert_eq!(
+            expand(
+                "'[' ${UNSET-d} ']' '[' \"${EMPTY-d}\" ']' ${EMPTY+a} ${UNSET+a}.",
+                &mut env
+            )
+            .unwrap(),
+            ["[", "d", "]", "[", "", "]", "a", "."]
+        );
+        assert_eq!(
+            expand("${EMPTY:?is empty}", &mut env).unwrap_err().message,
+            "EMPTY: is empty"
+        );
+        let error = expand("${UNSET?}", &mut env).unwrap_err();
+        assert_eq!(
+            (error.code, error.message.as_str()),
+            (VAR_UNBOUND, "UNSET: parameter null or not set")
+        );
+    }
+
+    #[test]
+    fn braces_expand_lists_and_sequences() {
+        let mut env = env();
+        assert_eq!(
+            expand("x{a,b}y {a,b{1,2}} a{,b}", &mut env).unwrap(),
+            ["xay", "xby", "a", "b1", "b2", "a", "ab"]
+        );
+        assert_eq!(
+            expand("{1..3} {03..1} {a..c} {9..1..4}", &mut env).unwrap(),
+            [
+                "1", "2", "3", "03", "02", "01", "a", "b", "c", "9", "5", "1"
+            ]
+        );
+        assert_eq!(
+            expand("{} {a} '{a,b}' {a..3} {1..2}{x,y}", &mut env).unwrap(),
+            ["{}", "{a}", "{a,b}", "{a..3}", "1x", "1y", "2x", "2y"]
+        );
+        env.set_var("V", "q");
+        assert_eq!(expand("{$V,b}-", &mut env).unwrap(), ["q-", "b-"]);
+        assert_eq!(
+            expand("{1..999999999}", &mut env).unwrap(),
+            ["{1..999999999}"]
         );
     }
 

@@ -307,7 +307,13 @@ the first failing command, `-u` makes unset variables an error, `-x` prints
 each command before it runs, `-o pipefail` fails a pipeline when any of its
 commands fails, and `-C` keeps `>` from overwriting files (`>|` still does).
 `trap` runs commands on `EXIT`, on `ERR` and on signals such as `INT` and
-`TERM`. The [user guide](#documentation) covers the syntax and the keys.
+`TERM`.
+
+Words expand braces (`file{1,2}.txt`, `{01..10}`, `{a..e}`) and every
+parameter form: `${v:-default}` and `${v-default}`, `${v#prefix}`,
+`${v%%suffix}`, `${v/old/new}`, `${v//old/new}`, `${v:1:3}`, `${v^^}`,
+`${v,,}`, `${v:?message}`, `${!name}` and `"${@:2}"`. The
+[user guide](#documentation) covers the syntax and the keys.
 
 ## Writing a plugin
 

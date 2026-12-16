@@ -21,14 +21,50 @@ pub enum Part {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VarOp {
-    /// `${X:-word}`: `word` when X is unset or empty.
-    Default(Word),
+    /// `${X:-word}`: `word` when X is unset or empty; `${X-word}` only
+    /// when unset (`colon: false`).
+    Default { word: Word, colon: bool },
     /// `${X:=word}`: like `Default`, and assigns X.
-    Assign(Word),
+    Assign { word: Word, colon: bool },
     /// `${X:+word}`: `word` when X is set and non-empty.
-    Alternative(Word),
+    Alternative { word: Word, colon: bool },
+    /// `${X:?message}`: an error when X is unset or empty.
+    Error { word: Word, colon: bool },
     /// `${#X}`: length of X.
     Length,
+    /// `${X#pattern}` (shortest) / `${X##pattern}` (longest): X without a
+    /// matching prefix.
+    TrimPrefix { pattern: Word, longest: bool },
+    /// `${X%pattern}` / `${X%%pattern}`: X without a matching suffix.
+    TrimSuffix { pattern: Word, longest: bool },
+    /// `${X/pattern/with}` and its `//`, `/#`, `/%` forms.
+    Replace {
+        pattern: Word,
+        with: Word,
+        mode: ReplaceMode,
+    },
+    /// `${X:offset}` / `${X:offset:length}`: arithmetic expressions, raw.
+    Slice {
+        offset: String,
+        length: Option<String>,
+    },
+    /// `${X^}` / `${X^^}` (upper case), `${X,}` / `${X,,}` (lower case):
+    /// the first character or all of them.
+    Case { upper: bool, all: bool },
+    /// `${!X}`: the value of the variable whose name is X's value.
+    Indirect,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReplaceMode {
+    /// `/`: the first match.
+    First,
+    /// `//`: every match.
+    All,
+    /// `/#`: a match at the start.
+    Prefix,
+    /// `/%`: a match at the end.
+    Suffix,
 }
 
 pub type Word = Vec<Part>;
