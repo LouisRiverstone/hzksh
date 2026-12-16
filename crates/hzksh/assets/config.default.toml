@@ -10,7 +10,10 @@
 #          "scala", "haskell", "flutter", "laravel", "aws", "kube",
 #          "gcloud", "azure", "aws_eb", "google_app_cred", "terraform",
 #          "nix_shell", "toolbox", "direnv", "time"]
-# Also available: "package" (name@version of package.json)
+# Also available (add them to `left` or `right`):
+#   "package"     name@version of package.json
+#   "os_icon"     logo of the distribution (left side)
+#   "cpu_arch", "battery", "load", "ram", "swap", "disk_usage"
 # char_ok  = "❯"
 # char_err = "❯"
 
@@ -55,6 +58,7 @@
 # nix_shell = true              # inside nix-shell / nix develop
 # toolbox = true                # toolbox / distrobox container
 # direnv = true                 # an .envrc is loaded
+# battery = true                # also os_icon, cpu_arch, load, ram, swap, disk_usage
 
 # Options of a plugin go in its own table:
 # [plugins.duration]
@@ -62,6 +66,11 @@
 #
 # [plugins.time]
 # format = "%H:%M:%S"
+#
+# [plugins.disk_usage]
+# warning = 90                # yellow from this percent
+# critical = 95               # red from this percent
+# only_warning = false        # hide below `warning`
 #
 # [plugins.sudo]
 # key = "esc"                 # Esc Esc; any other key toggles on one press
