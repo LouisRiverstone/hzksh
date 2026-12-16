@@ -1242,6 +1242,8 @@ dependencies = [
  "crossterm",
  "glob",
  "hzksh-api",
+ "hzksh-plugin-essentials",
+ "hzksh-plugin-git",
  "hzksh-seg-git",
  "hzksh-seg-lang",
  "hzksh-seg-sys",
@@ -1256,6 +1258,21 @@ name = "hzksh-api"
 version = "0.1.0"
 dependencies = [
  "toml",
+]
+
+[[package]]
+name = "hzksh-plugin-essentials"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-plugin-git"
+version = "0.1.0"
+dependencies = [
+ "gix",
+ "hzksh-api",
 ]
 
 [[package]]

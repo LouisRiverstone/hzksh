@@ -261,9 +261,10 @@ fn spawn(shell: &Shell, stage: Stage, pgid: Option<Pid>) -> Result<Child, (Shell
         .stdin(stdin.into_stdio())
         .stdout(stdout.into_stdio())
         .stderr(stderr.into_stdio());
-    if shell.job_control.is_some() {
+    if let Some(control) = &shell.job_control {
+        let terminal = Some(control.terminal_fd());
         // SAFETY: child_setup only makes async-signal-safe calls.
-        unsafe { process.pre_exec(move || jobs::child_setup(pgid, true)) };
+        unsafe { process.pre_exec(move || jobs::child_setup(pgid, terminal)) };
     }
     process.spawn().map_err(|error| {
         let message = format!("{}: {error}", stage.args[0]);

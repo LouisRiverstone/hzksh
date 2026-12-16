@@ -1,7 +1,7 @@
 //! Job control: process groups, terminal ownership, `&`, Ctrl+Z, `fg`/`bg`.
 
 use std::io;
-use std::os::fd::AsFd;
+use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd, RawFd};
 
 use nix::errno::Errno;
 use nix::sys::signal::{SigHandler, Signal, killpg, signal};
@@ -12,6 +12,7 @@ use nix::unistd::{Pid, getpgrp, getpid, setpgid, tcsetpgrp};
 use crate::ShellError;
 
 pub const JOB_NOT_FOUND: &str = "JOB_NOT_FOUND";
+const JOB_CONTROL_FAILED: &str = "JOB_CONTROL_FAILED";
 
 /// Signals a shell ignores and its children must get back as default.
 const JOB_SIGNALS: [Signal; 5] = [
@@ -29,6 +30,9 @@ pub const STATUS_STOPPED: i32 = 128 + Signal::SIGTSTP as i32;
 pub struct JobControl {
     pub shell_pgid: Pid,
     termios: Option<Termios>,
+    /// The controlling terminal, kept apart from fd 0 (which a child may
+    /// have replaced with a pipe by the time it claims the terminal).
+    terminal: OwnedFd,
 }
 
 impl JobControl {
@@ -43,41 +47,55 @@ impl JobControl {
         // EPERM when the shell already leads its session: nothing to change.
         let _ = setpgid(pid, pid);
         let shell_pgid = getpgrp();
-        tcsetpgrp(io::stdin().as_fd(), shell_pgid).map_err(job_error)?;
+        // Duplicated with close-on-exec: children never inherit it.
+        let terminal = io::stdin()
+            .as_fd()
+            .try_clone_to_owned()
+            .map_err(|error| ShellError::new(JOB_CONTROL_FAILED, error.to_string()))?;
+        tcsetpgrp(terminal.as_fd(), shell_pgid).map_err(job_error)?;
         Ok(Self {
             shell_pgid,
-            termios: tcgetattr(io::stdin().as_fd()).ok(),
+            termios: tcgetattr(terminal.as_fd()).ok(),
+            terminal,
         })
     }
 
     /// Takes the terminal back after a foreground job and restores the
     /// shell's terminal modes (a stopped editor may have left raw mode on).
     pub fn reclaim_terminal(&self) {
-        let stdin = io::stdin();
-        let _ = tcsetpgrp(stdin.as_fd(), self.shell_pgid);
+        let _ = tcsetpgrp(self.terminal.as_fd(), self.shell_pgid);
         if let Some(termios) = &self.termios {
-            let _ = tcsetattr(stdin.as_fd(), SetArg::TCSADRAIN, termios);
+            let _ = tcsetattr(self.terminal.as_fd(), SetArg::TCSADRAIN, termios);
         }
     }
 
     pub fn give_terminal(&self, pgid: Pid) {
-        let _ = tcsetpgrp(io::stdin().as_fd(), pgid);
+        let _ = tcsetpgrp(self.terminal.as_fd(), pgid);
+    }
+
+    /// Raw terminal fd for [`child_setup`]; valid in a forked child until
+    /// exec closes it.
+    pub fn terminal_fd(&self) -> RawFd {
+        self.terminal.as_raw_fd()
     }
 }
 
 fn job_error(errno: Errno) -> ShellError {
-    ShellError::new("JOB_CONTROL_FAILED", errno.desc())
+    ShellError::new(JOB_CONTROL_FAILED, errno.desc())
 }
 
 /// Runs in the child between fork and exec: joins the job's process group,
 /// takes the terminal when in the foreground and restores default signals.
 /// Only async-signal-safe calls are made here.
-pub fn child_setup(pgid: Option<Pid>, foreground: bool) -> io::Result<()> {
+pub fn child_setup(pgid: Option<Pid>, terminal: Option<RawFd>) -> io::Result<()> {
     let own = getpid();
     let group = pgid.unwrap_or(own);
     setpgid(own, group)?;
-    if foreground {
-        tcsetpgrp(io::stdin().as_fd(), group)?;
+    if let Some(fd) = terminal {
+        // SAFETY: `fd` is the shell's terminal dup, open in this child until
+        // exec. The parent also hands the terminal over, so a failure here
+        // only loses the race, not the terminal.
+        let _ = tcsetpgrp(unsafe { BorrowedFd::borrow_raw(fd) }, group);
     }
     reset_signals();
     Ok(())

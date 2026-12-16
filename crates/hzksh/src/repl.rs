@@ -1,19 +1,41 @@
 //! Interactive loop: prompt, read a line, run it, repeat.
 
+use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::io::BufRead;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::Instant;
 
 use hzksh_api::{HookEvent, Key, KeyOutcome, LineBuffer};
-use reedline::{EditCommand, Reedline, Signal};
+use reedline::{
+    EditCommand, History, Reedline, SearchDirection, SearchQuery, Signal, SqliteBackedHistory,
+};
 
 use crate::editor::commands::CommandIndex;
 use crate::editor::{self, EditorShared, HOST_PREFIX};
 use crate::exec::run_line;
-use crate::prompt::{PromptConfig, PromptEngine, cache_file};
+use crate::prompt::{LeanPrompt, PromptConfig, PromptEngine, cache_file};
 use crate::shell::{Shell, UserBinding};
+
+/// Gives plugins the history, newest first, through a second read-only
+/// connection to the editor's database, opened on first use.
+fn history_reader(file: PathBuf) -> Box<dyn Fn(usize) -> Vec<String>> {
+    let reader: OnceCell<Option<SqliteBackedHistory>> = OnceCell::new();
+    Box::new(move |limit| {
+        let history =
+            reader.get_or_init(|| SqliteBackedHistory::with_file(file.clone(), None, None).ok());
+        let Some(history) = history else {
+            return Vec::new();
+        };
+        let mut query = SearchQuery::everything(SearchDirection::Backward, None);
+        query.limit = i64::try_from(limit).ok();
+        history
+            .search(query)
+            .map(|items| items.into_iter().map(|item| item.command_line).collect())
+            .unwrap_or_default()
+    })
+}
 
 /// Prints finished background jobs, as zsh does before a prompt.
 pub fn notify_jobs(shell: &mut Shell) {
@@ -187,6 +209,9 @@ fn interactive(shell: &mut Shell) -> i32 {
             editor
         }
     };
+    if let Some(file) = history.clone() {
+        shell.history = Some(history_reader(file));
+    }
     let mut engine = PromptEngine::new(
         PromptConfig::from_config(&shell.config),
         cache_file(home.as_deref().map(Path::new)),
@@ -200,6 +225,7 @@ fn interactive(shell: &mut Shell) -> i32 {
     let mut warned_jobs = false;
     let mut accept_next = false;
     let mut resumed = false;
+    let mut last_prompt: Option<(PathBuf, i32, LeanPrompt)> = None;
     loop {
         notify_jobs(shell);
         shared.commands.refresh(shell);
@@ -217,7 +243,9 @@ fn interactive(shell: &mut Shell) -> i32 {
                 .with_abbreviations(inputs.abbreviations.clone());
             applied = Some(inputs);
         }
-        shell.fire(&HookEvent::Precmd);
+        if !resumed {
+            shell.fire(&HookEvent::Precmd);
+        }
         let cwd = shell.cwd.to_string_lossy().into_owned();
         editor = editor
             .with_cwd(Some(cwd))
@@ -232,9 +260,20 @@ fn interactive(shell: &mut Shell) -> i32 {
             .map(|(columns, _)| usize::from(columns))
             .filter(|columns| *columns > 0)
             .unwrap_or(80);
-        let prompt = engine.render(shell, width);
+        // A key action that left cwd and status alone keeps the prompt.
+        let reuse = resumed
+            && last_prompt
+                .as_ref()
+                .is_some_and(|(cwd, status, _)| *cwd == shell.cwd && *status == shell.last_status);
+        if !reuse {
+            let prompt = engine.render(shell, width);
+            last_prompt = Some((shell.cwd.clone(), shell.last_status, prompt));
+        }
         resumed = false;
-        match editor.read_line(&prompt) {
+        let Some((_, _, prompt)) = &last_prompt else {
+            return shell.last_status;
+        };
+        match editor.read_line(prompt) {
             Ok(Signal::Success(line)) => execute(shell, &mut editor, &line),
             Ok(Signal::HostCommand(command)) => {
                 resumed = true;

@@ -18,16 +18,23 @@
 # muted = 244                 # segments still loading
 
 [plugins]                     # built-in plugins, all on by default
-# git = true
-# sudo = true
-# z = true
-# fzf = true
-# dirhistory = true
+# git = true                    # omz git aliases (gst, gco, gcm...)
+# common-aliases = true         # l, la, ll, rm -i, cp -i, mv -i...
+# sudo = true                   # Esc Esc toggles `sudo`
+# dirhistory = true             # Alt+arrows walk directories
+# history-substring-search = true  # Up/Down search what is typed
+# history = true                # `history [n]`
+# colored-man-pages = true
+# command-not-found = true
+# node = true                   # also ts, bun, rust, go, php
 
 # Options of a plugin go in its own table:
 # [plugins.sys]
 # duration_threshold_ms = 3000
 # time_format = "%H:%M:%S"
+#
+# [plugins.sudo]
+# key = "esc"                 # Esc Esc; any other key toggles on one press
 #
 # [plugins.git-status]
 # clean = 76
