@@ -4,7 +4,7 @@
 [prompt]
 # add_newline = true          # blank line before each prompt
 # transient   = true          # past prompts collapse to "❯ command"
-# left  = ["dir", "git"]
+# left  = ["context", "dir", "git"]
 # right = ["status", "duration", "jobs", "node", "ts", "bun", "rust", "go", "php", "python", "aws", "kube", "gcloud", "time"]
 # char_ok  = "❯"
 # char_err = "❯"
@@ -13,14 +13,9 @@
 # dir = 31
 # dir_anchor = 39
 # dir_short = 103
-# git_clean = 76
-# git_dirty = 178
-# ok = 76
-# error = 196
-# muted = 244
-
-[segments.duration]
-# threshold_ms = 3000
+# ok = 76                     # prompt char after success
+# error = 196                 # prompt char after failure
+# muted = 244                 # segments still loading
 
 [plugins]                     # built-in plugins, all on by default
 # git = true
@@ -30,5 +25,14 @@
 # dirhistory = true
 
 # Options of a plugin go in its own table:
+# [plugins.sys]
+# duration_threshold_ms = 3000
+# time_format = "%H:%M:%S"
+#
+# [plugins.git-status]
+# clean = 76
+# dirty = 178
+# conflict = 196
+#
 # [plugins.nvm]
 # auto_use_nvmrc = false

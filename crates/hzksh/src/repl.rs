@@ -10,9 +10,9 @@ use hzksh_api::{HookEvent, Key, KeyOutcome, LineBuffer};
 use reedline::{EditCommand, Reedline, Signal};
 
 use crate::editor::commands::CommandIndex;
-use crate::editor::prompt::SimplePrompt;
 use crate::editor::{self, EditorShared, HOST_PREFIX};
 use crate::exec::run_line;
+use crate::prompt::{PromptConfig, PromptEngine, cache_file};
 use crate::shell::{Shell, UserBinding};
 
 /// Prints finished background jobs, as zsh does before a prompt.
@@ -163,14 +163,6 @@ fn all_bindings(shell: &Shell) -> Vec<(Key, String)> {
     plugin.chain(user).collect()
 }
 
-fn short_dir(cwd: &Path, home: Option<&str>) -> String {
-    let text = cwd.to_string_lossy();
-    match home.and_then(|h| text.strip_prefix(h)) {
-        Some(rest) => format!("~{rest}"),
-        None => text.into_owned(),
-    }
-}
-
 /// Settings that, when changed by builtins, need the editor rebuilt.
 #[derive(PartialEq)]
 struct EditorInputs {
@@ -195,9 +187,19 @@ fn interactive(shell: &mut Shell) -> i32 {
             editor
         }
     };
+    let mut engine = PromptEngine::new(
+        PromptConfig::from_config(&shell.config),
+        cache_file(home.as_deref().map(Path::new)),
+    );
+    engine.set_repaint(editor.repaint_signal());
+    if engine.config.transient {
+        editor = editor.with_transient_prompt(Box::new(engine.transient()));
+    }
+    let mut first_prompt = true;
     let mut applied: Option<EditorInputs> = None;
     let mut warned_jobs = false;
     let mut accept_next = false;
+    let mut resumed = false;
     loop {
         notify_jobs(shell);
         shared.commands.refresh(shell);
@@ -220,13 +222,22 @@ fn interactive(shell: &mut Shell) -> i32 {
         editor = editor
             .with_cwd(Some(cwd))
             .with_immediately_accept(std::mem::take(&mut accept_next));
-        let prompt = SimplePrompt {
-            left: format!("{}\n", short_dir(&shell.cwd, home.as_deref())),
-            ok: shell.last_status == 0,
-        };
+        // A host command resumes the same prompt: no blank line then.
+        if engine.config.add_newline && !first_prompt && !resumed {
+            println!();
+        }
+        first_prompt = false;
+        let width = crossterm::terminal::size()
+            .ok()
+            .map(|(columns, _)| usize::from(columns))
+            .filter(|columns| *columns > 0)
+            .unwrap_or(80);
+        let prompt = engine.render(shell, width);
+        resumed = false;
         match editor.read_line(&prompt) {
             Ok(Signal::Success(line)) => execute(shell, &mut editor, &line),
             Ok(Signal::HostCommand(command)) => {
+                resumed = true;
                 accept_next = matches!(
                     run_host_command(shell, &mut editor, &command),
                     HostOutcome::Accept

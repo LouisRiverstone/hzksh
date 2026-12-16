@@ -2,7 +2,6 @@
 
 pub mod commands;
 pub mod highlight;
-pub mod prompt;
 
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
