@@ -473,3 +473,17 @@ fn set_tests_wait_any_and_cd_flags() {
     );
     assert_eq!(out, "e0\nno3\nx\nnope\n0\n127\n/usr\n");
 }
+
+#[test]
+fn introspection_variables_and_builtins() {
+    let (out, _) = hzksh(
+        "inner() { echo \"${FUNCNAME[@]}\" ${#FUNCNAME[@]}; caller 0 >/dev/null && echo has-caller; }; \
+         outer() { inner; }; outer; caller || echo outside; \
+         RANDOM=7; a=$RANDOM$RANDOM; RANDOM=7; [ \"$a\" = \"$RANDOM$RANDOM\" ] && echo seeded; \
+         [[ $EPOCHREALTIME =~ ^[0-9]+\\.[0-9]{6}$ ]] && echo epoch; times | wc -l; help cd | head -1",
+    );
+    assert_eq!(
+        out,
+        "inner outer main 3\nhas-caller\noutside\nseeded\nepoch\n2\ncd [-L|-P] [dir | -]\n"
+    );
+}

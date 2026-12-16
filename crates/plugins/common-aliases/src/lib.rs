@@ -30,7 +30,6 @@ const COMMON: &[(&str, &str)] = &[
     ("ff", "find . -type f -name"),
     ("h", "history"),
     ("hgrep", "history 100000 | grep"),
-    ("help", "man"),
     ("p", "ps -f"),
     ("sortnr", "sort -n -r"),
     ("unexport", "unset"),

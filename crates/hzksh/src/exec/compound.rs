@@ -318,7 +318,9 @@ pub fn call_function(shell: &mut Shell, body: &Command, args: &[String], streams
     }
     let saved = std::mem::replace(&mut shell.positional, args[1..].to_vec());
     shell.local_frames.push(Vec::new());
+    shell.calls.push((args[0].clone(), shell.lineno));
     let status = run_commands(shell, std::slice::from_ref(body), streams);
+    shell.calls.pop();
     if let Some(frame) = shell.local_frames.pop() {
         for (name, previous) in frame.into_iter().rev() {
             shell.vars.restore(&name, previous);
@@ -337,9 +339,6 @@ pub fn call_function(shell: &mut Shell, body: &Command, args: &[String], streams
 /// Runs `command` in a forked copy of the shell (a subshell, or a block in
 /// a pipeline). With job control the child joins `pgid`, or leads a new
 /// group when `None`.
-// shortcut: the child inherits the parent's copies of pipes meant for
-// later stages; they close when it exits. Close them in the child if a
-// stage ever waits on a later one.
 pub fn fork_stage(
     shell: &mut Shell,
     command: &Command,

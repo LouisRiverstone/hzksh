@@ -96,6 +96,9 @@ impl ExpandEnv for Expander<'_> {
     }
 
     fn values(&self, name: &str) -> Option<Vec<String>> {
+        if let Some(special) = self.shell.special_array(name) {
+            return Some(special);
+        }
         match self.shell.vars.array(name) {
             Some(array) => Some(array.values()),
             None => self.shell.var(name).map(|value| vec![value]),
@@ -103,6 +106,9 @@ impl ExpandEnv for Expander<'_> {
     }
 
     fn keys(&self, name: &str) -> Vec<String> {
+        if let Some(special) = self.shell.special_array(name) {
+            return (0..special.len()).map(|i| i.to_string()).collect();
+        }
         match self.shell.vars.array(name) {
             Some(array) => array.keys(),
             None => self
@@ -114,6 +120,12 @@ impl ExpandEnv for Expander<'_> {
     }
 
     fn element(&self, name: &str, key: &str) -> Option<String> {
+        if let Some(special) = self.shell.special_array(name) {
+            return key
+                .parse::<usize>()
+                .ok()
+                .and_then(|i| special.get(i).cloned());
+        }
         match self.shell.vars.array(name) {
             Some(array) => array.get(key).cloned(),
             None => self.shell.var(name).filter(|_| key == "0"),
@@ -255,6 +267,9 @@ pub const VAR_READONLY: &str = "VAR_READONLY";
 /// Assigns a variable the way `name=value` does: a readonly variable is an
 /// error and an integer one (`declare -i`) gets the value as arithmetic.
 pub fn assign(shell: &mut Shell, name: &str, value: &str) -> Result<(), ShellError> {
+    if name == "RANDOM" {
+        shell.seed_random(value);
+    }
     if shell.vars.is_readonly(name) {
         return Err(ShellError::new(
             VAR_READONLY,

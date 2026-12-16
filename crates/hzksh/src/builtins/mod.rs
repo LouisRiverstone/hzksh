@@ -7,6 +7,7 @@ mod dirs;
 mod fc;
 pub mod flow;
 pub mod getopts;
+mod info;
 mod limits;
 mod options;
 mod printf;
@@ -30,7 +31,7 @@ pub fn io_error(error: io::Error) -> ShellError {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 53] = [
+    let core: [(&'static str, crate::shell::Builtin); 56] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -84,6 +85,9 @@ pub fn install(shell: &mut Shell) {
         ("umask", limits::umask),
         ("ulimit", limits::ulimit),
         ("fc", fc::fc),
+        ("help", info::help),
+        ("caller", info::caller),
+        ("times", info::times),
     ];
     shell.builtins.extend(core);
 }
