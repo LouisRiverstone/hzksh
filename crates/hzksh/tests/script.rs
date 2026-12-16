@@ -309,3 +309,46 @@ fn profile_times_plugins_rc_and_segments() {
     // No color when not on a terminal.
     assert!(!stdout.contains('\x1b'), "{stdout}");
 }
+
+#[test]
+fn source_passes_its_arguments_and_restores_them() {
+    let dir = std::env::temp_dir().join(format!("hzksh-source-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("args.sh");
+    std::fs::write(&file, "echo \"$# $1 $2\"\n").unwrap();
+    let script = format!(
+        "set -- outer; . {0} a 'b c'; source {0}; echo $1",
+        file.display()
+    );
+    assert_eq!(hzksh(&script).0, "2 a b c\n1 outer \nouter\n");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn ansi_c_quotes_decode_escapes() {
+    let (out, _) = hzksh(r#"echo $'a\tb' $'\x41\u00e9\101' $'it\'s' "$'x'" $'\q'"#);
+    assert_eq!(out, "a\tb AéA it's $'x' \\q\n");
+}
+
+#[test]
+fn posix_classes_in_case_conditions_and_trims() {
+    let script = "case a1 in [[:alpha:]][[:digit:]]) echo case;; esac; \
+                  [[ X == [[:upper:]] ]] && echo cond; v=abc123; echo ${v%%[[:digit:]]*}";
+    assert_eq!(hzksh(script).0, "case\ncond\nabc\n");
+}
+
+#[test]
+fn help_and_unknown_options() {
+    let run = |args: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let help = run(&["--help"]);
+    assert!(String::from_utf8_lossy(&help.stdout).starts_with("usage: hzksh"));
+    assert_eq!(help.status.code(), Some(0));
+    assert_eq!(run(&["--nope"]).status.code(), Some(2));
+    let combined = run(&["--norc", "-lc", "echo $0 $1", "name", "one"]);
+    assert_eq!(String::from_utf8_lossy(&combined.stdout), "name one\n");
+}

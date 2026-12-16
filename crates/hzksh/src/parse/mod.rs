@@ -5,6 +5,7 @@ pub mod ast;
 mod cond;
 pub mod expand;
 pub mod lexer;
+pub mod pattern;
 
 use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
