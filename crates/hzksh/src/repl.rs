@@ -218,11 +218,12 @@ fn interactive(shell: &mut Shell) -> i32 {
     };
     let home = shell.var("HOME");
     let history = editor::history_path(home.as_deref());
-    let mut editor = match editor::build(&shared, history.clone(), &all_bindings(shell)) {
+    let style = editor::EditStyle::from_config(&shell.config);
+    let mut editor = match editor::build(&shared, history.clone(), &all_bindings(shell), style) {
         Ok(editor) => editor,
         Err(error) => {
             eprintln!("{error}");
-            let Ok(editor) = editor::build(&shared, None, &all_bindings(shell)) else {
+            let Ok(editor) = editor::build(&shared, None, &all_bindings(shell), style) else {
                 return run_piped(shell);
             };
             editor
@@ -260,9 +261,8 @@ fn interactive(shell: &mut Shell) -> i32 {
             bindings: shell.user_bindings.clone(),
         };
         if applied.as_ref() != Some(&inputs) {
-            let keys = editor::keybindings(&all_bindings(shell));
             editor = editor
-                .with_edit_mode(Box::new(reedline::Emacs::new(keys)))
+                .with_edit_mode(editor::edit_mode(style, &all_bindings(shell)))
                 .with_abbreviations(inputs.abbreviations.clone());
             applied = Some(inputs);
         }

@@ -20,6 +20,11 @@
 #   "taskwarrior"
 # char_ok  = "❯"
 # char_err = "❯"
+# char_vi_normal = "❮"        # with [editor] mode = "vi"
+# char_vi_visual = "V"
+
+[editor]
+# mode = "emacs"              # or "vi": Esc for normal mode, i/a to insert
 
 [colors]                      # ANSI 256 colors
 # dir = 31

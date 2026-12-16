@@ -7,14 +7,17 @@ pub mod highlight;
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 
+use crossterm::cursor::SetCursorStyle;
 use hzksh_api::{Key, KeyCode as ApiKey};
 use reedline::{
-    ColumnarMenu, CwdAwareHinter, Emacs, KeyCode, KeyModifiers, Keybindings, MenuBuilder, Reedline,
-    ReedlineEvent, ReedlineMenu, SqliteBackedHistory, ValidationResult, Validator,
-    default_emacs_keybindings,
+    ColumnarMenu, CursorConfig, CwdAwareHinter, EditMode, Emacs, KeyCode, KeyModifiers,
+    Keybindings, MenuBuilder, Reedline, ReedlineEvent, ReedlineMenu, SqliteBackedHistory,
+    ValidationResult, Validator, Vi, default_emacs_keybindings, default_vi_insert_keybindings,
+    default_vi_normal_keybindings, default_vi_visual_keybindings,
 };
 
 use crate::ShellError;
+use crate::config::Config;
 use crate::parse::lexer::PARSE_INCOMPLETE;
 use crate::parse::parse;
 use crate::plugin_host::PluginHost;
@@ -103,10 +106,56 @@ fn menu_event(code: KeyCode, modifiers: KeyModifiers) -> Option<ReedlineEvent> {
     }
 }
 
-/// Base keymap: emacs, Tab completion, plus host commands for plugin and
-/// user bindings.
+/// How the line is edited: `[editor] mode` in config.toml.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum EditStyle {
+    #[default]
+    Emacs,
+    Vi,
+}
+
+impl EditStyle {
+    pub fn from_config(config: &Config) -> Self {
+        let mode = config
+            .section("editor")
+            .and_then(|table| table.get("mode"))
+            .and_then(toml::Value::as_str);
+        match mode {
+            Some("vi") => EditStyle::Vi,
+            _ => EditStyle::Emacs,
+        }
+    }
+}
+
+/// The emacs keymap with hzksh's keys: Tab completion, plus host commands
+/// for plugin and user bindings.
 pub fn keybindings(bindings: &[(Key, String)]) -> Keybindings {
     let mut keys = default_emacs_keybindings();
+    add_shell_keys(&mut keys, bindings, false);
+    keys
+}
+
+/// The editor for `style`. In vi mode the shell's keys work in insert and
+/// normal mode, except a plain Esc in insert mode: there it switches to
+/// normal mode (a binding such as sudo's Esc Esc still works from normal).
+pub fn edit_mode(style: EditStyle, bindings: &[(Key, String)]) -> Box<dyn EditMode> {
+    match style {
+        EditStyle::Emacs => Box::new(Emacs::new(keybindings(bindings))),
+        EditStyle::Vi => {
+            let mut insert = default_vi_insert_keybindings();
+            add_shell_keys(&mut insert, bindings, true);
+            let mut normal = default_vi_normal_keybindings();
+            add_shell_keys(&mut normal, bindings, false);
+            Box::new(Vi::new(insert, normal, default_vi_visual_keybindings()))
+        }
+    }
+}
+
+fn is_plain_esc(key: &Key) -> bool {
+    key.code == ApiKey::Esc && !(key.ctrl || key.alt || key.shift)
+}
+
+fn add_shell_keys(keys: &mut Keybindings, bindings: &[(Key, String)], keep_esc: bool) {
     keys.add_binding(
         KeyModifiers::NONE,
         KeyCode::Tab,
@@ -121,6 +170,9 @@ pub fn keybindings(bindings: &[(Key, String)]) -> Keybindings {
         ReedlineEvent::MenuPrevious,
     );
     for (key, host_command) in bindings {
+        if keep_esc && is_plain_esc(key) {
+            continue;
+        }
         let (modifiers, code) = to_reedline(*key);
         let host = ReedlineEvent::ExecuteHostCommand(host_command.clone());
         let event = match menu_event(code, modifiers) {
@@ -129,13 +181,13 @@ pub fn keybindings(bindings: &[(Key, String)]) -> Keybindings {
         };
         keys.add_binding(modifiers, code, event);
     }
-    keys
 }
 
 pub fn build(
     shared: &EditorShared,
     history_file: Option<PathBuf>,
     bindings: &[(Key, String)],
+    style: EditStyle,
 ) -> Result<Reedline, ShellError> {
     let session = Reedline::create_history_session_id();
     let mut editor = Reedline::create()
@@ -161,7 +213,12 @@ pub fn build(
         )))
         .with_quick_completions(true)
         .with_partial_completions(true)
-        .with_edit_mode(Box::new(Emacs::new(keybindings(bindings))))
+        .with_edit_mode(edit_mode(style, bindings))
+        .with_cursor_config(CursorConfig {
+            vi_insert: Some(SetCursorStyle::BlinkingBar),
+            vi_normal: Some(SetCursorStyle::SteadyBlock),
+            ..CursorConfig::default()
+        })
         .with_history_session_id(session);
     if let Some(file) = history_file {
         let history =
@@ -170,4 +227,24 @@ pub fn build(
         editor = editor.with_history(Box::new(history));
     }
     Ok(editor)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn edit_style_from_config() {
+        let vi = Config::parse("[editor]\nmode = \"vi\"\n").unwrap();
+        assert_eq!(EditStyle::from_config(&vi), EditStyle::Vi);
+        assert_eq!(EditStyle::from_config(&Config::default()), EditStyle::Emacs);
+    }
+
+    #[test]
+    fn plain_esc_stays_with_vi_insert_mode() {
+        let esc: Key = "esc".parse().unwrap();
+        let alt_s: Key = "alt-s".parse().unwrap();
+        assert!(is_plain_esc(&esc));
+        assert!(!is_plain_esc(&alt_s));
+    }
 }

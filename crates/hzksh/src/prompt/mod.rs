@@ -13,7 +13,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use hzksh_api::{DirCtx, Owned, PromptCtx, Segment, SegmentOut, VersionCache};
-use reedline::{Prompt, PromptEditMode, PromptHistorySearch, RepaintSignal};
+use reedline::{Prompt, PromptEditMode, PromptHistorySearch, PromptViMode, RepaintSignal};
 
 use crate::plugin_host::PluginHost;
 use crate::shell::Shell;
@@ -31,6 +31,9 @@ pub struct PromptConfig {
     pub right: Vec<String>,
     pub char_ok: String,
     pub char_err: String,
+    /// Prompt char in vi normal and visual mode.
+    pub char_vi_normal: String,
+    pub char_vi_visual: String,
     pub ok: u8,
     pub error: u8,
     pub muted: u8,
@@ -129,6 +132,8 @@ impl PromptConfig {
             ),
             char_ok: text("char_ok", "❯"),
             char_err: text("char_err", "❯"),
+            char_vi_normal: text("char_vi_normal", "❮"),
+            char_vi_visual: text("char_vi_visual", "V"),
             ok: color("ok", 76),
             error: color("error", 196),
             muted: color("muted", 244),
@@ -441,11 +446,18 @@ impl PromptEngine {
     }
 }
 
-fn indicator(shared: &Shared, config: &PromptConfig) -> String {
+/// The prompt char: its color follows the last status, its symbol the vi
+/// mode (insert and emacs use `char_ok` / `char_err`).
+fn indicator(shared: &Shared, config: &PromptConfig, mode: &PromptEditMode) -> String {
     let ok = shared.0.lock().map(|s| s.ok).unwrap_or(true);
     let (symbol, color) = match ok {
         true => (&config.char_ok, config.ok),
         false => (&config.char_err, config.error),
+    };
+    let symbol = match mode {
+        PromptEditMode::Vi(PromptViMode::Normal) => &config.char_vi_normal,
+        PromptEditMode::Vi(PromptViMode::Visual) => &config.char_vi_visual,
+        _ => symbol,
     };
     format!("\x1b[38;5;{color}m{symbol}\x1b[0m ")
 }
@@ -480,8 +492,8 @@ impl Prompt for LeanPrompt {
         Cow::Owned(self.line(true))
     }
 
-    fn render_prompt_indicator(&self, _: PromptEditMode) -> Cow<'_, str> {
-        Cow::Owned(indicator(&self.shared, &self.config))
+    fn render_prompt_indicator(&self, mode: PromptEditMode) -> Cow<'_, str> {
+        Cow::Owned(indicator(&self.shared, &self.config, &mode))
     }
 
     fn render_prompt_multiline_indicator(&self) -> Cow<'_, str> {
@@ -509,7 +521,11 @@ impl Prompt for TransientPrompt {
     }
 
     fn render_prompt_indicator(&self, _: PromptEditMode) -> Cow<'_, str> {
-        Cow::Owned(indicator(&self.shared, &self.config))
+        Cow::Owned(indicator(
+            &self.shared,
+            &self.config,
+            &PromptEditMode::Default,
+        ))
     }
 
     fn render_prompt_multiline_indicator(&self) -> Cow<'_, str> {
@@ -533,6 +549,17 @@ pub fn cache_file(home: Option<&Path>) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prompt_char_follows_the_vi_mode() {
+        let config = PromptConfig::from_config(&crate::config::Config::default());
+        let shared: Shared = Arc::default();
+        let char_for = |mode: PromptEditMode| indicator(&shared, &config, &mode);
+        assert!(char_for(PromptEditMode::Emacs).contains('❯'));
+        assert!(char_for(PromptEditMode::Vi(PromptViMode::Insert)).contains('❯'));
+        assert!(char_for(PromptEditMode::Vi(PromptViMode::Normal)).contains('❮'));
+        assert!(char_for(PromptEditMode::Vi(PromptViMode::Visual)).contains('V'));
+    }
 
     #[test]
     fn config_defaults_and_overrides() {
