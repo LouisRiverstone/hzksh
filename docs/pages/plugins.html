@@ -1,0 +1,57 @@
+<h1>Writing plugins</h1>
+<p>A plugin is a Rust crate that depends on <code>hzksh-api</code>. hzksh has no
+interpreter. <code>hzksh rebuild</code> compiles your plugins into a new
+<code>hzksh</code> binary, so a plugin call costs the same as a built-in, and the
+built-in features use the same API.</p>
+
+<h2>Workflow</h2>
+<pre><code>hzksh plugin new hello        # scaffold ./hello with an example command
+hzksh plugin add ./hello      # or a git URL, with --branch, --tag or --rev
+hzksh plugin list
+hzksh rebuild                 # build and install hzksh with your plugins (needs cargo)
+reload                        # restart the shell on the new binary
+hzksh plugin remove hello</code></pre>
+<p><code>rebuild</code> keeps the current binary if the build fails.</p>
+
+<h2>What a plugin can register</h2>
+<p>In <code>init</code>, a plugin receives a <code>Registry</code> and its options
+from <code>[plugins.&lt;name&gt;]</code>:</p>
+<table>
+<thead><tr><th>Call</th><th>Adds</th></tr></thead>
+<tbody>
+<tr><td><code>registry.alias(name, value)</code></td><td>An alias. The user's own aliases win.</td></tr>
+<tr><td><code>registry.abbr(name, expansion)</code></td><td>An abbreviation that expands on space.</td></tr>
+<tr><td><code>registry.command(name, impl Command)</code></td><td>A command that runs inside the shell, like a builtin.</td></tr>
+<tr><td><code>registry.bind(key, impl KeyAction)</code></td><td>A key that edits the line or accepts it.</td></tr>
+<tr><td><code>registry.segment(impl Segment)</code></td><td>A prompt segment.</td></tr>
+<tr><td><code>registry.completer(command, impl Completer)</code></td><td>Tab completion for a command's arguments.</td></tr>
+<tr><td><code>registry.hook(impl Hook)</code></td><td>Code run on <code>chpwd</code>, <code>precmd</code>, <code>preexec</code> and <code>postexec</code>.</td></tr>
+</tbody>
+</table>
+
+<h2>The scaffold</h2>
+<p><code>hzksh plugin new hello</code> writes this <code>src/lib.rs</code>.
+<code>hzksh rebuild</code> calls <code>plugins()</code>:</p>
+<pre><code>{{plugin_template}}</code></pre>
+
+<h2>Rules</h2>
+<ul>
+  <li><strong>Errors are values.</strong> Every call returns
+  <code>Result&lt;_, PluginError&gt;</code> with a stable code, such as
+  <code>PluginError::new("WEATHER_OFFLINE", "...")</code>. An error from
+  <code>init</code> turns the plugin off, an error from a command prints
+  <code>hzksh: message</code>, and the shell goes on.</li>
+  <li><strong>Panics are contained.</strong> A plugin that panics is turned off
+  with a message.</li>
+  <li><strong>Segments are fast.</strong> <code>Segment::applies</code> must not
+  do IO: it gets a prebuilt listing of the directory and its parents
+  (<code>DirCtx</code>). <code>render</code> runs in a thread under a time budget.
+  Cache slow lookups with <code>ctx.versions</code>.</li>
+  <li><strong>Color output only on a terminal.</strong> Check <code>io.color</code>
+  in commands.</li>
+</ul>
+
+<h2>API reference</h2>
+<p>The <a href="api/hzksh_api/index.html">full API reference</a> is generated
+from the doc comments of <code>hzksh-api</code>. You can also build it locally
+with <code>cargo doc -p hzksh-api --open</code>.</p>

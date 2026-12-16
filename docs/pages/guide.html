@@ -1,0 +1,116 @@
+<h1>User guide</h1>
+
+<h2>Running commands</h2>
+<p>Commands, pipes and lists work as in other POSIX shells:</p>
+<pre><code>ls -l | grep rs &gt; out.txt
+make &amp;&amp; ./run || echo failed
+cd src; ls
+NAME=x env | grep NAME          # variables for one command</code></pre>
+
+<h3>Redirections</h3>
+<table>
+<tr><td><code>&gt; file</code>, <code>&gt;&gt; file</code></td><td>Write or append stdout.</td></tr>
+<tr><td><code>&lt; file</code></td><td>Read stdin from a file.</td></tr>
+<tr><td><code>2&gt; file</code>, <code>2&gt;&amp;1</code></td><td>Redirect or duplicate any descriptor.</td></tr>
+<tr><td><code>&amp;&gt; file</code>, <code>&amp;&gt;&gt; file</code></td><td>Write or append both stdout and stderr.</td></tr>
+</table>
+
+<h3>Expansions</h3>
+<table>
+<tr><td><code>$VAR</code>, <code>${VAR}</code></td><td>A variable. Unquoted values are not split into words.</td></tr>
+<tr><td><code>${VAR:-x}</code>, <code>${VAR:=x}</code>, <code>${VAR:+x}</code>, <code>${#VAR}</code></td><td>Default, assign default, alternative, length.</td></tr>
+<tr><td><code>$?</code>, <code>$$</code>, <code>$!</code></td><td>Last status, shell PID, last background PID.</td></tr>
+<tr><td><code>$1</code>…, <code>$#</code>, <code>"$@"</code></td><td>Arguments of a script or function.</td></tr>
+<tr><td><code>$(command)</code></td><td>The command's output; split into words when unquoted.</td></tr>
+<tr><td><code>$((1 + 2))</code></td><td>Integer arithmetic.</td></tr>
+<tr><td><code>~</code>, <code>~/src</code></td><td>Home directory, at the start of a word.</td></tr>
+<tr><td><code>*.rs</code>, <code>?</code>, <code>[ab]</code></td><td>Globs, sorted. A glob that matches nothing is an error.</td></tr>
+</table>
+
+<h3>Control flow and functions</h3>
+<pre><code>if [ -f Cargo.toml ]; then cargo build; elif [ -f package.json ]; then npm i; else echo none; fi
+
+for file in *.log; do gzip "$file"; done
+while read -r line; do echo "$line"; done &lt; list.txt
+until ping -c1 host &gt;/dev/null; do sleep 1; done
+
+case "$1" in
+  start|run) echo starting ;;
+  *) echo "unknown: $1" ;;
+esac
+
+greet() {
+  local name=${1:-world}
+  echo "hello $name"
+  return 0
+}
+
+(( count += 1 ))
+{ echo a; echo b; } &gt; both.txt     # group
+(cd /tmp &amp;&amp; ls)                     # subshell</code></pre>
+<p><kbd>Ctrl+C</kbd> stops a running loop. A line with an unfinished block or quote
+asks for the next line.</p>
+
+<h3>Jobs</h3>
+<p>End a command with <code>&amp;</code> to run it in the background. <kbd>Ctrl+Z</kbd>
+suspends the foreground job. <code>jobs</code> lists jobs, and <code>fg</code> and
+<code>bg</code> resume one (<code>fg %2</code>).</p>
+
+<h2>Builtins</h2>
+<p>{{builtins}}</p>
+<p>Plugins add more, such as <code>z</code>, <code>extract</code>,
+<code>history</code> and <code>nvm</code>. <code>type name</code> says what a
+name runs.</p>
+
+<h2>Editing the line</h2>
+<ul>
+  <li>The default keys are the emacs ones: <kbd>Ctrl+A</kbd>/<kbd>Ctrl+E</kbd>
+  line start and end, <kbd>Ctrl+W</kbd> delete a word, <kbd>Ctrl+U</kbd> delete
+  to line start. Set <code>[editor] mode = "vi"</code> for vi keys. The prompt
+  char then shows the mode: <code>❯</code> insert, <code>❮</code> normal,
+  <code>V</code> visual.</li>
+  <li>The grey suggestion comes from history. <kbd>→</kbd> or <kbd>End</kbd>
+  accepts it, and so do <kbd>Ctrl+E</kbd> and <kbd>Ctrl+F</kbd>.</li>
+  <li><kbd>Tab</kbd> opens the completion menu, and <kbd>Shift+Tab</kbd> moves
+  back. It completes commands, paths, <code>$VARS</code>, and the arguments of
+  git, docker and npm/bun/pnpm/yarn.</li>
+</ul>
+
+<h3>Keys added by plugins</h3>
+{{keys_table}}
+
+<h3>Your own keys and abbreviations</h3>
+<pre><code>bind ctrl-g 'lazygit'           # run a command
+bind alt-e --edit 'nvim'        # open the line in an editor
+bind -e ctrl-g                  # remove
+abbr gco 'git checkout'         # "gco " becomes "git checkout "
+abbr -e gco
+bind; abbr                      # list</code></pre>
+<p>Key names are modifiers (<code>ctrl</code>, <code>alt</code>,
+<code>shift</code>) joined by <code>-</code> to a key: a letter,
+<code>space</code>, <code>minus</code>, <code>left</code>…<code>down</code>,
+<code>home</code>, <code>end</code>, <code>enter</code>, <code>tab</code>,
+<code>esc</code>, <code>backspace</code>, <code>delete</code> or
+<code>f1</code>…<code>f12</code>.</p>
+
+<h2>History</h2>
+<p>History is kept in SQLite at <code>~/.local/share/hzksh/history.db</code>,
+with each command's directory, exit status and duration.</p>
+<ul>
+  <li><kbd>↑</kbd>/<kbd>↓</kbd> step through the commands that contain what is typed.</li>
+  <li><kbd>Ctrl+R</kbd> searches history with <code>fzf</code>, if installed.</li>
+  <li><kbd>Ctrl+G</kbd> switches between all commands and the ones run in the
+  current directory. The prompt shows <code>local</code> while the directory
+  history is on.</li>
+  <li><code>history [n]</code> prints the last <var>n</var> commands.</li>
+</ul>
+
+<h2>Jumping around with <code>z</code></h2>
+<p>Every <code>cd</code> is recorded. <code>z</code> goes to the most frequent and
+most recent directory that matches a few letters:</p>
+<pre><code>z hz          # ~/projects/hzksh
+z proj src    # a path with "proj" then "src"; the last term matches the last part
+z -l rust     # list matches with their scores
+z -x          # forget the current directory</code></pre>
+<p><kbd>Alt+←</kbd> and <kbd>Alt+→</kbd> walk back and forward through visited
+directories, and <kbd>Alt+↑</kbd> goes to the parent directory.</p>

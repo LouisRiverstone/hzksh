@@ -190,7 +190,7 @@ pub fn scaffold(name: &str, dir: &Path, source: &Source) -> Result<(), ShellErro
     std::fs::write(dir.join(".gitignore"), "/target\n").map_err(failed)
 }
 
-const TEMPLATE: &str = r#"//! {name}: a hzksh plugin.
+pub const TEMPLATE: &str = r#"//! {name}: a hzksh plugin.
 //!
 //! `hzksh rebuild` calls `plugins()` and compiles what it returns into the
 //! shell. A plugin registers aliases, commands, key bindings, prompt

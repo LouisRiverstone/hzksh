@@ -1570,6 +1570,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-docs"
+version = "0.1.0"
+dependencies = [
+ "hzksh",
+ "hzksh-api",
+]
+
+[[package]]
 name = "hzksh-lang-common"
 version = "0.1.0"
 dependencies = [

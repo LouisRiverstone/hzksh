@@ -71,6 +71,11 @@ fn bind_validates_keys() {
     assert_eq!(shell.user_bindings.len(), 2);
     assert!(shell.user_bindings[1].edit);
     assert_eq!(run_line(&mut shell, "bind hyper-x x 2>/dev/null"), 1);
+    assert_eq!(
+        out(&mut shell, "bind"),
+        "bind ctrl-g lazygit\nbind alt-e --edit nvim\n",
+        "the listing can be pasted back"
+    );
 }
 
 #[test]

@@ -90,7 +90,7 @@ pub fn bind(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
                 let edit = if binding.edit { " --edit" } else { "" };
                 writeln!(
                     io.stdout,
-                    "bind {:?}{edit} {}",
+                    "bind {}{edit} {}",
                     binding.key,
                     quote(&binding.command)
                 )

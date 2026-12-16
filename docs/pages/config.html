@@ -1,0 +1,54 @@
+<h1>Configuration</h1>
+<p>The first interactive run creates two files, both commented with every
+default:</p>
+<table>
+<tr><td><code>~/.hzkshrc</code></td><td>Shell commands run at the start of every
+interactive shell: environment, <code>PATH</code>, aliases, abbreviations, key
+bindings.</td></tr>
+<tr><td><code>~/.config/hzksh/config.toml</code></td><td>The prompt, colors,
+icons, line editor, plugins and plugin options.</td></tr>
+</table>
+<p>Run <code>reload</code> after editing them; it restarts the shell in
+place.</p>
+
+<h2><code>~/.hzkshrc</code></h2>
+<p>Read line by line with the same syntax as the command line. hzksh reads
+<code>/etc/hzkshrc</code> first, if it exists. <code>hzksh --norc</code> skips the
+rc files, <code>--rcfile &lt;file&gt;</code> reads another one, and
+<code>-c</code> and scripts read none unless <code>-i</code> is given. A line
+that fails is reported with its line number, and the rest of the file still
+runs. The default file:</p>
+<pre><code>{{default_rc}}</code></pre>
+
+<h2><code>config.toml</code></h2>
+<p>Every value shown is the default. Colors are 256-color numbers
+(<code>0</code>–<code>255</code>) or truecolor <code>"#rrggbb"</code>. A broken
+file is reported, and the shell starts with the defaults.</p>
+<pre><code>{{default_config}}</code></pre>
+
+<h3>Icons and fonts</h3>
+<p>The prompt and the completion menu use
+<a href="https://www.nerdfonts.com/font-downloads">Nerd Font</a> icons.
+FiraCode Nerd Font and JetBrainsMono Nerd Font also have ligatures, and the
+highlighting never splits <code>&amp;&amp;</code>, <code>||</code>,
+<code>!=</code> or <code>==</code> with a color change. Without a Nerd Font,
+use <code>icons = "unicode"</code> or <code>icons = "ascii"</code>. When
+<code>NO_COLOR</code> is set, builtins and errors print without colors.</p>
+
+<h2>Plugins and segments</h2>
+<p>Every built-in feature is a plugin, and every plugin can be turned off with
+<code>[plugins] name = false</code>. The table lists what each one registers.
+It is generated from the code.</p>
+{{plugins_table}}
+
+<h3>Prompt segments</h3>
+<p>Put segment names in <code>[prompt] left</code> or <code>right</code>. The
+available segments:</p>
+<p>{{segment_names}}</p>
+<p>Language segments show only inside a project of that language, and follow
+version managers (nvm, nodenv, goenv, phpenv, jenv, rbenv, rvm, luaenv,
+perlbrew, plenv, scalaenv, asdf, fvm). The <code>aws</code>, <code>kube</code>,
+<code>gcloud</code>, <code>azure</code> and <code>terraform</code> segments show
+while you type a command of their tool. Segments read environment variables and
+files, and never run cloud CLIs. Versions that need a binary
+(<code>rustc --version</code>) are cached per binary.</p>
