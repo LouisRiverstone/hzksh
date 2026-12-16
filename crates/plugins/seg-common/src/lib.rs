@@ -73,6 +73,26 @@ pub fn ini_value(text: &str, section: &str, key: &str) -> Option<String> {
     None
 }
 
+/// IPv4 addresses of the interfaces that are up, by interface name, in
+/// the order the kernel lists them. Loopback is left out.
+pub fn ipv4_interfaces() -> Vec<(String, std::net::Ipv4Addr)> {
+    let Ok(addresses) = nix::ifaddrs::getifaddrs() else {
+        return Vec::new();
+    };
+    addresses
+        .filter(|ifa| {
+            ifa.flags.contains(nix::net::if_::InterfaceFlags::IFF_UP)
+                && !ifa
+                    .flags
+                    .contains(nix::net::if_::InterfaceFlags::IFF_LOOPBACK)
+        })
+        .filter_map(|ifa| {
+            let ip = ifa.address?.as_sockaddr_in()?.ip();
+            Some((ifa.interface_name, ip))
+        })
+        .collect()
+}
+
 /// Bytes as a short human size: `3.2G`, `512M`, `40K`.
 pub fn human_bytes(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["B", "K", "M", "G", "T"];

@@ -111,6 +111,8 @@ impl PromptConfig {
                     "nix_shell",
                     "toolbox",
                     "direnv",
+                    "vpn_ip",
+                    "proxy",
                     "time",
                 ],
             ),
