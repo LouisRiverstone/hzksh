@@ -663,6 +663,71 @@ impl Prompt for TransientPrompt {
     }
 }
 
+/// One segment of the layout, timed on its own by `hzksh profile`.
+pub struct SegmentTiming {
+    pub name: &'static str,
+    pub elapsed: Duration,
+    /// `false` when it does not apply in this directory (only `applies` ran).
+    pub applies: bool,
+}
+
+/// Runs every segment of the layout one after the other in `shell.cwd`,
+/// timing each. The prompt runs them in parallel; this shows which one is
+/// slow. Also returns how long indexing the directory took.
+pub fn profile_segments(shell: &Shell, config: &PromptConfig) -> (Duration, Vec<SegmentTiming>) {
+    let home = shell.var("HOME").map(PathBuf::from);
+    let started = Instant::now();
+    let dir = Arc::new(DirIndex::default().build(&shell.cwd, home.as_deref()));
+    let indexing = started.elapsed();
+    let env: Arc<HashMap<String, String>> = Arc::new(
+        shell
+            .vars
+            .iter()
+            .map(|(name, var)| (name.clone(), var.value.clone()))
+            .collect(),
+    );
+    let versions = Arc::new(DiskVersionCache::open(cache_file(home.as_deref())));
+    let timings = config
+        .left
+        .iter()
+        .chain(&config.right)
+        .filter_map(|name| {
+            shell
+                .plugins
+                .registry
+                .segments
+                .iter()
+                .find(|segment| segment.item.name() == name)
+        })
+        .map(|segment| {
+            let job = Job {
+                host: Arc::clone(&shell.plugins),
+                segment: segment.clone(),
+                dir: Arc::clone(&dir),
+                env: Arc::clone(&env),
+                versions: Arc::clone(&versions),
+                status: 0,
+                duration: None,
+                jobs: 0,
+            };
+            let started = Instant::now();
+            let applies = job.applies();
+            if applies {
+                let _ = job.render();
+            }
+            SegmentTiming {
+                name: segment.item.name(),
+                elapsed: started.elapsed(),
+                applies,
+            }
+        })
+        .collect();
+    (indexing, timings)
+}
+
+/// The slowest a segment may be before the prompt draws without it.
+pub const SEGMENT_BUDGET: Duration = BUDGET;
+
 pub fn cache_file(home: Option<&Path>) -> Option<PathBuf> {
     let cache = std::env::var("XDG_CACHE_HOME")
         .ok()

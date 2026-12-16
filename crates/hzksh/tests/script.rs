@@ -255,3 +255,57 @@ fn case_fall_through_and_regex_groups() {
     let expected = "A\nBa\nBb\nC\nabc\nother\nv1.22|1|22|4\n";
     assert_eq!(hzksh(script), (expected.into(), 0));
 }
+
+/// A scratch directory under the target dir, emptied first.
+fn scratch(name: &str) -> std::path::PathBuf {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn not_found_suggests_names_from_path_in_scripts() {
+    let dir = scratch("not-found-path");
+    std::fs::write(dir.join("hzkprobe"), "#!/bin/sh\n").unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc", "-c", "hzkprobx"])
+        .env("PATH", &dir)
+        .env("HOME", &dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("did you mean hzkprobe?"), "{stderr}");
+    assert_eq!(output.status.code(), Some(127));
+}
+
+#[test]
+fn profile_times_plugins_rc_and_segments() {
+    let home = scratch("profile-home");
+    std::fs::write(home.join(".hzkshrc"), "x=1\n").unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .arg("profile")
+        .env("HOME", &home)
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("XDG_CACHE_HOME")
+        .current_dir(&home)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "{stdout}");
+    for expected in [
+        "startup",
+        "plugins (",
+        "~/.hzkshrc",
+        "prompt",
+        "directory index",
+        " ms",
+    ] {
+        assert!(
+            stdout.contains(expected),
+            "missing {expected:?} in:\n{stdout}"
+        );
+    }
+    // No color when not on a terminal.
+    assert!(!stdout.contains('\x1b'), "{stdout}");
+}

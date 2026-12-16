@@ -265,6 +265,30 @@ variables and files. When a segment needs to run a tool, such as
 | `todo`, `taskwarrior`, `timewarrior` | Open todo.txt tasks, pending Taskwarrior tasks, the Timewarrior interval being tracked. |
 | `per_directory_history` | `local` while `Ctrl+G` limits history to the current directory. |
 
+### Finding what is slow
+
+`hzksh profile` loads your config and rc files and runs each segment of the
+prompt in the current directory, one at a time, then lists how long each
+took, slowest first:
+
+```
+startup                         1.42 ms
+  plugins (76)                  1.20 ms
+    bat                         0.08 ms
+    ...
+  ~/.hzkshrc                    0.22 ms
+
+prompt                          4.03 ms
+  in ~/projects/hzksh; segments run in parallel, the slowest sets the time
+  directory index               0.09 ms
+  git                           3.94 ms
+  ...
+```
+
+A segment over the prompt's 20 ms budget is marked: the prompt draws
+without it and fills it in when it is ready. `hzksh profile --all` lists
+every plugin, not only the slowest.
+
 ## Built-in plugins
 
 | Plugin | What it adds |
