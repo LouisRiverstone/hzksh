@@ -1,4 +1,5 @@
 /target
 *.md
+!README.md
 *.swp
 .DS_Store
