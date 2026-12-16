@@ -312,7 +312,14 @@ commands fails, and `-C` keeps `>` from overwriting files (`>|` still does).
 Words expand braces (`file{1,2}.txt`, `{01..10}`, `{a..e}`) and every
 parameter form: `${v:-default}` and `${v-default}`, `${v#prefix}`,
 `${v%%suffix}`, `${v/old/new}`, `${v//old/new}`, `${v:1:3}`, `${v^^}`,
-`${v,,}`, `${v:?message}`, `${!name}` and `"${@:2}"`. The
+`${v,,}`, `${v:?message}`, `${!name}` and `"${@:2}"`.
+
+`[[ ... ]]` tests without splitting or globbing: `==` and `!=` match a
+pattern, `=~` a regular expression (the match goes to `BASH_REMATCH`),
+`<` and `>` compare strings, `-eq`/`-lt`... compare arithmetic values, and
+`&&`, `||`, `!` and parentheses combine tests. Here-documents (`<<EOF`,
+`<<'EOF'` without expansions, `<<-EOF` without leading tabs) and
+here-strings (`<<< "$text"`) feed a command's input. The
 [user guide](#documentation) covers the syntax and the keys.
 
 ## Writing a plugin

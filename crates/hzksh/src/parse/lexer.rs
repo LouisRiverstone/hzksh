@@ -25,6 +25,49 @@ pub enum Token {
     },
     /// `(( expr ))` in command position.
     Arith(String),
+    /// `[[ ... ]]` in command position, lexed by its own rules.
+    Cond(Vec<CondToken>),
+}
+
+/// A token inside `[[ ... ]]`. `<` and `>` are words there (comparisons),
+/// not redirections.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CondToken {
+    Word(Word),
+    And,
+    Or,
+    LParen,
+    RParen,
+}
+
+/// A here-document whose text comes after the end of the line.
+struct PendingHereDoc {
+    /// Index of the placeholder word token that receives the text.
+    token: usize,
+    delimiter: String,
+    /// `<<-`: leading tabs are removed from each line.
+    strip_tabs: bool,
+    /// A quoted delimiter (`<<'EOF'`): the text is taken literally.
+    literal: bool,
+}
+
+/// Words after which a word is in command position (where `[[` opens a
+/// conditional).
+const COMMAND_STARTERS: [&str; 10] = [
+    "if", "then", "elif", "else", "do", "while", "until", "!", "{", "time",
+];
+
+fn starts_command(previous: Option<&Token>) -> bool {
+    match previous {
+        None => true,
+        // `)` too: a case pattern (`a) [[ ... ]]`) ends with it.
+        Some(Token::Op(_)) => true,
+        Some(Token::Word(word)) => match word.as_slice() {
+            [Part::Lit(text)] => COMMAND_STARTERS.contains(&text.as_str()),
+            _ => false,
+        },
+        _ => false,
+    }
 }
 
 /// Input ended in the middle of a construct: the editor should ask for more.
@@ -84,6 +127,7 @@ impl Lexer {
 
     fn tokens(&mut self) -> Result<Vec<Token>, ShellError> {
         let mut tokens = Vec::new();
+        let mut heredocs = Vec::new();
         while let Some(c) = self.peek() {
             if c == '\\' && self.peek_at(1) == Some('\n') {
                 self.pos += 2;
@@ -92,6 +136,7 @@ impl Lexer {
             if c == '\n' {
                 self.pos += 1;
                 tokens.push(Token::Op(Op::Newline));
+                self.read_heredocs(&mut tokens, &mut heredocs)?;
                 continue;
             }
             if c.is_whitespace() {
@@ -103,16 +148,189 @@ impl Lexer {
                 continue;
             }
             if let Some(token) = self.operator()? {
-                tokens.push(token);
+                self.push_redirect(token, &mut tokens, &mut heredocs)?;
                 continue;
             }
             if let Some(token) = self.fd_redirect()? {
-                tokens.push(token);
+                self.push_redirect(token, &mut tokens, &mut heredocs)?;
                 continue;
             }
-            tokens.push(Token::Word(self.word()?));
+            let word = self.word()?;
+            if matches!(word.as_slice(), [Part::Lit(text)] if text == "[[")
+                && starts_command(tokens.last())
+            {
+                tokens.push(Token::Cond(self.conditional()?));
+                continue;
+            }
+            tokens.push(Token::Word(word));
+        }
+        if let Some(pending) = heredocs.first() {
+            return Err(incomplete(&format!(
+                "here-document (wanted {})",
+                pending.delimiter
+            )));
         }
         Ok(tokens)
+    }
+
+    /// Pushes a token; for `<<`, also reads the delimiter and leaves a
+    /// placeholder for the text, filled at the end of the line.
+    fn push_redirect(
+        &mut self,
+        token: Token,
+        tokens: &mut Vec<Token>,
+        heredocs: &mut Vec<PendingHereDoc>,
+    ) -> Result<(), ShellError> {
+        let strip_tabs = match &token {
+            Token::Redirect {
+                kind: RedirectKind::HereDoc,
+                ..
+            } => self.eat('-'),
+            _ => {
+                tokens.push(token);
+                return Ok(());
+            }
+        };
+        tokens.push(token);
+        while self.peek().is_some_and(|c| c == ' ' || c == '\t') {
+            self.pos += 1;
+        }
+        let word = self.word()?;
+        let literal = word.iter().any(|part| matches!(part, Part::Quoted(_)));
+        let delimiter: Option<String> = word
+            .iter()
+            .map(|part| match part {
+                Part::Lit(text) | Part::Quoted(text) => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        let delimiter = delimiter.filter(|d| !d.is_empty()).ok_or_else(|| {
+            ShellError::new(
+                PARSE_UNEXPECTED_TOKEN,
+                "here-document needs a delimiter word",
+            )
+        })?;
+        heredocs.push(PendingHereDoc {
+            token: tokens.len(),
+            delimiter,
+            strip_tabs,
+            literal,
+        });
+        tokens.push(Token::Word(Word::new()));
+        Ok(())
+    }
+
+    /// After a newline: reads the text of each pending here-document, up to
+    /// its delimiter line.
+    fn read_heredocs(
+        &mut self,
+        tokens: &mut [Token],
+        heredocs: &mut Vec<PendingHereDoc>,
+    ) -> Result<(), ShellError> {
+        for pending in heredocs.drain(..) {
+            let mut text = String::new();
+            loop {
+                if self.pos >= self.chars.len() {
+                    return Err(incomplete(&format!(
+                        "here-document (wanted {})",
+                        pending.delimiter
+                    )));
+                }
+                let end = self.chars[self.pos..]
+                    .iter()
+                    .position(|c| *c == '\n')
+                    .map_or(self.chars.len(), |offset| self.pos + offset);
+                let mut line: String = self.chars[self.pos..end].iter().collect();
+                self.pos = (end + 1).min(self.chars.len());
+                if pending.strip_tabs {
+                    line = line.trim_start_matches('\t').to_owned();
+                }
+                if line == pending.delimiter {
+                    break;
+                }
+                text.push_str(&line);
+                text.push('\n');
+            }
+            let word = match pending.literal {
+                true => vec![Part::Quoted(text)],
+                false => lex_heredoc(&text)?,
+            };
+            tokens[pending.token] = Token::Word(word);
+        }
+        Ok(())
+    }
+
+    /// The tokens of `[[ ... ]]`, after the `[[`.
+    fn conditional(&mut self) -> Result<Vec<CondToken>, ShellError> {
+        let mut tokens = Vec::new();
+        loop {
+            let Some(c) = self.peek() else {
+                return Err(incomplete("[["));
+            };
+            if c.is_whitespace() {
+                self.pos += 1;
+                continue;
+            }
+            let after_regex_op = matches!(
+                tokens.last(),
+                Some(CondToken::Word(w)) if matches!(w.as_slice(), [Part::Lit(op)] if op == "=~")
+            );
+            if after_regex_op {
+                tokens.push(CondToken::Word(self.regex_word()?));
+                continue;
+            }
+            let next = self.peek_at(1);
+            let (token, len) = match (c, next) {
+                ('&', Some('&')) => (CondToken::And, 2),
+                ('|', Some('|')) => (CondToken::Or, 2),
+                ('(', _) => (CondToken::LParen, 1),
+                (')', _) => (CondToken::RParen, 1),
+                ('<' | '>', _) => (CondToken::Word(vec![Part::Lit(c.to_string())]), 1),
+                _ => {
+                    let word = self.word()?;
+                    if word.is_empty() {
+                        let message = format!("syntax error near {c} in [[");
+                        return Err(ShellError::new(PARSE_UNEXPECTED_TOKEN, message));
+                    }
+                    if matches!(word.as_slice(), [Part::Lit(text)] if text == "]]") {
+                        return Ok(tokens);
+                    }
+                    tokens.push(CondToken::Word(word));
+                    continue;
+                }
+            };
+            self.pos += len;
+            tokens.push(token);
+        }
+    }
+
+    /// The operand of `=~`: `(`, `)` and `|` are part of it, up to a space
+    /// outside parentheses.
+    fn regex_word(&mut self) -> Result<Word, ShellError> {
+        let mut word = Word::new();
+        let mut depth = 0usize;
+        while let Some(c) = self.peek() {
+            if c.is_whitespace() && depth == 0 {
+                break;
+            }
+            self.pos += 1;
+            match c {
+                '\\' => self.escaped(&mut word)?,
+                '\'' => self.single_quoted(&mut word)?,
+                '"' => self.double_quoted(&mut word)?,
+                '$' => self.dollar(&mut word, false)?,
+                '(' => {
+                    depth += 1;
+                    push_text(&mut word, c, false);
+                }
+                ')' => {
+                    depth = depth.saturating_sub(1);
+                    push_text(&mut word, c, false);
+                }
+                _ => push_text(&mut word, c, false),
+            }
+        }
+        Ok(word)
     }
 
     fn skip_comment(&mut self) {
@@ -188,15 +406,14 @@ impl Lexer {
             return Err(incomplete("redirection"));
         };
         if c == '<' {
-            if self.peek() == Some('<') {
-                return Err(ShellError::new(
-                    PARSE_UNSUPPORTED,
-                    "here-documents are not supported yet",
-                ));
-            }
+            let kind = match (self.eat('<'), self.eat('<')) {
+                (true, true) => RedirectKind::HereString,
+                (true, false) => RedirectKind::HereDoc,
+                _ => RedirectKind::Read,
+            };
             return Ok(Token::Redirect {
                 fd: fd.unwrap_or(0),
-                kind: RedirectKind::Read,
+                kind,
             });
         }
         let fd = fd.unwrap_or(1);
@@ -578,6 +795,33 @@ pub fn lex_word(text: &str, quoted: bool) -> Result<Word, ShellError> {
             '$' => lexer.dollar(&mut word, quoted)?,
             '`' => lexer.backtick(&mut word, quoted)?,
             _ => push_text(&mut word, c, quoted),
+        }
+    }
+    Ok(word)
+}
+
+/// The text of an unquoted here-document: `$` expansions and backquotes
+/// work, and `\\` escapes only `$`, `` ` ``, `\\` and a newline. Quotes are
+/// plain text.
+fn lex_heredoc(text: &str) -> Result<Word, ShellError> {
+    let mut lexer = Lexer {
+        chars: text.chars().collect(),
+        pos: 0,
+    };
+    let mut word = vec![Part::Quoted(String::new())];
+    while let Some(c) = lexer.bump() {
+        match c {
+            '\\' => match lexer.peek() {
+                Some('\n') => lexer.pos += 1,
+                Some(next @ ('$' | '`' | '\\')) => {
+                    lexer.pos += 1;
+                    push_text(&mut word, next, true);
+                }
+                _ => push_text(&mut word, '\\', true),
+            },
+            '$' => lexer.dollar(&mut word, true)?,
+            '`' => lexer.backtick(&mut word, true)?,
+            _ => push_text(&mut word, c, true),
         }
     }
     Ok(word)

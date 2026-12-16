@@ -2,6 +2,7 @@
 
 pub mod arith;
 pub mod ast;
+mod cond;
 pub mod expand;
 pub mod lexer;
 
@@ -40,6 +41,7 @@ fn unexpected(token: &Token) -> ShellError {
         Token::Op(Op::RParen) => ")",
         Token::Redirect { .. } => "redirection",
         Token::Arith(_) => "((",
+        Token::Cond(_) => "[[",
         Token::Word(word) => {
             return ShellError::new(
                 PARSE_UNEXPECTED_TOKEN,
@@ -64,9 +66,9 @@ fn incomplete(after: &str) -> ShellError {
 const CLOSERS: [&str; 8] = ["then", "elif", "else", "fi", "do", "done", "esac", "}"];
 
 /// Words that start a block in command position.
-pub const KEYWORDS: [&str; 16] = [
+pub const KEYWORDS: [&str; 17] = [
     "if", "then", "elif", "else", "fi", "for", "in", "do", "done", "while", "until", "case",
-    "esac", "function", "{", "}",
+    "esac", "function", "{", "}", "[[",
 ];
 
 /// `)` stands for the closing parenthesis of a subshell in a closer list.
@@ -297,6 +299,11 @@ impl Parser<'_> {
             && let Some(Token::Arith(expr)) = self.tokens.pop_front()
         {
             return Ok(Some(Compound::Arith(expr)));
+        }
+        if let Some(Token::Cond(_)) = self.peek()
+            && let Some(Token::Cond(tokens)) = self.tokens.pop_front()
+        {
+            return cond::parse(tokens).map(|expr| Some(Compound::Cond(expr)));
         }
         if self.peek_op() == Some(Op::LParen) {
             self.tokens.pop_front();
@@ -587,6 +594,54 @@ mod tests {
 
     fn names(cmd: &SimpleCommand) -> Vec<String> {
         cmd.words.iter().filter_map(literal_text).collect()
+    }
+
+    #[test]
+    fn here_document_text_comes_after_the_line() {
+        let program = parse("cat <<EOF; echo after\nline $x\nEOF\n", &no_alias).unwrap();
+        let cat = simple(&program, 0);
+        assert_eq!(cat.redirects[0].kind, ast::RedirectKind::HereDoc);
+        assert_eq!(
+            cat.redirects[0].target,
+            [
+                Part::Quoted("line ".into()),
+                Part::Var {
+                    name: "x".into(),
+                    op: None,
+                    quoted: true
+                },
+                Part::Quoted("\n".into()),
+            ]
+        );
+        assert_eq!(
+            literal_text(&simple(&program, 1).words[1]).as_deref(),
+            Some("after")
+        );
+        let error = parse("cat <<EOF\nno end", &no_alias).unwrap_err();
+        assert_eq!(error.code, PARSE_INCOMPLETE);
+    }
+
+    #[test]
+    fn conditional_expression_precedence() {
+        use ast::CondExpr;
+        let program = parse("[[ ! a || b && c =~ (x|y) ]]", &no_alias).unwrap();
+        let Command::Compound(ast::Compound::Cond(expr), _) =
+            &program.items[0].and_or.first.commands[0]
+        else {
+            panic!("not a conditional");
+        };
+        let CondExpr::Or(left, right) = expr else {
+            panic!("|| binds loosest: {expr:?}");
+        };
+        assert!(matches!(**left, CondExpr::Not(_)));
+        let CondExpr::And(_, regex) = &**right else {
+            panic!("&& inside ||");
+        };
+        assert!(
+            matches!(&**regex, CondExpr::Binary(_, op, word) if op == "=~" && literal_text(word).as_deref() == Some("(x|y)"))
+        );
+        assert_eq!(parse("[[ a", &no_alias).unwrap_err().code, PARSE_INCOMPLETE);
+        assert!(parse("[[ ]]", &no_alias).is_err());
     }
 
     #[test]

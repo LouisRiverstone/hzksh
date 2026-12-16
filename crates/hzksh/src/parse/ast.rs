@@ -106,6 +106,24 @@ pub enum RedirectKind {
     AppendBoth,
     /// `N>&M`: target is the fd number.
     Duplicate,
+    /// `<<EOF`: the target word is the document's text.
+    HereDoc,
+    /// `<<<word`: the word, plus a newline.
+    HereString,
+}
+
+/// The expression inside `[[ ... ]]`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CondExpr {
+    And(Box<CondExpr>, Box<CondExpr>),
+    Or(Box<CondExpr>, Box<CondExpr>),
+    Not(Box<CondExpr>),
+    /// `-f file`, `-z text`, `-v name`...
+    Unary(String, Word),
+    /// `a == pattern`, `a =~ regex`, `a -lt b`...
+    Binary(Word, String, Word),
+    /// A lone word: true when it is not empty.
+    Word(Word),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -173,6 +191,8 @@ pub enum Compound {
         subject: Word,
         arms: Vec<CaseArm>,
     },
+    /// `[[ expression ]]`
+    Cond(CondExpr),
     /// `(( expr ))`: status 0 when the result is not zero.
     Arith(String),
 }

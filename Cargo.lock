@@ -1562,6 +1562,7 @@ dependencies = [
  "nix",
  "nu-ansi-term",
  "reedline",
+ "regex",
  "toml",
  "unicode-width",
 ]

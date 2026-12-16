@@ -325,7 +325,10 @@ impl Shell {
                 format!("cd: {}: {error}", target.display()),
             )
         })?;
-        let old = std::mem::replace(&mut self.cwd, std::env::current_dir().unwrap_or(absolute));
+        // The physical path, from `absolute` itself rather than the
+        // process: tests run shells in parallel threads.
+        let physical = absolute.canonicalize().unwrap_or(absolute);
+        let old = std::mem::replace(&mut self.cwd, physical);
         self.vars.set("OLDPWD", &old.to_string_lossy());
         let cwd = self.cwd.to_string_lossy().into_owned();
         self.vars.export("PWD", Some(&cwd));

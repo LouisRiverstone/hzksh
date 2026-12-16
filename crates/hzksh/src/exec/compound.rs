@@ -74,6 +74,7 @@ pub fn run_in_shell(shell: &mut Shell, command: &Command, base: &Streams) -> i32
             until,
         } => Ok(run_while(shell, condition, body, *until, &streams)),
         Compound::Case { subject, arms } => run_case(shell, subject, arms, &streams),
+        Compound::Cond(expr) => super::cond::run(shell, expr),
         Compound::Arith(expr) => {
             arithmetic_status(expr, &mut Expander { shell }).map(|value| i32::from(value == 0))
         }

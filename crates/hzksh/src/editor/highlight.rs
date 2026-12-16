@@ -227,7 +227,7 @@ impl ShellHighlighter {
                 // `for`/`function`, a word `case`, a separator `fi`/`done`.
                 expect_command = !matches!(
                     word,
-                    "for" | "function" | "case" | "in" | "fi" | "done" | "esac" | "}"
+                    "for" | "function" | "case" | "in" | "fi" | "done" | "esac" | "}" | "[["
                 );
             } else if expect_command {
                 let role = match word {

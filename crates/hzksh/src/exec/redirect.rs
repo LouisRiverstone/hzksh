@@ -109,6 +109,14 @@ impl Streams {
                 self.0[1] = Io::Fd(file.into());
                 self.0[2] = Io::Fd(copy.into());
             }
+            RedirectKind::HereDoc | RedirectKind::HereString => {
+                let mut text = target.to_owned();
+                if kind == RedirectKind::HereString {
+                    text.push('\n');
+                }
+                let reader = text_pipe(text).map_err(open_error)?;
+                self.0[index] = Io::Fd(reader);
+            }
             RedirectKind::Duplicate => {
                 let source = target
                     .parse::<usize>()
@@ -123,6 +131,33 @@ impl Streams {
         }
         Ok(())
     }
+}
+
+/// What fits in a pipe before a write blocks (Linux default).
+const PIPE_CAPACITY: usize = 64 * 1024;
+
+/// A descriptor to read `text` from, for a here-document: a pipe when the
+/// text fits in it, else an unlinked temporary file. No thread: the shell
+/// forks, and a forked child must not inherit a writer thread's locks.
+fn text_pipe(text: String) -> io::Result<OwnedFd> {
+    if text.len() <= PIPE_CAPACITY {
+        let (reader, mut writer) = io::pipe()?;
+        writer.write_all(text.as_bytes())?;
+        return Ok(reader.into());
+    }
+    static COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let count = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!("hzksh-heredoc-{}-{count}", std::process::id()));
+    let mut file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(&path)?;
+    let removed = std::fs::remove_file(&path);
+    file.write_all(text.as_bytes())?;
+    removed?;
+    io::Seek::seek(&mut file, io::SeekFrom::Start(0))?;
+    Ok(file.into())
 }
 
 fn open_for_write(path: &Path, append: bool) -> io::Result<File> {
