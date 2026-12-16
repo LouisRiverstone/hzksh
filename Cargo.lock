@@ -1243,6 +1243,7 @@ dependencies = [
  "glob",
  "hzksh-api",
  "hzksh-seg-git",
+ "hzksh-seg-lang",
  "hzksh-seg-sys",
  "nix",
  "nu-ansi-term",
@@ -1262,6 +1263,13 @@ name = "hzksh-seg-git"
 version = "0.1.0"
 dependencies = [
  "gix",
+ "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-seg-lang"
+version = "0.1.0"
+dependencies = [
  "hzksh-api",
 ]
 
