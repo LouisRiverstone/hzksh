@@ -13,3 +13,5 @@ workspace = true
 [dependencies]
 hzksh = { path = "../hzksh" }
 hzksh-api = { path = "../hzksh-api" }
+nix = { version = "0.32.0", features = ["term", "process", "ioctl", "fs"] }
+vt100 = "0.18"

@@ -6,10 +6,7 @@ completion menu with descriptions, abbreviations and frecent-directory
 jumps. Everything else is a plugin, also written in Rust and compiled
 into the binary.
 
-```
-~/projects/hzksh  main ⇡1 !2                       rust 1.92.0  node 22.11.0
-❯ cargo test
-```
+![hzksh in a terminal: moving into a project, git status, the completion menu with the package.json scripts, a suggestion from history and !$](docs/demo.svg)
 
 - **Fast.** It starts in under 2 ms and renders the prompt in about 3.5 ms
   inside a git repository. A key press is handled in a few microseconds. The prompt segments run in
@@ -432,6 +429,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 cargo bench -p hzksh --bench interactive   # prompt render, highlight, history
 ./scripts/bench-startup.sh             # startup time (needs hyperfine)
+cargo build --release && cargo run -p hzksh-docs -- demo target/release/hzksh docs/demo.svg
+                                       # records the animation above again
 ```
 
 The repository has the following layout:
@@ -440,6 +439,7 @@ The repository has the following layout:
 |---|---|
 | `crates/hzksh` | The shell: parser, executor, job control, line editor, prompt, plugin host and CLI. |
 | `crates/hzksh-api` | The plugin API. |
+| `crates/hzksh-docs` | The documentation site generator and the demo recorder. |
 | `crates/plugins/*` | The built-in plugins and segments. |
 | `packaging/` | Release packaging: nfpm config, `/etc/shells` scripts and the PKGBUILD. |
 
