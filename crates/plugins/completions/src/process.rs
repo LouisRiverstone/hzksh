@@ -110,6 +110,15 @@ mod tests {
             .arg("30")
             .spawn()
             .unwrap();
+        // Right after the spawn the child may still be in `exec`, with an
+        // empty command line: wait until it shows.
+        let cmdline = format!("/proc/{}/cmdline", child.id());
+        for _ in 0..200 {
+            if std::fs::read(&cmdline).is_ok_and(|bytes| bytes.starts_with(b"sleep")) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
         let found = own_processes();
         let ours = found.iter().find(|p| p.pid == child.id());
         let _ = child.kill();
