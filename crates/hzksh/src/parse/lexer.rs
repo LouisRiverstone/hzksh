@@ -1,6 +1,6 @@
 //! Turns a command line into words, operators and redirections.
 
-use super::ast::{Part, RedirectKind, VarOp, Word};
+use super::ast::{Part, RedirectKind, ReplaceMode, VarOp, Word};
 use crate::ShellError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -411,7 +411,109 @@ impl Lexer {
     }
 }
 
-/// Body of `${...}`: `NAME`, `#NAME`, `NAME:-word`, `NAME:=word`, `NAME:+word`.
+/// Splits `text` at the first `separator` not escaped with `\\`.
+fn split_unescaped(text: &str, separator: char) -> (&str, Option<&str>) {
+    let mut escaped = false;
+    for (index, c) in text.char_indices() {
+        match c {
+            '\\' if !escaped => escaped = true,
+            c if c == separator && !escaped => {
+                return (&text[..index], Some(&text[index + c.len_utf8()..]));
+            }
+            _ => escaped = false,
+        }
+    }
+    (text, None)
+}
+
+/// The operator after the name in `${NAME...}`, with its operands.
+fn var_op(rest: &str, quoted: bool) -> Result<Option<VarOp>, ShellError> {
+    // Patterns are patterns even inside double quotes.
+    let pattern = |text: &str| lex_word(text, false);
+    let operand = |text: &str| lex_word(text, quoted);
+    let colon_op = rest
+        .strip_prefix(':')
+        .filter(|r| r.starts_with(['-', '=', '+', '?']));
+    let (colon, tail) = match colon_op {
+        Some(tail) => (true, tail),
+        None => (false, rest),
+    };
+    let mut chars = tail.chars();
+    let first = chars.next();
+    let after = chars.as_str();
+    let op = match first {
+        Some('-') => VarOp::Default {
+            word: operand(after)?,
+            colon,
+        },
+        Some('=') => VarOp::Assign {
+            word: operand(after)?,
+            colon,
+        },
+        Some('+') => VarOp::Alternative {
+            word: operand(after)?,
+            colon,
+        },
+        Some('?') => VarOp::Error {
+            word: operand(after)?,
+            colon,
+        },
+        Some(':') => {
+            let (offset, length) = split_unescaped(after, ':');
+            VarOp::Slice {
+                offset: offset.to_owned(),
+                length: length.map(str::to_owned),
+            }
+        }
+        Some('#') => match after.strip_prefix('#') {
+            Some(longest) => VarOp::TrimPrefix {
+                pattern: pattern(longest)?,
+                longest: true,
+            },
+            None => VarOp::TrimPrefix {
+                pattern: pattern(after)?,
+                longest: false,
+            },
+        },
+        Some('%') => match after.strip_prefix('%') {
+            Some(longest) => VarOp::TrimSuffix {
+                pattern: pattern(longest)?,
+                longest: true,
+            },
+            None => VarOp::TrimSuffix {
+                pattern: pattern(after)?,
+                longest: false,
+            },
+        },
+        Some('/') => {
+            let (mode, body) = match after.chars().next() {
+                Some('/') => (ReplaceMode::All, &after[1..]),
+                Some('#') => (ReplaceMode::Prefix, &after[1..]),
+                Some('%') => (ReplaceMode::Suffix, &after[1..]),
+                _ => (ReplaceMode::First, after),
+            };
+            let (find, with) = split_unescaped(body, '/');
+            VarOp::Replace {
+                pattern: pattern(find)?,
+                with: operand(with.unwrap_or_default())?,
+                mode,
+            }
+        }
+        Some('^') => VarOp::Case {
+            upper: true,
+            all: after.starts_with('^'),
+        },
+        Some(',') => VarOp::Case {
+            upper: false,
+            all: after.starts_with(','),
+        },
+        _ => return Ok(None),
+    };
+    Ok(Some(op))
+}
+
+/// Body of `${...}`: a name or special parameter, optionally preceded by
+/// `#` (length) or `!` (indirection), and followed by an operator.
 fn braced_var(body: &str, quoted: bool) -> Result<Part, ShellError> {
     let bad = || {
         ShellError::new(
@@ -419,10 +521,21 @@ fn braced_var(body: &str, quoted: bool) -> Result<Part, ShellError> {
             format!("bad substitution: ${{{body}}}"),
         )
     };
-    if let Some(name) = body.strip_prefix('#').filter(|n| !n.is_empty()) {
+    let is_name = |text: &str| !text.is_empty() && text.chars().all(is_name_char);
+    if let Some(name) = body
+        .strip_prefix('#')
+        .filter(|n| is_name(n) || matches!(*n, "@" | "*"))
+    {
         return Ok(Part::Var {
             name: name.to_owned(),
             op: Some(VarOp::Length),
+            quoted,
+        });
+    }
+    if let Some(name) = body.strip_prefix('!').filter(|n| is_name(n)) {
+        return Ok(Part::Var {
+            name: name.to_owned(),
+            op: Some(VarOp::Indirect),
             quoted,
         });
     }
@@ -431,30 +544,22 @@ fn braced_var(body: &str, quoted: bool) -> Result<Part, ShellError> {
         .find(|(_, c)| !is_name_char(*c))
         .map_or(body.len(), |(i, _)| i);
     let name_len = match (name_len, body.chars().next()) {
-        (0, Some('?' | '$' | '#' | '@' | '*')) => 1,
+        (0, Some('?' | '$' | '#' | '@' | '*' | '!' | '-')) => 1,
         (len, _) => len,
     };
     if name_len == 0 {
         return Err(bad());
     }
     let (name, rest) = body.split_at(name_len);
-    let var = |op| Part::Var {
+    let op = match rest.is_empty() {
+        true => None,
+        false => Some(var_op(rest, quoted)?.ok_or_else(bad)?),
+    };
+    Ok(Part::Var {
         name: name.to_owned(),
         op,
         quoted,
-    };
-    if rest.is_empty() {
-        return Ok(var(None));
-    }
-    let (operator, operand) = rest.split_at(rest.len().min(2));
-    let operand = lex_word(operand, quoted)?;
-    let op = match operator {
-        ":-" => VarOp::Default(operand),
-        ":=" => VarOp::Assign(operand),
-        ":+" => VarOp::Alternative(operand),
-        _ => return Err(bad()),
-    };
-    Ok(var(Some(op)))
+    })
 }
 
 /// Lexes `text` as the inside of one word (used for `${X:-word}` operands
@@ -560,7 +665,10 @@ mod tests {
             w[2],
             vec![Part::Var {
                 name: "HOME".into(),
-                op: Some(VarOp::Default(vec![lit("/tmp")])),
+                op: Some(VarOp::Default {
+                    word: vec![lit("/tmp")],
+                    colon: true,
+                }),
                 quoted: false
             }]
         );
