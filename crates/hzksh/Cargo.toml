@@ -27,6 +27,7 @@ hzksh-plugin-git = { path = "../plugins/git" }
 hzksh-plugin-tools = { path = "../plugins/tools" }
 hzksh-seg-git = { path = "../plugins/seg-git" }
 hzksh-seg-lang = { path = "../plugins/seg-lang" }
+hzksh-seg-cloud = { path = "../plugins/seg-cloud" }
 hzksh-seg-sys = { path = "../plugins/seg-sys" }
 nix = { version = "0.32.0", features = ["signal", "process", "term", "fs"] }
 nu-ansi-term = "0.50"

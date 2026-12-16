@@ -42,12 +42,17 @@ fn style(role: Role) -> Style {
 pub struct ShellHighlighter {
     pub commands: CommandIndex,
     pub cwd: Arc<RwLock<PathBuf>>,
+    /// Receives the command names of the line, for segments shown only
+    /// while a command is typed.
+    pub typed: crate::prompt::TypedCommands,
 }
 
 /// Accumulates styled text, merging runs of the same role.
 #[derive(Default)]
 struct Painter {
     runs: Vec<(Role, String)>,
+    /// Words in command position.
+    commands: Vec<String>,
 }
 
 impl Painter {
@@ -70,6 +75,10 @@ fn is_operator(c: char) -> bool {
 fn starts_command(op: &str) -> bool {
     matches!(op, "|" | "||" | "&&" | "&" | ";" | "(" | "|&")
 }
+
+/// Commands that run the next word as a command: it is colored and
+/// matched as one too.
+const PRECOMMANDS: [&str; 7] = ["sudo", "command", "env", "nice", "time", "nohup", "exec"];
 
 fn is_assignment(word: &str) -> bool {
     let Some((name, _)) = word.split_once('=') else {
@@ -223,8 +232,11 @@ impl ShellHighlighter {
                     "!" => Role::Operator,
                     _ => self.command_role(word),
                 };
+                if word != "!" {
+                    painter.commands.push(unquote(word));
+                }
                 paint_word(&mut painter, word, role);
-                expect_command = word == "!";
+                expect_command = word == "!" || PRECOMMANDS.contains(&word);
             } else {
                 paint_word(&mut painter, word, self.argument_role(word));
             }
@@ -237,7 +249,11 @@ impl ShellHighlighter {
 impl Highlighter for ShellHighlighter {
     fn highlight(&self, line: &str, _cursor: usize) -> StyledText {
         let mut styled = StyledText::new();
-        for (role, text) in self.paint(line).runs {
+        let painter = self.paint(line);
+        if let Ok(mut typed) = self.typed.write() {
+            *typed = painter.commands;
+        }
+        for (role, text) in painter.runs {
             styled.push((style(role), text));
         }
         styled
@@ -259,8 +275,21 @@ mod tests {
         let highlighter = ShellHighlighter {
             commands: CommandIndex::with_names(&["ls", "echo", "git"]),
             cwd: Arc::new(RwLock::new(PathBuf::from("/"))),
+            typed: Default::default(),
         };
         highlighter.paint(line).runs
+    }
+
+    #[test]
+    fn records_typed_commands() {
+        let highlighter = ShellHighlighter {
+            commands: CommandIndex::with_names(&["ls"]),
+            cwd: Arc::new(RwLock::new(PathBuf::from("/"))),
+            typed: Default::default(),
+        };
+        highlighter.highlight("X=1 kubectl get pods | 'grep' x && ! sudo helm", 0);
+        let typed = highlighter.typed.read().unwrap().clone();
+        assert_eq!(typed, ["kubectl", "grep", "sudo", "helm"]);
     }
 
     #[test]
@@ -319,6 +348,7 @@ mod tests {
         let highlighter = ShellHighlighter {
             commands: CommandIndex::with_names(&[]),
             cwd: Arc::new(RwLock::new(PathBuf::from("/"))),
+            typed: Default::default(),
         };
         let context = AbbrExpandContext::WordAbbreviation;
         assert!(highlighter.should_expand_abbr("gco ", 0, context));
