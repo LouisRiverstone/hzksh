@@ -2,12 +2,14 @@
 //! the crates in `plugins.toml`, then swaps it in for the running binary.
 //! If anything fails the installed binary is left untouched.
 
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use super::manifest::{self, Entry};
 use super::{Env, Source};
 use crate::ShellError;
+use crate::ui::{Detail, Steps};
 
 const REBUILD_FAILED: &str = "REBUILD_FAILED";
 const CARGO_NOT_FOUND: &str = "CARGO_NOT_FOUND";
@@ -87,6 +89,38 @@ fn install(built: &Path, target: &Path) -> Result<(), ShellError> {
     })
 }
 
+/// `cargo build --release` in `project`, showing the crate being compiled.
+fn compile(cargo: &Path, project: &Path, detail: &Detail) -> Result<(), ShellError> {
+    let mut child = Command::new(cargo)
+        .args(["build", "--release", "--color", "never"])
+        .current_dir(project)
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(failed)?;
+    let mut last = std::collections::VecDeque::new();
+    if let Some(stderr) = child.stderr.take() {
+        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+            if let Some(name) = line.trim_start().strip_prefix("Compiling ") {
+                detail.set(name.split(' ').next().unwrap_or(name));
+            }
+            last.push_back(line);
+            if last.len() > 20 {
+                last.pop_front();
+            }
+        }
+    }
+    let status = child.wait().map_err(failed)?;
+    if status.success() {
+        return Ok(());
+    }
+    let output: Vec<String> = last.into_iter().collect();
+    Err(failed(format!(
+        "cargo build failed; the installed hzksh was not changed\n{}",
+        output.join("\n")
+    )))
+}
+
 pub fn run(args: &[String], env: &Env) -> Result<(), ShellError> {
     let mut install_to = None;
     let mut rest = args.iter();
@@ -108,27 +142,22 @@ pub fn run(args: &[String], env: &Env) -> Result<(), ShellError> {
     write_if_changed(&project.join("Cargo.toml"), &cargo_toml)?;
     write_if_changed(&project.join("src/main.rs"), &main_rs)?;
 
-    eprintln!(
-        "hzksh: building with {} custom plugin crate(s) in {} (the first build takes a few minutes)",
-        entries.len(),
-        project.display()
+    let cargo = cargo_binary()?;
+    let config = crate::config::Config::load(&env.config_dir.join("config.toml")).0;
+    let steps = Steps::for_stderr(&config);
+    let label = format!(
+        "compiling hzksh with {} plugin crate(s); the first build takes a few minutes",
+        entries.len()
     );
-    let status = Command::new(cargo_binary()?)
-        .args(["build", "--release"])
-        .current_dir(&project)
-        .status()
-        .map_err(failed)?;
-    if !status.success() {
-        return Err(failed(
-            "cargo build failed; the installed hzksh was not changed",
-        ));
-    }
+    steps.run(&label, |detail| compile(&cargo, &project, detail))?;
     let built = project.join("target/release/hzksh");
     let target = match install_to {
         Some(target) => target,
         None => crate::builtins::current_binary().map_err(failed)?,
     };
-    install(&built, &target)?;
+    steps.run(&format!("installing {}", target.display()), |_| {
+        install(&built, &target)
+    })?;
     eprintln!(
         "hzksh: installed {}; run `reload` in open shells to switch",
         target.display()

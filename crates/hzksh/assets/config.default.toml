@@ -150,3 +150,9 @@
 # the next shell asks before installing it. `hzksh update` installs now.
 # [update]
 # check = true
+
+# Spinners on long commands (`hzksh update`, `hzksh rebuild`) and the short
+# emphasis when something is copied. Off: the same messages, without motion.
+# Nothing moves when the output is not a terminal or NO_COLOR is set.
+# [ui]
+# motion = true

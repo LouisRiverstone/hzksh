@@ -92,6 +92,12 @@ fn load_plugins(shell: &mut Shell, plugins: &[Box<dyn Plugin>], config_file: &Pa
         shell.abbreviations.insert(name.clone(), value.clone());
     }
     shell.plugins = Arc::new(loaded.host);
+    let motion = if crate::ui::motion_enabled(&config) {
+        "1"
+    } else {
+        "0"
+    };
+    shell.vars.set(hzksh_api::ui::MOTION_VAR, motion);
     shell.config = config;
 }
 
@@ -139,9 +145,10 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
         && let (Some(home), Some(config_file)) = (&home, &config_file)
     {
         match create_user_files(home, config_file) {
-            Ok(created) => created
-                .iter()
-                .for_each(|path| eprintln!("hzksh: created {}", path.display())),
+            Ok(created) => eprint!(
+                "{}",
+                crate::rc::first_run_message(&created, home, crate::error::stderr_color())
+            ),
             Err(error) => report(&error),
         }
     }
