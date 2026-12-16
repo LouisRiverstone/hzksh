@@ -176,3 +176,11 @@ fn plugin_commands_handlers_and_hooks() {
     run_line(&mut shell, &format!("cd {}", start.display()));
     assert_eq!(visited.lock().unwrap()[0], "/");
 }
+
+#[test]
+fn every_bundled_git_alias_parses() {
+    for (name, value) in hzksh_plugin_git::ALIASES {
+        let parsed = crate::parse::parse(value, &|_| None);
+        assert!(parsed.is_ok(), "{name}: {value}: {parsed:?}");
+    }
+}

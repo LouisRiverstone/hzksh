@@ -7,7 +7,9 @@ fn plugins() -> Vec<Box<dyn Plugin>> {
     let mut plugins: Vec<Box<dyn Plugin>> = vec![
         Box::new(hzksh_seg_sys::Sys),
         Box::new(hzksh_seg_git::GitStatus),
+        Box::new(hzksh_plugin_git::Git),
     ];
+    plugins.extend(hzksh_plugin_essentials::all());
     plugins.extend(hzksh_seg_lang::all());
     plugins
 }
