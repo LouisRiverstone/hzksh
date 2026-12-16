@@ -104,6 +104,37 @@ pub enum Flow {
     Continue(usize),
 }
 
+/// Options changed with `set`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Options {
+    /// `-e`: a failing command ends the shell.
+    pub errexit: bool,
+    /// `-u`: expanding an unset variable is an error.
+    pub nounset: bool,
+    /// `-x`: each command is printed before it runs.
+    pub xtrace: bool,
+    /// `-o pipefail`: a pipeline fails when any of its commands fails.
+    pub pipefail: bool,
+    /// `-C`: `>` does not overwrite an existing file (`>|` does).
+    pub noclobber: bool,
+}
+
+impl Options {
+    /// The flags that are on, as `$-` shows them.
+    pub fn flags(&self) -> String {
+        [
+            (self.errexit, 'e'),
+            (self.nounset, 'u'),
+            (self.xtrace, 'x'),
+            (self.noclobber, 'C'),
+        ]
+        .iter()
+        .filter(|(on, _)| *on)
+        .map(|(_, flag)| *flag)
+        .collect()
+    }
+}
+
 /// What a user `bind` runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserBinding {
@@ -155,6 +186,17 @@ pub struct Shell {
     pub local_frames: Vec<Vec<(String, Option<Var>)>>,
     /// Loops being run, for `break`/`continue` outside of one.
     pub loop_depth: usize,
+    pub options: Options,
+    pub traps: crate::builtins::trap::Traps,
+    /// Above zero while running a condition (`if`, `while`, the left side
+    /// of `&&`/`||`, `!`): failures there are tests, not errors for
+    /// `set -e` or the `ERR` trap.
+    pub condition_depth: usize,
+    /// The `ERR` trap and `set -e` already handled the current failure:
+    /// the block around it must not handle it again.
+    pub failure_handled: bool,
+    /// Status of the last `$(...)` of the command being expanded.
+    pub substitution_status: Option<i32>,
 }
 
 impl Shell {
@@ -183,6 +225,11 @@ impl Shell {
             flow: None,
             local_frames: Vec::new(),
             loop_depth: 0,
+            options: Options::default(),
+            traps: crate::builtins::trap::Traps::default(),
+            condition_depth: 0,
+            failure_handled: false,
+            substitution_status: None,
         }
     }
 
@@ -200,6 +247,13 @@ impl Shell {
             "#" => Some(self.positional.len().to_string()),
             "@" | "*" => Some(self.positional.join(" ")),
             "!" => self.last_background.map(|pid| pid.to_string()),
+            "-" => {
+                let mut flags = self.options.flags();
+                if self.job_control.is_some() {
+                    flags.push('i');
+                }
+                Some(flags)
+            }
             "PWD" => Some(self.cwd.to_string_lossy().into_owned()),
             _ => self.vars.get(name).map(str::to_owned),
         }

@@ -25,7 +25,22 @@ fn search(name: &str, path_var: &str) -> Option<PathBuf> {
         .find(|candidate| is_executable(candidate))
 }
 
+/// Every executable named `name` in `$PATH`, in search order (`type -a`).
+pub fn search_all(name: &str, path_var: &str) -> Vec<PathBuf> {
+    path_var
+        .split(':')
+        .filter(|dir| !dir.is_empty())
+        .map(|dir| Path::new(dir).join(name))
+        .filter(|candidate| is_executable(candidate))
+        .collect()
+}
+
 impl PathCache {
+    /// Remembered names and their paths (`hash`).
+    pub fn entries(&self) -> impl Iterator<Item = (&String, &PathBuf)> {
+        self.entries.iter()
+    }
+
     /// Path of the executable `name`. Names with a `/` are taken relative to
     /// `cwd`. A cached entry that disappeared is searched again.
     pub fn lookup(&mut self, name: &str, path_var: &str, cwd: &Path) -> Option<PathBuf> {

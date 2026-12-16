@@ -212,11 +212,11 @@ impl Lexer {
                 kind: RedirectKind::Duplicate,
             });
         }
-        self.eat('|');
-        Ok(Token::Redirect {
-            fd,
-            kind: RedirectKind::Write,
-        })
+        let kind = match self.eat('|') {
+            true => RedirectKind::Clobber,
+            false => RedirectKind::Write,
+        };
+        Ok(Token::Redirect { fd, kind })
     }
 
     fn word(&mut self) -> Result<Word, ShellError> {
@@ -318,7 +318,9 @@ impl Lexer {
                 let body = self.until_closing('{', '}', "parameter expansion")?;
                 word.push(braced_var(&body, quoted)?);
             }
-            Some(c) if matches!(c, '?' | '$' | '#' | '@' | '*' | '!') || c.is_ascii_digit() => {
+            Some(c)
+                if matches!(c, '?' | '$' | '#' | '@' | '*' | '!' | '-') || c.is_ascii_digit() =>
+            {
                 self.pos += 1;
                 word.push(Part::Var {
                     name: c.to_string(),

@@ -71,6 +71,10 @@ impl ExpandEnv for Expander<'_> {
     fn positional(&self) -> Vec<String> {
         self.shell.positional.clone()
     }
+
+    fn nounset(&self) -> bool {
+        self.shell.options.nounset
+    }
 }
 
 /// Runs `source` with stdout captured, like `$(...)`. Variable and directory
@@ -86,11 +90,24 @@ pub fn capture(shell: &mut Shell, source: &str) -> Result<String, ShellError> {
 
     let saved_vars = shell.vars.clone();
     let saved_cwd = shell.cwd.clone();
+    let saved_options = shell.options;
+    let saved_handled = shell.failure_handled;
+    // A subshell starts without the traps of its parent.
+    let saved_traps = std::mem::take(&mut shell.traps);
     // `$(break)` or `$(return)` must not reach the loop or function around.
     let saved_loops = std::mem::take(&mut shell.loop_depth);
     let base = Streams([Io::Inherit, Io::Fd(writer.into()), Io::Inherit]);
-    let status = run_program(shell, &program, &base);
+    let mut status = run_program(shell, &program, &base);
+    // `$(exit 3)` ends the substitution with status 3, not the shell.
+    if let Some(code) = shell.exit_requested.take() {
+        status = code;
+    }
+    crate::builtins::trap::run_exit(shell, &base);
     drop(base);
+    std::mem::replace(&mut shell.traps, saved_traps).undo();
+    shell.exit_requested = None;
+    shell.options = saved_options;
+    shell.failure_handled = saved_handled;
     shell.loop_depth = saved_loops;
     shell.flow = None;
     shell.vars = saved_vars;
@@ -98,6 +115,7 @@ pub fn capture(shell: &mut Shell, source: &str) -> Result<String, ShellError> {
         let _ = shell.set_cwd(&saved_cwd);
     }
     shell.last_status = status;
+    shell.substitution_status = Some(status);
 
     let output = reading
         .join()
@@ -145,11 +163,15 @@ fn must_stop(shell: &Shell) -> bool {
 
 pub fn run_program(shell: &mut Shell, program: &Program, base: &Streams) -> i32 {
     for item in &program.items {
-        let status = match item.background {
-            true => run_background(shell, &item.and_or, base),
+        let (status, checked) = match item.background {
+            true => (run_background(shell, &item.and_or, base), false),
             false => run_and_or(shell, &item.and_or, base),
         };
         shell.last_status = status;
+        crate::builtins::trap::run_pending(shell, base);
+        if status != 0 && checked {
+            on_failure(shell, status, base);
+        }
         if must_stop(shell) {
             break;
         }
@@ -157,19 +179,53 @@ pub fn run_program(shell: &mut Shell, program: &Program, base: &Streams) -> i32 
     shell.last_status
 }
 
-fn run_and_or(shell: &mut Shell, and_or: &AndOr, base: &Streams) -> i32 {
-    let mut status = run_pipeline(shell, &and_or.first, base);
-    for (connector, pipeline) in &and_or.rest {
+/// A command failed outside of a condition: the `ERR` trap runs, then
+/// `set -e` ends the shell. A block whose last command already did this
+/// does not do it again.
+fn on_failure(shell: &mut Shell, status: i32, base: &Streams) {
+    // `exit 3` ends the shell with that status: not a failure.
+    if shell.condition_depth > 0 || shell.failure_handled || shell.exit_requested.is_some() {
+        return;
+    }
+    shell.failure_handled = true;
+    crate::builtins::trap::run_err(shell, base);
+    if shell.options.errexit && shell.exit_requested.is_none() {
+        shell.exit_requested = Some(status);
+    }
+}
+
+/// Runs a pipeline that is a test, not a command whose failure is an
+/// error: the left side of `&&`/`||`, a `!` pipeline, a condition.
+pub fn as_condition<T>(shell: &mut Shell, run: impl FnOnce(&mut Shell) -> T) -> T {
+    shell.condition_depth += 1;
+    let result = run(shell);
+    shell.condition_depth -= 1;
+    result
+}
+
+/// Status of an `&&`/`||` list, and whether a failure counts for `set -e`
+/// and `ERR`: only when it comes from the last pipeline, not negated.
+fn run_and_or(shell: &mut Shell, and_or: &AndOr, base: &Streams) -> (i32, bool) {
+    shell.failure_handled = false;
+    let run = |shell: &mut Shell, pipeline: &Pipeline, last: bool| match !last || pipeline.negated {
+        true => as_condition(shell, |shell| run_pipeline(shell, pipeline, base)),
+        false => run_pipeline(shell, pipeline, base),
+    };
+    let mut status = run(shell, &and_or.first, and_or.rest.is_empty());
+    let mut checked = and_or.rest.is_empty() && !and_or.first.negated;
+    for (index, (connector, pipeline)) in and_or.rest.iter().enumerate() {
         shell.last_status = status;
         let should_run = match connector {
             Connector::And => status == 0,
             Connector::Or => status != 0,
         };
         if should_run && !must_stop(shell) {
-            status = run_pipeline(shell, pipeline, base);
+            let last = index + 1 == and_or.rest.len();
+            status = run(shell, pipeline, last);
+            checked = last && !pipeline.negated;
         }
     }
-    status
+    (status, checked)
 }
 
 enum Target {
@@ -179,8 +235,9 @@ enum Target {
     External(PathBuf),
     /// A directory typed as a command: `cd` into it.
     AutoCd,
-    /// Only assignments: they apply to the shell itself.
-    AssignOnly,
+    /// Only assignments: they apply to the shell itself. The status is the
+    /// last `$(...)`'s, 0 without one (`x=$(false)` fails).
+    AssignOnly(i32),
 }
 
 struct Stage {
@@ -205,8 +262,14 @@ fn plugin_command(shell: &Shell, name: &str) -> Option<Target> {
 /// directory to enter, or the not-found handler (which gets `args` prepended
 /// with its own name).
 fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellError> {
+    // `command name args`: runs `name` skipping shell functions.
+    let mut skip_functions = false;
+    while args.len() > 1 && args[0] == "command" && !args[1].starts_with('-') {
+        args.remove(0);
+        skip_functions = true;
+    }
     let name = args[0].as_str();
-    if let Some(body) = shell.functions.get(name) {
+    if let Some(body) = shell.functions.get(name).filter(|_| !skip_functions) {
         return Ok(Target::Function(Arc::clone(body)));
     }
     if let Some(builtin) = shell.builtins.get(name) {
@@ -227,12 +290,34 @@ fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellErr
     Ok(handler)
 }
 
+/// `set -x`: prints the expanded command, after `$PS4` (`+ `).
+fn trace(shell: &Shell, assignments: &[(String, String)], args: &[String], stderr: &Io) {
+    let prefix = shell.var("PS4").unwrap_or_else(|| "+ ".to_owned());
+    let words: Vec<String> = assignments
+        .iter()
+        .map(|(name, value)| format!("{name}={}", crate::builtins::quote(value)))
+        .chain(args.iter().map(|arg| crate::builtins::quote(arg)))
+        .collect();
+    let line = format!("{prefix}{}\n", words.join(" "));
+    match stderr {
+        Io::Inherit => {
+            let _ = redirect::ShellFd(2).write_all(line.as_bytes());
+        }
+        Io::Fd(fd) => {
+            if let Ok(copy) = fd.try_clone() {
+                let _ = File::from(copy).write_all(line.as_bytes());
+            }
+        }
+    }
+}
+
 /// Expands a simple command and sets up its streams.
 fn prepare(
     shell: &mut Shell,
     command: &SimpleCommand,
     mut streams: Streams,
 ) -> Result<Stage, (ShellError, Streams)> {
+    shell.substitution_status = None;
     let mut expander = Expander { shell };
     let expanded = (|| {
         let mut assignments = Vec::new();
@@ -253,18 +338,22 @@ fn prepare(
         Err(error) => return Err((error, streams)),
     };
     for (fd, kind, target) in &redirects {
-        if let Err(error) = streams.apply(*fd, *kind, target, &shell.cwd) {
+        let noclobber = shell.options.noclobber;
+        if let Err(error) = streams.apply(*fd, *kind, target, &shell.cwd, noclobber) {
             return Err((error, streams));
         }
     }
     let mut args = args;
+    if shell.options.xtrace {
+        trace(shell, &assignments, &args, &streams.0[2]);
+    }
     // `$_`: the last argument, read by the next command (`mkdir x && cd $_`).
     if let Some(last) = args.last() {
         shell.vars.set("_", last);
     }
     if args.is_empty() {
         return Ok(Stage {
-            target: Target::AssignOnly,
+            target: Target::AssignOnly(shell.substitution_status.take().unwrap_or(0)),
             args,
             assignments,
             streams,
@@ -351,7 +440,7 @@ fn run_in_process(shell: &mut Shell, stage: Stage) -> i32 {
         Target::AutoCd => shell
             .set_cwd(std::path::Path::new(&stage.args[0]))
             .map(|()| 0),
-        Target::External(_) | Target::AssignOnly | Target::Function(_) => Ok(STATUS_FAILURE),
+        Target::External(_) | Target::AssignOnly(_) | Target::Function(_) => Ok(STATUS_FAILURE),
     };
     let status = result.unwrap_or_else(|error| {
         report(&error_stream, &error);
@@ -457,6 +546,10 @@ pub fn run_commands(shell: &mut Shell, commands: &[Command], base: &Streams) -> 
         let state = match prepare(shell, simple, stage_streams) {
             Err((error, streams)) => {
                 report(&streams.0[2], &error);
+                // `set -u`: a script stops at an unset variable.
+                if error.code == crate::parse::expand::VAR_UNBOUND && shell.job_control.is_none() {
+                    shell.exit_requested = Some(STATUS_FAILURE);
+                }
                 Running::Done(status_of(&error))
             }
             Ok(stage) if matches!(stage.target, Target::External(_)) => {
@@ -509,7 +602,22 @@ pub fn run_commands(shell: &mut Shell, commands: &[Command], base: &Streams) -> 
             Running::Forked(pid) => wait_forked(pid),
         })
         .collect();
-    statuses.last().copied().unwrap_or(0)
+    pipeline_status(&statuses, shell.options.pipefail)
+}
+
+/// The status of a pipeline: its last command's, or with `pipefail` the
+/// last non-zero one.
+fn pipeline_status(statuses: &[i32], pipefail: bool) -> i32 {
+    let last = statuses.last().copied().unwrap_or(0);
+    if !pipefail {
+        return last;
+    }
+    statuses
+        .iter()
+        .rev()
+        .find(|status| **status != 0)
+        .copied()
+        .unwrap_or(0)
 }
 
 /// Process group of the pipeline being started in the foreground.
@@ -581,7 +689,7 @@ fn wait_foreground(shell: &mut Shell, running: Vec<Running>, group: ForegroundGr
             },
         })
         .collect();
-    statuses.last().copied().unwrap_or(0)
+    pipeline_status(&statuses, shell.options.pipefail)
 }
 
 /// Runs `and_or` in the background (`cmd &`) in a forked copy of the shell,
@@ -596,7 +704,7 @@ fn run_background(shell: &mut Shell, and_or: &AndOr, base: &Streams) -> i32 {
             let _ = setpgid(Pid::from_raw(0), Pid::from_raw(0));
             jobs::reset_signals();
             shell.job_control = None;
-            let status = run_and_or(shell, and_or, base);
+            let (status, _) = run_and_or(shell, and_or, base);
             // Builtins wrote through `ShellFd`: nothing is buffered in
             // `io::stdout()`, and locking it here could hang (see `ShellFd`).
             std::process::exit(status);
@@ -682,11 +790,11 @@ fn wait_forked(pid: Pid) -> i32 {
 
 fn finish_in_process(shell: &mut Shell, stage: Stage) -> i32 {
     match stage.target {
-        Target::AssignOnly => {
+        Target::AssignOnly(status) => {
             for (name, value) in &stage.assignments {
                 shell.vars.set(name, value);
             }
-            0
+            status
         }
         Target::External(_) => STATUS_FAILURE,
         _ => run_in_process(shell, stage),

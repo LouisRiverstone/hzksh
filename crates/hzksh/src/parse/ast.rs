@@ -60,6 +60,8 @@ pub enum RedirectKind {
     Read,
     /// `>`
     Write,
+    /// `>|`: like `>`, even with `set -C`.
+    Clobber,
     /// `>>`
     Append,
     /// `&>`: stdout and stderr to the same file.

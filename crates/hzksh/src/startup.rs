@@ -167,11 +167,12 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
         run_rc_files(&mut shell, &args, home.as_deref());
     }
     if let Some(command) = &args.command {
-        return status_code(run_line(&mut shell, command));
+        let status = run_line(&mut shell, command);
+        return status_code(finish(&mut shell, status));
     }
     if let Some(script) = &args.script {
         return match source_file(&mut shell, script) {
-            Ok(status) => status_code(status),
+            Ok(status) => status_code(finish(&mut shell, status)),
             Err(error) => {
                 report(&error);
                 ExitCode::from(127)
@@ -195,7 +196,17 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
     if interactive && update::enabled(&shell.config) {
         offer_update(&shell);
     }
-    status_code(repl::run(&mut shell, interactive))
+    let status = repl::run(&mut shell, interactive);
+    status_code(finish(&mut shell, status))
+}
+
+/// Runs the `EXIT` trap. An `exit` inside it sets the final status.
+fn finish(shell: &mut Shell, status: i32) -> i32 {
+    // `exit` inside a trap leaves the status in `exit_requested` only.
+    let status = shell.exit_requested.take().unwrap_or(status);
+    shell.last_status = status;
+    crate::builtins::trap::run_exit(shell, &crate::exec::redirect::Streams::inherit());
+    shell.exit_requested.unwrap_or(status)
 }
 
 /// Offers what the last daily check found, then starts the next check in

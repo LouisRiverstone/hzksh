@@ -3,8 +3,11 @@
 mod alias;
 mod core;
 mod flow;
+mod options;
+mod run;
+pub mod trap;
 
-pub use core::current_binary;
+pub use core::{current_binary, quote};
 mod job;
 pub mod test;
 
@@ -21,7 +24,7 @@ pub fn io_error(error: io::Error) -> ShellError {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 29] = [
+    let core: [(&'static str, crate::shell::Builtin); 35] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -51,6 +54,12 @@ pub fn install(shell: &mut Shell) {
         ("local", flow::local),
         ("shift", flow::shift),
         ("read", flow::read),
+        ("set", options::set),
+        ("trap", trap::trap),
+        ("eval", run::eval),
+        ("exec", run::exec),
+        ("command", run::command),
+        ("hash", run::hash),
     ];
     shell.builtins.extend(core);
 }

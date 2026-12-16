@@ -1,0 +1,75 @@
+//! Scripts run by the `hzksh` binary: what ends the shell (`set -e`,
+//! `exit`, `exec`) or needs its own process (signals, traps).
+#![allow(clippy::unwrap_used)]
+
+/// Runs `source` in a fresh `hzksh -c`, for what ends the shell (`set -e`,
+/// `exit` in a trap) or touches signals. Returns stdout and the status.
+fn hzksh(source: &str) -> (String, i32) {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc", "-c", source])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    (stdout, output.status.code().unwrap_or(-1))
+}
+
+#[test]
+fn set_e_stops_on_failures_outside_conditions() {
+    let (out, status) = hzksh("set -e; echo a; false; echo no");
+    assert_eq!((out.as_str(), status), ("a\n", 1));
+    let exempt = "set -e; false || true; if false; then :; fi; ! false; false && x; \
+                  f(){ false; }; f || echo f; echo ok";
+    assert_eq!(hzksh(exempt), ("f\nok\n".into(), 0));
+    assert_eq!(hzksh("set -e; z=$(false); echo no").1, 1);
+}
+
+#[test]
+fn pipefail_takes_the_last_failure() {
+    assert_eq!(hzksh("false | true; echo $?").0, "0\n");
+    assert_eq!(hzksh("set -o pipefail; false | true; echo $?").0, "1\n");
+}
+
+#[test]
+fn set_u_rejects_unset_variables_but_not_defaults() {
+    let (out, status) = hzksh("set -u; echo ${HZ_NOPE:-d}; echo $HZ_NOPE; echo no");
+    assert_eq!((out.as_str(), status), ("d\n", 1));
+}
+
+#[test]
+fn traps_run_on_err_exit_and_signals() {
+    let (out, status) = hzksh("trap 'echo bye $?' EXIT; trap 'echo err' ERR; false; exit 4");
+    assert_eq!((out.as_str(), status), ("err\nbye 4\n", 4));
+    let (out, status) = hzksh("trap 'echo caught; exit 3' INT; kill -INT $$; echo no");
+    assert_eq!((out.as_str(), status), ("caught\n", 3));
+    assert_eq!(
+        hzksh("trap 'echo u' USR1; kill -USR1 $$; echo after").0,
+        "u\nafter\n"
+    );
+    let (out, _) = hzksh("trap 'echo x' INT TERM; trap - INT; trap");
+    assert_eq!(out, "trap -- 'echo x' TERM\n");
+    assert_eq!(hzksh("trap x BOGUS").1, 1);
+}
+
+#[test]
+fn command_substitution_is_a_subshell() {
+    assert_eq!(hzksh("x=$(exit 3); echo $?").0, "3\n");
+    assert_eq!(hzksh("x=$(set -e); false; echo on").0, "on\n");
+    assert_eq!(
+        hzksh("x=$(trap 'echo T' EXIT; echo a); echo \"$x\"").0,
+        "a\nT\n"
+    );
+}
+
+#[test]
+fn exec_replaces_the_shell_or_redirects_it() {
+    assert_eq!(hzksh("exec echo replaced; echo no").0, "replaced\n");
+    assert_eq!(
+        hzksh("exec 2>/dev/null; exec hzksh-nope; echo no"),
+        (String::new(), 127)
+    );
+}
+
+#[test]
+fn pipefail_with_errexit_stops_the_script() {
+    assert_eq!(hzksh("set -eo pipefail; false | true; echo no").1, 1);
+}

@@ -18,7 +18,7 @@ pub const DEFAULT_RC: &str = include_str!("../assets/hzkshrc.default");
 /// Runs a script's text. Commands spanning lines (open quotes, trailing
 /// `|`, blocks) are collected first. A broken command is reported with its
 /// line number and the rest still runs.
-pub fn run_script(shell: &mut Shell, name: &str, text: &str) -> i32 {
+pub fn run_script(shell: &mut Shell, name: &str, text: &str, base: &Streams) -> i32 {
     let mut pending = String::new();
     let mut start_line = 1;
     for (index, line) in text.lines().enumerate() {
@@ -40,7 +40,7 @@ pub fn run_script(shell: &mut Shell, name: &str, text: &str) -> i32 {
             }
         };
         pending.clear();
-        run_program(shell, &program, &Streams::inherit());
+        run_program(shell, &program, base);
         if shell.exit_requested.is_some() || crate::exec::jobs::interrupted() {
             return shell.last_status;
         }
@@ -60,14 +60,19 @@ pub fn run_script(shell: &mut Shell, name: &str, text: &str) -> i32 {
 
 /// Runs a file in the current shell.
 pub fn source_file(shell: &mut Shell, path: &Path) -> Result<i32, ShellError> {
+    source_with(shell, path, &Streams::inherit())
+}
+
+/// Runs a file with `base` as its streams (`source file > out`).
+fn source_with(shell: &mut Shell, path: &Path, base: &Streams) -> Result<i32, ShellError> {
     let text = std::fs::read_to_string(path).map_err(|error| {
         ShellError::new(SOURCE_NOT_FOUND, format!("{}: {error}", path.display()))
     })?;
-    Ok(run_script(shell, &path.display().to_string(), &text))
+    Ok(run_script(shell, &path.display().to_string(), &text, base))
 }
 
 /// `source file` / `. file`
-pub fn source(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+pub fn source(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let Some(file) = args.get(1) else {
         return Err(ShellError::new(
             "BUILTIN_USAGE",
@@ -75,7 +80,7 @@ pub fn source(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, 
         ));
     };
     let path = shell.cwd.join(file);
-    source_file(shell, &path)
+    source_with(shell, &path, &io.streams)
 }
 
 fn write_new(path: &Path, text: &str) -> Result<bool, ShellError> {
@@ -179,7 +184,7 @@ mod tests {
         let mut shell = Shell::new(Vars::default(), std::env::temp_dir());
         crate::builtins::install(&mut shell);
         let script = "A=1\nB=$(echo \\\n two)\necho ) oops\nalias x='echo hi'\nC='multi\nline'\n";
-        run_script(&mut shell, "test", script);
+        run_script(&mut shell, "test", script, &Streams::inherit());
         assert_eq!(shell.vars.get("A"), Some("1"));
         assert_eq!(shell.vars.get("B"), Some("two"));
         assert_eq!(shell.vars.get("C"), Some("multi\nline"));
@@ -190,7 +195,12 @@ mod tests {
     fn exit_stops_the_script() {
         let mut shell = Shell::new(Vars::default(), std::env::temp_dir());
         crate::builtins::install(&mut shell);
-        run_script(&mut shell, "test", "A=1\nexit 3\nA=2\n");
+        run_script(
+            &mut shell,
+            "test",
+            "A=1\nexit 3\nA=2\n",
+            &Streams::inherit(),
+        );
         assert_eq!(shell.vars.get("A"), Some("1"));
         assert_eq!(shell.exit_requested, Some(3));
     }

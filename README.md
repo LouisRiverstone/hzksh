@@ -292,9 +292,17 @@ variables and files. When a segment needs to run a tool, such as
 ## Shell builtins
 
 `cd`, `pwd`, `echo`, `export`, `unset`, `alias`, `unalias`, `abbr`, `bind`,
-`source` / `.`, `test` / `[`, `type`, `rehash`, `reload`, `jobs`, `fg`, `bg`,
-`read`, `local`, `shift`, `return`, `break`, `continue`, `true`, `false`, `:`
-and `exit`. The [user guide](#documentation) covers the syntax and the keys.
+`source` / `.`, `test` / `[`, `type` (`-a`, `-t`), `command` (`-v`, `-V`),
+`hash`, `rehash`, `reload`, `jobs`, `fg`, `bg`, `read`, `local`, `shift`,
+`return`, `break`, `continue`, `eval`, `exec`, `trap`, `true`, `false`, `:`
+and `exit`.
+
+`set` changes options and the positional parameters: `-e` stops a script at
+the first failing command, `-u` makes unset variables an error, `-x` prints
+each command before it runs, `-o pipefail` fails a pipeline when any of its
+commands fails, and `-C` keeps `>` from overwriting files (`>|` still does).
+`trap` runs commands on `EXIT`, on `ERR` and on signals such as `INT` and
+`TERM`. The [user guide](#documentation) covers the syntax and the keys.
 
 ## Writing a plugin
 
