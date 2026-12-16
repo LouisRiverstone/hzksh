@@ -181,3 +181,26 @@ fn suggestions_replace_the_word_and_quote_it() {
     assert_eq!(quoted.suggestions()[0].value, "'my file.txt'");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn complete_definitions_win_over_plugins() {
+    let dir = tree("t-spec");
+    let completer = completer(dir.clone());
+    if let Ok(mut state) = completer.state.write() {
+        let words = crate::shell::CompleteSpec {
+            words: vec!["start".to_owned(), "status".to_owned(), "stop".to_owned()],
+            ..Default::default()
+        };
+        let dirs = crate::shell::CompleteSpec {
+            dirs: true,
+            ..Default::default()
+        };
+        state.specs.insert("svc".to_owned(), words.clone());
+        state.specs.insert("git".to_owned(), words);
+        state.specs.insert("goto".to_owned(), dirs);
+    }
+    assert_eq!(values(&completer, "svc sta"), ["start", "status"]);
+    assert_eq!(values(&completer, "git st"), ["start", "status", "stop"]);
+    assert_eq!(values(&completer, "goto s"), ["src/"]);
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -23,7 +23,7 @@ fn history(shell: &Shell) -> Result<Vec<String>, ShellError> {
         .history
         .as_ref()
         .ok_or_else(|| ShellError::new(FC_NO_HISTORY, "fc: no history in this shell"))?;
-    let mut entries = reader(WINDOW, None);
+    let mut entries = reader.commands(WINDOW, None);
     if entries
         .first()
         .is_some_and(|newest| newest.split_whitespace().next() == Some("fc"))

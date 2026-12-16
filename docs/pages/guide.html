@@ -82,6 +82,15 @@ name runs.</p>
   subcommands from its man page, or from <code>--help</code> when it is an
   installed program (never a script of the project). That list is cached in
   <code>~/.cache/hzksh/help</code> until the program changes.</li>
+  <li><code>complete</code> gives any command simple completions without a
+  plugin: <code>complete -W 'start stop status' svc</code> offers those words
+  after <code>svc</code>, <code>complete -d goto</code> directories and
+  <code>complete -f open</code> files. They win over a plugin's completions.
+  <code>complete -p</code> lists them, <code>complete -r svc</code> removes
+  one.</li>
+  <li><kbd>Alt+E</kbd> opens the line in <code>$VISUAL</code> or
+  <code>$EDITOR</code> (<code>vi</code> when neither is set); the edited text
+  comes back to the prompt.</li>
   <li>Brackets and quotes are typed in pairs (the <code>autopair</code>
   plugin): <code>(</code> also types <code>)</code> after the cursor, typing
   <code>)</code> over it moves past it, and <kbd>Backspace</kbd> in an empty
@@ -95,7 +104,7 @@ name runs.</p>
 
 <h3>Your own keys and abbreviations</h3>
 <pre><code>bind ctrl-g 'lazygit'           # run a command
-bind alt-e --edit 'nvim'        # open the line in an editor
+bind alt-v --edit 'code -w'     # open the line in another editor
 bind -e ctrl-g                  # remove
 abbr gco 'git checkout'         # "gco " becomes "git checkout "
 abbr -e gco
@@ -116,7 +125,9 @@ with each command's directory, exit status and duration.</p>
   <li><kbd>Ctrl+G</kbd> switches between all commands and the ones run in the
   current directory. The prompt shows <code>local</code> while the directory
   history is on.</li>
-  <li><code>history [n]</code> prints the last <var>n</var> commands.</li>
+  <li><code>history [n]</code> prints the last <var>n</var> commands, each with
+  its number. <code>history -d N</code> deletes entry <var>N</var> (the other
+  numbers stay), <code>history -c</code> deletes all of it.</li>
 </ul>
 <p>A <code>!</code> outside quotes reuses earlier commands. The expanded line
 is printed before it runs, and it is what history keeps:</p>

@@ -1,6 +1,7 @@
 //! Commands implemented inside the shell.
 
 mod alias;
+mod complete;
 mod core;
 mod declare;
 mod dirs;
@@ -31,7 +32,7 @@ pub fn io_error(error: io::Error) -> ShellError {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 56] = [
+    let core: [(&'static str, crate::shell::Builtin); 57] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -88,6 +89,7 @@ pub fn install(shell: &mut Shell) {
         ("help", info::help),
         ("caller", info::caller),
         ("times", info::times),
+        ("complete", complete::complete),
     ];
     shell.builtins.extend(core);
 }

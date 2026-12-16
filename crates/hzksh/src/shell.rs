@@ -408,9 +408,36 @@ pub struct UserBinding {
     pub edit: bool,
 }
 
-/// Reads the history, newest first: `limit` entries, only those run in a
-/// directory when one is given.
-pub type HistoryReader = Box<dyn Fn(usize, Option<&Path>) -> Vec<String>>;
+/// What Tab offers after a command, from `complete`.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct CompleteSpec {
+    /// `-W`: these words.
+    pub words: Vec<String>,
+    /// `-d`: directories.
+    pub dirs: bool,
+    /// `-f`: files and directories.
+    pub files: bool,
+}
+
+/// The command history the editor keeps.
+pub trait HistoryStore {
+    /// `(number, command)` newest first: `limit` entries, only those run in
+    /// `dir` when one is given.
+    fn entries(&self, limit: usize, dir: Option<&Path>) -> Vec<(i64, String)>;
+    /// The commands alone, newest first.
+    fn commands(&self, limit: usize, dir: Option<&Path>) -> Vec<String> {
+        self.entries(limit, dir)
+            .into_iter()
+            .map(|(_, command)| command)
+            .collect()
+    }
+    /// Removes every entry.
+    fn clear(&self) -> Result<(), String>;
+    /// Removes entry `number`; `false` when there is none.
+    fn delete(&self, number: i64) -> Result<bool, String>;
+}
+
+pub type HistoryReader = Box<dyn HistoryStore>;
 
 /// Lists every command name, `$PATH` included (the editor's index).
 pub type CommandLister = Box<dyn Fn() -> Vec<String>>;
@@ -477,6 +504,8 @@ pub struct Shell {
     /// Functions being run, innermost last, each with the line it was
     /// called from (`FUNCNAME`, `caller`).
     pub calls: Vec<(String, usize)>,
+    /// `complete` definitions, by command name.
+    pub completions: HashMap<String, CompleteSpec>,
     /// When the shell started (`$SECONDS`).
     started: std::time::Instant,
     /// State of the `$RANDOM` generator.
@@ -554,6 +583,7 @@ impl Shell {
             proc_sub_pids: Vec::new(),
             fds: Default::default(),
             calls: Vec::new(),
+            completions: HashMap::new(),
             started: std::time::Instant::now(),
             random: std::cell::Cell::new(random_seed()),
         }
@@ -713,15 +743,40 @@ impl hzksh_api::Shell for Shell {
     }
 
     fn history(&self, limit: usize) -> Vec<String> {
-        self.history
-            .as_ref()
-            .map_or_else(Vec::new, |history| history(limit, None))
+        self.history_numbered(limit)
+            .into_iter()
+            .map(|(_, entry)| entry)
+            .collect()
     }
 
     fn history_in(&self, dir: &Path, limit: usize) -> Vec<String> {
         self.history
             .as_ref()
-            .map_or_else(Vec::new, |history| history(limit, Some(dir)))
+            .map_or_else(Vec::new, |history| history.commands(limit, Some(dir)))
+    }
+
+    fn history_numbered(&self, limit: usize) -> Vec<(i64, String)> {
+        self.history
+            .as_ref()
+            .map_or_else(Vec::new, |history| history.entries(limit, None))
+    }
+
+    fn clear_history(&mut self) -> Result<(), PluginError> {
+        let Some(history) = &self.history else {
+            return Ok(());
+        };
+        history
+            .clear()
+            .map_err(|message| PluginError::new("HISTORY_WRITE", message))
+    }
+
+    fn delete_history(&mut self, number: i64) -> Result<bool, PluginError> {
+        let Some(history) = &self.history else {
+            return Ok(false);
+        };
+        history
+            .delete(number)
+            .map_err(|message| PluginError::new("HISTORY_WRITE", message))
     }
 
     fn env(&self) -> Vec<(String, String)> {

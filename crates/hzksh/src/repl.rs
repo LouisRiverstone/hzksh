@@ -1,6 +1,6 @@
 //! Interactive loop: prompt, read a line, run it, repeat.
 
-use std::cell::OnceCell;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::BufRead;
 use std::path::{Path, PathBuf};
@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use hzksh_api::{HookEvent, Key, KeyOutcome, LineBuffer};
 use reedline::{
-    AutoPairs, EditCommand, History, Reedline, SearchDirection, SearchQuery, Signal,
+    AutoPairs, EditCommand, History, HistoryItemId, Reedline, SearchDirection, SearchQuery, Signal,
     SqliteBackedHistory,
 };
 
@@ -19,26 +19,63 @@ use crate::editor::complete::CompletionState;
 use crate::editor::{self, EditorShared, HOST_PREFIX};
 use crate::exec::run_line;
 use crate::prompt::{LeanPrompt, PromptConfig, PromptEngine, cache_file};
-use crate::shell::{HistoryReader, Shell, UserBinding};
+use crate::shell::{HistoryReader, HistoryStore, Shell, UserBinding};
 use crate::theme::Theme;
 
-/// Gives plugins the history, newest first, through a second read-only
-/// connection to the editor's database, opened on first use.
-fn history_reader(file: PathBuf) -> HistoryReader {
-    let reader: OnceCell<Option<SqliteBackedHistory>> = OnceCell::new();
-    Box::new(move |limit, dir| {
-        let history =
-            reader.get_or_init(|| SqliteBackedHistory::with_file(file.clone(), None, None).ok());
-        let Some(history) = history else {
-            return Vec::new();
-        };
+/// The history for builtins and plugins: a second connection to the
+/// editor's database, opened on first use. The editor reads the database
+/// on every step through the history, so changes made here show there.
+struct SqliteHistory {
+    file: PathBuf,
+    connection: RefCell<Option<SqliteBackedHistory>>,
+}
+
+impl SqliteHistory {
+    fn with<T>(&self, use_it: impl FnOnce(&mut SqliteBackedHistory) -> T) -> Option<T> {
+        let mut connection = self.connection.borrow_mut();
+        if connection.is_none() {
+            *connection = SqliteBackedHistory::with_file(self.file.clone(), None, None).ok();
+        }
+        connection.as_mut().map(use_it)
+    }
+}
+
+impl HistoryStore for SqliteHistory {
+    fn entries(&self, limit: usize, dir: Option<&Path>) -> Vec<(i64, String)> {
         let mut query = SearchQuery::everything(SearchDirection::Backward, None);
         query.limit = i64::try_from(limit).ok();
         query.filter.cwd_exact = dir.map(|dir| dir.to_string_lossy().into_owned());
-        history
-            .search(query)
-            .map(|items| items.into_iter().map(|item| item.command_line).collect())
+        self.with(|history| history.search(query).unwrap_or_default())
             .unwrap_or_default()
+            .into_iter()
+            .filter_map(|item| Some((item.id?.0, item.command_line)))
+            .collect()
+    }
+
+    fn clear(&self) -> Result<(), String> {
+        self.with(|history| history.clear().map_err(|error| error.to_string()))
+            .unwrap_or_else(|| Err("the history file cannot be opened".to_owned()))
+    }
+
+    fn delete(&self, number: i64) -> Result<bool, String> {
+        let id = HistoryItemId(number);
+        self.with(|history| {
+            if history.load(id).is_err() {
+                return Ok(false);
+            }
+            history
+                .delete(id)
+                .map(|()| true)
+                .map_err(|error| error.to_string())
+        })
+        .unwrap_or_else(|| Err("the history file cannot be opened".to_owned()))
+    }
+}
+
+fn history_reader(file: PathBuf) -> HistoryReader {
+    Box::new(SqliteHistory {
+        file,
+        connection: RefCell::new(None),
     })
 }
 
@@ -53,6 +90,7 @@ fn completion_state(shell: &Shell) -> CompletionState {
         vars,
         ls_colors: shell.var("LS_COLORS").filter(|colors| !colors.is_empty()),
         icons: crate::theme::IconMode::from_config(&shell.config),
+        specs: shell.completions.clone(),
     }
 }
 
@@ -95,7 +133,7 @@ fn expand_history(shell: &mut Shell, line: &str) -> Option<String> {
     let Some(reader) = &shell.history else {
         return Some(line.to_owned());
     };
-    let mut entries = reader(EXPANSION_WINDOW, None);
+    let mut entries = reader.commands(EXPANSION_WINDOW, None);
     // The editor saved the line already: it is not its own event.
     if entries.first().is_some_and(|newest| newest == line) {
         entries.remove(0);
@@ -217,6 +255,10 @@ fn run_host_command(shell: &mut Shell, editor: &mut Reedline, command: &str) -> 
     if kind == "plugin" {
         return run_plugin_binding(shell, editor, index);
     }
+    if kind == "edit" {
+        edit_buffer(shell, editor, LINE_EDITOR);
+        return HostOutcome::Continue;
+    }
     let Some(binding) = shell.user_bindings.get(index).cloned() else {
         return HostOutcome::Continue;
     };
@@ -229,8 +271,16 @@ fn run_host_command(shell: &mut Shell, editor: &mut Reedline, command: &str) -> 
     HostOutcome::Continue
 }
 
-/// Key → host command for plugin bindings, then user bindings (which win).
+/// The program Alt+E opens the line in.
+const LINE_EDITOR: &str = "${VISUAL:-${EDITOR:-vi}}";
+
+/// Key → host command: Alt+E opens the line in `$VISUAL`/`$EDITOR`, then
+/// plugin bindings, then user bindings (later ones win).
 fn all_bindings(shell: &Shell) -> Vec<(Key, String)> {
+    let edit = "alt-e"
+        .parse::<Key>()
+        .ok()
+        .map(|key| (key, format!("{HOST_PREFIX}edit:0")));
     let plugin = shell
         .plugins
         .registry
@@ -243,7 +293,7 @@ fn all_bindings(shell: &Shell) -> Vec<(Key, String)> {
         .iter()
         .enumerate()
         .map(|(i, b)| (b.key, format!("{HOST_PREFIX}user:{i}")));
-    plugin.chain(user).collect()
+    edit.into_iter().chain(plugin).chain(user).collect()
 }
 
 /// Settings that, when changed by builtins, need the editor rebuilt.
