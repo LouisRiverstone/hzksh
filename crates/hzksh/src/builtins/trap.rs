@@ -1,5 +1,6 @@
-//! `trap`: commands run on a signal, on a failing command (`ERR`) or when
-//! the shell exits (`EXIT`).
+//! `trap`: commands run on a signal, on a failing command (`ERR`), before
+//! each command (`DEBUG`), when a function or sourced file ends (`RETURN`)
+//! or when the shell exits (`EXIT`).
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
@@ -18,6 +19,8 @@ const TRAP_INSTALL_FAILED: &str = "TRAP_INSTALL_FAILED";
 
 pub const EXIT: &str = "EXIT";
 pub const ERR: &str = "ERR";
+pub const DEBUG: &str = "DEBUG";
+pub const RETURN: &str = "RETURN";
 
 /// Signals a trap can be set on, by name.
 const SIGNALS: [(&str, Signal); 9] = [
@@ -70,8 +73,10 @@ fn condition(name: &str) -> Option<(&'static str, Option<Signal>)> {
     if bare == EXIT || bare == "0" {
         return Some((EXIT, None));
     }
-    if bare == ERR {
-        return Some((ERR, None));
+    for pseudo in [ERR, DEBUG, RETURN] {
+        if bare == pseudo {
+            return Some((pseudo, None));
+        }
     }
     let by_number = bare.parse::<i32>().ok();
     SIGNALS
@@ -220,6 +225,20 @@ pub fn run_pending(shell: &mut Shell, base: &Streams) {
 /// `ERR`: after a command fails outside of a condition.
 pub fn run_err(shell: &mut Shell, base: &Streams) {
     run_action(shell, ERR, base);
+}
+
+/// `DEBUG`: before a simple command runs; `$HZKSH_COMMAND` holds it.
+pub fn run_debug(shell: &mut Shell, command: &str, base: &Streams) {
+    if !shell.traps.actions.contains_key(DEBUG) || shell.traps.running {
+        return;
+    }
+    shell.vars.set("HZKSH_COMMAND", command);
+    run_action(shell, DEBUG, base);
+}
+
+/// `RETURN`: when a function or a sourced file finishes.
+pub fn run_return(shell: &mut Shell, base: &Streams) {
+    run_action(shell, RETURN, base);
 }
 
 /// `EXIT`: once, when the shell is about to end.

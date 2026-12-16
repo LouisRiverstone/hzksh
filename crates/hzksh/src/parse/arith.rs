@@ -26,10 +26,10 @@ enum Token {
 }
 
 /// Longest first, so `**=` wins over `**` and `*`.
-const OPERATORS: [&str; 37] = [
+const OPERATORS: [&str; 38] = [
     "**=", "<<=", ">>=", "**", "<<", ">>", "<=", ">=", "==", "!=", "&&", "||", "++", "--", "+=",
     "-=", "*=", "/=", "%=", "&=", "|=", "^=", "+", "-", "*", "/", "%", "<", ">", "=", "!", "~",
-    "&", "|", "^", "?", ":",
+    "&", "|", "^", "?", ":", ",",
 ];
 
 /// `digits` in `base` (2 to 64): `0-9`, then `a-z`, `A-Z`, `@` and `_`.
@@ -203,7 +203,18 @@ impl Parser {
         }
     }
 
-    /// Lowest level: assignment, right-associative.
+    /// Lowest level: `a, b` evaluates both and gives `b`.
+    fn comma(&mut self) -> Result<Expr, ShellError> {
+        let mut left = self.assignment()?;
+        while self.peek_op() == Some(",") {
+            self.pos += 1;
+            let right = self.assignment()?;
+            left = Expr::Binary(",", Box::new(left), Box::new(right));
+        }
+        Ok(left)
+    }
+
+    /// Assignment, right-associative.
     fn assignment(&mut self) -> Result<Expr, ShellError> {
         if let (Some(Token::Name(name)), Some(Token::Op(op))) =
             (self.tokens.get(self.pos), self.tokens.get(self.pos + 1))
@@ -295,7 +306,7 @@ impl Parser {
             Some(Token::Num(value)) => Ok(Expr::Num(value)),
             Some(Token::Name(name)) => Ok(Expr::Var(name)),
             Some(Token::Op("(")) => {
-                let inner = self.assignment()?;
+                let inner = self.comma()?;
                 self.expect(")")?;
                 Ok(inner)
             }
@@ -390,6 +401,7 @@ fn apply(op: &str, left: i64, right: i64) -> Result<i64, ShellError> {
         _ => Ok(right),
     };
     Ok(match op {
+        "," => right,
         "+" => left.wrapping_add(right),
         "-" => left.wrapping_sub(right),
         "*" => left.wrapping_mul(right),
@@ -420,7 +432,7 @@ fn evaluate_text(text: &str, eval: &mut Eval<'_>) -> Result<i64, ShellError> {
         return Ok(0);
     }
     let mut parser = Parser { tokens, pos: 0 };
-    let expr = parser.assignment()?;
+    let expr = parser.comma()?;
     if let Some(token) = parser.peek() {
         return Err(error(format!("bad math expression: unexpected {token:?}")));
     }

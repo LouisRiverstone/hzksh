@@ -576,3 +576,72 @@ fn set_default_registers_the_shell_and_runs_chsh() {
     let binary = binary.display();
     assert_eq!(logged, format!("add-shell {binary}\nchsh -s {binary}\n"));
 }
+
+#[test]
+fn arithmetic_comma_and_the_counting_for_loop() {
+    let (out, _) = hzksh(
+        "echo $((a=1, b=a+2, a+b)); \
+         for ((i=0, j=3; i<3; i++, j--)); do ((i == 1)) && continue; echo $i$j; done; \
+         for ((k=0;;k++)); do ((k > 1)) && break; echo k$k; done",
+    );
+    assert_eq!(out, "4\n03\n21\nk0\nk1\n");
+}
+
+#[test]
+fn variable_names_and_transformations() {
+    let (out, _) = hzksh(
+        "zza=1 zzb=2; echo ${!zz*}; for n in \"${!zz@}\"; do printf '[%s]' $n; done; echo; \
+         v=\"it's\\\\tx\"; printf '%s\\n' \"${v@Q}\" \"${v@E}\"; \
+         w='hello World'; echo \"${w@U}|${w@u}|${w@L}|${w@A}\"; \
+         set -- 'a b' c; printf '<%s>' \"${@@Q}\"; echo",
+    );
+    assert_eq!(
+        out,
+        "zza zzb\n[zza][zzb]\n'it'\\''s\\tx'\nit's\tx\nHELLO WORLD|Hello World|hello world|w='hello World'\n<'a b'><'c'>\n"
+    );
+}
+
+#[test]
+fn printf_formats_times() {
+    let (out, _) = hzksh("TZ=UTC printf '%(%Y-%m-%d %H)T|%(%s)T|[%6(%Y)T]\\n' 86400 0 0");
+    assert_eq!(out, "1970-01-02 00|0|[  1970]\n");
+}
+
+#[test]
+fn time_reports_on_stderr() {
+    let (out, _) =
+        hzksh("{ time -p true; } 2>&1; TIMEFORMAT='took %0R'; { time sleep 0; } 2>&1; type time");
+    assert_eq!(
+        out,
+        "real 0.00\nuser 0.00\nsys 0.00\ntook 0\ntime is a reserved word\n"
+    );
+}
+
+#[test]
+fn debug_and_return_traps_and_the_sourced_file() {
+    let dir = std::env::temp_dir().join(format!("hzksh-traps-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let lib = dir.join("lib.sh");
+    std::fs::write(&lib, "echo \"in ${HZKSH_SOURCE##*/}\"\n").unwrap();
+    let (out, _) = hzksh(&format!(
+        "trap 'echo \"> $HZKSH_COMMAND\"' DEBUG; echo one; trap - DEBUG; \
+         f() {{ echo body; }}; trap 'echo returned' RETURN; f; . {}; \
+         echo \"[${{HZKSH_SOURCE-unset}}]\"",
+        lib.display()
+    ));
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(
+        out,
+        "> echo one\none\n> trap - DEBUG\nbody\nreturned\nin lib.sh\nreturned\n[unset]\n"
+    );
+}
+
+#[test]
+fn coproc_talks_through_two_pipes() {
+    let (out, status) = hzksh(
+        "coproc tr a-z A-Z; echo hello >&${COPROC[1]}; eval \"exec ${COPROC[1]}>&-\"; \
+         read -r line <&${COPROC[0]}; wait $COPROC_PID; echo \"$line $?\"; \
+         coproc UP { read -r l; echo \"<$l>\"; }; echo x >&${UP[1]}; read -r r <&${UP[0]}; echo $r",
+    );
+    assert_eq!((out.as_str(), status), ("HELLO 0\n<x>\n", 0));
+}

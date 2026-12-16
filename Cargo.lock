@@ -1559,6 +1559,7 @@ dependencies = [
  "hzksh-seg-wifi",
  "hzksh-seg-xplr",
  "hzksh-seg-yazi",
+ "jiff 0.2.46",
  "lscolors",
  "nix",
  "nu-ansi-term",

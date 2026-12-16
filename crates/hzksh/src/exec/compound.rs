@@ -92,7 +92,14 @@ pub fn run_in_shell(shell: &mut Shell, command: &Command, base: &Streams) -> i32
             until,
         } => Ok(run_while(shell, condition, body, *until, &streams)),
         Compound::Case { subject, arms } => run_case(shell, subject, arms, &streams),
+        Compound::ArithFor {
+            init,
+            condition,
+            step,
+            body,
+        } => run_arith_for(shell, [init, condition, step], body, &streams),
         Compound::Cond(expr) => super::cond::run(shell, expr),
+        Compound::Coproc { name, body } => start_coproc(shell, name, body, &streams),
         Compound::Arith(expr) => {
             arithmetic_status(expr, &mut Expander { shell }).map(|value| i32::from(value == 0))
         }
@@ -102,6 +109,67 @@ pub fn run_in_shell(shell: &mut Shell, command: &Command, base: &Streams) -> i32
         STATUS_FAILURE
     })
 }
+
+/// `coproc NAME command`: starts the command in a forked shell, its stdin
+/// and stdout on pipes. The shell keeps the other ends as descriptors from
+/// 10 up: `${NAME[0]}` reads the command's output, `${NAME[1]}` writes to
+/// its input, `$NAME_PID` is its process.
+fn start_coproc(
+    shell: &mut Shell,
+    name: &str,
+    body: &Command,
+    streams: &Streams,
+) -> Result<i32, ShellError> {
+    use nix::fcntl::OFlag;
+    let failed = |errno: nix::errno::Errno| {
+        ShellError::new(COPROC_FAILED, format!("coproc: {}", errno.desc()))
+    };
+    let (to_child, from_parent) = nix::unistd::pipe2(OFlag::O_CLOEXEC).map_err(failed)?;
+    let (from_child, to_parent) = nix::unistd::pipe2(OFlag::O_CLOEXEC).map_err(failed)?;
+    let mut child_streams = streams
+        .try_clone()
+        .map_err(|error| ShellError::new(COPROC_FAILED, error.to_string()))?;
+    child_streams.0[0] = super::redirect::Io::Fd(to_child);
+    child_streams.0[1] = super::redirect::Io::Fd(to_parent);
+    let ends = [
+        std::os::fd::AsRawFd::as_raw_fd(&from_child),
+        std::os::fd::AsRawFd::as_raw_fd(&from_parent),
+    ];
+    // SAFETY: the child runs shell code on its own copy and exits.
+    let child = match unsafe { nix::unistd::fork() }.map_err(failed)? {
+        ForkResult::Parent { child } => child,
+        ForkResult::Child => {
+            let _ = nix::unistd::setpgid(Pid::from_raw(0), Pid::from_raw(0));
+            jobs::reset_signals();
+            shell.job_control = None;
+            // The parent's ends must close here, or the command would
+            // never see end of input.
+            for fd in ends {
+                let _ = nix::unistd::close(fd);
+            }
+            let status = super::run_commands(shell, std::slice::from_ref(body), &child_streams);
+            std::process::exit(status);
+        }
+    };
+    drop(child_streams);
+    let _ = nix::unistd::setpgid(child, child);
+    let mut free = (10..).filter(|n| !shell.fds.contains_key(n));
+    let (read_fd, write_fd) = match (free.next(), free.next()) {
+        (Some(read), Some(write)) => (read, write),
+        _ => return Err(ShellError::new(COPROC_FAILED, "coproc: no free descriptor")),
+    };
+    shell.fds.insert(read_fd, from_child);
+    shell.fds.insert(write_fd, from_parent);
+    shell.vars.unset(name);
+    shell.vars.set_element(name, "0", &read_fd.to_string());
+    shell.vars.set_element(name, "1", &write_fd.to_string());
+    shell.vars.set(&format!("{name}_PID"), &child.to_string());
+    shell.jobs.add(child, vec![child], format!("coproc {name}"));
+    shell.last_background = Some(child.as_raw());
+    Ok(0)
+}
+
+const COPROC_FAILED: &str = "COPROC_FAILED";
 
 fn stop_requested(shell: &Shell) -> bool {
     shell.flow.is_some() || shell.exit_requested.is_some() || jobs::interrupted()
@@ -267,6 +335,48 @@ fn run_while(
     })
 }
 
+/// `for ((init; condition; step))`: like `init; while ((condition)); do
+/// body; step; done`, with `continue` still running the step.
+fn run_arith_for(
+    shell: &mut Shell,
+    [init, condition, step]: [&String; 3],
+    body: &crate::parse::ast::Program,
+    streams: &Streams,
+) -> Result<i32, ShellError> {
+    let eval = |shell: &mut Shell, expr: &str| match expr.is_empty() {
+        true => Ok(1),
+        false => super::arithmetic(shell, expr),
+    };
+    eval(shell, init)?;
+    let mut failure = None;
+    let status = in_loop(shell, |shell| {
+        let mut status = 0;
+        loop {
+            match eval(shell, condition) {
+                Ok(0) => break,
+                Ok(_) => {}
+                Err(error) => {
+                    failure = Some(error);
+                    break;
+                }
+            }
+            status = run_program(shell, body, streams);
+            if !next_iteration(shell) {
+                break;
+            }
+            if let Err(error) = eval(shell, step) {
+                failure = Some(error);
+                break;
+            }
+        }
+        status
+    });
+    match failure {
+        Some(error) => Err(error),
+        None => Ok(status),
+    }
+}
+
 fn run_case(
     shell: &mut Shell,
     subject: &Word,
@@ -320,6 +430,9 @@ pub fn call_function(shell: &mut Shell, body: &Command, args: &[String], streams
     shell.local_frames.push(Vec::new());
     shell.calls.push((args[0].clone(), shell.lineno));
     let status = run_commands(shell, std::slice::from_ref(body), streams);
+    if matches!(shell.flow, Some(Flow::Return(_)) | None) {
+        crate::builtins::trap::run_return(shell, streams);
+    }
     shell.calls.pop();
     if let Some(frame) = shell.local_frames.pop() {
         for (name, previous) in frame.into_iter().rev() {

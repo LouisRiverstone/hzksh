@@ -17,6 +17,7 @@ name = "hzksh"
 path = "src/main.rs"
 
 [dependencies]
+jiff = "0.2"
 unicode-width = "0.2"
 crossterm = "0.29"
 regex = { version = "1.13", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }

@@ -5,6 +5,7 @@ pub mod cond;
 pub mod jobs;
 pub mod path_hash;
 pub mod redirect;
+mod timing;
 
 use std::fs::File;
 use std::io::IsTerminal;
@@ -50,6 +51,17 @@ fn report(stderr: &Io, error: &ShellError) {
     );
     if let Ok(copy) = fd.try_clone() {
         let _ = File::from(copy).write_all(line.as_bytes());
+    }
+}
+
+/// Writes `text` to a command's stderr stream.
+fn write_stderr(stderr: &Io, text: &str) {
+    let Io::Fd(fd) = stderr else {
+        let _ = redirect::ShellFd(2).write_all(text.as_bytes());
+        return;
+    };
+    if let Ok(copy) = fd.try_clone() {
+        let _ = File::from(copy).write_all(text.as_bytes());
     }
 }
 
@@ -134,6 +146,14 @@ impl ExpandEnv for Expander<'_> {
 
     fn set_element(&mut self, name: &str, key: &str, value: &str) {
         self.shell.vars.set_element(name, key, value);
+    }
+
+    fn var_names(&self) -> Vec<String> {
+        self.shell
+            .vars
+            .iter()
+            .map(|(name, _)| name.clone())
+            .collect()
     }
 
     fn is_assoc(&self, name: &str) -> bool {
@@ -765,6 +785,10 @@ fn prepare(
     if shell.options.xtrace {
         trace(shell, &assignments, &args, &streams.0[2]);
     }
+    if !args.is_empty() {
+        let words: Vec<String> = args.iter().map(|arg| crate::builtins::quote(arg)).collect();
+        crate::builtins::trap::run_debug(shell, &words.join(" "), &streams);
+    }
     // `$_`: the last argument, read by the next command (`mkdir x && cd $_`).
     if let Some(last) = args.last() {
         shell.vars.set("_", last);
@@ -957,7 +981,13 @@ fn set_pipestatus(shell: &mut Shell, statuses: &[i32]) {
 
 fn run_pipeline(shell: &mut Shell, pipeline: &Pipeline, base: &Streams) -> i32 {
     let mark = shell.proc_subs.len();
+    let timer = pipeline.timed.map(|_| timing::Timer::start());
     let status = run_commands(shell, &pipeline.commands, base);
+    if let Some(timer) = timer {
+        let format = shell.var("TIMEFORMAT");
+        let posix = pipeline.timed == Some(crate::parse::ast::Timed::Posix);
+        write_stderr(&base.0[2], &timer.report(format.as_deref(), posix));
+    }
     release_proc_subs(shell, mark);
     if pipeline.commands.len() == 1 {
         set_pipestatus(shell, &[status]);
@@ -1245,12 +1275,15 @@ fn describe_command(command: &Command) -> String {
         crate::parse::ast::Compound::Group(_) => "{ ... }",
         crate::parse::ast::Compound::Subshell(_) => "( ... )",
         crate::parse::ast::Compound::If { .. } => "if",
-        crate::parse::ast::Compound::For { .. } => "for",
+        crate::parse::ast::Compound::For { .. } | crate::parse::ast::Compound::ArithFor { .. } => {
+            "for"
+        }
         crate::parse::ast::Compound::Select { .. } => "select",
         crate::parse::ast::Compound::While { until: false, .. } => "while",
         crate::parse::ast::Compound::While { until: true, .. } => "until",
         crate::parse::ast::Compound::Case { .. } => "case",
         crate::parse::ast::Compound::Arith(_) => "(( ))",
+        crate::parse::ast::Compound::Coproc { .. } => "coproc",
         crate::parse::ast::Compound::Cond(_) => "[[ ]]",
     };
     text.to_owned()

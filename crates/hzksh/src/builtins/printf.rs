@@ -300,6 +300,53 @@ fn number_at(
     digits.parse().ok()
 }
 
+/// `strftime` of `seconds` since 1970, in the zone named by `$TZ` (the
+/// system's when unset or unknown).
+fn local_time(format: &str, seconds: i64, tz: Option<&str>) -> String {
+    let zone = tz
+        .filter(|name| !name.is_empty())
+        .and_then(|name| {
+            jiff::tz::TimeZone::get(name.trim_start_matches(':'))
+                .or_else(|_| jiff::tz::TimeZone::posix(name))
+                .ok()
+        })
+        .unwrap_or_else(jiff::tz::TimeZone::system);
+    let Ok(stamp) = jiff::Timestamp::from_second(seconds) else {
+        return String::new();
+    };
+    jiff::fmt::strtime::format(format, &stamp.to_zoned(zone)).unwrap_or_default()
+}
+
+/// Seconds since 1970: now, and when the shell started.
+#[derive(Clone, Copy)]
+struct Clock<'a> {
+    now: i64,
+    started: i64,
+    tz: Option<&'a str>,
+}
+
+/// The `%(format)T` directive: `arg` is seconds since 1970, `-1` (or empty)
+/// now and `-2` when the shell started.
+fn time_directive(
+    spec: &Spec,
+    format: &str,
+    arg: &str,
+    clock: Clock<'_>,
+    errors: &mut Vec<String>,
+) -> String {
+    let seconds = match arg.trim() {
+        "" | "-1" => clock.now,
+        "-2" => clock.started,
+        other => integer(other, errors),
+    };
+    let text = local_time(format, seconds, clock.tz);
+    let shown: String = match spec.precision {
+        Some(limit) => text.chars().take(limit).collect(),
+        None => text,
+    };
+    pad(spec, "", &shown, false)
+}
+
 /// One pass over the format. Returns whether output must stop (`\c`).
 fn render(
     format: &[char],
@@ -307,6 +354,7 @@ fn render(
     next: &mut usize,
     out: &mut String,
     errors: &mut Vec<String>,
+    clock: Clock<'_>,
 ) -> Result<bool, ShellError> {
     let mut index = 0;
     let mut literal = String::new();
@@ -342,6 +390,21 @@ fn render(
         if format.get(index) == Some(&'.') {
             index += 1;
             spec.precision = Some(number_at(format, &mut index, args, next).unwrap_or(0));
+        }
+        if format.get(index) == Some(&'(') {
+            let Some(close) = format[index..].iter().position(|c| *c == ')') else {
+                return Err(ShellError::new(PRINTF_USAGE, "printf: %(: missing )"));
+            };
+            let time_format: String = format[index + 1..index + close].iter().collect();
+            index += close + 1;
+            if format.get(index) != Some(&'T') {
+                return Err(ShellError::new(PRINTF_USAGE, "printf: %(...): missing T"));
+            }
+            index += 1;
+            let arg = args.get(*next).map_or("", String::as_str);
+            *next += 1;
+            out.push_str(&time_directive(&spec, &time_format, arg, clock, errors));
+            continue;
         }
         let Some(&letter) = format.get(index) else {
             return Err(ShellError::new(
@@ -395,9 +458,18 @@ pub fn printf(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
     let mut out = String::new();
     let mut errors = Vec::new();
     let mut next = 0;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs() as i64);
+    let tz = shell.var("TZ");
+    let clock = Clock {
+        now,
+        started: now - shell.started.elapsed().as_secs() as i64,
+        tz: tz.as_deref(),
+    };
     loop {
         let before = next;
-        if render(&format, values, &mut next, &mut out, &mut errors)? {
+        if render(&format, values, &mut next, &mut out, &mut errors, clock)? {
             break;
         }
         // Repeats only while it uses arguments and some are left.
@@ -439,7 +511,12 @@ mod tests {
         let (mut out, mut errors, mut next) = (String::new(), Vec::new(), 0);
         loop {
             let before = next;
-            if render(&format, &args, &mut next, &mut out, &mut errors).unwrap() {
+            let clock = Clock {
+                now: 0,
+                started: 0,
+                tz: Some("UTC"),
+            };
+            if render(&format, &args, &mut next, &mut out, &mut errors, clock).unwrap() {
                 break;
             }
             if next == before || next >= args.len() {
