@@ -3,6 +3,7 @@
 pub mod commands;
 pub mod complete;
 pub mod highlight;
+pub mod history_expand;
 
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};

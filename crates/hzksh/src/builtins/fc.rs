@@ -170,7 +170,11 @@ pub fn fc(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, She
                 entries.len().saturating_sub(LISTED),
                 entries.len().saturating_sub(1),
             ),
-            Some(_) => range(&entries, rest.first(), rest.get(1))?,
+            // `fc -l -3`: from there to the newest entry.
+            Some(_) => {
+                let newest = (entries.len().max(1)).to_string();
+                range(&entries, rest.first(), rest.get(1).or(Some(&newest)))?
+            }
         };
         let mut indexes: Vec<usize> = (start..=end).filter(|i| *i < entries.len()).collect();
         if reverse {

@@ -12,6 +12,7 @@ use reedline::{
     EditCommand, History, Reedline, SearchDirection, SearchQuery, Signal, SqliteBackedHistory,
 };
 
+use crate::ShellError;
 use crate::editor::commands::CommandIndex;
 use crate::editor::complete::CompletionState;
 use crate::editor::{self, EditorShared, HOST_PREFIX};
@@ -81,10 +82,48 @@ fn run_piped(shell: &mut Shell) -> i32 {
 }
 
 /// Runs one accepted line with its hooks and records it in history.
-fn execute(shell: &mut Shell, editor: &mut Reedline, line: &str) {
-    if line.trim().is_empty() {
+/// How many entries `!` events look back through.
+const EXPANSION_WINDOW: usize = 10_000;
+
+/// History expansion (`!!`, `!$`...): the expanded line, shown before it
+/// runs; `None` when the event is missing (the line does not run).
+fn expand_history(shell: &mut Shell, line: &str) -> Option<String> {
+    if !line.contains('!') {
+        return Some(line.to_owned());
+    }
+    let Some(reader) = &shell.history else {
+        return Some(line.to_owned());
+    };
+    let mut entries = reader(EXPANSION_WINDOW, None);
+    // The editor saved the line already: it is not its own event.
+    if entries.first().is_some_and(|newest| newest == line) {
+        entries.remove(0);
+    }
+    entries.reverse();
+    match editor::history_expand::expand(line, &entries) {
+        Ok(None) => Some(line.to_owned()),
+        Ok(Some(expanded)) => {
+            println!("{expanded}");
+            Some(expanded)
+        }
+        Err(message) => {
+            ShellError::new(HISTORY_EVENT_NOT_FOUND, message).print();
+            shell.last_status = 1;
+            None
+        }
+    }
+}
+
+const HISTORY_EVENT_NOT_FOUND: &str = "HISTORY_EVENT_NOT_FOUND";
+
+fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
+    if typed.trim().is_empty() {
         return;
     }
+    let Some(line) = expand_history(shell, typed) else {
+        return;
+    };
+    let line = line.as_str();
     shell.fire(&HookEvent::Preexec { line });
     let cwd = shell.cwd.to_string_lossy().into_owned();
     let started = Instant::now();
@@ -96,7 +135,9 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, line: &str) {
         status,
         duration,
     });
+    // The history keeps what ran: `!!` is stored expanded.
     let _ = editor.update_last_command_context(&|mut item| {
+        line.clone_into(&mut item.command_line);
         item.exit_status = Some(i64::from(status));
         item.duration = Some(duration);
         item.cwd = Some(cwd.clone());
