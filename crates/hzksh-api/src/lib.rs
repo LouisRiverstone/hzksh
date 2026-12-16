@@ -15,6 +15,7 @@ mod key;
 mod registry;
 mod segment;
 mod shell;
+pub mod ui;
 
 pub use complete::{Candidate, Completer, CompletionCtx};
 pub use config::PluginConfig;

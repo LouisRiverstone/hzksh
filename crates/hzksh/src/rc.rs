@@ -95,6 +95,51 @@ fn write_new(path: &Path, text: &str) -> Result<bool, ShellError> {
 
 /// On first run, creates `~/.hzkshrc` and the config file from their
 /// templates. Returns the paths it created.
+/// What each file the first run creates is for.
+fn purpose(path: &Path) -> &'static str {
+    match path.file_name().and_then(|n| n.to_str()) {
+        Some(".hzkshrc") => "aliases, PATH and abbreviations",
+        _ => "prompt, theme and plugins",
+    }
+}
+
+/// The block shown when the first run created the user's files: where they
+/// are, what each holds, and what to do next.
+pub fn first_run_message(created: &[PathBuf], home: &Path, color: bool) -> String {
+    if created.is_empty() {
+        return String::new();
+    }
+    let (muted, bold, reset) = match color {
+        true => ("\x1b[38;5;244m", "\x1b[1m", "\x1b[0m"),
+        false => ("", "", ""),
+    };
+    let shown: Vec<String> = created
+        .iter()
+        .map(|path| match path.strip_prefix(home) {
+            Ok(rest) => format!("~/{}", rest.display()),
+            Err(_) => path.display().to_string(),
+        })
+        .collect();
+    let width = shown.iter().map(|s| s.chars().count()).max().unwrap_or(0);
+    let mut out = format!(
+        "hzksh created your config {}\n",
+        match created.len() {
+            1 => "file",
+            _ => "files",
+        }
+    );
+    for (path, text) in created.iter().zip(&shown) {
+        out.push_str(&format!(
+            "  {bold}{text:<width$}{reset}   {muted}{}{reset}\n",
+            purpose(path)
+        ));
+    }
+    out.push_str(&format!(
+        "  {muted}see the themes with{reset} hzksh theme list{muted}, and run{reset} reload {muted}after editing{reset}\n"
+    ));
+    out
+}
+
 pub fn create_user_files(home: &Path, config_file: &Path) -> Result<Vec<PathBuf>, ShellError> {
     let mut created = Vec::new();
     let rc = home.join(".hzkshrc");
@@ -111,6 +156,23 @@ pub fn create_user_files(home: &Path, config_file: &Path) -> Result<Vec<PathBuf>
 mod tests {
     use super::*;
     use crate::shell::Vars;
+
+    #[test]
+    fn first_run_block_aligns_paths() {
+        let home = Path::new("/home/u");
+        let created = [
+            home.join(".hzkshrc"),
+            home.join(".config/hzksh/config.toml"),
+        ];
+        assert_eq!(
+            first_run_message(&created, home, false),
+            "hzksh created your config files\n  \
+             ~/.hzkshrc                    aliases, PATH and abbreviations\n  \
+             ~/.config/hzksh/config.toml   prompt, theme and plugins\n  \
+             see the themes with hzksh theme list, and run reload after editing\n"
+        );
+        assert_eq!(first_run_message(&[], home, false), "");
+    }
 
     #[test]
     fn scripts_continue_after_errors_and_join_lines() {

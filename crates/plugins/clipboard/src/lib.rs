@@ -11,7 +11,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::Stdio;
 
-use hzksh_api::{Command, Io, Plugin, PluginConfig, PluginError, Registry, Shell, process};
+use hzksh_api::{Command, Io, Plugin, PluginConfig, PluginError, Registry, Shell, process, ui};
 
 const SERVICE_UNAVAILABLE: &str = "SERVICE_UNAVAILABLE";
 
@@ -114,6 +114,12 @@ fn copy(shell: &dyn Shell, text: &str) -> Result<(), PluginError> {
     ))
 }
 
+fn confirmed(io: &mut Io<'_>, shell: &dyn Shell, text: &str) -> Result<i32, PluginError> {
+    let motion = ui::motion(shell, io.color);
+    ui::confirm(io.stdout, text, io.color, motion).map_err(PluginError::from)?;
+    Ok(0)
+}
+
 struct CopyPath;
 
 impl Command for CopyPath {
@@ -130,8 +136,7 @@ impl Command for CopyPath {
         let path = path.canonicalize().unwrap_or(path);
         let text = path.to_string_lossy().into_owned();
         copy(shell, &text)?;
-        writeln!(io.stdout, "{text} copied to clipboard.").map_err(PluginError::from)?;
-        Ok(0)
+        confirmed(io, &*shell, &format!("copied {text}"))
     }
 }
 
@@ -162,8 +167,7 @@ impl Command for CopyFile {
             }
         };
         copy(shell, &text)?;
-        writeln!(io.stdout, "{name} copied to clipboard.").map_err(PluginError::from)?;
-        Ok(0)
+        confirmed(io, &*shell, &format!("copied the contents of {name}"))
     }
 }
 

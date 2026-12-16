@@ -13,6 +13,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::ShellError;
+use crate::ui::Steps;
 
 pub const UPDATE_CHECK_FAILED: &str = "UPDATE_CHECK_FAILED";
 pub const UPDATE_INSTALL_FAILED: &str = "UPDATE_INSTALL_FAILED";
@@ -191,8 +192,24 @@ pub fn install_mode(binary: &Path) -> (Vec<&'static str>, Option<PathBuf>) {
     (vec!["--binary"], binary.parent().map(Path::to_path_buf))
 }
 
+/// Steps shown on stderr, as the user's config.toml allows.
+fn steps() -> Steps {
+    let config = crate::config::config_dir(&|name| std::env::var(name).ok())
+        .map(|dir| crate::config::Config::load(&dir.join("config.toml")).0)
+        .unwrap_or_default();
+    Steps::for_stderr(&config)
+}
+
+/// The last lines of a failed program's output, for the error message.
+fn tail(output: &[u8]) -> String {
+    let text = String::from_utf8_lossy(output);
+    let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+    lines[lines.len().saturating_sub(5)..].join("\n")
+}
+
 /// Runs the `install.sh` of release `version` for the running binary.
 pub fn install(version: &str) -> Result<(), ShellError> {
+    let steps = steps();
     let failed = |message: String| ShellError::new(UPDATE_INSTALL_FAILED, message);
     let binary = crate::builtins::current_binary().map_err(|e| failed(e.to_string()))?;
     let tag = format!("v{version}");
@@ -220,9 +237,15 @@ pub fn install(version: &str) -> Result<(), ShellError> {
         let target = script.display().to_string();
         output("curl", &["-fsSL", "--max-time", "30", "-o", &target, &url])
     };
-    if via_gh.is_none() && via_curl().is_none() {
+    let downloaded = steps.run(&format!("downloading hzksh {version}"), |_| {
+        match via_gh.is_some() || via_curl().is_some() {
+            true => Ok(()),
+            false => Err(failed(format!("could not download install.sh of {tag}"))),
+        }
+    });
+    if let Err(error) = downloaded {
         let _ = std::fs::remove_dir_all(&dir);
-        return Err(failed(format!("could not download install.sh of {tag}")));
+        return Err(error);
     }
     let (args, install_dir) = install_mode(&binary);
     let mut command = Command::new("sh");
@@ -233,13 +256,14 @@ pub fn install(version: &str) -> Result<(), ShellError> {
     if let Some(install_dir) = install_dir {
         command.env("HZKSH_INSTALL_DIR", install_dir);
     }
-    let status = command.status();
-    let _ = std::fs::remove_dir_all(&dir);
-    match status {
-        Ok(status) if status.success() => Ok(()),
-        Ok(status) => Err(failed(format!("install.sh failed ({status})"))),
+    // install.sh checks the checksum before replacing anything.
+    let result = steps.run("verifying and installing", |_| match command.output() {
+        Ok(out) if out.status.success() => Ok(()),
+        Ok(out) => Err(failed(format!("install.sh failed:\n{}", tail(&out.stderr)))),
         Err(error) => Err(failed(format!("sh: {error}"))),
-    }
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+    result
 }
 
 /// `[update] check = false` in config.toml turns the check off.
@@ -291,7 +315,7 @@ pub fn run(args: &[String]) -> Result<(), ShellError> {
             ));
         }
     };
-    let latest = latest_release()?;
+    let latest = steps().run("checking the latest release", |_| latest_release())?;
     if let Some(path) = state_file(&|name| std::env::var(name).ok()) {
         let mut state = State::read(&path);
         state.checked_at = now();

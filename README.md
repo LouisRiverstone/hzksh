@@ -145,6 +145,11 @@ To turn the check off, add this to `config.toml`:
 check = false
 ```
 
+Long commands such as `hzksh update` and `hzksh rebuild` show each step as it
+runs, with a spinner, and end it with `✓` or `✗`. To keep the messages but
+drop the motion, set `[ui] motion = false`. Nothing moves when the output is
+not a terminal or `NO_COLOR` is set.
+
 ## Configuration
 
 The first interactive run creates two files, both commented with every
