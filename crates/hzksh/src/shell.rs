@@ -480,6 +480,23 @@ pub struct Shell {
     random: std::cell::Cell<u64>,
 }
 
+/// `path` with `.` and `a/..` taken off as text, without looking at the
+/// disk (so a link stays a link).
+fn lexical(path: &Path) -> PathBuf {
+    use std::path::Component;
+    let mut out = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other),
+        }
+    }
+    out
+}
+
 /// A non-zero seed for `$RANDOM` from the clock and the pid.
 fn random_seed() -> u64 {
     let nanos = std::time::SystemTime::now()
@@ -579,7 +596,16 @@ impl Shell {
 
     /// Changes the working directory of the shell and of the process.
     pub fn set_cwd(&mut self, target: &Path) -> Result<(), ShellError> {
-        let absolute = self.cwd.join(target);
+        self.change_dir(target, false)
+    }
+
+    /// `cd`: with `logical`, the new path keeps symbolic links and drops
+    /// `..` from the text; else it is the resolved (physical) path.
+    pub fn change_dir(&mut self, target: &Path, logical: bool) -> Result<(), ShellError> {
+        let absolute = match logical {
+            true => lexical(&self.cwd.join(target)),
+            false => self.cwd.join(target),
+        };
         std::env::set_current_dir(&absolute).map_err(|error| {
             ShellError::new(
                 "CD_NO_SUCH_DIR",
@@ -588,8 +614,11 @@ impl Shell {
         })?;
         // The physical path, from `absolute` itself rather than the
         // process: tests run shells in parallel threads.
-        let physical = absolute.canonicalize().unwrap_or(absolute);
-        let old = std::mem::replace(&mut self.cwd, physical);
+        let new = match logical {
+            true => absolute,
+            false => absolute.canonicalize().unwrap_or(absolute),
+        };
+        let old = std::mem::replace(&mut self.cwd, new);
         self.vars.set("OLDPWD", &old.to_string_lossy());
         let cwd = self.cwd.to_string_lossy().into_owned();
         self.vars.export("PWD", Some(&cwd));

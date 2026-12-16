@@ -361,6 +361,21 @@ pub const ARRAY_BAD_SUBSCRIPT: &str = "ARRAY_BAD_SUBSCRIPT";
 
 /// The key `index` names in `name`: the text itself in an associative
 /// array, else an arithmetic index, negative counting from the end.
+/// `-v name` / `-v 'a[k]'`: whether the variable (or the element) is set.
+pub fn is_set(shell: &mut Shell, name: &str) -> bool {
+    let (base, index) = crate::parse::expand::split_subscript(name);
+    let Some(index) = index else {
+        return shell.var(base).is_some();
+    };
+    if matches!(index, "@" | "*") {
+        return !Expander { shell }.keys(base).is_empty();
+    }
+    let Ok(key) = resolve_key(shell, base, index) else {
+        return false;
+    };
+    Expander { shell }.element(base, &key).is_some()
+}
+
 pub fn resolve_key(shell: &mut Shell, name: &str, index: &str) -> Result<String, ShellError> {
     if shell.vars.is_assoc(name) {
         return Ok(index.to_owned());

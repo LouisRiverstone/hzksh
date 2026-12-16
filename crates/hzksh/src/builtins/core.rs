@@ -25,7 +25,39 @@ pub fn falsy(_: &mut Shell, _: &[String], _: &mut StdIo) -> Result<i32, ShellErr
 }
 
 /// `cd [dir | -]`: no argument goes home, `-` goes back to `$OLDPWD`.
+/// `dir` resolved against `CDPATH` (`a:b`; an empty entry is `.`) when it
+/// is a plain relative name found there. `None` keeps the usual lookup.
+fn in_cdpath(shell: &Shell, dir: &str) -> Option<std::path::PathBuf> {
+    if dir.starts_with('/')
+        || dir.starts_with("./")
+        || dir.starts_with("../")
+        || dir == "."
+        || dir == ".."
+    {
+        return None;
+    }
+    let cdpath = shell.var("CDPATH")?;
+    cdpath
+        .split(':')
+        .filter(|entry| !entry.is_empty() && *entry != ".")
+        .map(|entry| shell.cwd.join(entry).join(dir))
+        .find(|candidate| candidate.is_dir() && !shell.cwd.join(dir).is_dir())
+}
+
+/// `cd [-L|-P] [dir]`. `-L` keeps symbolic links in the new path (`..`
+/// is taken off the text); `-P`, the default, resolves them.
 pub fn cd(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    let mut args = args;
+    let mut logical = false;
+    while let Some(flag) = args.get(1).filter(|a| matches!(a.as_str(), "-L" | "-P")) {
+        logical = flag == "-L";
+        args = &args[1..];
+    }
+    if let Some(found) = args.get(1).and_then(|dir| in_cdpath(shell, dir)) {
+        shell.change_dir(&found, logical)?;
+        writeln!(io.stdout, "{}", shell.cwd.display()).map_err(io_error)?;
+        return Ok(0);
+    }
     let target = match args.get(1).map(String::as_str) {
         None => shell.var("HOME").ok_or_else(|| usage("cd: HOME not set"))?,
         Some("-") => {
@@ -37,12 +69,21 @@ pub fn cd(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, She
         }
         Some(dir) => dir.to_owned(),
     };
-    shell.set_cwd(Path::new(&target))?;
+    shell.change_dir(Path::new(&target), logical)?;
     Ok(0)
 }
 
-pub fn pwd(shell: &mut Shell, _: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
-    writeln!(io.stdout, "{}", shell.cwd.display()).map_err(io_error)?;
+/// `pwd [-L|-P]`: `-P` resolves symbolic links.
+pub fn pwd(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    let physical = args.get(1).is_some_and(|flag| flag == "-P");
+    let shown = match physical {
+        true => shell
+            .cwd
+            .canonicalize()
+            .unwrap_or_else(|_| shell.cwd.clone()),
+        false => shell.cwd.clone(),
+    };
+    writeln!(io.stdout, "{}", shown.display()).map_err(io_error)?;
     Ok(0)
 }
 

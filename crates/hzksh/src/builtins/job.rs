@@ -108,9 +108,45 @@ fn wait_for(shell: &mut Shell, index: usize) -> i32 {
     }
 }
 
-/// `wait [%n | pid]...`: waits for the jobs named, or for every job. The
-/// status is the last one waited for.
+/// `wait -n [%n | pid]...`: waits for the first of the jobs (or of every
+/// job) to end and returns its status; 127 when there is none.
+fn wait_any(shell: &mut Shell, operands: &[String]) -> i32 {
+    let ids: Vec<usize> = match operands.is_empty() {
+        true => shell.jobs.jobs.iter().map(|job| job.id).collect(),
+        false => operands
+            .iter()
+            .filter_map(|operand| job_index(shell, operand))
+            .map(|index| shell.jobs.jobs[index].id)
+            .collect(),
+    };
+    loop {
+        shell.jobs.poll();
+        let mut alive = false;
+        for id in &ids {
+            let Some(position) = shell.jobs.jobs.iter().position(|job| job.id == *id) else {
+                continue;
+            };
+            alive = true;
+            if shell.jobs.jobs[position].is_done() {
+                return shell.jobs.jobs.remove(position).status();
+            }
+        }
+        if !alive {
+            return STATUS_NOT_CHILD;
+        }
+        if jobs::interrupted() {
+            return STATUS_INTERRUPTED;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+/// `wait [-n] [%n | pid]...`: waits for the jobs named, or for every job.
+/// The status is the last one waited for.
 pub fn wait(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    if args.get(1).is_some_and(|flag| flag == "-n") {
+        return Ok(wait_any(shell, &args[2..]));
+    }
     if args.len() == 1 {
         let ids: Vec<usize> = shell.jobs.jobs.iter().map(|job| job.id).collect();
         for id in ids {
