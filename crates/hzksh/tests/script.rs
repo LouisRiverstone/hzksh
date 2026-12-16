@@ -487,3 +487,15 @@ fn introspection_variables_and_builtins() {
         "inner outer main 3\nhas-caller\noutside\nseeded\nepoch\n2\ncd [-L|-P] [dir | -]\n"
     );
 }
+
+#[test]
+fn complete_definitions_list_and_remove() {
+    let (out, _) = hzksh(
+        "complete -W 'a b' x; complete -d -f y; complete -p; complete -r x; complete; \
+         complete -p nope; echo $?",
+    );
+    assert_eq!(
+        out,
+        "complete -W 'a b' x\ncomplete -d -f y\ncomplete -d -f y\n1\n"
+    );
+}

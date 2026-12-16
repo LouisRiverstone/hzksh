@@ -237,6 +237,11 @@ const HELP: &[(&str, &str, &str)] = &[
         "Prints the line and file (and with n, the function) of the call to the running function.",
     ),
     (
+        "complete",
+        "complete [-W words] [-d] [-f] name... / complete -r name... / complete -p",
+        "Sets what Tab offers after a command: a list of words, directories, files. -r removes it, -p lists the definitions.",
+    ),
+    (
         "times",
         "times",
         "Prints the user and system time used by the shell and by the commands it ran.",

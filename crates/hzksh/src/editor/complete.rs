@@ -24,6 +24,8 @@ pub struct CompletionState {
     /// `LS_COLORS`, colors path candidates.
     pub ls_colors: Option<String>,
     pub icons: IconMode,
+    /// `complete` definitions, by command name.
+    pub specs: HashMap<String, crate::shell::CompleteSpec>,
 }
 
 /// How path candidates look in the menu.
@@ -347,6 +349,9 @@ impl ShellCompleter {
             let expanded: Vec<String> = value.split_whitespace().map(str::to_owned).collect();
             words.splice(0..1, expanded.into_iter().skip_while(|w| is_assignment(w)));
         }
+        if let Some(spec) = state.specs.get(&words[0]) {
+            return from_spec(spec, word, &state);
+        }
         if let Some(items) = self.plugin(&words, &state.cwd) {
             return items;
         }
@@ -354,6 +359,34 @@ impl ShellCompleter {
         let look = PathLook::from_state(&state);
         paths(word, &state.cwd, state.home.as_deref(), dirs_only, &look)
     }
+}
+
+/// Candidates of a `complete` definition: its words, then paths.
+fn from_spec(spec: &crate::shell::CompleteSpec, word: &str, state: &CompletionState) -> Vec<Item> {
+    let mut items: Vec<Item> = filter_prefix(spec.words.clone(), word, String::as_str)
+        .into_iter()
+        .map(|value| Item {
+            display: value.clone(),
+            value,
+            description: None,
+            complete: true,
+            verbatim: false,
+            style: None,
+            matched: None,
+        })
+        .collect();
+    if spec.dirs || spec.files {
+        let look = PathLook::from_state(state);
+        let dirs_only = !spec.files;
+        items.extend(paths(
+            word,
+            &state.cwd,
+            state.home.as_deref(),
+            dirs_only,
+            &look,
+        ));
+    }
+    items
 }
 
 fn suggestion(item: Item, line: &Line, pos: usize) -> Suggestion {

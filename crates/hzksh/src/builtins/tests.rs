@@ -327,10 +327,41 @@ fn shell_with_history(entries: &[&str], current: &str) -> Shell {
     let mut newest_first: Vec<String> = entries.iter().map(|e| (*e).to_owned()).collect();
     newest_first.push(current.to_owned());
     newest_first.reverse();
-    shell.history = Some(Box::new(move |limit, _| {
-        newest_first.iter().take(limit).cloned().collect()
-    }));
+    shell.history = Some(Box::new(MemoryHistory(std::cell::RefCell::new(
+        newest_first,
+    ))));
     shell
+}
+
+/// A history kept in memory, newest first; entry numbers count from the
+/// oldest.
+struct MemoryHistory(std::cell::RefCell<Vec<String>>);
+
+impl crate::shell::HistoryStore for MemoryHistory {
+    fn entries(&self, limit: usize, _: Option<&std::path::Path>) -> Vec<(i64, String)> {
+        let entries = self.0.borrow();
+        let count = entries.len() as i64;
+        (0..)
+            .zip(entries.iter())
+            .take(limit)
+            .map(|(i, e)| (count - i, e.clone()))
+            .collect()
+    }
+    fn clear(&self) -> Result<(), String> {
+        self.0.borrow_mut().clear();
+        Ok(())
+    }
+    fn delete(&self, number: i64) -> Result<bool, String> {
+        let mut entries = self.0.borrow_mut();
+        let Some(index) = usize::try_from(entries.len() as i64 - number)
+            .ok()
+            .filter(|i| *i < entries.len())
+        else {
+            return Ok(false);
+        };
+        entries.remove(index);
+        Ok(true)
+    }
 }
 
 #[test]

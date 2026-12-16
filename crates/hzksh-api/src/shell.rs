@@ -27,6 +27,34 @@ pub trait Shell {
         let _ = dir;
         self.history(limit)
     }
+    /// `(number, command)` of the last `limit` entries, newest first. A
+    /// number stays with its entry while the history keeps it, so it can be
+    /// given to [`Shell::delete_history`].
+    fn history_numbered(&self, limit: usize) -> Vec<(i64, String)> {
+        let entries = self.history(limit);
+        let count = i64::try_from(entries.len()).unwrap_or(i64::MAX);
+        entries
+            .into_iter()
+            .zip((1..=count).rev())
+            .map(|(entry, number)| (number, entry))
+            .collect()
+    }
+    /// Removes every entry of the history.
+    fn clear_history(&mut self) -> Result<(), PluginError> {
+        Err(PluginError::new(
+            "HISTORY_NOT_KEPT",
+            "no history is kept here",
+        ))
+    }
+    /// Removes the entry `number` (from [`Shell::history_numbered`]);
+    /// `false` when there is none.
+    fn delete_history(&mut self, number: i64) -> Result<bool, PluginError> {
+        let _ = number;
+        Err(PluginError::new(
+            "HISTORY_NOT_KEPT",
+            "no history is kept here",
+        ))
+    }
     /// Exported variables: the environment of programs the shell starts.
     fn env(&self) -> Vec<(String, String)>;
     /// Every command name the shell knows: builtins, aliases, functions,

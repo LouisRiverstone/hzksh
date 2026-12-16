@@ -164,7 +164,7 @@ export PATH="$HOME/.local/bin:$PATH"
 alias ll='ls -lh'
 abbr gco 'git checkout'          # expands when you type a space
 bind ctrl-g 'lazygit'            # a key that runs a command
-bind alt-e --edit 'nvim'         # a key that opens the line in an editor
+bind alt-v --edit 'code -w'      # a key that opens the line in an editor
 
 [ -f ~/.hzkshrc.local ] && source ~/.hzkshrc.local
 ```
@@ -299,7 +299,7 @@ every plugin, not only the slowest.
 | `sudo` | `Esc Esc` adds or removes `sudo` at the start of the line. |
 | `dirhistory` | `Alt+←` / `Alt+→` move back and forward through visited directories, and `Alt+↑` goes to the parent directory. |
 | `history-substring-search` | `↑` / `↓` search history for what is typed. |
-| `history` | `history [n]`; `hl` pages through all of it, `hs <text>` searches it, `hsi <text>` ignores case. |
+| `history` | `history [n]` lists numbered entries, `history -d N` deletes one, `history -c` clears it; `hl` pages through all of it, `hs <text>` searches it, `hsi <text>` ignores case. |
 | `per_directory_history` | `Ctrl+G` switches `↑` / `↓` and `Ctrl+R` between all commands and the ones run in this directory. |
 | `nvm` | `nvm use`, `nvm ls` and `nvm current` run natively. Other `nvm` commands run through `nvm.sh`. |
 | `clipboard` | `copypath` and `copyfile`. |
@@ -326,8 +326,16 @@ first to end), `kill` (`%1`),
 a reference to another variable), `readonly`, `printf` (`-v name` stores
 the text), `let`, `getopts`, `shift`, `return`, `break`,
 `continue`, `eval`, `exec`, `trap`, `shopt`, `umask`, `ulimit`, `fc` (`-l`, `-s`,
-`-e`), `true`, `false`, `:` and `exit`. `export -n` stops exporting a
-variable.
+`-e`), `complete`, `help`, `caller`, `times`, `true`, `false`, `:` and
+`exit`. `export -n` stops exporting a variable.
+
+`complete` gives a command simple completions without a plugin:
+`complete -W 'start stop status' svc` offers those words after `svc`,
+`complete -d goto` offers directories and `complete -f open` files.
+`complete -p` lists the definitions and `complete -r svc` removes one.
+
+`Alt+E` opens the line being typed in `$VISUAL` or `$EDITOR` (`vi` when
+neither is set) and loads the edited text back.
 `~+` and `~-` expand to the current and previous directory; `$RANDOM`,
 `$SECONDS`, `$PPID`, `$LINENO`, `$EPOCHSECONDS`, `$EPOCHREALTIME` and
 `${FUNCNAME[@]}` work as usual; `RANDOM=n` seeds `$RANDOM`. `help` lists
