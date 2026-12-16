@@ -197,6 +197,23 @@ pub struct Shell {
     pub failure_handled: bool,
     /// Status of the last `$(...)` of the command being expanded.
     pub substitution_status: Option<i32>,
+    /// `pushd` entries below the current directory, most recent first.
+    pub dir_stack: Vec<PathBuf>,
+    /// Line of the script being run (`$LINENO`).
+    pub lineno: usize,
+    /// When the shell started (`$SECONDS`).
+    started: std::time::Instant,
+    /// State of the `$RANDOM` generator.
+    random: std::cell::Cell<u64>,
+}
+
+/// A non-zero seed for `$RANDOM` from the clock and the pid.
+fn random_seed() -> u64 {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos());
+    let seed = (nanos as u64) ^ (u64::from(std::process::id()) << 32);
+    seed | 1
 }
 
 impl Shell {
@@ -230,6 +247,10 @@ impl Shell {
             condition_depth: 0,
             failure_handled: false,
             substitution_status: None,
+            dir_stack: Vec::new(),
+            lineno: 1,
+            started: std::time::Instant::now(),
+            random: std::cell::Cell::new(random_seed()),
         }
     }
 
@@ -255,8 +276,22 @@ impl Shell {
                 Some(flags)
             }
             "PWD" => Some(self.cwd.to_string_lossy().into_owned()),
+            "RANDOM" => Some(self.next_random().to_string()),
+            "SECONDS" => Some(self.started.elapsed().as_secs().to_string()),
+            "PPID" => Some(nix::unistd::getppid().to_string()),
+            "LINENO" => Some(self.lineno.to_string()),
             _ => self.vars.get(name).map(str::to_owned),
         }
+    }
+
+    /// `$RANDOM`: a number from 0 to 32767 (xorshift, not for secrets).
+    fn next_random(&self) -> u64 {
+        let mut x = self.random.get();
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.random.set(x);
+        (x >> 33) % 32768
     }
 
     /// Resolves a command name to an executable using `$PATH`.

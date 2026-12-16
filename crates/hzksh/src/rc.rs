@@ -40,6 +40,7 @@ pub fn run_script(shell: &mut Shell, name: &str, text: &str, base: &Streams) -> 
             }
         };
         pending.clear();
+        shell.lineno = start_line;
         run_program(shell, &program, base);
         if shell.exit_requested.is_some() || crate::exec::jobs::interrupted() {
             return shell.last_status;

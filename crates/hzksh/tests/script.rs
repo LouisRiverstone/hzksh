@@ -73,3 +73,29 @@ fn exec_replaces_the_shell_or_redirects_it() {
 fn pipefail_with_errexit_stops_the_script() {
     assert_eq!(hzksh("set -eo pipefail; false | true; echo no").1, 1);
 }
+
+#[test]
+fn wait_returns_the_status_of_background_jobs() {
+    let script = "(exit 7) & wait $!; echo $?; false & wait %1; echo $?; \
+                  sleep 0.1 & sleep 0.2 & wait; jobs; echo done; wait 99999 2>/dev/null; echo $?";
+    assert_eq!(hzksh(script).0, "7\n1\ndone\n127\n");
+}
+
+#[test]
+fn kill_signals_jobs_and_pids() {
+    let script = "sleep 30 & kill %1; wait %1; echo $?; sleep 30 & kill -9 $!; wait $!; echo $?; \
+                  kill -s INT %9 2>/dev/null; echo $?";
+    assert_eq!(hzksh(script).0, "143\n137\n1\n");
+    assert_eq!(
+        hzksh("kill -l 9; kill -l 130; kill -BOGUS 1 2>/dev/null; echo $?").0,
+        "KILL\nINT\n1\n"
+    );
+}
+
+#[test]
+fn disown_forgets_jobs() {
+    assert_eq!(
+        hzksh("sleep 0.2 & disown; jobs; sleep 0.2 & disown -a; jobs; echo ok").0,
+        "ok\n"
+    );
+}
