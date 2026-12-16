@@ -332,8 +332,15 @@ groups.
 `<(cmd)` and `>(cmd)` pass a command's output (or input) as a file name:
 `diff <(sort a) <(sort b)`, `while read -r l; do ...; done < <(cmd)`.
 `select name in words` shows a numbered menu, and a `case` arm may end in
-`;&` (run the next arm too) or `;;&` (keep testing). The
-[user guide](#documentation) covers the syntax and the keys.
+`;&` (run the next arm too) or `;;&` (keep testing).
+
+In the interactive shell, `!!` repeats the last command (`sudo !!`), `!$`
+is its last word, `!^` its first argument and `!*` all of them; `!git`
+runs the last command starting with `git`, `!?text?` the last containing
+`text`, `!42` and `!-2` a numbered entry, and `:n` picks one word
+(`!!:1`). The expanded line is shown before it runs and is what the
+history keeps. The [user guide](#documentation) covers the syntax and the
+keys.
 
 ## Writing a plugin
 

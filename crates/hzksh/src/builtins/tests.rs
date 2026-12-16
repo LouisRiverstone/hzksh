@@ -340,7 +340,10 @@ fn fc_lists_and_reruns_history() {
         out(&mut shell, "fc -l"),
         "    1  echo one\n    2  echo two\n"
     );
-    assert_eq!(out(&mut shell, "fc -ln 1"), "\techo one\n");
+    // One number: from there to the newest.
+    assert_eq!(out(&mut shell, "fc -ln 1"), "\techo one\n\techo two\n");
+    assert_eq!(out(&mut shell, "fc -ln -1"), "\techo two\n");
+    assert_eq!(out(&mut shell, "fc -ln 1 1"), "\techo one\n");
     assert_eq!(
         out(&mut shell, "fc -lr"),
         "    2  echo two\n    1  echo one\n"
