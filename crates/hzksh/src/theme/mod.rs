@@ -1,6 +1,15 @@
 //! Colors and icons: `[colors]` (a theme plus per-role overrides, 256-color
 //! numbers or `#rrggbb`) and the top-level `icons` mode of `config.toml`.
 
+mod file;
+mod palette;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+pub use file::{BASES, BUILTIN, ThemeFile, user_themes};
+pub use palette::{Palette, xterm_rgb};
+
 use crate::config::Config;
 
 /// A foreground color: one of the 256 terminal colors or a truecolor.
@@ -208,19 +217,47 @@ impl Theme {
         suggestion: Paint::Fixed(248),
     };
 
-    /// `[colors] theme = "dark" | "light"`, then any color set by name.
+    /// The roles a palette gives: green for success, red for errors, and
+    /// so on.
+    fn from_palette(palette: &Palette) -> Theme {
+        let named = |name: &str, fallbacks: &[&str]| palette.named(name, fallbacks);
+        Theme {
+            ok: named("green", &[]),
+            error: named("red", &[]),
+            muted: palette.muted,
+            dir: named("blue", &["cyan"]),
+            dir_anchor: named("cyan", &["blue"]),
+            dir_short: palette.muted,
+            command: named("green", &[]),
+            unknown_command: named("red", &[]),
+            keyword: named("purple", &["pink", "blue"]),
+            option: named("cyan", &["blue"]),
+            string: named("yellow", &["orange"]),
+            variable: named("orange", &["pink", "cyan"]),
+            operator: palette.muted,
+            comment: palette.muted,
+            suggestion: palette.muted,
+        }
+    }
+
+    /// The theme `[colors] theme` names (`dark`, `light`, a built-in theme
+    /// or one of the user's files), then each color set in `[colors]`.
     pub fn from_config(config: &Config) -> Self {
         let colors = config.section("colors");
-        let base = match colors
+        let file = config.theme_file.as_ref();
+        let named_base = colors
             .and_then(|t| t.get("theme"))
-            .and_then(toml::Value::as_str)
-        {
-            Some("light") => Theme::LIGHT,
-            _ => Theme::DARK,
-        };
+            .and_then(toml::Value::as_str);
+        let light = file.map_or(named_base == Some("light"), |file| file.light);
+        let mut base = if light { Theme::LIGHT } else { Theme::DARK };
+        if let Some(palette) = file.and_then(|file| file.palette.as_ref()) {
+            base = Theme::from_palette(palette);
+        }
+        // The user's [colors] win over the theme file's.
         let pick = |key: &str, default: Paint| {
             colors
                 .and_then(|t| t.get(key))
+                .or_else(|| file.and_then(|file| file.colors.get(key)))
                 .and_then(Paint::parse)
                 .unwrap_or(default)
         };
@@ -240,6 +277,47 @@ impl Theme {
             operator: pick("operator", base.operator),
             comment: pick("comment", base.comment),
             suggestion: pick("suggestion", base.suggestion),
+        }
+    }
+}
+
+/// The colors segments are drawn with: their own, remapped to the theme's
+/// palette, or the one the theme or `[colors.segments]` gives by name.
+#[derive(Debug, Clone, Default)]
+pub struct SegmentColors {
+    remap: Option<Arc<[Paint; 256]>>,
+    by_name: Arc<HashMap<String, Paint>>,
+}
+
+impl SegmentColors {
+    pub fn from_config(config: &Config) -> Self {
+        let file = config.theme_file.as_ref();
+        let mut by_name = file.map(|file| file.segments.clone()).unwrap_or_default();
+        let user = config
+            .section("colors")
+            .and_then(|colors| colors.get("segments"))
+            .and_then(toml::Value::as_table);
+        for (name, value) in user.into_iter().flatten() {
+            if let Some(paint) = Paint::parse(value) {
+                by_name.insert(name.clone(), paint);
+            }
+        }
+        SegmentColors {
+            remap: file
+                .and_then(|file| file.palette.as_ref())
+                .map(|palette| Arc::new(palette.table())),
+            by_name: Arc::new(by_name),
+        }
+    }
+
+    /// The color for segment `name`, which asked for terminal color `color`.
+    pub fn paint(&self, name: &str, color: u8) -> Paint {
+        if let Some(paint) = self.by_name.get(name) {
+            return *paint;
+        }
+        match &self.remap {
+            Some(table) => table[usize::from(color)],
+            None => Paint::Fixed(color),
         }
     }
 }

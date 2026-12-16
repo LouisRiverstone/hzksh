@@ -29,7 +29,11 @@
 # mode = "emacs"              # or "vi": Esc for normal mode, i/a to insert
 
 [colors]                      # 0-255 or "#rrggbb"
-# theme = "dark"              # or "light"; the colors below override it
+# theme = "dark"              # "light", a built-in theme (catppuccin, dracula,
+#                             # gruvbox, nord, one-dark, solarized-dark, ...)
+#                             # or ~/.config/hzksh/themes/<name>.toml.
+#                             # `hzksh theme list` / `hzksh theme show <name>`.
+#                             # The colors below override the theme.
 # ok = 76                     # prompt char after success
 # error = 196                 # prompt char after failure
 # muted = 244                 # segments still loading
@@ -45,6 +49,9 @@
 # operator = 244              # | && ; >
 # comment = 244
 # suggestion = 242            # autosuggestion, completion descriptions
+#
+# [colors.segments]           # one color for a whole segment
+# node = "#8cc265"
 
 [plugins]                     # built-in plugins, all on by default
 # git = true                    # git aliases (gst, gco, gcm...)

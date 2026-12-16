@@ -1,0 +1,13 @@
+# Nord for hzksh. Copy to ~/.config/hzksh/themes/<name>.toml to adapt it.
+base = "dark"
+
+[palette]
+red = "#bf616a"
+orange = "#d08770"
+yellow = "#ebcb8b"
+green = "#a3be8c"
+cyan = "#88c0d0"
+blue = "#81a1c1"
+purple = "#b48ead"
+foreground = "#d8dee9"
+muted = "#616e88"

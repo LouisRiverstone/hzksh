@@ -1,0 +1,14 @@
+# Catppuccin Latte for hzksh. Copy to ~/.config/hzksh/themes/<name>.toml to adapt it.
+base = "light"
+
+[palette]
+red = "#d20f39"
+orange = "#fe640b"
+yellow = "#df8e1d"
+green = "#40a02b"
+cyan = "#179299"
+blue = "#1e66f5"
+purple = "#8839ef"
+pink = "#ea76cb"
+foreground = "#4c4f69"
+muted = "#8c8fa1"

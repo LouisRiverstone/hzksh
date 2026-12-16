@@ -1,0 +1,13 @@
+# Gruvbox dark for hzksh. Copy to ~/.config/hzksh/themes/<name>.toml to adapt it.
+base = "dark"
+
+[palette]
+red = "#fb4934"
+orange = "#fe8019"
+yellow = "#fabd2f"
+green = "#b8bb26"
+cyan = "#8ec07c"
+blue = "#83a598"
+purple = "#d3869b"
+foreground = "#ebdbb2"
+muted = "#928374"

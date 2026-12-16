@@ -1,11 +1,12 @@
-//! Subcommands of the binary: `hzksh plugin ...`, `hzksh rebuild` and
-//! `hzksh update`.
+//! Subcommands of the binary: `hzksh plugin ...`, `hzksh rebuild`,
+//! `hzksh update` and `hzksh theme ...`.
 
 mod manifest;
 mod plugin;
 
 pub use plugin::TEMPLATE as PLUGIN_TEMPLATE;
 mod rebuild;
+mod theme;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -89,6 +90,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "plugin" => env().and_then(|env| plugin::run(&args[2..], &env, compiled)),
         "rebuild" => env().and_then(|env| rebuild::run(&args[2..], &env)),
         "update" => crate::update::run(&args[2..]),
+        "theme" => env().and_then(|env| theme::run(&args[2..], &env)),
         _ => return None,
     };
     Some(match result {
