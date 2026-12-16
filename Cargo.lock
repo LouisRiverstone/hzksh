@@ -1483,7 +1483,9 @@ dependencies = [
  "crossterm",
  "glob",
  "hzksh-api",
+ "hzksh-plugin-autopair",
  "hzksh-plugin-bat",
+ "hzksh-plugin-bgnotify",
  "hzksh-plugin-clipboard",
  "hzksh-plugin-colored-man-pages",
  "hzksh-plugin-command-not-found",
@@ -1591,10 +1593,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-plugin-autopair"
+version = "0.3.0"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
 name = "hzksh-plugin-bat"
 version = "0.3.0"
 dependencies = [
  "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-plugin-bgnotify"
+version = "0.3.0"
+dependencies = [
+ "hzksh-api",
+ "hzksh-seg-duration",
+ "toml",
 ]
 
 [[package]]

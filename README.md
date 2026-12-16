@@ -311,6 +311,8 @@ every plugin, not only the slowest.
 | `you-should-use` | When you type a command that has a shorter alias or abbreviation, shows it once: `tip: gst for git status`. |
 | `colored-man-pages` | Colors in `man`. |
 | `command-not-found` | For a missing command, suggests up to 3 close names (`gti` → `git`), or the package that provides it. |
+| `autopair` | Types `(`, `[`, `{` and quotes in pairs; typing the closer moves past it and `Backspace` deletes an empty pair. Not before a word, after `\`, or for a quote after a letter (`don't`). |
+| `bgnotify` | A desktop notification when a command that ran 30 s or more ends, with its status and duration: Windows notifications under WSL, else `notify-send`. Editors, pagers and `ssh` are left out. Set `threshold`, `ignore` and `method` in `[plugins.bgnotify]`. |
 | `completions` | `Tab` completes files, commands, git, docker and npm/bun/pnpm/yarn. |
 
 ## Shell builtins

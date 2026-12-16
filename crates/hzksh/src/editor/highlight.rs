@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 
 use nu_ansi_term::Style;
-use reedline::{AbbrExpandContext, Highlighter, StyledText};
+use reedline::{AbbrExpandContext, AutoPairAction, AutoPairContext, Highlighter, StyledText};
 
 use super::commands::{CommandIndex, Known};
 use crate::theme::Theme;
@@ -257,7 +257,38 @@ impl ShellHighlighter {
     }
 }
 
+/// Whether typing `open` at `cursor` should also type its closer: not
+/// before a word (`(|foo` stays `(foo`), not after a backslash (`\(`), and a
+/// quote not right after a letter or digit (`don't`).
+pub fn opens_pair(buffer: &str, cursor: usize, (open, close): (char, char)) -> bool {
+    let before = buffer
+        .get(..cursor)
+        .and_then(|text| text.chars().next_back());
+    let after = buffer.get(cursor..).and_then(|text| text.chars().next());
+    if before == Some('\\') {
+        return false;
+    }
+    let is_quote = open == close;
+    if is_quote && before.is_some_and(char::is_alphanumeric) {
+        return false;
+    }
+    after.is_none_or(|next| {
+        next.is_whitespace() || matches!(next, ')' | ']' | '}' | ';' | '|' | '&')
+    })
+}
+
 impl Highlighter for ShellHighlighter {
+    /// Skipping over a closer and deleting an empty pair always happen;
+    /// opening one depends on what is around the cursor.
+    fn should_auto_pair(&self, context: &AutoPairContext<'_>) -> bool {
+        match context.action() {
+            AutoPairAction::Open if context.selection().is_none() => {
+                opens_pair(context.buffer(), context.insertion_point(), context.pair())
+            }
+            _ => true,
+        }
+    }
+
     fn highlight(&self, line: &str, _cursor: usize) -> StyledText {
         let mut styled = StyledText::new();
         let painter = self.paint(line);
@@ -281,6 +312,23 @@ impl Highlighter for ShellHighlighter {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn pairs_open_only_where_they_help() {
+        let paren = ('(', ')');
+        let quote = ('"', '"');
+        let single = ('\'', '\'');
+        assert!(super::opens_pair("echo ", 5, paren));
+        assert!(super::opens_pair("", 0, quote));
+        assert!(super::opens_pair("f()", 2, paren), "before a closer");
+        assert!(!super::opens_pair("echo foo", 5, paren), "before a word");
+        assert!(!super::opens_pair("echo \\", 6, paren), "after a backslash");
+        assert!(!super::opens_pair("echo don", 8, single), "inside a word");
+        assert!(
+            super::opens_pair("echo a", 6, paren),
+            "a bracket after a word"
+        );
+    }
+
     use super::*;
 
     fn roles(line: &str) -> Vec<(Role, String)> {
