@@ -8,6 +8,8 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod demo;
+
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -222,8 +224,21 @@ fn write_site(out: &Path) -> std::io::Result<()> {
 }
 
 fn main() -> ExitCode {
-    let Some(out) = std::env::args().nth(1) else {
-        eprintln!("usage: hzksh-docs <out dir>");
+    let args: Vec<String> = std::env::args().collect();
+    // `demo <hzksh binary> <out.svg>`: the animated capture in the README.
+    if let [_, demo, binary, out] = args.as_slice()
+        && demo == "demo"
+    {
+        return match demo::run(Path::new(binary), Path::new(out)) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("hzksh-docs: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    let Some(out) = args.get(1) else {
+        eprintln!("usage: hzksh-docs <out dir> | hzksh-docs demo <hzksh binary> <out.svg>");
         return ExitCode::from(2);
     };
     match write_site(Path::new(&out)) {
