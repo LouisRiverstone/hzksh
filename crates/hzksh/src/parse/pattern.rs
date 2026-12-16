@@ -1,6 +1,7 @@
 //! Shell patterns: `*`, `?`, `[...]` with ranges, negation and POSIX
-//! classes (`[[:alpha:]]`), and `\x` for a literal character. Used by
-//! filename globbing, `case`, `[[ == ]]` and `${X#pattern}`.
+//! classes (`[[:alpha:]]`), `\x` for a literal character, and the extended
+//! groups `@(a|b)`, `?(a)`, `*(a)`, `+(a)` and `!(a)`. Used by filename
+//! globbing, `case`, `[[ == ]]` and `${X#pattern}`.
 
 use std::path::{Path, PathBuf};
 
@@ -9,6 +10,21 @@ enum ClassItem {
     Char(char),
     Range(char, char),
     Named(Named),
+}
+
+/// How many times an extended group repeats.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Repeat {
+    /// `@(...)`: exactly once.
+    Once,
+    /// `?(...)`: zero or one time.
+    Optional,
+    /// `*(...)`: any number of times.
+    Any,
+    /// `+(...)`: at least once.
+    Some,
+    /// `!(...)`: anything the group does not match.
+    Not,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -20,13 +36,27 @@ enum Token {
         negated: bool,
         items: Vec<ClassItem>,
     },
+    Group {
+        repeat: Repeat,
+        alternatives: Vec<Vec<Token>>,
+    },
 }
 
-/// A compiled pattern. Compiling never fails: a `[` without its `]` is a
-/// literal `[`, as in other shells.
+/// A compiled pattern. Compiling never fails: a `[` without its `]`, or a
+/// group without its `)`, is literal text, as in other shells.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Pattern {
     tokens: Vec<Token>,
+    nocase: bool,
+}
+
+/// Options of filename globbing (`shopt`).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct GlobOptions {
+    /// `dotglob`: wildcards match hidden names too.
+    pub dotglob: bool,
+    /// `nocaseglob`: letters match either case.
+    pub nocase: bool,
 }
 
 /// A POSIX class such as `[:alpha:]`.
@@ -130,39 +160,198 @@ fn class(chars: &[char], start: usize) -> Option<(Token, usize)> {
     }
 }
 
-impl Pattern {
-    pub fn new(source: &str) -> Pattern {
-        let chars: Vec<char> = source.chars().collect();
-        let mut tokens = Vec::new();
-        let mut index = 0;
-        while let Some(&c) = chars.get(index) {
-            index += 1;
-            let token = match c {
-                '*' => Token::Star,
-                '?' => Token::Any,
-                '\\' => match chars.get(index) {
-                    Some(&escaped) => {
-                        index += 1;
-                        Token::Char(escaped)
-                    }
-                    None => Token::Char('\\'),
-                },
-                '[' => match class(&chars, index) {
-                    Some((token, next)) => {
-                        index = next;
-                        token
-                    }
-                    None => Token::Char('['),
-                },
-                c => Token::Char(c),
-            };
-            // `**` matches the same as `*` inside one name.
-            if token == Token::Star && tokens.last() == Some(&Token::Star) {
+/// The tokens of a sequence, up to its end or, inside a group, up to the
+/// `|` or `)` that ends the alternative.
+fn sequence(chars: &[char], index: &mut usize, in_group: bool) -> Vec<Token> {
+    let mut tokens = Vec::new();
+    while let Some(&c) = chars.get(*index) {
+        if in_group && matches!(c, '|' | ')') {
+            break;
+        }
+        *index += 1;
+        if matches!(c, '?' | '*' | '+' | '@' | '!') && chars.get(*index) == Some(&'(') {
+            let start = *index;
+            if let Some(group) = group(chars, index, c) {
+                tokens.push(group);
                 continue;
             }
-            tokens.push(token);
+            *index = start;
         }
-        Pattern { tokens }
+        let token = match c {
+            '*' => Token::Star,
+            '?' => Token::Any,
+            '\\' => match chars.get(*index) {
+                Some(&escaped) => {
+                    *index += 1;
+                    Token::Char(escaped)
+                }
+                None => Token::Char('\\'),
+            },
+            '[' => match class(chars, *index) {
+                Some((token, next)) => {
+                    *index = next;
+                    token
+                }
+                None => Token::Char('['),
+            },
+            c => Token::Char(c),
+        };
+        // `**` matches the same as `*` inside one name.
+        if token == Token::Star && tokens.last() == Some(&Token::Star) {
+            continue;
+        }
+        tokens.push(token);
+    }
+    tokens
+}
+
+/// `X(a|b)` with `index` on the `(`; `None` when the `)` is missing.
+fn group(chars: &[char], index: &mut usize, kind: char) -> Option<Token> {
+    let repeat = match kind {
+        '@' => Repeat::Once,
+        '?' => Repeat::Optional,
+        '*' => Repeat::Any,
+        '+' => Repeat::Some,
+        _ => Repeat::Not,
+    };
+    *index += 1;
+    let mut alternatives = Vec::new();
+    loop {
+        alternatives.push(sequence(chars, index, true));
+        match chars.get(*index) {
+            Some('|') => *index += 1,
+            Some(')') => {
+                *index += 1;
+                return Some(Token::Group {
+                    repeat,
+                    alternatives,
+                });
+            }
+            _ => return None,
+        }
+    }
+}
+
+fn same_char(a: char, b: char, nocase: bool) -> bool {
+    a == b || (nocase && a.to_lowercase().eq(b.to_lowercase()))
+}
+
+fn in_class(negated: bool, items: &[ClassItem], c: char, nocase: bool) -> bool {
+    let hit = |c: char| items.iter().any(|item| item_matches(item, c));
+    let found = match nocase {
+        true => hit(c) || c.to_lowercase().any(hit) || c.to_uppercase().any(hit),
+        false => hit(c),
+    };
+    found != negated
+}
+
+/// Positions of `text` (as a set: `true` at each index) where `tokens`
+/// can end when they start at any position of `starts`.
+fn ends(tokens: &[Token], text: &[char], starts: Vec<bool>, nocase: bool) -> Vec<bool> {
+    let mut current = starts;
+    for token in tokens {
+        let mut next = vec![false; text.len() + 1];
+        let positions: Vec<usize> = (0..=text.len()).filter(|p| current[*p]).collect();
+        let Some(&first) = positions.first() else {
+            return next;
+        };
+        match token {
+            Token::Star => next[first..].iter_mut().for_each(|slot| *slot = true),
+            Token::Group {
+                repeat,
+                alternatives,
+            } => {
+                for p in positions {
+                    let reached = group_ends(*repeat, alternatives, text, p, nocase);
+                    for (slot, hit) in next.iter_mut().zip(reached) {
+                        *slot |= hit;
+                    }
+                }
+            }
+            single => {
+                for p in positions.into_iter().filter(|p| *p < text.len()) {
+                    let c = text[p];
+                    let hit = match single {
+                        Token::Any => true,
+                        Token::Char(x) => same_char(*x, c, nocase),
+                        Token::Class { negated, items } => in_class(*negated, items, c, nocase),
+                        Token::Star | Token::Group { .. } => false,
+                    };
+                    next[p + 1] |= hit;
+                }
+            }
+        }
+        current = next;
+    }
+    current
+}
+
+fn group_ends(
+    repeat: Repeat,
+    alternatives: &[Vec<Token>],
+    text: &[char],
+    start: usize,
+    nocase: bool,
+) -> Vec<bool> {
+    let once = |from: &[bool]| -> Vec<bool> {
+        let mut reached = vec![false; text.len() + 1];
+        for alternative in alternatives {
+            let hits = ends(alternative, text, from.to_vec(), nocase);
+            for (slot, hit) in reached.iter_mut().zip(hits) {
+                *slot |= hit;
+            }
+        }
+        reached
+    };
+    let mut origin = vec![false; text.len() + 1];
+    origin[start] = true;
+    match repeat {
+        Repeat::Once => once(&origin),
+        Repeat::Optional => {
+            let mut reached = once(&origin);
+            reached[start] = true;
+            reached
+        }
+        Repeat::Not => {
+            let matched = once(&origin);
+            (0..=text.len())
+                .map(|q| q >= start && !matched[q])
+                .collect()
+        }
+        Repeat::Any | Repeat::Some => {
+            // Repeats until no new position is reached.
+            let mut reached = match repeat {
+                Repeat::Any => origin.clone(),
+                _ => vec![false; text.len() + 1],
+            };
+            let mut frontier = origin;
+            loop {
+                let step = once(&frontier);
+                let fresh: Vec<bool> = step.iter().zip(&reached).map(|(s, r)| *s && !r).collect();
+                if !fresh.iter().any(|f| *f) {
+                    return reached;
+                }
+                for (slot, hit) in reached.iter_mut().zip(&fresh) {
+                    *slot |= hit;
+                }
+                frontier = fresh;
+            }
+        }
+    }
+}
+
+impl Pattern {
+    pub fn new(source: &str) -> Pattern {
+        Pattern::with_case(source, false)
+    }
+
+    /// With `nocase`, letters match either case (`nocaseglob`,
+    /// `nocasematch`).
+    pub fn with_case(source: &str, nocase: bool) -> Pattern {
+        let chars: Vec<char> = source.chars().collect();
+        let mut index = 0;
+        let tokens = sequence(&chars, &mut index, false);
+        Pattern { tokens, nocase }
     }
 
     /// Whether the pattern has a wildcard (false for plain or escaped text).
@@ -183,6 +372,11 @@ impl Pattern {
 
     pub fn matches(&self, text: &str) -> bool {
         let text: Vec<char> = text.chars().collect();
+        if self.tokens.iter().any(|t| matches!(t, Token::Group { .. })) {
+            let mut starts = vec![false; text.len() + 1];
+            starts[0] = true;
+            return ends(&self.tokens, &text, starts, self.nocase)[text.len()];
+        }
         // Classic wildcard matching with one backtrack point per `*`.
         let (mut t, mut p) = (0usize, 0usize);
         let mut star: Option<(usize, usize)> = None;
@@ -194,11 +388,11 @@ impl Pattern {
                     continue;
                 }
                 Some(Token::Any) => true,
-                Some(Token::Char(c)) => *c == text[t],
+                Some(Token::Char(c)) => same_char(*c, text[t], self.nocase),
                 Some(Token::Class { negated, items }) => {
-                    items.iter().any(|item| item_matches(item, text[t])) != *negated
+                    in_class(*negated, items, text[t], self.nocase)
                 }
-                None => false,
+                Some(Token::Group { .. }) | None => false,
             };
             if step {
                 t += 1;
@@ -228,7 +422,10 @@ fn item_matches(item: &ClassItem, c: char) -> bool {
 pub fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
-        if matches!(c, '*' | '?' | '[' | ']' | '\\') {
+        if matches!(
+            c,
+            '*' | '?' | '[' | ']' | '\\' | '(' | ')' | '|' | '@' | '+' | '!'
+        ) {
             out.push('\\');
         }
         out.push(c);
@@ -250,7 +447,7 @@ fn wants_hidden(component: &str) -> bool {
 /// Expands a filename pattern into the existing paths it matches, sorted.
 /// Wildcards never match a leading dot unless the component starts with
 /// one, and `**` as a whole component descends into subdirectories.
-pub fn glob(pattern: &str, cwd: &Path) -> Vec<String> {
+pub fn glob(pattern: &str, cwd: &Path, options: GlobOptions) -> Vec<String> {
     let absolute = pattern.starts_with('/');
     let components: Vec<&str> = pattern.split('/').filter(|c| !c.is_empty()).collect();
     let root = if absolute {
@@ -264,19 +461,21 @@ pub fn glob(pattern: &str, cwd: &Path) -> Vec<String> {
         String::new()
     };
     let mut found = Vec::new();
-    walk(
-        &root,
-        &prefix,
-        &components,
-        pattern.ends_with('/'),
-        &mut found,
-    );
+    let want_dir = pattern.ends_with('/');
+    walk(&root, &prefix, &components, want_dir, options, &mut found);
     found.sort();
     found.dedup();
     found
 }
 
-fn walk(dir: &Path, shown: &str, rest: &[&str], want_dir: bool, out: &mut Vec<String>) {
+fn walk(
+    dir: &Path,
+    shown: &str,
+    rest: &[&str],
+    want_dir: bool,
+    options: GlobOptions,
+    out: &mut Vec<String>,
+) {
     let Some((component, tail)) = rest.split_first() else {
         if !want_dir || dir.is_dir() {
             let mut path = shown.trim_end_matches('/').to_owned();
@@ -293,16 +492,17 @@ fn walk(dir: &Path, shown: &str, rest: &[&str], want_dir: bool, out: &mut Vec<St
     let join = |name: &str| format!("{shown}{name}/");
     if *component == "**" {
         // Zero directories, then every visible directory below.
-        walk(dir, shown, tail, want_dir, out);
+        walk(dir, shown, tail, want_dir, options, out);
         for (name, path) in entries(dir) {
-            if name.starts_with('.') || !path.is_dir() || path.is_symlink() {
+            let hidden = name.starts_with('.') && !options.dotglob;
+            if hidden || !path.is_dir() || path.is_symlink() {
                 continue;
             }
-            walk(&path, &join(&name), rest, want_dir, out);
+            walk(&path, &join(&name), rest, want_dir, options, out);
         }
         return;
     }
-    let compiled = Pattern::new(component);
+    let compiled = Pattern::with_case(component, options.nocase);
     if compiled.is_literal() {
         let name = compiled.literal();
         let path = dir.join(&name);
@@ -313,11 +513,11 @@ fn walk(dir: &Path, shown: &str, rest: &[&str], want_dir: bool, out: &mut Vec<St
             return;
         }
         if path.is_dir() {
-            walk(&path, &join(&name), tail, want_dir, out);
+            walk(&path, &join(&name), tail, want_dir, options, out);
         }
         return;
     }
-    let hidden_ok = wants_hidden(component);
+    let hidden_ok = options.dotglob || wants_hidden(component);
     for (name, path) in entries(dir) {
         if name.starts_with('.') && !hidden_ok {
             continue;
@@ -328,7 +528,7 @@ fn walk(dir: &Path, shown: &str, rest: &[&str], want_dir: bool, out: &mut Vec<St
         if !tail.is_empty() && !path.is_dir() {
             continue;
         }
-        walk(&path, &join(&name), tail, want_dir, out);
+        walk(&path, &join(&name), tail, want_dir, options, out);
     }
 }
 
@@ -349,6 +549,42 @@ fn entries(dir: &Path) -> Vec<(String, PathBuf)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn glob_default(pattern: &str, cwd: &Path) -> Vec<String> {
+        glob(pattern, cwd, GlobOptions::default())
+    }
+
+    #[test]
+    fn extended_groups() {
+        assert!(m("@(a|b).rs", "b.rs"));
+        assert!(!m("@(a|b).rs", "ab.rs"));
+        assert!(m("?(x)y", "y"));
+        assert!(m("?(x)y", "xy"));
+        assert!(!m("?(x)y", "xxy"));
+        assert!(m("*(ab)c", "ababc"));
+        assert!(m("*(ab)c", "c"));
+        assert!(m("+(ab)c", "abc"));
+        assert!(!m("+(ab)c", "c"));
+        assert!(m("!(*.rs)", "main.c"));
+        assert!(!m("!(*.rs)", "main.rs"));
+        assert!(m("!(crates|docs)", "README.md"));
+        assert!(!m("!(crates|docs)", "docs"));
+        assert!(m("x@(1|2)*", "x2abc"));
+        assert!(m("*(a|b)", ""));
+        assert!(m("@(a|*(b))", "bbb"));
+        assert!(m("@(", "@("));
+        assert!(m("!", "!"));
+        assert!(m(&escape("@(a|b)"), "@(a|b)"));
+    }
+
+    #[test]
+    fn case_insensitive() {
+        let p = |source: &str| Pattern::with_case(source, true);
+        assert!(p("readme*").matches("README.md"));
+        assert!(p("[a-c]x").matches("BX"));
+        assert!(p("@(foo|bar)").matches("FOO"));
+        assert!(!Pattern::new("readme*").matches("README.md"));
+    }
 
     fn m(pattern: &str, text: &str) -> bool {
         Pattern::new(pattern).matches(text)
@@ -405,18 +641,18 @@ mod tests {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, "").unwrap();
         }
-        assert_eq!(glob("a/*.rs", &dir), ["a/x.rs"]);
-        assert_eq!(glob("a/.*.rs", &dir), ["a/.hidden.rs"]);
-        assert_eq!(glob("**/*.rs", &dir), ["a/x.rs", "b/c/y.rs"]);
-        assert_eq!(glob("*/", &dir), ["a/", "b/"]);
-        assert_eq!(glob(".g*", &dir), [".git"]);
-        assert_eq!(glob("[[:upper:]]*", &dir), ["B.md"]);
+        assert_eq!(glob_default("a/*.rs", &dir), ["a/x.rs"]);
+        assert_eq!(glob_default("a/.*.rs", &dir), ["a/.hidden.rs"]);
+        assert_eq!(glob_default("**/*.rs", &dir), ["a/x.rs", "b/c/y.rs"]);
+        assert_eq!(glob_default("*/", &dir), ["a/", "b/"]);
+        assert_eq!(glob_default(".g*", &dir), [".git"]);
+        assert_eq!(glob_default("[[:upper:]]*", &dir), ["B.md"]);
         let absolute = format!("{}/a/*.rs", dir.display());
         assert_eq!(
-            glob(&absolute, Path::new("/")),
+            glob_default(&absolute, Path::new("/")),
             [format!("{}/a/x.rs", dir.display())]
         );
-        assert!(glob("nope*", &dir).is_empty());
+        assert!(glob_default("nope*", &dir).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

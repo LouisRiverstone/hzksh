@@ -297,7 +297,8 @@ fn run_case(
 fn arm_matches(shell: &mut Shell, arm: &CaseArm, text: &str) -> Result<bool, ShellError> {
     for pattern in &arm.patterns {
         let pattern = expand_pattern(pattern, &mut Expander { shell })?;
-        if crate::parse::pattern::Pattern::new(&pattern).matches(text) {
+        let nocase = shell.options.nocasematch;
+        if crate::parse::pattern::Pattern::with_case(&pattern, nocase).matches(text) {
             return Ok(true);
         }
     }

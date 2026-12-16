@@ -505,6 +505,12 @@ impl Lexer {
                 });
                 continue;
             }
+            if matches!(c, '?' | '*' | '+' | '@' | '!')
+                && self.peek_at(1) == Some('(')
+                && self.extended_group(&mut word, c)
+            {
+                continue;
+            }
             if is_word_end(c) {
                 break;
             }
@@ -519,6 +525,25 @@ impl Lexer {
             }
         }
         Ok(word)
+    }
+
+    /// `@(a|b)`, `!(x)` and the other extended patterns are part of the
+    /// word, kept as written for the pattern matcher. False (nothing
+    /// consumed) when the `)` is missing.
+    fn extended_group(&mut self, word: &mut Word, kind: char) -> bool {
+        let start = self.pos;
+        self.pos += 2;
+        let Ok(inner) = self.until_closing('(', ')', "pattern") else {
+            self.pos = start;
+            return false;
+        };
+        push_text(word, kind, false);
+        push_text(word, '(', false);
+        for c in inner.chars() {
+            push_text(word, c, false);
+        }
+        push_text(word, ')', false);
+        true
     }
 
     fn escaped(&mut self, word: &mut Word) -> Result<(), ShellError> {
