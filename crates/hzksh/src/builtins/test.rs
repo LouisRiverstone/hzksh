@@ -15,7 +15,7 @@ fn syntax(message: impl Into<String>) -> ShellError {
     ShellError::new(TEST_SYNTAX, format!("test: {}", message.into()))
 }
 
-fn file_test(op: &str, path: &Path) -> Option<bool> {
+pub fn file_test(op: &str, path: &Path) -> Option<bool> {
     let result = match op {
         "-e" => path.exists(),
         "-f" => path.is_file(),
@@ -30,13 +30,22 @@ fn file_test(op: &str, path: &Path) -> Option<bool> {
         "-u" => path
             .metadata()
             .is_ok_and(|m| m.permissions().mode() & 0o4000 != 0),
+        "-g" => path
+            .metadata()
+            .is_ok_and(|m| m.permissions().mode() & 0o2000 != 0),
+        "-b" => path
+            .metadata()
+            .is_ok_and(|m| m.file_type().is_block_device()),
+        "-c" => path
+            .metadata()
+            .is_ok_and(|m| m.file_type().is_char_device()),
         _ => return None,
     };
     Some(result)
 }
 
 /// `-t fd`: the descriptor is open on a terminal.
-fn is_terminal(fd: &str) -> bool {
+pub fn is_terminal(fd: &str) -> bool {
     use std::os::fd::BorrowedFd;
     let Ok(fd) = fd.parse::<i32>() else {
         return false;
@@ -75,7 +84,7 @@ fn binary(left: &str, op: &str, right: &str) -> Result<bool, ShellError> {
     Ok(result)
 }
 
-fn modified(path: &str) -> Result<Option<std::time::SystemTime>, ShellError> {
+pub fn modified(path: &str) -> Result<Option<std::time::SystemTime>, ShellError> {
     Ok(Path::new(path).metadata().and_then(|m| m.modified()).ok())
 }
 

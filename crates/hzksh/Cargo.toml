@@ -20,6 +20,7 @@ path = "src/main.rs"
 unicode-width = "0.2"
 crossterm = "0.29"
 glob = "0.3.4"
+regex = { version = "1.13", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 hzksh-api = { path = "../hzksh-api" }
 hzksh-plugin-completions = { path = "../plugins/completions" }
 hzksh-plugin-extract = { path = "../plugins/extract" }

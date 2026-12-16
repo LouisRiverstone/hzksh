@@ -438,6 +438,32 @@ pub fn expand_pattern(word: &Word, env: &mut dyn ExpandEnv) -> Result<String, Sh
     Ok(patterns.join(" "))
 }
 
+/// The operand of `=~` as a regular expression: quoted pieces (and quoted
+/// variables) match literally, the rest is regex syntax.
+pub fn expand_regex(word: &Word, env: &mut dyn ExpandEnv) -> Result<String, ShellError> {
+    let mut regex = String::new();
+    for part in word {
+        let literal = match part {
+            Part::Lit(text) => {
+                regex.push_str(text);
+                continue;
+            }
+            Part::Quoted(text) => {
+                regex.push_str(&regex::escape(text));
+                continue;
+            }
+            Part::Var { quoted, .. } | Part::Cmd { quoted, .. } => *quoted,
+            Part::Arith(_) => false,
+        };
+        let text = expand_joined(&vec![part.clone()], env)?;
+        match literal {
+            true => regex.push_str(&regex::escape(&text)),
+            false => regex.push_str(&text),
+        }
+    }
+    Ok(regex)
+}
+
 /// Whether a pattern component asks for hidden names: it starts with a
 /// literal dot, written or quoted (`.g*`, `'.'g*`).
 fn wants_hidden(component: &str) -> bool {

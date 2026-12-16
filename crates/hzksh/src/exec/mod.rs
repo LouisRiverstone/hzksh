@@ -1,6 +1,7 @@
 //! Runs parsed programs: lists, `&&`/`||`, pipelines, builtins, externals.
 
 pub mod compound;
+pub mod cond;
 pub mod jobs;
 pub mod path_hash;
 pub mod redirect;
@@ -791,6 +792,7 @@ fn describe_command(command: &Command) -> String {
         crate::parse::ast::Compound::While { until: true, .. } => "until",
         crate::parse::ast::Compound::Case { .. } => "case",
         crate::parse::ast::Compound::Arith(_) => "(( ))",
+        crate::parse::ast::Compound::Cond(_) => "[[ ]]",
     };
     text.to_owned()
 }

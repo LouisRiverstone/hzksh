@@ -117,3 +117,46 @@ fn ulimit_shows_and_lowers_limits() {
     );
     assert_eq!(out, "256\n256\n1\n1\n");
 }
+
+#[test]
+fn conditional_expressions() {
+    let script = r#"x="a b"; v=v1.22.3
+        [[ $x == "a b" && $x == a* ]] && echo pattern
+        [[ $x == "a*" ]] || echo quoted
+        [[ ! -f /nonexistent || 1 -eq 2 ]] && echo not
+        [[ ( 2 -gt 1 ) && b > a && 3+1 -eq 4 ]] && echo numbers
+        [[ $v =~ ^v([0-9]+)\.([0-9]+) ]] && echo "$BASH_REMATCH"
+        [[ a.b =~ "a.b" && ! axb =~ "a.b" ]] && echo literal
+        [[ -v v && ! -v nope ]] && echo set
+        case a in a) [[ -n x ]] && echo case;; esac
+        echo [[ word ]]"#;
+    let expected = "pattern\nquoted\nnot\nnumbers\nv1.22\nliteral\nset\ncase\n[[ word ]]\n";
+    assert_eq!(hzksh(script), (expected.into(), 0));
+}
+
+#[test]
+fn here_documents_and_strings() {
+    let script = "name=world\ncat <<EOF\nhi $name $((1+2)) 'q' \\$x\nEOF\n\
+                  cat <<'RAW'\n$name\nRAW\n\tcat <<-TAB\n\ttabs $name\n\tTAB\n\
+                  cat <<A; cat <<B\none\nA\ntwo\nB\n\
+                  tr a-z A-Z <<< \"up $name\"\n\
+                  while read -r l; do echo \"[$l]\"; done <<END\nl1\nl2\nEND\n";
+    let expected = "hi world 3 'q' $x\n$name\ntabs world\none\ntwo\nUP WORLD\n[l1]\n[l2]\n";
+    assert_eq!(hzksh(script), (expected.into(), 0));
+    assert_eq!(hzksh("cat <<EOF\nno end").1, 1);
+}
+
+#[test]
+fn large_here_documents_do_not_block() {
+    // Too long for `-c`: the script goes in a file.
+    let path = std::env::temp_dir().join(format!("hzksh-heredoc-test-{}", std::process::id()));
+    let body = "y".repeat(200_000);
+    std::fs::write(&path, format!("cat <<EOF | wc -c\n{body}\nEOF\n")).unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc"])
+        .arg(&path)
+        .output()
+        .unwrap();
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "200001");
+}
