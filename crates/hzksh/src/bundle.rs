@@ -23,6 +23,8 @@ pub fn bundled_plugins() -> Vec<Box<dyn Plugin>> {
         Box::new(hzksh_plugin_sudo::Sudo),
         Box::new(hzksh_plugin_dirhistory::DirHistory),
         Box::new(hzksh_plugin_history::History),
+        Box::new(hzksh_plugin_bat::Bat),
+        Box::new(hzksh_plugin_jsontools::JsonTools),
         Box::new(hzksh_plugin_you_should_use::YouShouldUse),
         Box::new(hzksh_plugin_history_substring_search::HistorySubstringSearch),
         Box::new(hzksh_plugin_common_aliases::CommonAliases),

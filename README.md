@@ -282,6 +282,8 @@ variables and files. When a segment needs to run a tool, such as
 | `nvm` | `nvm use`, `nvm ls` and `nvm current` run natively. Other `nvm` commands run through `nvm.sh`. |
 | `clipboard` | `copypath` and `copyfile`. |
 | `copybuffer` | `Ctrl+O` copies the line being typed without running it. |
+| `bat` | When `bat` (or `batcat` on Debian and Ubuntu) is installed, `cat` runs it for syntax highlighting, line numbers and git marks. Into pipes and files the output stays plain. |
+| `jsontools` | `pp_json` prints JSON from stdin indented and colored (`curl -s url \| pp_json`); also `is_json`, `urlencode_json` and `urldecode_json`. |
 | `you-should-use` | When you type a command that has a shorter alias or abbreviation, shows it once: `tip: gst for git status`. |
 | `colored-man-pages` | Colors in `man`. |
 | `command-not-found` | For a missing command, suggests up to 3 close names (`gti` → `git`), or the package that provides it. |
