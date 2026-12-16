@@ -1,0 +1,155 @@
+//! File descriptors of a command: inherited, pipes, or redirected files.
+
+use std::fs::{File, OpenOptions};
+use std::io::{self, Read, Write};
+use std::os::fd::{AsFd, OwnedFd};
+use std::path::Path;
+use std::process::Stdio;
+
+use crate::ShellError;
+use crate::parse::ast::RedirectKind;
+
+pub const REDIRECT_OPEN_FAILED: &str = "REDIRECT_OPEN_FAILED";
+pub const REDIRECT_BAD_FD: &str = "REDIRECT_BAD_FD";
+
+/// One standard stream of a command.
+#[derive(Debug)]
+pub enum Io {
+    /// Same as the shell's own stream.
+    Inherit,
+    Fd(OwnedFd),
+}
+
+fn shell_fd(fd: usize) -> io::Result<OwnedFd> {
+    match fd {
+        0 => io::stdin().as_fd().try_clone_to_owned(),
+        1 => io::stdout().as_fd().try_clone_to_owned(),
+        _ => io::stderr().as_fd().try_clone_to_owned(),
+    }
+}
+
+impl Io {
+    pub fn try_clone(&self) -> io::Result<Io> {
+        match self {
+            Io::Inherit => Ok(Io::Inherit),
+            Io::Fd(fd) => fd.try_clone().map(Io::Fd),
+        }
+    }
+
+    /// An owned descriptor for this stream (`fd` names the shell stream an
+    /// `Inherit` refers to).
+    fn to_owned_fd(&self, fd: usize) -> io::Result<OwnedFd> {
+        match self {
+            Io::Inherit => shell_fd(fd),
+            Io::Fd(owned) => owned.try_clone(),
+        }
+    }
+
+    pub fn into_stdio(self) -> Stdio {
+        match self {
+            Io::Inherit => Stdio::inherit(),
+            Io::Fd(fd) => Stdio::from(fd),
+        }
+    }
+}
+
+/// The three streams of a command, before it is started.
+#[derive(Debug)]
+pub struct Streams(pub [Io; 3]);
+
+impl Streams {
+    pub fn inherit() -> Self {
+        Streams([Io::Inherit, Io::Inherit, Io::Inherit])
+    }
+
+    pub fn try_clone(&self) -> io::Result<Self> {
+        let [a, b, c] = &self.0;
+        Ok(Streams([a.try_clone()?, b.try_clone()?, c.try_clone()?]))
+    }
+
+    /// Applies one redirection whose target word is already expanded.
+    pub fn apply(
+        &mut self,
+        fd: i32,
+        kind: RedirectKind,
+        target: &str,
+        cwd: &Path,
+    ) -> Result<(), ShellError> {
+        let index = usize::try_from(fd)
+            .ok()
+            .filter(|i| *i <= 2)
+            .ok_or_else(|| ShellError::new(REDIRECT_BAD_FD, format!("unsupported fd {fd}")))?;
+        let open_error =
+            |error: io::Error| ShellError::new(REDIRECT_OPEN_FAILED, format!("{target}: {error}"));
+        let path = cwd.join(target);
+        match kind {
+            RedirectKind::Read => {
+                let file = File::open(&path).map_err(open_error)?;
+                self.0[index] = Io::Fd(file.into());
+            }
+            RedirectKind::Write | RedirectKind::Append => {
+                let file =
+                    open_for_write(&path, kind == RedirectKind::Append).map_err(open_error)?;
+                self.0[index] = Io::Fd(file.into());
+            }
+            RedirectKind::WriteBoth | RedirectKind::AppendBoth => {
+                let file =
+                    open_for_write(&path, kind == RedirectKind::AppendBoth).map_err(open_error)?;
+                let copy = file.try_clone().map_err(open_error)?;
+                self.0[1] = Io::Fd(file.into());
+                self.0[2] = Io::Fd(copy.into());
+            }
+            RedirectKind::Duplicate => {
+                let source = target
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|s| *s <= 2)
+                    .ok_or_else(|| {
+                        ShellError::new(REDIRECT_BAD_FD, format!("bad fd for >&: {target}"))
+                    })?;
+                let copy = self.0[source].to_owned_fd(source).map_err(open_error)?;
+                self.0[index] = Io::Fd(copy);
+            }
+        }
+        Ok(())
+    }
+}
+
+fn open_for_write(path: &Path, append: bool) -> io::Result<File> {
+    OpenOptions::new()
+        .write(true)
+        .create(true)
+        .append(append)
+        .truncate(!append)
+        .open(path)
+}
+
+/// Streams of a builtin running inside the shell process.
+pub struct StdIo {
+    pub stdin: Box<dyn Read>,
+    pub stdout: Box<dyn Write>,
+    pub stderr: Box<dyn Write>,
+}
+
+impl StdIo {
+    pub fn from_streams(streams: Streams) -> Self {
+        let [stdin, stdout, stderr] = streams.0;
+        let stdin: Box<dyn Read> = match stdin {
+            Io::Inherit => Box::new(io::stdin()),
+            Io::Fd(fd) => Box::new(File::from(fd)),
+        };
+        let stdout: Box<dyn Write> = match stdout {
+            Io::Inherit => Box::new(io::stdout()),
+            Io::Fd(fd) => Box::new(File::from(fd)),
+        };
+        let stderr: Box<dyn Write> = match stderr {
+            Io::Inherit => Box::new(io::stderr()),
+            Io::Fd(fd) => Box::new(File::from(fd)),
+        };
+        StdIo {
+            stdin,
+            stdout,
+            stderr,
+        }
+    }
+}
