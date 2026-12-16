@@ -1488,6 +1488,7 @@ dependencies = [
  "hzksh-plugin-extract",
  "hzksh-plugin-git",
  "hzksh-plugin-tools",
+ "hzksh-seg-cloud",
  "hzksh-seg-git",
  "hzksh-seg-lang",
  "hzksh-seg-sys",
@@ -1543,6 +1544,13 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-tools"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-seg-cloud"
 version = "0.1.0"
 dependencies = [
  "hzksh-api",

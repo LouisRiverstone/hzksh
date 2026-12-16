@@ -15,5 +15,6 @@ pub fn bundled_plugins() -> Vec<Box<dyn Plugin>> {
     plugins.extend(hzksh_plugin_tools::all());
     plugins.extend(hzksh_plugin_essentials::all());
     plugins.extend(hzksh_seg_lang::all());
+    plugins.extend(hzksh_seg_cloud::all());
     plugins
 }

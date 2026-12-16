@@ -1,4 +1,5 @@
-//! Language prompt segments: `node`, `ts`, `bun`, `rust`, `go`, `php`.
+//! Language prompt segments: `node`, `ts`, `bun`, `rust`, `go`, `php`,
+//! `python`.
 //!
 //! Each one shows only inside a matching project. Versions come from files
 //! when possible (nvm install path, `node_modules/typescript`, toolchain
@@ -245,9 +246,93 @@ lang_plugin!(
     php_version
 );
 
+/// Files that mark a Python project.
+const PYTHON_MARKERS: [&str; 6] = [
+    "pyproject.toml",
+    "requirements.txt",
+    "setup.py",
+    "setup.cfg",
+    "Pipfile",
+    "tox.ini",
+];
+
+/// Virtualenv names that say nothing: the project directory is shown.
+const GENERIC_VENV_NAMES: [&str; 4] = ["virtualenv", "venv", ".venv", "env"];
+
+/// `python`: the active virtualenv or conda env, else the pyenv version,
+/// else the `python3` version inside a Python project.
+pub struct Python;
+
+/// Name shown for a virtualenv: `~/proj/.venv` → `proj`.
+pub fn venv_name(path: &Path) -> Option<String> {
+    let name = path.file_name()?.to_string_lossy().into_owned();
+    if !GENERIC_VENV_NAMES.contains(&name.as_str()) {
+        return Some(name);
+    }
+    path.parent()
+        .and_then(Path::file_name)
+        .map(|parent| parent.to_string_lossy().into_owned())
+        .or(Some(name))
+}
+
+fn set(ctx: &PromptCtx<'_>, name: &str) -> Option<String> {
+    (ctx.env)(name).filter(|value| !value.is_empty())
+}
+
+impl Segment for Python {
+    fn name(&self) -> &'static str {
+        "python"
+    }
+    fn side(&self) -> Side {
+        Side::Right
+    }
+    fn applies(&self, ctx: &PromptCtx<'_>) -> bool {
+        ["VIRTUAL_ENV", "CONDA_DEFAULT_ENV", "PYENV_VERSION"]
+            .iter()
+            .any(|name| set(ctx, name).is_some())
+            || ctx.dir.find_up(".python-version").is_some()
+            || PYTHON_MARKERS.iter().any(|m| ctx.dir.find_up(m).is_some())
+            || ctx.dir.has_ext_in_cwd("py")
+    }
+    fn render(&self, ctx: &PromptCtx<'_>) -> Result<Option<SegmentOut>, PluginError> {
+        let text = set(ctx, "VIRTUAL_ENV")
+            .and_then(|venv| venv_name(Path::new(&venv)))
+            .or_else(|| set(ctx, "CONDA_DEFAULT_ENV"))
+            .or_else(|| set(ctx, "PYENV_VERSION"))
+            .or_else(|| {
+                let dir = ctx.dir.find_up(".python-version")?;
+                let text = std::fs::read_to_string(dir.join(".python-version")).ok()?;
+                text.lines().next().map(|line| line.trim().to_owned())
+            })
+            .or_else(|| {
+                let python = binary(ctx, "python3")?;
+                ctx.versions.get_or_compute("python", &python, &|| {
+                    first_version(&run_version(&python, &["--version"])?)
+                })
+            });
+        Ok(text
+            .filter(|t| !t.is_empty())
+            .map(|t| SegmentOut::new(t, 37).icon("\u{e73c}")))
+    }
+}
+
+/// `python` as a plugin of its own, like the other languages.
+pub struct PythonPlugin;
+
+impl Plugin for PythonPlugin {
+    fn name(&self) -> &'static str {
+        "python"
+    }
+    fn init(&self, registry: &mut Registry, _: &PluginConfig) -> Result<(), PluginError> {
+        registry.segment(Python);
+        Ok(())
+    }
+}
+
 /// Every language plugin of this crate.
 pub fn all() -> Vec<Box<dyn Plugin>> {
     vec![
+        Box::new(PythonPlugin),
         Box::new(node()),
         Box::new(ts()),
         Box::new(bun()),

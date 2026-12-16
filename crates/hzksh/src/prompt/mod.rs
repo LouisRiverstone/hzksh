@@ -104,8 +104,18 @@ impl PromptConfig {
 #[derive(Debug, Clone)]
 enum Slot {
     Fixed(String),
-    Segment(Option<SegmentOut>, bool),
+    Segment {
+        out: Option<SegmentOut>,
+        /// Still the value from the last prompt in this directory.
+        stale: bool,
+        /// Shown only while one of these commands is typed; empty: always.
+        on_command: &'static [&'static str],
+    },
 }
+
+/// Command names in the line being typed, written by the highlighter at
+/// each keystroke and read when the prompt repaints.
+pub type TypedCommands = Arc<std::sync::RwLock<Vec<String>>>;
 
 #[derive(Debug, Default)]
 struct State {
@@ -129,13 +139,21 @@ fn paint(out: &SegmentOut, stale: bool, muted: u8) -> String {
     format!("\x1b[{weight}38;5;{color}m{icon}{}\x1b[0m", out.text)
 }
 
-fn join(slots: &[Slot], muted: u8) -> String {
+fn join(slots: &[Slot], muted: u8, typed: &[String]) -> String {
     slots
         .iter()
         .filter_map(|slot| match slot {
             Slot::Fixed(text) => Some(text.clone()),
-            Slot::Segment(Some(out), stale) => Some(paint(out, *stale, muted)),
-            Slot::Segment(None, _) => None,
+            Slot::Segment {
+                out: Some(out),
+                stale,
+                on_command,
+            } if on_command.is_empty()
+                || typed.iter().any(|c| on_command.contains(&c.as_str())) =>
+            {
+                Some(paint(out, *stale, muted))
+            }
+            Slot::Segment { .. } => None,
         })
         .filter(|text| !text.is_empty())
         .collect::<Vec<_>>()
@@ -154,6 +172,7 @@ pub struct PromptEngine {
     /// one is computed.
     last_values: Arc<Mutex<HashMap<(String, PathBuf), SegmentOut>>>,
     repaint: Option<RepaintSignal>,
+    typed: TypedCommands,
 }
 
 /// Everything a segment thread needs, owned.
@@ -212,6 +231,7 @@ impl PromptEngine {
             generation: AtomicU64::new(0),
             last_values: Arc::new(Mutex::new(HashMap::new())),
             repaint: None,
+            typed: TypedCommands::default(),
         }
     }
 
@@ -273,7 +293,11 @@ impl PromptEngine {
                     .ok()
                     .and_then(|values| values.get(&(name.clone(), shell.cwd.clone())).cloned());
                 jobs.push((is_left, slots.len(), job));
-                slots.push(Slot::Segment(stale, true));
+                slots.push(Slot::Segment {
+                    out: stale,
+                    stale: true,
+                    on_command: segment.item.show_on_command(),
+                });
             }
             slots
         };
@@ -300,6 +324,7 @@ impl PromptEngine {
         LeanPrompt {
             shared: Arc::clone(&self.shared),
             config: self.config.clone(),
+            typed: Arc::clone(&self.typed),
         }
     }
 
@@ -325,8 +350,12 @@ impl PromptEngine {
             } else {
                 &mut state.right
             };
-            if let Some(slot) = slots.get_mut(index) {
-                *slot = Slot::Segment(out, false);
+            if let Some(Slot::Segment {
+                out: value, stale, ..
+            }) = slots.get_mut(index)
+            {
+                *value = out;
+                *stale = false;
             }
             state.pending = state.pending.saturating_sub(1);
             if state.drawn
@@ -358,6 +387,11 @@ impl PromptEngine {
         state.drawn = true;
     }
 
+    /// Shares the list the highlighter fills with the commands being typed.
+    pub fn set_typed_commands(&mut self, typed: TypedCommands) {
+        self.typed = typed;
+    }
+
     pub fn transient(&self) -> TransientPrompt {
         TransientPrompt {
             shared: Arc::clone(&self.shared),
@@ -379,27 +413,30 @@ fn indicator(shared: &Shared, config: &PromptConfig) -> String {
 pub struct LeanPrompt {
     shared: Shared,
     config: PromptConfig,
+    typed: TypedCommands,
+}
+
+impl LeanPrompt {
+    fn line(&self, right: bool) -> String {
+        let typed = self.typed.read().map(|t| t.clone()).unwrap_or_default();
+        self.shared
+            .0
+            .lock()
+            .map(|s| {
+                let slots = if right { &s.right } else { &s.left };
+                join(slots, self.config.muted, &typed)
+            })
+            .unwrap_or_default()
+    }
 }
 
 impl Prompt for LeanPrompt {
     fn render_prompt_left(&self) -> Cow<'_, str> {
-        let left = self
-            .shared
-            .0
-            .lock()
-            .map(|s| join(&s.left, self.config.muted))
-            .unwrap_or_default();
-        Cow::Owned(format!("{left}\n"))
+        Cow::Owned(format!("{}\n", self.line(false)))
     }
 
     fn render_prompt_right(&self) -> Cow<'_, str> {
-        let right = self
-            .shared
-            .0
-            .lock()
-            .map(|s| join(&s.right, self.config.muted))
-            .unwrap_or_default();
-        Cow::Owned(right)
+        Cow::Owned(self.line(true))
     }
 
     fn render_prompt_indicator(&self, _: PromptEditMode) -> Cow<'_, str> {
@@ -471,15 +508,38 @@ mod tests {
 
     #[test]
     fn stale_segments_are_muted_and_empty_ones_skipped() {
+        let segment = |out, stale| Slot::Segment {
+            out,
+            stale,
+            on_command: &[],
+        };
         let slots = vec![
             Slot::Fixed("dir".into()),
-            Slot::Segment(None, true),
-            Slot::Segment(Some(SegmentOut::new("main", 76).icon("I")), true),
-            Slot::Segment(Some(SegmentOut::new("1s", 101)), false),
+            segment(None, true),
+            segment(Some(SegmentOut::new("main", 76).icon("I")), true),
+            segment(Some(SegmentOut::new("1s", 101)), false),
         ];
         assert_eq!(
-            join(&slots, 244),
+            join(&slots, 244, &[]),
             "dir \x1b[38;5;244mI main\x1b[0m \x1b[38;5;101m1s\x1b[0m"
+        );
+    }
+
+    #[test]
+    fn on_command_segments_show_only_while_typed() {
+        let slots = vec![
+            Slot::Segment {
+                out: Some(SegmentOut::new("prod", 134)),
+                stale: false,
+                on_command: &["kubectl", "helm"],
+            },
+            Slot::Fixed("12:00".into()),
+        ];
+        assert_eq!(join(&slots, 244, &[]), "12:00");
+        assert_eq!(join(&slots, 244, &["ls".into()]), "12:00");
+        assert_eq!(
+            join(&slots, 244, &["cat".into(), "helm".into()]),
+            "\x1b[38;5;134mprod\x1b[0m 12:00"
         );
     }
 }

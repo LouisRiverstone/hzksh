@@ -211,6 +211,7 @@ fn interactive(shell: &mut Shell) -> i32 {
         cwd: Arc::new(RwLock::new(shell.cwd.clone())),
         completion: Arc::default(),
         plugins: Arc::clone(&shell.plugins),
+        typed: Arc::default(),
     };
     let home = shell.var("HOME");
     let history = editor::history_path(home.as_deref());
@@ -232,6 +233,7 @@ fn interactive(shell: &mut Shell) -> i32 {
         cache_file(home.as_deref().map(Path::new)),
     );
     engine.set_repaint(editor.repaint_signal());
+    engine.set_typed_commands(Arc::clone(&shared.typed));
     if engine.config.transient {
         editor = editor.with_transient_prompt(Box::new(engine.transient()));
     }

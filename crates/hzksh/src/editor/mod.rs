@@ -77,6 +77,7 @@ pub struct EditorShared {
     pub cwd: Arc<RwLock<PathBuf>>,
     pub completion: Arc<RwLock<CompletionState>>,
     pub plugins: Arc<PluginHost>,
+    pub typed: crate::prompt::TypedCommands,
 }
 
 pub fn history_path(home: Option<&str>) -> Option<PathBuf> {
@@ -141,6 +142,7 @@ pub fn build(
         .with_highlighter(Box::new(ShellHighlighter {
             commands: shared.commands.clone(),
             cwd: Arc::clone(&shared.cwd),
+            typed: Arc::clone(&shared.typed),
         }))
         .with_hinter(Box::new(
             CwdAwareHinter::default().with_style(nu_ansi_term::Color::Fixed(242).normal()),

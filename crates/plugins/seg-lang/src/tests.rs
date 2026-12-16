@@ -168,3 +168,63 @@ fn missing_tool_hides_the_segment() {
     });
     assert!(out.is_none());
 }
+
+fn python_text(dir: &DirCtx, env: &[(&str, &str)]) -> Option<String> {
+    with_ctx(dir, env, |ctx| {
+        if !Python.applies(ctx) {
+            return None;
+        }
+        Python.render(ctx).unwrap().map(|out| out.text)
+    })
+}
+
+#[test]
+fn python_prefers_the_active_environment() {
+    let empty = dir_ctx(&[(Path::new("/x"), &[])]);
+    assert_eq!(python_text(&empty, &[]), None);
+    assert_eq!(
+        python_text(&empty, &[("VIRTUAL_ENV", "/home/u/proj/.venv")]).as_deref(),
+        Some("proj")
+    );
+    assert_eq!(
+        python_text(
+            &empty,
+            &[("VIRTUAL_ENV", "/envs/ml"), ("CONDA_DEFAULT_ENV", "base")]
+        )
+        .as_deref(),
+        Some("ml")
+    );
+    assert_eq!(
+        python_text(&empty, &[("CONDA_DEFAULT_ENV", "base")]).as_deref(),
+        Some("base")
+    );
+    assert_eq!(
+        python_text(&empty, &[("PYENV_VERSION", "3.11.9")]).as_deref(),
+        Some("3.11.9")
+    );
+
+    let root = temp("python");
+    std::fs::write(root.join(".python-version"), "3.12.4\n").unwrap();
+    let pinned = dir_ctx(&[(&root.join("sub"), &[]), (&root, &[".python-version"])]);
+    assert_eq!(python_text(&pinned, &[]).as_deref(), Some("3.12.4"));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn python_version_in_a_project() {
+    let project = dir_ctx(&[(Path::new("/p"), &["pyproject.toml"])]);
+    let Some(path) = std::env::var("PATH").ok() else {
+        return;
+    };
+    if hzksh_api::find_program(&path, "python3").is_none() {
+        return;
+    }
+    let version = python_text(&project, &[("PATH", &path)]).unwrap();
+    assert!(version.starts_with('3'), "{version}");
+}
+
+#[test]
+fn venv_names() {
+    assert_eq!(venv_name(Path::new("/a/b/venv")).as_deref(), Some("b"));
+    assert_eq!(venv_name(Path::new("/a/myenv")).as_deref(), Some("myenv"));
+}
