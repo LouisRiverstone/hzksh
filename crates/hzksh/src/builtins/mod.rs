@@ -9,6 +9,7 @@ pub mod flow;
 pub mod getopts;
 mod limits;
 mod options;
+mod printf;
 mod run;
 pub mod trap;
 
@@ -29,7 +30,7 @@ pub fn io_error(error: io::Error) -> ShellError {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 51] = [
+    let core: [(&'static str, crate::shell::Builtin); 53] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -63,6 +64,8 @@ pub fn install(shell: &mut Shell) {
         ("readarray", flow::mapfile),
         ("set", options::set),
         ("shopt", options::shopt),
+        ("printf", printf::printf),
+        ("let", printf::let_),
         ("trap", trap::trap),
         ("eval", run::eval),
         ("exec", run::exec),

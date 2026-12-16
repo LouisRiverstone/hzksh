@@ -1,5 +1,6 @@
 //! Mutable state of a running shell.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -24,7 +25,30 @@ pub struct Var {
     /// The elements of an array. `value` mirrors element 0 (key `0`), which
     /// is what `$name` reads.
     pub array: Option<Array>,
+    /// `declare -l` / `-u`: assigned values change case.
+    pub case: Option<LetterCase>,
+    /// `declare -n`: `value` names another variable, which every read and
+    /// write of this one reaches instead.
+    pub reference: bool,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LetterCase {
+    Lower,
+    Upper,
+}
+
+impl LetterCase {
+    fn apply(self, text: &str) -> String {
+        match self {
+            LetterCase::Lower => text.to_lowercase(),
+            LetterCase::Upper => text.to_uppercase(),
+        }
+    }
+}
+
+/// How many `declare -n` references are followed before giving up (a loop).
+const MAX_REFERENCES: usize = 8;
 
 /// The elements of an array variable.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -124,17 +148,40 @@ impl Vars {
         Self { map }
     }
 
+    /// The variable `name` stands for: itself, or what a `declare -n`
+    /// reference points to.
+    pub fn target<'a>(&self, name: &'a str) -> Cow<'a, str> {
+        let mut current = Cow::Borrowed(name);
+        for _ in 0..MAX_REFERENCES {
+            let Some(var) = self.map.get(current.as_ref()) else {
+                return current;
+            };
+            if !var.reference || var.value.is_empty() {
+                return current;
+            }
+            current = Cow::Owned(var.value.clone());
+        }
+        current
+    }
+
     pub fn get(&self, name: &str) -> Option<&str> {
-        self.map.get(name).map(|var| var.value.as_str())
+        let name = self.target(name);
+        self.map.get(name.as_ref()).map(|var| var.value.as_str())
     }
 
     /// Sets a value, keeping the attributes of an existing variable. A
     /// readonly variable keeps its value (see `exec::assign` for the error).
     pub fn set(&mut self, name: &str, value: &str) {
-        let entry = self.map.entry(name.to_owned()).or_default();
+        let name = self.target(name).into_owned();
+        let entry = self.map.entry(name).or_default();
         if entry.readonly {
             return;
         }
+        let value = match entry.case {
+            Some(case) => Cow::Owned(case.apply(value)),
+            None => Cow::Borrowed(value),
+        };
+        let value = value.as_ref();
         entry.value = value.to_owned();
         // `a=x` on an array sets element 0.
         if let Some(array) = &mut entry.array {
@@ -151,20 +198,41 @@ impl Vars {
     }
 
     pub fn get_var(&self, name: &str) -> Option<&Var> {
+        let name = self.target(name);
+        self.map.get(name.as_ref())
+    }
+
+    /// The variable called `name`, without following a `declare -n`
+    /// reference.
+    pub fn get_own(&self, name: &str) -> Option<&Var> {
         self.map.get(name)
     }
 
     /// The variable's attributes to change, created empty when missing.
     pub fn attributes(&mut self, name: &str) -> &mut Var {
-        self.map.entry(name.to_owned()).or_default()
+        let name = self.target(name).into_owned();
+        self.map.entry(name).or_default()
+    }
+
+    /// `declare -n name=target`: `name` itself becomes the reference.
+    pub fn set_reference(&mut self, name: &str, target: Option<&str>) {
+        let var = self.map.entry(name.to_owned()).or_default();
+        var.reference = true;
+        if let Some(target) = target {
+            var.value = target.to_owned();
+        }
     }
 
     pub fn is_readonly(&self, name: &str) -> bool {
-        self.map.get(name).is_some_and(|var| var.readonly)
+        let name = self.target(name);
+        self.map.get(name.as_ref()).is_some_and(|var| var.readonly)
     }
 
     pub fn array(&self, name: &str) -> Option<&Array> {
-        self.map.get(name).and_then(|var| var.array.as_ref())
+        let name = self.target(name);
+        self.map
+            .get(name.as_ref())
+            .and_then(|var| var.array.as_ref())
     }
 
     pub fn is_assoc(&self, name: &str) -> bool {
@@ -174,7 +242,8 @@ impl Vars {
     /// `name[key]=value`. A plain variable becomes an array whose element 0
     /// is its old value.
     pub fn set_element(&mut self, name: &str, key: &str, value: &str) {
-        let var = self.map.entry(name.to_owned()).or_default();
+        let name = self.target(name).into_owned();
+        let var = self.map.entry(name).or_default();
         if var.readonly {
             return;
         }
@@ -185,14 +254,18 @@ impl Vars {
             }
             Array::Indexed(map)
         });
-        array.insert(key, value.to_owned());
+        let value = var
+            .case
+            .map_or_else(|| value.to_owned(), |case| case.apply(value));
+        array.insert(key, value);
         var.sync();
     }
 
     /// `name=(...)` or, with `append`, `name+=(...)`. Items with a key
     /// (`[k]=v`) go there; the others follow the previous item.
     pub fn set_list(&mut self, name: &str, items: Vec<(Option<String>, String)>, append: bool) {
-        let var = self.map.entry(name.to_owned()).or_default();
+        let name = self.target(name).into_owned();
+        let var = self.map.entry(name).or_default();
         if var.readonly {
             return;
         }
@@ -212,6 +285,7 @@ impl Vars {
             if let Ok(index) = key.parse::<usize>() {
                 next = index + 1;
             }
+            let value = var.case.map_or(value.clone(), |case| case.apply(&value));
             array.insert(&key, value);
         }
         var.array = Some(array);
@@ -220,7 +294,8 @@ impl Vars {
 
     /// `declare -a` / `declare -A`: an empty array, unless one exists.
     pub fn declare_array(&mut self, name: &str, assoc: bool) {
-        let var = self.map.entry(name.to_owned()).or_default();
+        let name = self.target(name).into_owned();
+        let var = self.map.entry(name).or_default();
         if var.array.is_some() {
             return;
         }
@@ -233,7 +308,8 @@ impl Vars {
 
     /// `unset 'name[key]'`
     pub fn unset_element(&mut self, name: &str, key: &str) {
-        let Some(var) = self.map.get_mut(name).filter(|var| !var.readonly) else {
+        let name = self.target(name).into_owned();
+        let Some(var) = self.map.get_mut(&name).filter(|var| !var.readonly) else {
             return;
         };
         match &mut var.array {

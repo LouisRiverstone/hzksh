@@ -915,12 +915,20 @@ fn is_assignment(word: &Word) -> bool {
 
 /// Expands the words of a simple command: like [`expand_words`], except
 /// that the `name=value` arguments of `export`, `local`, `declare`,
-/// `typeset` and `readonly` stay one argument each.
+/// `typeset` and `readonly` stay one argument each, and so do the
+/// expressions of `let`.
 pub fn expand_command(words: &[Word], env: &mut dyn ExpandEnv) -> Result<Vec<String>, ShellError> {
     let Some((first, rest)) = words.split_first() else {
         return Ok(Vec::new());
     };
     let mut args = expand_words(std::slice::from_ref(first), env)?;
+    // `let a=5*3`: expressions, neither split nor globbed.
+    if matches!(args.as_slice(), [name] if name == "let") {
+        for word in rest {
+            args.push(expand_joined(word, env)?);
+        }
+        return Ok(args);
+    }
     let declaration = matches!(args.as_slice(), [name] if DECLARATIONS.contains(&name.as_str()));
     if !declaration {
         args.extend(expand_words(rest, env)?);

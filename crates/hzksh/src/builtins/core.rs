@@ -153,7 +153,9 @@ pub fn export(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
 /// `unset name...`, `unset -f function...`
 pub fn unset(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let functions = args.get(1).is_some_and(|flag| flag == "-f");
-    let start = if functions || args.get(1).is_some_and(|flag| flag == "-v") {
+    // `-n`: a `declare -n` reference itself, not the variable it names.
+    let reference = args.get(1).is_some_and(|flag| flag == "-n");
+    let start = if functions || reference || args.get(1).is_some_and(|flag| flag == "-v") {
         2
     } else {
         1
@@ -177,8 +179,12 @@ pub fn unset(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
                 let key = crate::exec::resolve_key(shell, base, index)?;
                 shell.vars.unset_element(base, &key);
             }
-            None => {
+            None if reference => {
                 shell.vars.unset(base);
+            }
+            None => {
+                let target = shell.vars.target(base).into_owned();
+                shell.vars.unset(&target);
             }
         }
     }

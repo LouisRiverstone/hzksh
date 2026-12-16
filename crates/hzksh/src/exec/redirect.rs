@@ -280,6 +280,16 @@ fn text_pipe(text: String) -> io::Result<OwnedFd> {
     Ok(file.into())
 }
 
+/// The descriptors `streams` owns (inherited streams are not its own).
+pub fn raw_fds(streams: &Streams) -> Vec<RawFd> {
+    let standard = streams.0.iter().filter_map(|io| match io {
+        Io::Fd(fd) => Some(fd.as_raw_fd()),
+        Io::Inherit => None,
+    });
+    let extra = streams.1.values().flatten().map(AsRawFd::as_raw_fd);
+    standard.chain(extra).collect()
+}
+
 /// Gives a program its descriptors 3 and up (`fds` from
 /// [`Streams::child_fds`]) right before it starts.
 pub fn pass_fds(process: &mut std::process::Command, mut fds: Vec<(i32, Option<RawFd>)>) {

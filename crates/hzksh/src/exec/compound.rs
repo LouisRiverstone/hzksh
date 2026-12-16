@@ -345,6 +345,7 @@ pub fn fork_stage(
     command: &Command,
     streams: &Streams,
     pgid: Option<Pid>,
+    others: &[std::os::fd::RawFd],
 ) -> Result<Pid, ShellError> {
     let terminal = shell
         .job_control
@@ -360,6 +361,11 @@ pub fn fork_stage(
             Ok(child)
         }
         Ok(ForkResult::Child) => {
+            for fd in others {
+                // SAFETY: these are the other stages' pipe ends, copies the
+                // child does not use; closing them here touches nothing else.
+                unsafe { nix::libc::close(*fd) };
+            }
             if shell.job_control.is_some() {
                 let _ = jobs::child_setup(pgid, terminal);
             }

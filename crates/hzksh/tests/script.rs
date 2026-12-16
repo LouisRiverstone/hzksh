@@ -416,3 +416,40 @@ fn shopt_changes_globbing_and_matching() {
         "[ ]\n.h A.md\nA.md\nnc\nq\n*\nhzksh: shopt: nope: unknown option\n"
     );
 }
+
+#[test]
+fn arithmetic_bases_and_let() {
+    let (out, _) = hzksh(
+        "echo $((16#ff)) $((2#1010)) $((017)) $((10#09)) $((0x1F)); \
+         let a=5*3 b=a+1; echo $a $b; let 0; echo st=$?",
+    );
+    assert_eq!(out, "255 10 15 9 31\n15 16\nst=1\n");
+}
+
+#[test]
+fn printf_builtin_and_v() {
+    let (out, _) = hzksh(
+        "printf '%s=%03d|%-3s|%.2f\\n' a 7 b 3.14159; printf '%s,' x y z; echo; \
+         printf -v v '%05.1f' 2.25; echo \"[$v]\"; printf '%x %o %e\\n' 255 8 1500",
+    );
+    assert_eq!(out, "a=007|b  |3.14\nx,y,z,\n[002.2]\nff 10 1.500000e+03\n");
+}
+
+#[test]
+fn declare_case_and_references() {
+    let (out, _) = hzksh(
+        "declare -l l=ABC; declare -u u=abc; l=XyZ; echo $l $u; \
+         declare -n r=target; r=5; echo $target; target=6; echo $r; \
+         f(){ local -n out=$1; out=done; }; f result; echo $result; \
+         unset r; echo \"[$target]\"; declare -p r",
+    );
+    assert_eq!(out, "xyz ABC\n5\n6\ndone\n[]\ndeclare -n r=target\n");
+}
+
+#[test]
+fn a_builtin_piped_into_a_block_ends() {
+    let (out, status) = hzksh(
+        "echo a | { cat; }; echo b | (cat); printf 'x\\ny\\n' | { mapfile -t l; echo ${#l[@]}; }",
+    );
+    assert_eq!((out.as_str(), status), ("a\nb\n2\n", 0));
+}

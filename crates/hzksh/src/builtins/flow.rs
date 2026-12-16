@@ -60,7 +60,17 @@ pub fn continue_(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i3
 }
 
 /// `local name[=value]...`: variables restored when the function returns.
-pub fn local(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+pub fn local(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    if shell.local_frames.is_empty() {
+        return Err(usage("local: not in a function"));
+    }
+    // `local -n ref=$1`, `local -a list`: `declare`, which is local here.
+    let flagged = args
+        .get(1)
+        .is_some_and(|arg| arg.len() > 1 && arg.starts_with(['-', '+']));
+    if flagged {
+        return super::declare::declare(shell, args, io);
+    }
     let Some(frame) = shell.local_frames.last_mut() else {
         return Err(usage("local: not in a function"));
     };

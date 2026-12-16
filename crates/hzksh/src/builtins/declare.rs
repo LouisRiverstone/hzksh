@@ -7,7 +7,7 @@ use crate::ShellError;
 use crate::builtins::core::quote;
 use crate::exec::assign;
 use crate::exec::redirect::StdIo;
-use crate::shell::{Array, Shell, Var};
+use crate::shell::{Array, LetterCase, Shell, Var};
 
 const DECLARE_BAD_OPTION: &str = "DECLARE_BAD_OPTION";
 
@@ -26,6 +26,10 @@ struct Change {
     /// `-a` (`Some(false)`) or `-A` (`Some(true)`): an indexed or an
     /// associative array.
     array: Option<bool>,
+    /// `-l` / `-u` (`Some(Some(..))`), or `+l` / `+u` (`Some(None)`).
+    case: Option<Option<LetterCase>>,
+    /// `-n`: a reference to another variable.
+    reference: bool,
 }
 
 fn parse_flags<'a>(
@@ -58,6 +62,10 @@ fn parse_flags<'a>(
                 'g' => change.global = true,
                 'a' if on => change.array = Some(false),
                 'A' if on => change.array = Some(true),
+                'l' if on => change.case = Some(Some(LetterCase::Lower)),
+                'u' if on => change.case = Some(Some(LetterCase::Upper)),
+                'l' | 'u' => change.case = Some(None),
+                'n' if on => change.reference = true,
                 other => {
                     let message = format!("{command}: -{other}: unsupported option");
                     return Err(ShellError::new(DECLARE_BAD_OPTION, message));
@@ -77,6 +85,9 @@ fn flags_of(var: &Var) -> String {
         (var.integer, 'i'),
         (var.readonly, 'r'),
         (var.exported, 'x'),
+        (var.case == Some(LetterCase::Lower), 'l'),
+        (var.case == Some(LetterCase::Upper), 'u'),
+        (var.reference, 'n'),
     ]
     .iter()
     .filter(|(on, _)| *on)
@@ -98,7 +109,7 @@ fn print_vars(
     let mut status = 0;
     if !names.is_empty() {
         for name in names {
-            let Some(var) = shell.vars.get_var(name) else {
+            let Some(var) = shell.vars.get_own(name) else {
                 status = 1;
                 continue;
             };
@@ -151,7 +162,14 @@ fn declare_one(shell: &mut Shell, arg: &str, change: &Change) -> Result<(), Shel
     if !change.global {
         make_local(shell, name);
     }
+    if change.reference {
+        shell.vars.set_reference(name, value);
+        return Ok(());
+    }
     let var = shell.vars.attributes(name);
+    if let Some(case) = change.case {
+        var.case = case;
+    }
     if let Some(integer) = change.integer {
         var.integer = integer;
     }
@@ -188,8 +206,11 @@ fn run(
         }
         return Ok(0);
     }
-    let only_flags =
-        change.exported.is_none() && change.readonly.is_none() && change.integer.is_none();
+    let only_flags = change.exported.is_none()
+        && change.readonly.is_none()
+        && change.integer.is_none()
+        && change.case.is_none()
+        && !change.reference;
     if change.print || (names.is_empty() && only_flags) {
         return print_vars(shell, names, |_| true, io);
     }

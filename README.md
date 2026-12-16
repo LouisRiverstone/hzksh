@@ -320,12 +320,16 @@ every plugin, not only the slowest.
 `hash`, `rehash`, `reload`, `jobs`, `fg`, `bg`, `wait`, `kill` (`%1`),
 `disown`, `pushd`, `popd`, `dirs`, `read` (`-r`, `-a`, `-p`, `-d`),
 `mapfile` / `readarray` (`-t`), `local`, `declare` / `typeset` (`-a`, `-A`,
-`-i`, `-x`, `-r`, `-p`), `readonly`, `getopts`, `shift`, `return`, `break`,
+`-i`, `-x`, `-r`, `-p`, `-l` / `-u` to lower or upper case values, `-n` for
+a reference to another variable), `readonly`, `printf` (`-v name` stores
+the text), `let`, `getopts`, `shift`, `return`, `break`,
 `continue`, `eval`, `exec`, `trap`, `shopt`, `umask`, `ulimit`, `fc` (`-l`, `-s`,
 `-e`), `true`, `false`, `:` and `exit`. `export -n` stops exporting a
 variable.
 `~+` and `~-` expand to the current and previous directory; `$RANDOM`,
-`$SECONDS`, `$PPID` and `$LINENO` work as usual.
+`$SECONDS`, `$PPID` and `$LINENO` work as usual. Arithmetic takes
+`0x1f`, octal `017` and any base from 2 to 64 (`2#1010`, `16#ff`,
+`10#08`).
 
 `set` changes options and the positional parameters: `-e` stops a script at
 the first failing command, `-u` makes unset variables an error, `-x` prints

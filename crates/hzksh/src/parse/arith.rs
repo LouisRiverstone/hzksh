@@ -32,12 +32,52 @@ const OPERATORS: [&str; 37] = [
     "&", "|", "^", "?", ":",
 ];
 
+/// `digits` in `base` (2 to 64): `0-9`, then `a-z`, `A-Z`, `@` and `_`.
+/// Up to base 36, letters of either case are the same digit.
+fn in_base(digits: &str, base: u32) -> Option<i64> {
+    if digits.is_empty() {
+        return None;
+    }
+    let mut value: i64 = 0;
+    for c in digits.chars() {
+        let digit = match c {
+            '0'..='9' => c as u32 - '0' as u32,
+            'a'..='z' => c as u32 - 'a' as u32 + 10,
+            'A'..='Z' if base <= 36 => c as u32 - 'A' as u32 + 10,
+            'A'..='Z' => c as u32 - 'A' as u32 + 36,
+            '@' => 62,
+            '_' => 63,
+            _ => return None,
+        };
+        if digit >= base {
+            return None;
+        }
+        value = value
+            .wrapping_mul(i64::from(base))
+            .wrapping_add(i64::from(digit));
+    }
+    Some(value)
+}
+
+/// A number literal: decimal, `0x1f` (hex), `017` (octal) or `base#digits`
+/// (`2#101`, `16#ff`, `10#08`).
 fn number(text: &str) -> Result<i64, ShellError> {
-    let parsed = match text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
-        Some(hex) => i64::from_str_radix(hex, 16),
-        None => text.parse(),
-    };
-    parsed.map_err(|_| error(format!("bad number: {text}")))
+    let bad = || error(format!("bad number: {text}"));
+    if let Some((base, digits)) = text.split_once('#') {
+        let base = base
+            .parse::<u32>()
+            .ok()
+            .filter(|base| (2..=64).contains(base))
+            .ok_or_else(bad)?;
+        return in_base(digits, base).ok_or_else(bad);
+    }
+    if let Some(hex) = text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
+        return in_base(hex, 16).ok_or_else(bad);
+    }
+    if text.len() > 1 && text.starts_with('0') {
+        return in_base(&text[1..], 8).ok_or_else(bad);
+    }
+    text.parse().map_err(|_| bad())
 }
 
 /// Length of `[...]` at the start of `text`, nested brackets included.
@@ -64,7 +104,7 @@ fn tokenize(expr: &str) -> Result<Vec<Token>, ShellError> {
     while let Some(c) = rest.chars().next() {
         let len = if c.is_ascii_digit() {
             let len = rest
-                .find(|c: char| !c.is_ascii_alphanumeric())
+                .find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '#' | '@' | '_')))
                 .unwrap_or(rest.len());
             tokens.push(Token::Num(number(&rest[..len])?));
             len
@@ -428,6 +468,22 @@ mod tests {
         assert_eq!(eval("0x10 | 1 << 2", &mut vars), 20);
         assert_eq!(eval("5 > 3 ? 10 : 20", &mut vars), 10);
         assert_eq!(eval("", &mut vars), 0);
+    }
+
+    #[test]
+    fn number_bases() {
+        let mut vars = Vars::default();
+        assert_eq!(eval("16#ff + 2#101", &mut vars), 260);
+        assert_eq!(eval("017", &mut vars), 15);
+        assert_eq!(eval("10#08", &mut vars), 8);
+        assert_eq!(eval("36#Z + 36#z", &mut vars), 70);
+        assert_eq!(eval("64#@ + 64#_", &mut vars), 125);
+        assert_eq!(eval("0", &mut vars), 0);
+        assert!(evaluate("08", &mut vars).is_err());
+        assert!(evaluate("2#102", &mut vars).is_err());
+        assert!(evaluate("65#1", &mut vars).is_err());
+        vars.0.insert("m".into(), "010".into());
+        assert_eq!(eval("m + 0", &mut vars), 8);
     }
 
     #[test]
