@@ -12,6 +12,7 @@ use super::lexer::lex_word;
 use crate::ShellError;
 
 pub const NO_MATCH: &str = "NO_MATCH";
+pub const VAR_UNBOUND: &str = "VAR_UNBOUND";
 
 /// What expansion needs from the shell.
 pub trait ExpandEnv {
@@ -22,6 +23,10 @@ pub trait ExpandEnv {
     /// `$1`, `$2`, ...: what `$@` expands to.
     fn positional(&self) -> Vec<String> {
         Vec::new()
+    }
+    /// `set -u`: expanding an unset variable is an error.
+    fn nounset(&self) -> bool {
+        false
     }
 }
 
@@ -157,6 +162,11 @@ fn var_value(
     env: &mut dyn ExpandEnv,
 ) -> Result<String, ShellError> {
     let value = env.var(name);
+    let plain = matches!(op, None | Some(VarOp::Length));
+    if plain && value.is_none() && env.nounset() {
+        let message = format!("{name}: unbound variable");
+        return Err(ShellError::new(VAR_UNBOUND, message));
+    }
     let is_set = value.as_deref().is_some_and(|v| !v.is_empty());
     let Some(op) = op else {
         return Ok(value.unwrap_or_default());
@@ -175,7 +185,14 @@ fn var_value(
     }
 }
 
-fn expand_parts(word: &Word, env: &mut dyn ExpandEnv) -> Result<Expansion, ShellError> {
+/// Expands the parts of a word. `split` divides unquoted `$(...)` (and,
+/// with a custom `IFS`, variables) into fields; assignments and other
+/// single-string contexts keep the text whole.
+fn expand_parts(
+    word: &Word,
+    env: &mut dyn ExpandEnv,
+    split: bool,
+) -> Result<Expansion, ShellError> {
     let mut expansion = Expansion {
         fields: Vec::new(),
         keep_empty: false,
@@ -217,7 +234,7 @@ fn expand_parts(word: &Word, env: &mut dyn ExpandEnv) -> Result<Expansion, Shell
             Part::Var { name, op, quoted } => {
                 expansion.keep_empty |= *quoted;
                 let value = var_value(name, op.as_ref(), env)?;
-                match custom_ifs(env).filter(|_| !*quoted) {
+                match custom_ifs(env).filter(|_| split && !*quoted) {
                     Some(ifs) => expansion.push_split(split_ifs(&value, &ifs)),
                     None => expansion.current().push_quoted(&value),
                 }
@@ -225,8 +242,8 @@ fn expand_parts(word: &Word, env: &mut dyn ExpandEnv) -> Result<Expansion, Shell
             Part::Cmd { source, quoted } => {
                 let output = env.command_output(source)?;
                 let output = output.trim_end_matches('\n');
-                if *quoted {
-                    expansion.keep_empty = true;
+                if *quoted || !split {
+                    expansion.keep_empty |= *quoted;
                     expansion.current().push_quoted(output);
                     continue;
                 }
@@ -241,7 +258,7 @@ fn expand_parts(word: &Word, env: &mut dyn ExpandEnv) -> Result<Expansion, Shell
 /// Expands a word to a single string (no field splitting, no globbing).
 /// Used for assignments, redirection targets and `${X:-word}` operands.
 pub fn expand_joined(word: &Word, env: &mut dyn ExpandEnv) -> Result<String, ShellError> {
-    let expansion = expand_parts(word, env)?;
+    let expansion = expand_parts(word, env, false)?;
     let texts: Vec<String> = expansion.fields.into_iter().map(|f| f.text).collect();
     Ok(texts.join(" "))
 }
@@ -249,7 +266,7 @@ pub fn expand_joined(word: &Word, env: &mut dyn ExpandEnv) -> Result<String, She
 /// Expands a `case` pattern: quoted parts and variable values match
 /// literally, unquoted `*`, `?` and `[...]` are wildcards.
 pub fn expand_pattern(word: &Word, env: &mut dyn ExpandEnv) -> Result<String, ShellError> {
-    let expansion = expand_parts(word, env)?;
+    let expansion = expand_parts(word, env, false)?;
     let patterns: Vec<String> = expansion.fields.into_iter().map(|f| f.pattern).collect();
     Ok(patterns.join(" "))
 }
@@ -332,7 +349,7 @@ fn glob_field(field: Field, out: &mut Vec<String>) -> Result<(), ShellError> {
 pub fn expand_words(words: &[Word], env: &mut dyn ExpandEnv) -> Result<Vec<String>, ShellError> {
     let mut args = Vec::with_capacity(words.len());
     for word in words {
-        let expansion = expand_parts(word, env)?;
+        let expansion = expand_parts(word, env, true)?;
         let is_empty = expansion.fields.iter().all(|f| f.text.is_empty());
         if is_empty && !expansion.keep_empty {
             continue;
@@ -536,6 +553,19 @@ mod tests {
         assert_eq!(expand("\"$V\"", &mut env).unwrap(), ["a:b::c"]);
         assert_eq!(expand("x$(list)", &mut env).unwrap(), ["xa b\nc"]);
         assert_eq!(split_ifs("  a  b ", " \t\n"), ["a", "b"]);
+    }
+
+    #[test]
+    fn single_string_contexts_do_not_split() {
+        let mut env = env();
+        let word = |source: &str| match tokenize(source).unwrap().remove(0) {
+            Token::Word(w) => w,
+            _ => unreachable!(),
+        };
+        assert_eq!(expand_joined(&word("$(list)"), &mut env).unwrap(), "a b\nc");
+        env.set_var("IFS", ":");
+        env.set_var("V", "a:b");
+        assert_eq!(expand_joined(&word("$V"), &mut env).unwrap(), "a:b");
     }
 
     #[test]

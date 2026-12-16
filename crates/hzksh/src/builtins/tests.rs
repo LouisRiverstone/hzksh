@@ -196,3 +196,96 @@ fn every_bundled_git_alias_parses() {
         assert!(parsed.is_ok(), "{name}: {value}: {parsed:?}");
     }
 }
+
+#[test]
+fn set_x_traces_expanded_commands() {
+    let mut shell = shell();
+    let traced = out(&mut shell, "set -x; A=1 echo 'a b' 2>&1");
+    assert_eq!(traced, "+ A=1 echo 'a b'\na b\n");
+}
+
+#[test]
+fn noclobber_keeps_existing_files() {
+    let dir = std::env::temp_dir().join(format!("hzksh-noclobber-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("f");
+    let mut shell = shell();
+    let script = format!(
+        "set -C; echo 1 > {0}; echo 2 > {0} 2>/dev/null; echo $?; echo 3 >| {0}; cat {0}",
+        file.display()
+    );
+    assert_eq!(out(&mut shell, &script), "1\n3\n");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn set_replaces_positional_parameters_and_shows_flags() {
+    let mut shell = shell();
+    assert_eq!(out(&mut shell, "set -- a 'b c'; echo $# \"$2\""), "2 b c\n");
+    assert_eq!(out(&mut shell, "set x y; echo $1$2"), "xy\n");
+    assert_eq!(out(&mut shell, "set -eu; echo $-; set +eu"), "eu\n");
+    run_line(&mut shell, "set -o bogus 2>/dev/null");
+    assert_eq!(shell.last_status, 1);
+}
+
+#[test]
+fn eval_runs_its_arguments_with_redirections() {
+    let mut shell = shell();
+    assert_eq!(out(&mut shell, "eval 'A=5; echo $A'"), "5\n");
+    assert_eq!(
+        out(&mut shell, "x='echo one; echo two'; eval \"$x\" | wc -l"),
+        "2\n"
+    );
+}
+
+#[test]
+fn command_skips_functions_and_names_targets() {
+    let mut shell = shell();
+    assert_eq!(
+        out(
+            &mut shell,
+            "true(){ echo F; }; true; command true && echo B"
+        ),
+        "F\nB\n"
+    );
+    assert_eq!(
+        out(
+            &mut shell,
+            "command -v cd if; command -v hzksh-nope; echo $?"
+        ),
+        "cd\nif\n1\n"
+    );
+    let found = out(&mut shell, "command -v sh");
+    assert!(
+        found.starts_with('/') && found.trim_end().ends_with("/sh"),
+        "{found}"
+    );
+}
+
+#[test]
+fn type_lists_every_match() {
+    let mut shell = shell();
+    assert_eq!(
+        out(&mut shell, "type -t cd if; type -t hzksh-nope; echo $?"),
+        "builtin\nkeyword\n1\n"
+    );
+    let all = out(&mut shell, "type -a echo");
+    assert!(
+        all.starts_with("echo is a shell builtin\necho is /"),
+        "{all}"
+    );
+}
+
+#[test]
+fn hash_remembers_and_forgets() {
+    let mut shell = shell();
+    run_line(&mut shell, "hash -r; hash sh");
+    assert!(out(&mut shell, "hash").contains("sh=/"));
+    assert_eq!(
+        out(
+            &mut shell,
+            "hash -r; hash; hash hzksh-nope 2>/dev/null; echo $?"
+        ),
+        "1\n"
+    );
+}

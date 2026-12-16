@@ -12,6 +12,7 @@ use crate::parse::ast::RedirectKind;
 
 pub const REDIRECT_OPEN_FAILED: &str = "REDIRECT_OPEN_FAILED";
 pub const REDIRECT_BAD_FD: &str = "REDIRECT_BAD_FD";
+pub const REDIRECT_CLOBBER: &str = "REDIRECT_CLOBBER";
 
 /// One standard stream of a command.
 #[derive(Debug)]
@@ -69,12 +70,15 @@ impl Streams {
     }
 
     /// Applies one redirection whose target word is already expanded.
+    /// With `noclobber` (`set -C`), `>` refuses to overwrite an existing
+    /// file; `>|` still does.
     pub fn apply(
         &mut self,
         fd: i32,
         kind: RedirectKind,
         target: &str,
         cwd: &Path,
+        noclobber: bool,
     ) -> Result<(), ShellError> {
         let index = usize::try_from(fd)
             .ok()
@@ -83,12 +87,17 @@ impl Streams {
         let open_error =
             |error: io::Error| ShellError::new(REDIRECT_OPEN_FAILED, format!("{target}: {error}"));
         let path = cwd.join(target);
+        let overwrites = matches!(kind, RedirectKind::Write | RedirectKind::WriteBoth);
+        if noclobber && overwrites && path.is_file() {
+            let message = format!("{target}: cannot overwrite existing file");
+            return Err(ShellError::new(REDIRECT_CLOBBER, message));
+        }
         match kind {
             RedirectKind::Read => {
                 let file = File::open(&path).map_err(open_error)?;
                 self.0[index] = Io::Fd(file.into());
             }
-            RedirectKind::Write | RedirectKind::Append => {
+            RedirectKind::Write | RedirectKind::Clobber | RedirectKind::Append => {
                 let file =
                     open_for_write(&path, kind == RedirectKind::Append).map_err(open_error)?;
                 self.0[index] = Io::Fd(file.into());
@@ -164,10 +173,14 @@ pub struct StdIo {
     pub stderr: Box<dyn Write>,
     /// stdout is a terminal (the caller also checks `NO_COLOR`).
     pub tty: bool,
+    /// The same streams as descriptors, for builtins that run commands
+    /// (`eval`, `source`) or hand them on (`exec`).
+    pub streams: Streams,
 }
 
 impl StdIo {
     pub fn from_streams(streams: Streams) -> Self {
+        let copy = streams.try_clone().unwrap_or_else(|_| Streams::inherit());
         let [stdin, stdout, stderr] = streams.0;
         let stdin: Box<dyn Read> = match stdin {
             Io::Inherit => Box::new(ShellFd(0)),
@@ -193,6 +206,7 @@ impl StdIo {
             stdout,
             stderr,
             tty,
+            streams: copy,
         }
     }
 }

@@ -1,0 +1,229 @@
+//! `trap`: commands run on a signal, on a failing command (`ERR`) or when
+//! the shell exits (`EXIT`).
+
+use std::collections::{BTreeMap, HashMap};
+use std::io::Write;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use nix::libc::c_int;
+use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction};
+
+use super::io_error;
+use crate::ShellError;
+use crate::builtins::core::quote;
+use crate::exec::redirect::{StdIo, Streams};
+use crate::shell::Shell;
+
+const TRAP_INSTALL_FAILED: &str = "TRAP_INSTALL_FAILED";
+
+pub const EXIT: &str = "EXIT";
+pub const ERR: &str = "ERR";
+
+/// Signals a trap can be set on, by name.
+const SIGNALS: [(&str, Signal); 9] = [
+    ("HUP", Signal::SIGHUP),
+    ("INT", Signal::SIGINT),
+    ("QUIT", Signal::SIGQUIT),
+    ("USR1", Signal::SIGUSR1),
+    ("USR2", Signal::SIGUSR2),
+    ("ALRM", Signal::SIGALRM),
+    ("TERM", Signal::SIGTERM),
+    ("CHLD", Signal::SIGCHLD),
+    ("WINCH", Signal::SIGWINCH),
+];
+
+/// Signals caught since the last check, one bit per signal number.
+static PENDING: AtomicU64 = AtomicU64::new(0);
+
+extern "C" fn on_signal(sig: c_int) {
+    if let Ok(bit) = u32::try_from(sig) {
+        PENDING.fetch_or(1 << bit, Ordering::Relaxed);
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Traps {
+    /// Condition name (`EXIT`, `ERR`, `INT`...) → command. Empty ignores.
+    actions: BTreeMap<String, String>,
+    /// How each trapped signal was handled before, to restore on reset.
+    saved: HashMap<Signal, SigAction>,
+    /// A trap is running: failures inside it do not fire `ERR` again.
+    running: bool,
+}
+
+impl Traps {
+    /// Puts back every signal disposition these traps changed, for a
+    /// subshell's traps once it ends.
+    pub fn undo(mut self) {
+        for (signal, previous) in self.saved.drain() {
+            // SAFETY: restores a disposition the shell itself had.
+            let _ = unsafe { sigaction(signal, &previous) };
+        }
+    }
+}
+
+/// Canonical name of a condition: `int`, `SIGINT` and `2` give `INT`,
+/// `0` gives `EXIT`.
+fn condition(name: &str) -> Option<(&'static str, Option<Signal>)> {
+    let upper = name.to_ascii_uppercase();
+    let bare = upper.strip_prefix("SIG").unwrap_or(&upper);
+    if bare == EXIT || bare == "0" {
+        return Some((EXIT, None));
+    }
+    if bare == ERR {
+        return Some((ERR, None));
+    }
+    let by_number = bare.parse::<i32>().ok();
+    SIGNALS
+        .iter()
+        .find(|(signal_name, signal)| *signal_name == bare || by_number == Some(*signal as i32))
+        .map(|(signal_name, signal)| (*signal_name, Some(*signal)))
+}
+
+fn install(traps: &mut Traps, signal: Signal, handler: SigHandler) -> Result<(), ShellError> {
+    let action = SigAction::new(handler, SaFlags::SA_RESTART, SigSet::empty());
+    // SAFETY: the handler only stores to an atomic; SIG_IGN runs no code.
+    let previous = unsafe { sigaction(signal, &action) }
+        .map_err(|errno| ShellError::new(TRAP_INSTALL_FAILED, errno.desc()))?;
+    traps.saved.entry(signal).or_insert(previous);
+    Ok(())
+}
+
+fn reset(traps: &mut Traps, name: &str, signal: Option<Signal>) {
+    traps.actions.remove(name);
+    let Some(signal) = signal else {
+        return;
+    };
+    if let Some(previous) = traps.saved.remove(&signal) {
+        // SAFETY: puts back a disposition the shell itself had installed.
+        let _ = unsafe { sigaction(signal, &previous) };
+    }
+}
+
+fn set(
+    traps: &mut Traps,
+    action: &str,
+    name: &str,
+    signal: Option<Signal>,
+) -> Result<(), ShellError> {
+    if let Some(signal) = signal {
+        let handler = match action.is_empty() {
+            true => SigHandler::SigIgn,
+            false => SigHandler::Handler(on_signal),
+        };
+        install(traps, signal, handler)?;
+    }
+    traps.actions.insert(name.to_owned(), action.to_owned());
+    Ok(())
+}
+
+fn list(traps: &Traps, names: &[&str], io: &mut StdIo) -> Result<i32, ShellError> {
+    for (name, action) in &traps.actions {
+        if !names.is_empty() && !names.contains(&name.as_str()) {
+            continue;
+        }
+        writeln!(io.stdout, "trap -- {} {name}", quote(action)).map_err(io_error)?;
+    }
+    Ok(0)
+}
+
+/// `trap [-lp] [action] condition...`
+pub fn trap(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    let rest: Vec<&str> = args[1..].iter().map(String::as_str).collect();
+    let rest = match rest.first() {
+        Some(&"--") => &rest[1..],
+        _ => &rest[..],
+    };
+    match rest {
+        [] => return list(&shell.traps, &[], io),
+        ["-l"] => {
+            let names: Vec<String> = SIGNALS
+                .iter()
+                .map(|(name, signal)| format!("{}) SIG{name}", *signal as i32))
+                .collect();
+            writeln!(io.stdout, "{}", names.join(" ")).map_err(io_error)?;
+            return Ok(0);
+        }
+        ["-p", names @ ..] => {
+            let names: Vec<&str> = names
+                .iter()
+                .filter_map(|name| condition(name).map(|(canonical, _)| canonical))
+                .collect();
+            return list(&shell.traps, &names, io);
+        }
+        _ => {}
+    }
+    // One operand that names a condition resets it, like `-`.
+    let (action, names) = match rest {
+        [only] if condition(only).is_some() => ("-", rest),
+        [action, names @ ..] => (*action, names),
+        [] => return Ok(0),
+    };
+    let mut status = 0;
+    for name in names {
+        let Some((canonical, signal)) = condition(name) else {
+            let message = format!("trap: {name}: invalid signal specification");
+            let line = crate::error::line(&message, false);
+            io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
+            status = 1;
+            continue;
+        };
+        match action {
+            "-" => reset(&mut shell.traps, canonical, signal),
+            _ => set(&mut shell.traps, action, canonical, signal)?,
+        }
+    }
+    Ok(status)
+}
+
+/// Runs a trap's command. `$?` inside is the status that fired it, and is
+/// restored afterwards.
+fn run_action(shell: &mut Shell, name: &str, base: &Streams) {
+    let Some(action) = shell.traps.actions.get(name).cloned() else {
+        return;
+    };
+    if action.is_empty() || shell.traps.running {
+        return;
+    }
+    let status = shell.last_status;
+    shell.traps.running = true;
+    let aliases = &shell.aliases;
+    let parsed = crate::parse::parse(&action, &|n: &str| aliases.get(n).cloned());
+    match parsed {
+        Ok(program) => {
+            crate::exec::run_program(shell, &program, base);
+        }
+        Err(error) => error.print(),
+    }
+    shell.traps.running = false;
+    shell.last_status = status;
+}
+
+/// Runs the traps of the signals caught since the last call. A trapped
+/// Ctrl+C is handled by its trap: the command list around goes on.
+pub fn run_pending(shell: &mut Shell, base: &Streams) {
+    let pending = PENDING.swap(0, Ordering::Relaxed);
+    if pending == 0 {
+        return;
+    }
+    for (name, signal) in SIGNALS {
+        if pending & (1 << (signal as u32)) == 0 {
+            continue;
+        }
+        if signal == Signal::SIGINT {
+            crate::exec::jobs::clear_interrupt();
+        }
+        run_action(shell, name, base);
+    }
+}
+
+/// `ERR`: after a command fails outside of a condition.
+pub fn run_err(shell: &mut Shell, base: &Streams) {
+    run_action(shell, ERR, base);
+}
+
+/// `EXIT`: once, when the shell is about to end.
+pub fn run_exit(shell: &mut Shell, base: &Streams) {
+    run_action(shell, EXIT, base);
+    shell.traps.actions.remove(EXIT);
+}

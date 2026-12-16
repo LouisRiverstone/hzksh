@@ -38,7 +38,8 @@ fn with_redirects(
         .map_err(|error| ShellError::new(EXEC_SPAWN_FAILED, error.to_string()))?;
     for redirect in redirects {
         let target = expand_joined(&redirect.target, &mut Expander { shell })?;
-        streams.apply(redirect.fd, redirect.kind, &target, &shell.cwd)?;
+        let noclobber = shell.options.noclobber;
+        streams.apply(redirect.fd, redirect.kind, &target, &shell.cwd, noclobber)?;
     }
     Ok(streams)
 }
@@ -94,7 +95,7 @@ fn run_if(
     streams: &Streams,
 ) -> i32 {
     for (condition, body) in branches {
-        let status = run_program(shell, condition, streams);
+        let status = super::as_condition(shell, |shell| run_program(shell, condition, streams));
         if stop_requested(shell) {
             return status;
         }
@@ -173,7 +174,7 @@ fn run_while(
     in_loop(shell, |shell| {
         let mut status = 0;
         loop {
-            let tested = run_program(shell, condition, streams);
+            let tested = super::as_condition(shell, |shell| run_program(shell, condition, streams));
             if !next_iteration(shell) || (tested == 0) == until {
                 break;
             }

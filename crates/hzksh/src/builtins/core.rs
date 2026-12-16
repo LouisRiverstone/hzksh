@@ -156,8 +156,76 @@ pub fn quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', r"'\''"))
 }
 
-/// `type name...`: says what each name runs.
+/// What a command name runs, in the order the shell looks.
+pub enum Kind {
+    Alias(String),
+    Keyword,
+    Function,
+    Builtin,
+    /// A command from the named plugin.
+    Plugin(&'static str),
+    File(std::path::PathBuf),
+}
+
+/// What runs for `name`: the first match, or every match with `all`
+/// (each executable of that name in `$PATH` included).
+pub fn kinds(shell: &mut Shell, name: &str, all: bool) -> Vec<Kind> {
+    let mut found = Vec::new();
+    if let Some(alias) = shell.aliases.get(name) {
+        found.push(Kind::Alias(alias.clone()));
+    }
+    if crate::parse::KEYWORDS.contains(&name) {
+        found.push(Kind::Keyword);
+    }
+    if shell.functions.contains_key(name) {
+        found.push(Kind::Function);
+    }
+    if shell.builtins.contains_key(name) {
+        found.push(Kind::Builtin);
+    }
+    if let Some(entry) = shell.plugins.registry.commands.get(name) {
+        found.push(Kind::Plugin(entry.owner));
+    }
+    if !all {
+        if found.is_empty()
+            && let Some(path) = shell.find_executable(name)
+        {
+            found.push(Kind::File(path));
+        }
+        found.truncate(1);
+        return found;
+    }
+    let path_var = shell.vars.get("PATH").unwrap_or_default().to_owned();
+    let files = match name.contains('/') {
+        true => shell.find_executable(name).into_iter().collect(),
+        false => crate::exec::path_hash::search_all(name, &path_var),
+    };
+    found.extend(files.into_iter().map(Kind::File));
+    found
+}
+
+/// The word `type -t` prints for a kind.
+fn kind_word(kind: &Kind) -> &'static str {
+    match kind {
+        Kind::Alias(_) => "alias",
+        Kind::Keyword => "keyword",
+        Kind::Function => "function",
+        Kind::Builtin | Kind::Plugin(_) => "builtin",
+        Kind::File(_) => "file",
+    }
+}
+
+/// `type [-at] name...`: says what each name runs. `-a` lists every match,
+/// `-t` prints one word (alias, keyword, function, builtin, file).
 pub fn type_of(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    let mut all = false;
+    let mut terse = false;
+    let mut names = &args[1..];
+    while let Some(flag) = names.first().filter(|a| a.len() > 1 && a.starts_with('-')) {
+        all |= flag.contains('a');
+        terse |= flag.contains('t');
+        names = &names[1..];
+    }
     let mut status = 0;
     let color = io.tty && shell.var("NO_COLOR").is_none();
     // The kind of name, in its highlight color when `color`.
@@ -165,26 +233,43 @@ pub fn type_of(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
         true => format!("\x1b[{code}m{text}\x1b[0m"),
         false => text,
     };
-    for name in &args[1..] {
-        let shown = paint("1", name.clone());
-        let line = if let Some(alias) = shell.aliases.get(name) {
-            format!("{shown} is an alias for {}", paint("36", alias.clone()))
-        } else if crate::parse::KEYWORDS.contains(&name.as_str()) {
-            format!("{shown} is a {}", paint("35", "reserved word".into()))
-        } else if shell.functions.contains_key(name) {
-            format!("{shown} is a {}", paint("34", "shell function".into()))
-        } else if shell.builtins.contains_key(name.as_str()) {
-            format!("{shown} is a {}", paint("32", "shell builtin".into()))
-        } else if let Some(entry) = shell.plugins.registry.commands.get(name) {
-            let owner = paint("33", entry.owner.to_owned());
-            format!("{shown} is a command from plugin {owner}")
-        } else if let Some(path) = shell.find_executable(name) {
-            format!("{shown} is {}", paint("32", path.display().to_string()))
-        } else {
+    for name in names {
+        let found = kinds(shell, name, all);
+        if found.is_empty() {
             status = 1;
-            format!("{shown} {}", paint("31", "not found".into()))
-        };
-        writeln!(io.stdout, "{line}").map_err(io_error)?;
+            if !terse {
+                let line = format!(
+                    "{} {}",
+                    paint("1", name.clone()),
+                    paint("31", "not found".into())
+                );
+                writeln!(io.stdout, "{line}").map_err(io_error)?;
+            }
+            continue;
+        }
+        for kind in &found {
+            if terse {
+                writeln!(io.stdout, "{}", kind_word(kind)).map_err(io_error)?;
+                continue;
+            }
+            let shown = paint("1", name.clone());
+            let line = match kind {
+                Kind::Alias(value) => {
+                    format!("{shown} is an alias for {}", paint("36", value.clone()))
+                }
+                Kind::Keyword => format!("{shown} is a {}", paint("35", "reserved word".into())),
+                Kind::Function => format!("{shown} is a {}", paint("34", "shell function".into())),
+                Kind::Builtin => format!("{shown} is a {}", paint("32", "shell builtin".into())),
+                Kind::Plugin(owner) => {
+                    let owner = paint("33", (*owner).to_owned());
+                    format!("{shown} is a command from plugin {owner}")
+                }
+                Kind::File(path) => {
+                    format!("{shown} is {}", paint("32", path.display().to_string()))
+                }
+            };
+            writeln!(io.stdout, "{line}").map_err(io_error)?;
+        }
     }
     Ok(status)
 }
