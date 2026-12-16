@@ -60,7 +60,9 @@ fn binary(shell: &mut Shell, left: &Word, op: &str, right: &Word) -> Result<bool
         "==" | "=" | "!=" => {
             let value = text(shell, left)?;
             let pattern = expand_pattern(right, &mut Expander { shell })?;
-            let matched = crate::parse::pattern::Pattern::new(&pattern).matches(&value);
+            let nocase = shell.options.nocasematch;
+            let matched =
+                crate::parse::pattern::Pattern::with_case(&pattern, nocase).matches(&value);
             Ok(matched == (op != "!="))
         }
         "=~" => regex_match(shell, left, right),
@@ -105,7 +107,9 @@ fn same_file(a: &Path, b: &Path) -> bool {
 fn regex_match(shell: &mut Shell, left: &Word, right: &Word) -> Result<bool, ShellError> {
     let value = text(shell, left)?;
     let source = expand_regex(right, &mut Expander { shell })?;
-    let regex = regex::Regex::new(&source)
+    let regex = regex::RegexBuilder::new(&source)
+        .case_insensitive(shell.options.nocasematch)
+        .build()
         .map_err(|_| ShellError::new(COND_BAD_REGEX, format!("[[: invalid regex: {source}")))?;
     // `BASH_REMATCH`: the match, then each group (empty when it did not
     // take part).

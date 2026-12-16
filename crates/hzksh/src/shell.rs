@@ -294,6 +294,16 @@ pub struct Options {
     pub pipefail: bool,
     /// `-C`: `>` does not overwrite an existing file (`>|` does).
     pub noclobber: bool,
+    /// `-f`: no filename globbing.
+    pub noglob: bool,
+    /// `shopt nullglob`: a glob without matches expands to nothing.
+    pub nullglob: bool,
+    /// `shopt dotglob`: wildcards match hidden names.
+    pub dotglob: bool,
+    /// `shopt nocaseglob`: globs ignore case.
+    pub nocaseglob: bool,
+    /// `shopt nocasematch`: `case`, `[[ == ]]` and `=~` ignore case.
+    pub nocasematch: bool,
 }
 
 impl Options {
@@ -304,6 +314,7 @@ impl Options {
             (self.nounset, 'u'),
             (self.xtrace, 'x'),
             (self.noclobber, 'C'),
+            (self.noglob, 'f'),
         ]
         .iter()
         .filter(|(on, _)| *on)

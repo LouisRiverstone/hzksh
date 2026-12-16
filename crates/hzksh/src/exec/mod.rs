@@ -78,6 +78,18 @@ impl ExpandEnv for Expander<'_> {
         self.shell.options.nounset
     }
 
+    fn glob_settings(&self) -> crate::parse::expand::GlobSettings {
+        let options = &self.shell.options;
+        crate::parse::expand::GlobSettings {
+            options: crate::parse::pattern::GlobOptions {
+                dotglob: options.dotglob,
+                nocase: options.nocaseglob,
+            },
+            nullglob: options.nullglob,
+            noglob: options.noglob,
+        }
+    }
+
     fn values(&self, name: &str) -> Option<Vec<String>> {
         match self.shell.vars.array(name) {
             Some(array) => Some(array.values()),

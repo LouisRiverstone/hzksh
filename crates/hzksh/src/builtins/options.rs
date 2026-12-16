@@ -1,4 +1,5 @@
-//! `set`: shell options and the positional parameters.
+//! `set`: shell options and the positional parameters. `shopt`: the
+//! options of globbing and matching.
 
 use std::io::Write;
 
@@ -11,7 +12,14 @@ use crate::shell::{Options, Shell};
 const SET_BAD_OPTION: &str = "SET_BAD_OPTION";
 
 /// Long names of the options, for `-o name`.
-const NAMED: [&str; 5] = ["errexit", "nounset", "xtrace", "pipefail", "noclobber"];
+const NAMED: [&str; 6] = [
+    "errexit",
+    "nounset",
+    "xtrace",
+    "pipefail",
+    "noclobber",
+    "noglob",
+];
 
 fn option<'a>(options: &'a mut Options, name: &str) -> Option<&'a mut bool> {
     match name {
@@ -20,8 +28,96 @@ fn option<'a>(options: &'a mut Options, name: &str) -> Option<&'a mut bool> {
         "xtrace" | "x" => Some(&mut options.xtrace),
         "pipefail" => Some(&mut options.pipefail),
         "noclobber" | "C" => Some(&mut options.noclobber),
+        "noglob" | "f" => Some(&mut options.noglob),
         _ => None,
     }
+}
+
+const SHOPT_BAD_OPTION: &str = "SHOPT_BAD_OPTION";
+
+/// Names `shopt` knows. `extglob` and `globstar` are always on: they are
+/// accepted so scripts that turn them on keep working.
+const SHOPT: [&str; 6] = [
+    "dotglob",
+    "extglob",
+    "globstar",
+    "nocaseglob",
+    "nocasematch",
+    "nullglob",
+];
+
+/// The flag behind a `shopt` name; `None` for the always-on ones.
+fn shopt_flag<'a>(options: &'a mut Options, name: &str) -> Option<&'a mut bool> {
+    match name {
+        "dotglob" => Some(&mut options.dotglob),
+        "nocaseglob" => Some(&mut options.nocaseglob),
+        "nocasematch" => Some(&mut options.nocasematch),
+        "nullglob" => Some(&mut options.nullglob),
+        _ => None,
+    }
+}
+
+fn shopt_state(options: &mut Options, name: &str) -> bool {
+    shopt_flag(options, name).is_none_or(|flag| *flag)
+}
+
+/// `shopt [-s|-u] [-q] [-p] [name...]`: turns options on (`-s`) or off
+/// (`-u`), or prints them. `-q` only sets the status (0 when every name is
+/// on).
+pub fn shopt(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    let (mut set, mut quiet, mut print) = (None, false, false);
+    let mut names = Vec::new();
+    for arg in &args[1..] {
+        match arg.as_str() {
+            "-s" => set = Some(true),
+            "-u" => set = Some(false),
+            "-q" => quiet = true,
+            "-p" => print = true,
+            "-o" => {
+                return Err(ShellError::new(
+                    SHOPT_BAD_OPTION,
+                    "shopt: -o: use set -o for these options",
+                ));
+            }
+            name => names.push(name),
+        }
+    }
+    for name in &names {
+        if !SHOPT.contains(name) {
+            let message = format!("shopt: {name}: unknown option");
+            return Err(ShellError::new(SHOPT_BAD_OPTION, message));
+        }
+    }
+    if let Some(on) = set {
+        for name in &names {
+            if let Some(flag) = shopt_flag(&mut shell.options, name) {
+                *flag = on;
+            }
+            if !on && shopt_flag(&mut shell.options, name).is_none() {
+                let message = format!("shopt: {name}: always on in hzksh");
+                return Err(ShellError::new(SHOPT_BAD_OPTION, message));
+            }
+        }
+        return Ok(0);
+    }
+    let listed: Vec<&str> = match names.is_empty() {
+        true => SHOPT.to_vec(),
+        false => names,
+    };
+    let mut all_on = true;
+    for name in listed {
+        let on = shopt_state(&mut shell.options, name);
+        all_on &= on;
+        if quiet {
+            continue;
+        }
+        let line = match print {
+            true => format!("shopt {} {name}", if on { "-s" } else { "-u" }),
+            false => format!("{name:<16}{}", if on { "on" } else { "off" }),
+        };
+        writeln!(io.stdout, "{line}").map_err(io_error)?;
+    }
+    Ok(if all_on { 0 } else { 1 })
 }
 
 fn bad_option(name: &str) -> ShellError {

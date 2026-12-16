@@ -321,7 +321,7 @@ every plugin, not only the slowest.
 `disown`, `pushd`, `popd`, `dirs`, `read` (`-r`, `-a`, `-p`, `-d`),
 `mapfile` / `readarray` (`-t`), `local`, `declare` / `typeset` (`-a`, `-A`,
 `-i`, `-x`, `-r`, `-p`), `readonly`, `getopts`, `shift`, `return`, `break`,
-`continue`, `eval`, `exec`, `trap`, `umask`, `ulimit`, `fc` (`-l`, `-s`,
+`continue`, `eval`, `exec`, `trap`, `shopt`, `umask`, `ulimit`, `fc` (`-l`, `-s`,
 `-e`), `true`, `false`, `:` and `exit`. `export -n` stops exporting a
 variable.
 `~+` and `~-` expand to the current and previous directory; `$RANDOM`,
@@ -330,9 +330,25 @@ variable.
 `set` changes options and the positional parameters: `-e` stops a script at
 the first failing command, `-u` makes unset variables an error, `-x` prints
 each command before it runs, `-o pipefail` fails a pipeline when any of its
-commands fails, and `-C` keeps `>` from overwriting files (`>|` still does).
+commands fails, `-C` keeps `>` from overwriting files (`>|` still does),
+and `-f` turns globbing off. `shopt -s` / `-u` sets `nullglob` (a glob
+without matches expands to nothing instead of an error), `dotglob`
+(wildcards match hidden names), `nocaseglob` and `nocasematch` (`case`,
+`[[ == ]]` and `=~` ignore case); `extglob` and `globstar` are always on.
 `trap` runs commands on `EXIT`, on `ERR` and on signals such as `INT` and
 `TERM`.
+
+Globs know `*`, `?`, `**` (any depth), `[a-z]`, `[!x]`, POSIX classes
+(`[[:alpha:]]`, `[[:digit:]]`, `[[:upper:]]`...) and extended groups:
+`@(a|b)` one of them, `?(x)` optional, `*(x)` and `+(x)` repeated, `!(x)`
+anything but. The same patterns work in `case`, `[[ == ]]` and
+`${v%pattern}`. `$'a\tb'` decodes backslash escapes (`\n`, `\e`, `\x41`,
+`\u00e9`).
+
+Redirections reach any descriptor: `exec 3>log` opens fd 3 for the rest of
+the shell (`echo x >&3`, `exec 3>&-` closes it), `cmd 2>&-`, `read l <&7`,
+`<>` opens for reading and writing, `a |& b` pipes stdout and stderr, and
+`exec {fd}>file` picks a free descriptor and stores its number in `$fd`.
 
 Words expand braces (`file{1,2}.txt`, `{01..10}`, `{a..e}`) and every
 parameter form: `${v:-default}` and `${v-default}`, `${v#prefix}`,

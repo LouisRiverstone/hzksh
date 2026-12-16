@@ -17,7 +17,21 @@ pub const NO_MATCH: &str = "NO_MATCH";
 pub const VAR_UNBOUND: &str = "VAR_UNBOUND";
 
 /// What expansion needs from the shell.
+/// What filename globbing does, from the shell's options.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct GlobSettings {
+    pub options: super::pattern::GlobOptions,
+    /// A glob without matches expands to nothing instead of an error.
+    pub nullglob: bool,
+    /// `set -f`: words are never globbed.
+    pub noglob: bool,
+}
+
 pub trait ExpandEnv {
+    /// How filename globs expand.
+    fn glob_settings(&self) -> GlobSettings {
+        GlobSettings::default()
+    }
     fn var(&self, name: &str) -> Option<String>;
     fn set_var(&mut self, name: &str, value: &str);
     /// Runs `source` and returns its stdout.
@@ -170,7 +184,10 @@ impl Field {
     fn push_unquoted(&mut self, text: &str) {
         self.text.push_str(text);
         self.pattern.push_str(text);
-        self.has_glob |= text.contains(['*', '?', '[']);
+        self.has_glob |= text.contains(['*', '?', '['])
+            || text.contains("+(")
+            || text.contains("@(")
+            || text.contains("!(");
     }
 }
 
@@ -641,7 +658,15 @@ pub fn expand_regex(word: &Word, env: &mut dyn ExpandEnv) -> Result<String, Shel
     Ok(regex)
 }
 
-fn glob_field(field: Field, out: &mut Vec<String>) -> Result<(), ShellError> {
+fn glob_field(
+    field: Field,
+    out: &mut Vec<String>,
+    settings: GlobSettings,
+) -> Result<(), ShellError> {
+    if settings.noglob {
+        out.push(field.text);
+        return Ok(());
+    }
     if !field.has_glob {
         out.push(field.text);
         return Ok(());
@@ -652,7 +677,10 @@ fn glob_field(field: Field, out: &mut Vec<String>) -> Result<(), ShellError> {
     }
     // Relative patterns resolve against the shell's directory, which is
     // also the process's.
-    let matches = super::pattern::glob(&field.pattern, Path::new("."));
+    let matches = super::pattern::glob(&field.pattern, Path::new("."), settings.options);
+    if matches.is_empty() && settings.nullglob {
+        return Ok(());
+    }
     if matches.is_empty() {
         return Err(ShellError::new(
             NO_MATCH,
@@ -859,8 +887,9 @@ fn expand_word(
         args.push(String::new());
         return Ok(());
     }
+    let settings = env.glob_settings();
     for field in expansion.fields {
-        glob_field(field, args)?;
+        glob_field(field, args, settings)?;
     }
     Ok(())
 }

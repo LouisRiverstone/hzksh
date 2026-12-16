@@ -393,3 +393,26 @@ fn named_descriptors_pipe_both_and_closing_stderr() {
     );
     assert_eq!(out, "10\nw\n1\nst=2\n");
 }
+
+#[test]
+fn extended_globs_in_files_case_and_conditions() {
+    let out = in_scratch(
+        "touch a.rs b.c c.md .h.rs; echo !(*.rs); echo @(a|b).*; \
+         case aaab in +(a)b) echo case;; esac; [[ x.rs == *.@(rs|c) ]] && echo cond; \
+         v=f.tar.gz; echo ${v%.@(gz|bz2)}",
+    );
+    assert_eq!(out, "b.c c.md\na.rs b.c\ncase\ncond\nf.tar\n");
+}
+
+#[test]
+fn shopt_changes_globbing_and_matching() {
+    let out = in_scratch(
+        "touch A.md .h; shopt -s nullglob; echo [ zz* ]; shopt -s dotglob; echo *; \
+         shopt -s nocaseglob; echo a*; shopt -s nocasematch; [[ ABC == abc ]] && echo nc; \
+         shopt -q nullglob && echo q; set -f; echo *; shopt -s nope",
+    );
+    assert_eq!(
+        out,
+        "[ ]\n.h A.md\nA.md\nnc\nq\n*\nhzksh: shopt: nope: unknown option\n"
+    );
+}
