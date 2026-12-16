@@ -3,6 +3,8 @@
 
 mod manifest;
 mod plugin;
+
+pub use plugin::TEMPLATE as PLUGIN_TEMPLATE;
 mod rebuild;
 
 use std::path::{Path, PathBuf};

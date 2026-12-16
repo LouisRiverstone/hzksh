@@ -1,0 +1,46 @@
+name: docs
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: docs
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Site pages
+        run: cargo run -q -p hzksh-docs -- site
+      - name: Plugin API reference
+        run: |
+          cargo doc -p hzksh-api --no-deps
+          cp -r target/doc site/api
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  # Publishing makes the site public. It runs only once the repository
+  # variable DOCS_PAGES is "true" and GitHub Pages is set to "GitHub Actions".
+  deploy:
+    needs: build
+    if: vars.DOCS_PAGES == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

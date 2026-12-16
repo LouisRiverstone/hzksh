@@ -17,6 +17,10 @@ pub mod repl;
 pub mod shell;
 mod startup;
 pub mod theme;
+
+/// Source of the `src/lib.rs` that `hzksh plugin new` writes (`{name}` and
+/// `{command}` are filled in).
+pub use cli::PLUGIN_TEMPLATE;
 pub mod update;
 
 pub use bundle::bundled_plugins;
