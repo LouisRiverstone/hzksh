@@ -1,8 +1,13 @@
 //! `history [n]`: prints the last `n` commands (default 50), oldest first.
+//! Aliases: `hl` pages through the whole history, `hs <text>` searches it,
+//! `hsi <text>` searches ignoring case.
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 use hzksh_api::{Command, Io, Plugin, PluginConfig, PluginError, Registry, Shell};
+
+/// More entries than any history holds: "all of it".
+const ALL: usize = 1_000_000;
 
 /// `history [n]`: the last `n` commands (default 50), oldest first.
 pub struct History;
@@ -13,6 +18,9 @@ impl Plugin for History {
     }
     fn init(&self, registry: &mut Registry, _: &PluginConfig) -> Result<(), PluginError> {
         registry.command("history", PrintHistory);
+        registry.alias("hl", &format!("history {ALL} | less"));
+        registry.alias("hs", &format!("history {ALL} | grep"));
+        registry.alias("hsi", &format!("history {ALL} | grep -i"));
         Ok(())
     }
 }

@@ -1,5 +1,6 @@
 //! `copypath [path]` and `copyfile <file>`: put a path or a file's contents
-//! on the system clipboard.
+//! on the system clipboard. `copybuffer`: Ctrl+O copies the line being
+//! typed.
 //!
 //! Order: `wl-copy` (Wayland), `xclip`/`xsel` (X11), `clip.exe` (WSL), then
 //! the OSC 52 escape, which asks the terminal itself to copy (works over
@@ -11,7 +12,10 @@ use std::io::Write;
 use std::path::Path;
 use std::process::Stdio;
 
-use hzksh_api::{Command, Io, Plugin, PluginConfig, PluginError, Registry, Shell, process, ui};
+use hzksh_api::{
+    Command, Io, KeyAction, KeyOutcome, LineBuffer, Plugin, PluginConfig, PluginError, Registry,
+    Shell, process, ui,
+};
 
 const SERVICE_UNAVAILABLE: &str = "SERVICE_UNAVAILABLE";
 
@@ -25,6 +29,50 @@ impl Plugin for Clipboard {
         registry.command("copypath", CopyPath);
         registry.command("copyfile", CopyFile);
         Ok(())
+    }
+}
+
+/// `copybuffer`: a key (Ctrl+O by default, `[plugins.copybuffer] key`)
+/// copies the command line without running it.
+pub struct CopyBuffer;
+
+impl Plugin for CopyBuffer {
+    fn name(&self) -> &'static str {
+        "copybuffer"
+    }
+    fn init(&self, registry: &mut Registry, config: &PluginConfig) -> Result<(), PluginError> {
+        let key = config.str("key", "ctrl-o").parse()?;
+        registry.bind(key, CopyLine);
+        Ok(())
+    }
+}
+
+struct CopyLine;
+
+impl KeyAction for CopyLine {
+    fn act(
+        &self,
+        buffer: &mut LineBuffer,
+        shell: &mut dyn Shell,
+    ) -> Result<KeyOutcome, PluginError> {
+        if buffer.text.trim().is_empty() {
+            return Ok(KeyOutcome::Redraw);
+        }
+        copy(shell, &buffer.text)?;
+        use std::io::IsTerminal;
+        let color = std::io::stderr().is_terminal()
+            && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty());
+        let mut stderr = std::io::stderr();
+        // The confirmation goes under the line being edited, which is drawn
+        // again below it.
+        writeln!(stderr).map_err(PluginError::from)?;
+        ui::confirm(
+            &mut stderr,
+            "copied the command line",
+            color,
+            ui::motion(shell, color),
+        )?;
+        Ok(KeyOutcome::Redraw)
     }
 }
 
