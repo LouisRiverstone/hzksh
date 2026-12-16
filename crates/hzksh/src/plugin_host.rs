@@ -6,6 +6,7 @@ use std::any::Any;
 use std::collections::{HashMap, HashSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::RwLock;
+use std::time::{Duration, Instant};
 
 use hzksh_api::{API_VERSION, Plugin, PluginConfig, PluginError, Registry};
 
@@ -20,6 +21,8 @@ pub struct PluginHost {
 pub struct Loaded {
     pub host: PluginHost,
     pub failures: Vec<ShellError>,
+    /// How long each enabled plugin took to initialize, in load order.
+    pub timings: Vec<(&'static str, Duration)>,
 }
 
 fn panic_message(payload: &(dyn Any + Send)) -> String {
@@ -81,12 +84,16 @@ impl PluginHost {
     ) -> Loaded {
         let mut registry = Registry::default();
         let empty = PluginConfig::default();
+        let mut timings = Vec::new();
         let failures = plugins
             .iter()
             .filter(|plugin| enabled(plugin.name()))
             .filter_map(|plugin| {
                 let config = configs.get(plugin.name()).unwrap_or(&empty);
-                init_one(plugin.as_ref(), &mut registry, config).err()
+                let started = Instant::now();
+                let outcome = init_one(plugin.as_ref(), &mut registry, config);
+                timings.push((plugin.name(), started.elapsed()));
+                outcome.err()
             })
             .collect();
         Loaded {
@@ -95,6 +102,7 @@ impl PluginHost {
                 disabled: RwLock::new(HashSet::new()),
             },
             failures,
+            timings,
         }
     }
 

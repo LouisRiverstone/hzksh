@@ -5,6 +5,7 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::time::Duration;
 
 use hzksh_api::Plugin;
 
@@ -72,7 +73,13 @@ fn report(error: &ShellError) {
 }
 
 /// Loads config and plugins into `shell`.
-fn load_plugins(shell: &mut Shell, plugins: &[Box<dyn Plugin>], config_file: &Path) {
+/// Loads config.toml and the enabled plugins into `shell`. Returns how long
+/// each plugin took to initialize (for `hzksh profile`).
+pub(crate) fn load_plugins(
+    shell: &mut Shell,
+    plugins: &[Box<dyn Plugin>],
+    config_file: &Path,
+) -> Vec<(&'static str, Duration)> {
     let (config, config_error) = Config::load(config_file);
     if let Some(error) = config_error {
         report(&error);
@@ -99,6 +106,7 @@ fn load_plugins(shell: &mut Shell, plugins: &[Box<dyn Plugin>], config_file: &Pa
     };
     shell.vars.set(hzksh_api::ui::MOTION_VAR, motion);
     shell.config = config;
+    loaded.timings
 }
 
 fn run_rc_files(shell: &mut Shell, args: &Args, home: Option<&Path>) {
@@ -153,7 +161,7 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
         }
     }
     if let Some(config_file) = &config_file {
-        load_plugins(&mut shell, &plugins, config_file);
+        let _ = load_plugins(&mut shell, &plugins, config_file);
     }
 
     shell.positional = std::mem::take(&mut args.positional);

@@ -581,6 +581,10 @@ impl hzksh_api::Shell for Shell {
         names.extend(self.aliases.keys().cloned());
         names.extend(self.functions.keys().cloned());
         names.extend(self.plugins.registry.commands.keys().cloned());
+        // Scripts and `-c` have no editor index: read `$PATH` now (only
+        // asked for when a command was not found).
+        let path_var = self.vars.get("PATH").unwrap_or_default();
+        names.extend(crate::editor::commands::scan(path_var));
         names
     }
 

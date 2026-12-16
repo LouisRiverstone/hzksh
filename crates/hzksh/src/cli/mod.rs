@@ -1,10 +1,11 @@
 //! Subcommands of the binary: `hzksh plugin ...`, `hzksh rebuild`,
-//! `hzksh update` and `hzksh theme ...`.
+//! `hzksh update`, `hzksh theme ...` and `hzksh profile`.
 
 mod manifest;
 mod plugin;
 
 pub use plugin::TEMPLATE as PLUGIN_TEMPLATE;
+mod profile;
 mod rebuild;
 mod theme;
 
@@ -91,6 +92,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "rebuild" => env().and_then(|env| rebuild::run(&args[2..], &env)),
         "update" => crate::update::run(&args[2..]),
         "theme" => env().and_then(|env| theme::run(&args[2..], &env)),
+        "profile" => profile::run(&args[2..], compiled),
         _ => return None,
     };
     Some(match result {

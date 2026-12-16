@@ -32,7 +32,7 @@ pub enum Known {
     Unknown,
 }
 
-fn scan(path_var: &str) -> HashSet<String> {
+pub(crate) fn scan(path_var: &str) -> HashSet<String> {
     let mut names = HashSet::new();
     for dir in path_var.split(':').filter(|d| !d.is_empty()) {
         let Ok(entries) = std::fs::read_dir(dir) else {

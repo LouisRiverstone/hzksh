@@ -104,6 +104,14 @@ with each command's directory, exit status and duration.</p>
   history is on.</li>
   <li><code>history [n]</code> prints the last <var>n</var> commands.</li>
 </ul>
+<p>A <code>!</code> outside quotes reuses earlier commands. The expanded line
+is printed before it runs, and it is what history keeps:</p>
+<pre><code>sudo !!       # the last command again, with sudo
+cd !$         # the last word of the last command
+!git          # the last command starting with "git"
+!?build?      # the last command containing "build"
+!42  !-2      # entry 42 of fc -l, the one before the last
+echo !!:1     # one word of an event; also :$, :^ and :*</code></pre>
 
 <h2>Jumping around with <code>z</code></h2>
 <p>Every <code>cd</code> is recorded. <code>z</code> goes to the most frequent and
@@ -114,3 +122,10 @@ z -l rust     # list matches with their scores
 z -x          # forget the current directory</code></pre>
 <p><kbd>Alt+←</kbd> and <kbd>Alt+→</kbd> walk back and forward through visited
 directories, and <kbd>Alt+↑</kbd> goes to the parent directory.</p>
+
+<h2>Finding what is slow</h2>
+<p><code>hzksh profile</code> loads your config and rc files and runs each
+prompt segment in the current directory, one at a time, then lists how long
+each took, slowest first. Segments over the prompt's 20&nbsp;ms budget are
+marked: the prompt draws without them and fills them in when they are ready.
+<code>hzksh profile --all</code> lists every plugin, not only the slowest.</p>
