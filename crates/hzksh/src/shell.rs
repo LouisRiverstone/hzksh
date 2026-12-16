@@ -13,10 +13,14 @@ use crate::exec::path_hash::PathCache;
 use crate::exec::redirect::StdIo;
 use crate::plugin_host::PluginHost;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Var {
     pub value: String,
     pub exported: bool,
+    /// `readonly` / `declare -r`: assignments and `unset` fail.
+    pub readonly: bool,
+    /// `declare -i`: assigned values are evaluated as arithmetic.
+    pub integer: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -34,6 +38,7 @@ impl Vars {
                     Var {
                         value,
                         exported: true,
+                        ..Var::default()
                     },
                 )
             })
@@ -45,27 +50,35 @@ impl Vars {
         self.map.get(name).map(|var| var.value.as_str())
     }
 
-    /// Sets a value, keeping the export flag of an existing variable.
+    /// Sets a value, keeping the attributes of an existing variable. A
+    /// readonly variable keeps its value (see `exec::assign` for the error).
     pub fn set(&mut self, name: &str, value: &str) {
-        let exported = self.map.get(name).is_some_and(|var| var.exported);
-        self.map.insert(
-            name.to_owned(),
-            Var {
-                value: value.to_owned(),
-                exported,
-            },
-        );
+        let entry = self.map.entry(name.to_owned()).or_default();
+        if entry.readonly {
+            return;
+        }
+        entry.value = value.to_owned();
     }
 
     pub fn export(&mut self, name: &str, value: Option<&str>) {
-        let entry = self.map.entry(name.to_owned()).or_insert(Var {
-            value: String::new(),
-            exported: true,
-        });
+        let entry = self.map.entry(name.to_owned()).or_default();
         entry.exported = true;
-        if let Some(value) = value {
+        if let Some(value) = value.filter(|_| !entry.readonly) {
             entry.value = value.to_owned();
         }
+    }
+
+    pub fn get_var(&self, name: &str) -> Option<&Var> {
+        self.map.get(name)
+    }
+
+    /// The variable's attributes to change, created empty when missing.
+    pub fn attributes(&mut self, name: &str) -> &mut Var {
+        self.map.entry(name.to_owned()).or_default()
+    }
+
+    pub fn is_readonly(&self, name: &str) -> bool {
+        self.map.get(name).is_some_and(|var| var.readonly)
     }
 
     pub fn unset(&mut self, name: &str) -> Option<Var> {
@@ -201,6 +214,8 @@ pub struct Shell {
     pub dir_stack: Vec<PathBuf>,
     /// Line of the script being run (`$LINENO`).
     pub lineno: usize,
+    /// Where `getopts` stopped.
+    pub getopts: crate::builtins::getopts::Cursor,
     /// When the shell started (`$SECONDS`).
     started: std::time::Instant,
     /// State of the `$RANDOM` generator.
@@ -249,6 +264,7 @@ impl Shell {
             substitution_status: None,
             dir_stack: Vec::new(),
             lineno: 1,
+            getopts: crate::builtins::getopts::Cursor::default(),
             started: std::time::Instant::now(),
             random: std::cell::Cell::new(random_seed()),
         }

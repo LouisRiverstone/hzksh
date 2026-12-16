@@ -20,7 +20,7 @@ use nix::unistd::{ForkResult, Pid, fork, setpgid};
 
 use crate::ShellError;
 use crate::parse::ast::{AndOr, Command, Connector, Pipeline, Program, SimpleCommand};
-use crate::parse::expand::{ExpandEnv, expand_joined, expand_words};
+use crate::parse::expand::{ExpandEnv, expand_command, expand_joined};
 use crate::parse::parse;
 use crate::shell::{Builtin, Shell};
 use jobs::{Job, ProcState};
@@ -75,6 +75,27 @@ impl ExpandEnv for Expander<'_> {
     fn nounset(&self) -> bool {
         self.shell.options.nounset
     }
+}
+
+pub const VAR_READONLY: &str = "VAR_READONLY";
+
+/// Assigns a variable the way `name=value` does: a readonly variable is an
+/// error and an integer one (`declare -i`) gets the value as arithmetic.
+pub fn assign(shell: &mut Shell, name: &str, value: &str) -> Result<(), ShellError> {
+    if shell.vars.is_readonly(name) {
+        return Err(ShellError::new(
+            VAR_READONLY,
+            format!("{name}: readonly variable"),
+        ));
+    }
+    let integer = shell.vars.get_var(name).is_some_and(|var| var.integer);
+    if !integer || value.is_empty() {
+        shell.vars.set(name, value);
+        return Ok(());
+    }
+    let number = crate::parse::expand::arithmetic_status(value, &mut Expander { shell })?;
+    shell.vars.set(name, &number.to_string());
+    Ok(())
 }
 
 /// Runs `source` with stdout captured, like `$(...)`. Variable and directory
@@ -325,7 +346,7 @@ fn prepare(
             let value = expand_joined(&assignment.value, &mut expander)?;
             assignments.push((assignment.name.clone(), value));
         }
-        let args = expand_words(&command.words, &mut expander)?;
+        let args = expand_command(&command.words, &mut expander)?;
         let mut redirects = Vec::new();
         for redirect in &command.redirects {
             let target = expand_joined(&redirect.target, &mut expander)?;
@@ -792,7 +813,10 @@ fn finish_in_process(shell: &mut Shell, stage: Stage) -> i32 {
     match stage.target {
         Target::AssignOnly(status) => {
             for (name, value) in &stage.assignments {
-                shell.vars.set(name, value);
+                if let Err(error) = assign(shell, name, value) {
+                    report(&stage.streams.0[2], &error);
+                    return STATUS_FAILURE;
+                }
             }
             status
         }

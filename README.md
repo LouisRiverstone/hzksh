@@ -294,8 +294,11 @@ variables and files. When a segment needs to run a tool, such as
 `cd`, `pwd`, `echo`, `export`, `unset`, `alias`, `unalias`, `abbr`, `bind`,
 `source` / `.`, `test` / `[`, `type` (`-a`, `-t`), `command` (`-v`, `-V`),
 `hash`, `rehash`, `reload`, `jobs`, `fg`, `bg`, `wait`, `kill` (`%1`),
-`disown`, `pushd`, `popd`, `dirs`, `read`, `local`, `shift`, `return`,
-`break`, `continue`, `eval`, `exec`, `trap`, `true`, `false`, `:` and `exit`.
+`disown`, `pushd`, `popd`, `dirs`, `read`, `local`, `declare` / `typeset`
+(`-i`, `-x`, `-r`), `readonly`, `getopts`, `shift`, `return`, `break`,
+`continue`, `eval`, `exec`, `trap`, `umask`, `ulimit`, `fc` (`-l`, `-s`,
+`-e`), `true`, `false`, `:` and `exit`. `export -n` stops exporting a
+variable.
 `~+` and `~-` expand to the current and previous directory; `$RANDOM`,
 `$SECONDS`, `$PPID` and `$LINENO` work as usual.
 

@@ -2,8 +2,12 @@
 
 mod alias;
 mod core;
+mod declare;
 mod dirs;
+mod fc;
 mod flow;
+pub mod getopts;
+mod limits;
 mod options;
 mod run;
 pub mod trap;
@@ -25,7 +29,7 @@ pub fn io_error(error: io::Error) -> ShellError {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 41] = [
+    let core: [(&'static str, crate::shell::Builtin); 48] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -67,6 +71,13 @@ pub fn install(shell: &mut Shell) {
         ("pushd", dirs::pushd),
         ("popd", dirs::popd),
         ("dirs", dirs::dirs),
+        ("declare", declare::declare),
+        ("typeset", declare::declare),
+        ("readonly", declare::readonly),
+        ("getopts", getopts::getopts),
+        ("umask", limits::umask),
+        ("ulimit", limits::ulimit),
+        ("fc", fc::fc),
     ];
     shell.builtins.extend(core);
 }

@@ -371,6 +371,47 @@ pub fn expand_words(words: &[Word], env: &mut dyn ExpandEnv) -> Result<Vec<Strin
     Ok(args)
 }
 
+/// Builtins whose `name=value` arguments are assignments: their values are
+/// not split, so `local x=$(cmd)` keeps the whole output.
+const DECLARATIONS: [&str; 5] = ["export", "local", "declare", "typeset", "readonly"];
+
+/// Whether a word starts with `name=`.
+fn is_assignment(word: &Word) -> bool {
+    let Some(Part::Lit(text)) = word.first() else {
+        return false;
+    };
+    let Some((name, _)) = text.split_once('=') else {
+        return false;
+    };
+    let mut chars = name.chars();
+    chars
+        .next()
+        .is_some_and(|first| first == '_' || first.is_ascii_alphabetic())
+        && chars.all(|c| c == '_' || c.is_ascii_alphanumeric())
+}
+
+/// Expands the words of a simple command: like [`expand_words`], except
+/// that the `name=value` arguments of `export`, `local`, `declare`,
+/// `typeset` and `readonly` stay one argument each.
+pub fn expand_command(words: &[Word], env: &mut dyn ExpandEnv) -> Result<Vec<String>, ShellError> {
+    let Some((first, rest)) = words.split_first() else {
+        return Ok(Vec::new());
+    };
+    let mut args = expand_words(std::slice::from_ref(first), env)?;
+    let declaration = matches!(args.as_slice(), [name] if DECLARATIONS.contains(&name.as_str()));
+    if !declaration {
+        args.extend(expand_words(rest, env)?);
+        return Ok(args);
+    }
+    for word in rest {
+        match is_assignment(word) {
+            true => args.push(expand_joined(word, env)?),
+            false => args.extend(expand_words(std::slice::from_ref(word), env)?),
+        }
+    }
+    Ok(args)
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
@@ -578,6 +619,29 @@ mod tests {
         env.set_var("IFS", ":");
         env.set_var("V", "a:b");
         assert_eq!(expand_joined(&word("$V"), &mut env).unwrap(), "a:b");
+    }
+
+    #[test]
+    fn declaration_assignments_stay_whole() {
+        let mut env = env();
+        let words = |source: &str| -> Vec<Word> {
+            tokenize(source)
+                .unwrap()
+                .into_iter()
+                .filter_map(|t| match t {
+                    Token::Word(w) => Some(w),
+                    _ => None,
+                })
+                .collect()
+        };
+        assert_eq!(
+            expand_command(&words("local x=$(list) $(list)"), &mut env).unwrap(),
+            ["local", "x=a b\nc", "a", "b", "c"]
+        );
+        assert_eq!(
+            expand_command(&words("echo x=$(list)"), &mut env).unwrap(),
+            ["echo", "x=a", "b", "c"]
+        );
     }
 
     #[test]
