@@ -11,20 +11,35 @@ into the binary.
 ❯ cargo test
 ```
 
-- **Fast.** It starts in about 1.5 ms and renders the prompt in about 1.4 ms.
-  A key press is handled in a few microseconds. The prompt segments run in
+- **Fast.** It starts in about 1.5 ms and renders the prompt in about 3 ms
+  inside a git repository. A key press is handled in a few microseconds. The prompt segments run in
   parallel within a time budget. A slow segment shows its last value in grey
   and never blocks typing.
 - **Interactive.** Suggestions come from history and you accept them with
   `→`. The command line is highlighted as you type: unknown commands show in
-  red. `Tab` opens a completion menu with descriptions, and the last prompt
-  collapses to `❯ command`.
+  red. `Tab` opens a completion menu with descriptions, file icons and
+  `LS_COLORS`, and the last prompt collapses to `❯ command`. Emacs or vi keys.
+- **Readable.** Dark and light themes, truecolor, Nerd Font icons (or plain
+  Unicode/ASCII), colored `ls`, and colored output from the builtins.
 - **Familiar syntax.** POSIX-style pipes, redirections, `&&` / `||`, `$(...)`,
   globs, `if` / `for` / `while` / `case`, functions, `$(( ))` arithmetic and
   job control (`&`, `Ctrl+Z`, `fg`, `bg`).
 - **Native plugins.** Git aliases, `z`, `extract`, fzf bindings, sudo toggle,
-  history substring search, nvm, clipboard helpers and completions for git,
-  docker and npm/bun/pnpm/yarn all ship in the box and can each be turned off.
+  history substring search, per-directory history, nvm, clipboard helpers,
+  completions for git, docker and npm/bun/pnpm/yarn, and about 60 prompt
+  segments all ship in the box and can each be turned off.
+
+## Documentation
+
+The user guide, the full `config.toml` reference, the list of every plugin
+and segment, and the plugin API are a static site generated from the source:
+
+```sh
+cargo run -p hzksh-docs -- site            # site/index.html
+cargo doc -p hzksh-api --no-deps && cp -r target/doc site/api
+```
+
+The `docs` workflow builds the same site on every push to `main`.
 
 ## Install
 
@@ -47,26 +62,26 @@ The script reads `/etc/os-release` to pick an install method:
 It checks the SHA256 of every download. Two options change what it does:
 
 - `sh install.sh --binary` always installs the static binary.
-- `HZKSH_VERSION=0.1.0` installs a specific version.
+- `HZKSH_VERSION=0.2.0` installs a specific version.
 
 ### Debian / Ubuntu
 
 ```sh
-curl -fsSLO https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh_0.1.0-1_amd64.deb
-sudo apt install ./hzksh_0.1.0-1_amd64.deb
+curl -fsSLO https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh_0.2.0-1_amd64.deb
+sudo apt install ./hzksh_0.2.0-1_amd64.deb
 ```
 
 ### Fedora / RHEL
 
 ```sh
-sudo dnf install https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh-0.1.0-1.x86_64.rpm
+sudo dnf install https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh-0.2.0-1.x86_64.rpm
 ```
 
 ### Arch Linux
 
 ```sh
-curl -fsSLO https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh-0.1.0-1-x86_64.pkg.tar.zst
-sudo pacman -U hzksh-0.1.0-1-x86_64.pkg.tar.zst
+curl -fsSLO https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh-0.2.0-1-x86_64.pkg.tar.zst
+sudo pacman -U hzksh-0.2.0-1-x86_64.pkg.tar.zst
 ```
 
 Each release also has a `PKGBUILD` for an `hzksh-bin` package. To use it,
@@ -111,7 +126,7 @@ release is out. If one is, the next shell you open asks before its first
 prompt:
 
 ```
-hzksh 0.2.0 is available (you have 0.1.0). Install it now? [Y/n]
+hzksh 0.3.0 is available (you have 0.2.0). Install it now? [Y/n]
 ```
 
 If you answer yes, hzksh installs the update the same way it was first
@@ -224,6 +239,12 @@ variables and files. When a segment needs to run a tool, such as
 | `aws` | The profile and region, while you type `aws`, `terraform`, `cdk`, `pulumi` and similar. |
 | `kube` | The context and namespace, while you type `kubectl`, `helm`, `k9s`, `flux` and similar. |
 | `gcloud` | The project, while you type `gcloud` or `gsutil`. |
+| `azure`, `aws_eb`, `google_app_cred`, `terraform`, `nix_shell`, `toolbox`, `direnv` | Cloud and infrastructure context: the Azure subscription, the Elastic Beanstalk environment, the Google service account, the Terraform workspace and version, and whether a nix shell, toolbox container or direnv is active. |
+| `os_icon`, `cpu_arch`, `battery`, `load`, `ram`, `swap`, `disk_usage` | System state. Off by default: add them to `[prompt] right`. |
+| `ip`, `public_ip`, `vpn_ip`, `proxy`, `wifi`, `nordvpn` | Network: the IP of an interface, the public IP (fetched in the background), VPN, proxy and Wi-Fi. Only `vpn_ip` and `proxy` are on by default. |
+| `vim_shell`, `mc`, `ranger`, `nnn`, `lf`, `yazi`, `xplr`, `chezmoi` | Shown when the shell runs inside one of these programs. |
+| `todo`, `taskwarrior`, `timewarrior` | Open todo.txt tasks, pending Taskwarrior tasks, the Timewarrior interval being tracked. |
+| `per_directory_history` | `local` while `Ctrl+G` limits history to the current directory. |
 
 ## Built-in plugins
 
@@ -238,6 +259,7 @@ variables and files. When a segment needs to run a tool, such as
 | `dirhistory` | `Alt+←` / `Alt+→` move back and forward through visited directories, and `Alt+↑` goes to the parent directory. |
 | `history-substring-search` | `↑` / `↓` search history for what is typed. |
 | `history` | `history [n]`. |
+| `per_directory_history` | `Ctrl+G` switches `↑` / `↓` and `Ctrl+R` between all commands and the ones run in this directory. |
 | `nvm` | `nvm use`, `nvm ls` and `nvm current` run natively. Other `nvm` commands run through `nvm.sh`. |
 | `clipboard` | `copypath` and `copyfile`. |
 | `colored-man-pages` | Colors in `man`. |
@@ -249,7 +271,7 @@ variables and files. When a segment needs to run a tool, such as
 `cd`, `pwd`, `echo`, `export`, `unset`, `alias`, `unalias`, `abbr`, `bind`,
 `source` / `.`, `test` / `[`, `type`, `rehash`, `reload`, `jobs`, `fg`, `bg`,
 `read`, `local`, `shift`, `return`, `break`, `continue`, `true`, `false`, `:`
-and `exit`.
+and `exit`. The [user guide](#documentation) covers the syntax and the keys.
 
 ## Writing a plugin
 
