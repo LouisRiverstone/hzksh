@@ -202,3 +202,54 @@ fn read_mapfile_and_pipestatus() {
     let expected = "3 /b c\n[um][dois  tres]\n[  keep  ]\n[1][][3]\n2 b c\n0 1 3\n";
     assert_eq!(hzksh(script).0, expected);
 }
+
+#[test]
+fn process_substitution() {
+    let script = r#"diff <(printf 'a\nb\n') <(printf 'a\nc\n') >/dev/null; echo diff=$?
+        cat <(echo um) <(echo dois)
+        n=0; while read -r l; do n=$((n+1)); done < <(seq 5); echo n=$n
+        echo hi > >(tr a-z A-Z); sleep 0.2
+        head -1 <(yes)
+        f() { cat "$1"; }; f <(echo func)
+        for i in $(seq 100); do cat <(echo $i) >/dev/null; done; ls /proc/self/fd | wc -l"#;
+    let expected = "diff=1\num\ndois\nn=5\nHI\ny\nfunc\n4\n";
+    assert_eq!(hzksh(script), (expected.into(), 0));
+}
+
+#[test]
+fn select_menus() {
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc", "-c", "PS3='> '; select f in a 'b c'; do echo \"[$f][$REPLY]\"; [ \"$f\" = a ] && break; done"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    use std::io::Write;
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"2\n9\n\n1\n")
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "[b c][2]\n[][9]\n[a][1]\n"
+    );
+    let menu = "1) a\n2) b c\n> ";
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        format!("{menu}> > {menu}")
+    );
+}
+
+#[test]
+fn case_fall_through_and_regex_groups() {
+    let script = r#"for x in a b c z; do
+          case $x in a) echo A;& b) echo "B$x";; c) echo C;;& [a-c]) echo abc;; *) echo other;; esac
+        done
+        [[ v1.22 =~ ^v([0-9]+)\.([0-9]+)(x)? ]] && echo "$BASH_REMATCH|${BASH_REMATCH[1]}|${BASH_REMATCH[2]}|${#BASH_REMATCH[@]}""#;
+    let expected = "A\nBa\nBb\nC\nabc\nother\nv1.22|1|22|4\n";
+    assert_eq!(hzksh(script), (expected.into(), 0));
+}

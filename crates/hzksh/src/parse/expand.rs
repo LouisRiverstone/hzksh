@@ -52,7 +52,17 @@ pub trait ExpandEnv {
     fn is_assoc(&self, _name: &str) -> bool {
         false
     }
+    /// Starts `<(source)` (or `>(source)`) and returns the path that
+    /// reaches it.
+    fn process_substitution(&mut self, _source: &str, _output: bool) -> Result<String, ShellError> {
+        Err(ShellError::new(
+            PROC_SUB_UNSUPPORTED,
+            "process substitution is not available here",
+        ))
+    }
 }
+
+pub const PROC_SUB_UNSUPPORTED: &str = "PROC_SUB_UNSUPPORTED";
 
 /// `name[sub]` → `("name", Some("sub"))`; other names have no subscript.
 pub fn split_subscript(name: &str) -> (&str, Option<&str>) {
@@ -548,6 +558,11 @@ fn expand_parts(
                 let value = arithmetic(raw, env)?;
                 expansion.current().push_quoted(&value);
             }
+            Part::ProcSub { source, output } => {
+                expansion.keep_empty = true;
+                let path = env.process_substitution(source, *output)?;
+                expansion.current().push_quoted(&path);
+            }
             Part::Var { name, op, quoted } => {
                 // Each word of a list is its own argument, never split
                 // further.
@@ -615,7 +630,7 @@ pub fn expand_regex(word: &Word, env: &mut dyn ExpandEnv) -> Result<String, Shel
                 continue;
             }
             Part::Var { quoted, .. } | Part::Cmd { quoted, .. } => *quoted,
-            Part::Arith(_) => false,
+            Part::Arith(_) | Part::ProcSub { .. } => false,
         };
         let text = expand_joined(&vec![part.clone()], env)?;
         match literal {

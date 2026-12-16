@@ -95,7 +95,7 @@ pub fn shift(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, S
 /// Reads one line, a byte at a time: whatever follows the newline stays in
 /// the stream for the next command (`while read line`). `None` at end of
 /// input with nothing read.
-fn read_line(input: &mut dyn Read, delimiter: u8) -> std::io::Result<Option<Vec<u8>>> {
+pub fn read_line(input: &mut dyn Read, delimiter: u8) -> std::io::Result<Option<Vec<u8>>> {
     let mut line = Vec::new();
     let mut byte = [0u8];
     loop {

@@ -352,6 +352,8 @@ impl Lexer {
             ('&', _) => (Op::Amp, 1),
             (';', _) => (Op::Semi, 1),
             ('(', Some('(')) => return self.arith_command(),
+            // `<(cmd)` and `>(cmd)` are words, not redirections.
+            ('<' | '>', Some('(')) => return Ok(None),
             ('(', _) => (Op::LParen, 1),
             (')', _) => (Op::RParen, 1),
             ('<' | '>', _) => return self.redirect(None).map(Some),
@@ -439,6 +441,15 @@ impl Lexer {
     fn word(&mut self) -> Result<Word, ShellError> {
         let mut word = Word::new();
         while let Some(c) = self.peek() {
+            if matches!(c, '<' | '>') && self.peek_at(1) == Some('(') {
+                self.pos += 2;
+                let source = self.until_closing('(', ')', "process substitution")?;
+                word.push(Part::ProcSub {
+                    source,
+                    output: c == '>',
+                });
+                continue;
+            }
             if is_word_end(c) {
                 break;
             }

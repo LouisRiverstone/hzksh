@@ -326,7 +326,13 @@ Arrays: `a=(one "two three")`, `a[5]=x`, `a+=(more)`, `${a[1]}`, `${a[-1]}`,
 `"${a[@]}"` (one argument per element), `${#a[@]}`, `${!a[@]}` (the
 indexes), `${a[@]:1:2}` and `unset 'a[1]'`. `declare -A m` makes an
 associative array (`m[key]=value`). `$PIPESTATUS` holds the status of each
-command of the last pipeline. The
+command of the last pipeline, and `BASH_REMATCH` the match of `=~` and its
+groups.
+
+`<(cmd)` and `>(cmd)` pass a command's output (or input) as a file name:
+`diff <(sort a) <(sort b)`, `while read -r l; do ...; done < <(cmd)`.
+`select name in words` shows a numbered menu, and a `case` arm may end in
+`;&` (run the next arm too) or `;;&` (keep testing). The
 [user guide](#documentation) covers the syntax and the keys.
 
 ## Writing a plugin
