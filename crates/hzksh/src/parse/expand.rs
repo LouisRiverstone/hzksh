@@ -149,11 +149,17 @@ fn tilde(text: &str, is_first: bool, env: &dyn ExpandEnv) -> Option<String> {
         return None;
     }
     let rest = text.strip_prefix('~')?;
+    // `~+` is the current directory, `~-` the previous one.
+    let (name, rest) = match rest.as_bytes().first() {
+        Some(b'+') => ("PWD", &rest[1..]),
+        Some(b'-') => ("OLDPWD", &rest[1..]),
+        _ => ("HOME", rest),
+    };
     if !(rest.is_empty() || rest.starts_with('/')) {
         return None;
     }
-    let home = env.var("HOME")?;
-    Some(format!("{home}{rest}"))
+    let base = env.var(name)?;
+    Some(format!("{base}{rest}"))
 }
 
 fn var_value(
@@ -453,6 +459,12 @@ mod tests {
         assert_eq!(
             expand("~ ~/src a~ '~' ~other", &mut env).unwrap(),
             ["/home/u", "/home/u/src", "a~", "~", "~other"]
+        );
+        env.set_var("PWD", "/now");
+        env.set_var("OLDPWD", "/before");
+        assert_eq!(
+            expand("~+ ~-/x ~+x", &mut env).unwrap(),
+            ["/now", "/before/x", "~+x"]
         );
     }
 

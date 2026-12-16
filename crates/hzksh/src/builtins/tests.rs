@@ -289,3 +289,34 @@ fn hash_remembers_and_forgets() {
         "1\n"
     );
 }
+
+#[test]
+fn pushd_popd_and_dirs_keep_a_stack() {
+    let mut shell = shell();
+    run_line(&mut shell, "cd /");
+    let script = "HOME=/nohome; pushd /usr >/dev/null; pushd /etc; dirs -v; pushd >/dev/null; pwd; \
+                  popd >/dev/null; pwd; echo ~+ ~-";
+    assert_eq!(
+        out(&mut shell, script),
+        "/etc /usr /\n 0  /etc\n 1  /usr\n 2  /\n/usr\n/etc\n/etc /usr\n"
+    );
+    run_line(&mut shell, "dirs -c; popd 2>/dev/null");
+    assert_eq!(shell.last_status, 1);
+}
+
+#[test]
+fn special_variables() {
+    let mut shell = shell();
+    let random = out(&mut shell, "echo $RANDOM $RANDOM");
+    let values: Vec<u32> = random
+        .split_whitespace()
+        .map(|v| v.parse().unwrap())
+        .collect();
+    assert!(
+        values.iter().all(|v| *v < 32768) && values[0] != values[1],
+        "{random}"
+    );
+    assert_eq!(out(&mut shell, "echo $SECONDS"), "0\n");
+    let ppid = std::os::unix::process::parent_id().to_string();
+    assert_eq!(out(&mut shell, "echo $PPID").trim(), ppid);
+}

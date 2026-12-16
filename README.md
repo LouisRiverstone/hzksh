@@ -293,9 +293,11 @@ variables and files. When a segment needs to run a tool, such as
 
 `cd`, `pwd`, `echo`, `export`, `unset`, `alias`, `unalias`, `abbr`, `bind`,
 `source` / `.`, `test` / `[`, `type` (`-a`, `-t`), `command` (`-v`, `-V`),
-`hash`, `rehash`, `reload`, `jobs`, `fg`, `bg`, `read`, `local`, `shift`,
-`return`, `break`, `continue`, `eval`, `exec`, `trap`, `true`, `false`, `:`
-and `exit`.
+`hash`, `rehash`, `reload`, `jobs`, `fg`, `bg`, `wait`, `kill` (`%1`),
+`disown`, `pushd`, `popd`, `dirs`, `read`, `local`, `shift`, `return`,
+`break`, `continue`, `eval`, `exec`, `trap`, `true`, `false`, `:` and `exit`.
+`~+` and `~-` expand to the current and previous directory; `$RANDOM`,
+`$SECONDS`, `$PPID` and `$LINENO` work as usual.
 
 `set` changes options and the positional parameters: `-e` stops a script at
 the first failing command, `-u` makes unset variables an error, `-x` prints
