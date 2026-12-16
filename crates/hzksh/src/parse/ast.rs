@@ -1,0 +1,127 @@
+//! Syntax tree produced by the parser and consumed by the executor.
+
+/// One piece of a word. A word is the concatenation of its parts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Part {
+    /// Unquoted text: subject to tilde and glob expansion.
+    Lit(String),
+    /// Quoted or escaped text: taken literally.
+    Quoted(String),
+    /// `$NAME`, `${NAME}`, `${NAME:-word}`, `${#NAME}`.
+    Var {
+        name: String,
+        op: Option<VarOp>,
+        quoted: bool,
+    },
+    /// `$(...)` or `` `...` ``, kept as source and parsed when run.
+    Cmd { source: String, quoted: bool },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum VarOp {
+    /// `${X:-word}`: `word` when X is unset or empty.
+    Default(Word),
+    /// `${X:=word}`: like `Default`, and assigns X.
+    Assign(Word),
+    /// `${X:+word}`: `word` when X is set and non-empty.
+    Alternative(Word),
+    /// `${#X}`: length of X.
+    Length,
+}
+
+pub type Word = Vec<Part>;
+
+/// Plain text of a word when it has no expansions (used for keywords,
+/// aliases and assignment names).
+pub fn literal_text(word: &Word) -> Option<String> {
+    let mut text = String::new();
+    for part in word {
+        match part {
+            Part::Lit(piece) | Part::Quoted(piece) => text.push_str(piece),
+            _ => return None,
+        }
+    }
+    Some(text)
+}
+
+/// Text of a word made only of unquoted literals (keywords must be unquoted).
+pub fn unquoted_text(word: &Word) -> Option<&str> {
+    match word.as_slice() {
+        [Part::Lit(text)] => Some(text),
+        _ => None,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RedirectKind {
+    /// `<`
+    Read,
+    /// `>`
+    Write,
+    /// `>>`
+    Append,
+    /// `&>`: stdout and stderr to the same file.
+    WriteBoth,
+    /// `&>>`
+    AppendBoth,
+    /// `N>&M`: target is the fd number.
+    Duplicate,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Redirect {
+    pub fd: i32,
+    pub kind: RedirectKind,
+    pub target: Word,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Assignment {
+    pub name: String,
+    pub value: Word,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct SimpleCommand {
+    pub assignments: Vec<Assignment>,
+    pub words: Vec<Word>,
+    pub redirects: Vec<Redirect>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Command {
+    Simple(SimpleCommand),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pipeline {
+    /// `! cmd`: inverts the exit status.
+    pub negated: bool,
+    pub commands: Vec<Command>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Connector {
+    And,
+    Or,
+}
+
+/// `a && b || c`
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AndOr {
+    pub first: Pipeline,
+    pub rest: Vec<(Connector, Pipeline)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListItem {
+    pub and_or: AndOr,
+    /// Ended with `&`.
+    pub background: bool,
+}
+
+/// A full input: items separated by `;`, `&` or newlines.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Program {
+    pub items: Vec<ListItem>,
+}
