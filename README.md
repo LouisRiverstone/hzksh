@@ -277,10 +277,12 @@ variables and files. When a segment needs to run a tool, such as
 | `sudo` | `Esc Esc` adds or removes `sudo` at the start of the line. |
 | `dirhistory` | `Alt+←` / `Alt+→` move back and forward through visited directories, and `Alt+↑` goes to the parent directory. |
 | `history-substring-search` | `↑` / `↓` search history for what is typed. |
-| `history` | `history [n]`. |
+| `history` | `history [n]`; `hl` pages through all of it, `hs <text>` searches it, `hsi <text>` ignores case. |
 | `per_directory_history` | `Ctrl+G` switches `↑` / `↓` and `Ctrl+R` between all commands and the ones run in this directory. |
 | `nvm` | `nvm use`, `nvm ls` and `nvm current` run natively. Other `nvm` commands run through `nvm.sh`. |
 | `clipboard` | `copypath` and `copyfile`. |
+| `copybuffer` | `Ctrl+O` copies the line being typed without running it. |
+| `you-should-use` | When you type a command that has a shorter alias or abbreviation, shows it once: `tip: gst for git status`. |
 | `colored-man-pages` | Colors in `man`. |
 | `command-not-found` | For a missing command, suggests up to 3 close names (`gti` → `git`), or the package that provides it. |
 | `completions` | `Tab` completes files, commands, git, docker and npm/bun/pnpm/yarn. |

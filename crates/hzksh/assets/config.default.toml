@@ -138,6 +138,12 @@
 # file_key = "ctrl-t"
 # cd_key = "alt-c"
 #
+# [plugins.copybuffer]
+# key = "ctrl-o"
+#
+# [plugins.you-should-use]
+# ignore = ["g"]              # aliases never suggested
+#
 # [plugins.z]
 # command = "z"
 

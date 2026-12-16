@@ -1497,6 +1497,7 @@ dependencies = [
  "hzksh-plugin-nvm",
  "hzksh-plugin-per-directory-history",
  "hzksh-plugin-sudo",
+ "hzksh-plugin-you-should-use",
  "hzksh-plugin-z",
  "hzksh-seg-aws",
  "hzksh-seg-aws-eb",
@@ -1691,6 +1692,14 @@ name = "hzksh-plugin-sudo"
 version = "0.2.0"
 dependencies = [
  "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-plugin-you-should-use"
+version = "0.2.0"
+dependencies = [
+ "hzksh-api",
+ "toml",
 ]
 
 [[package]]
