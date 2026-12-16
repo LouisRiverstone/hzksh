@@ -17,6 +17,9 @@ pub enum Part {
     Cmd { source: String, quoted: bool },
     /// `$(( expr ))`: the raw expression, expanded then evaluated.
     Arith(String),
+    /// `<(cmd)` (or `>(cmd)` with `output`): a path to read the command's
+    /// output from, or to write its input to.
+    ProcSub { source: String, output: bool },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -171,6 +174,19 @@ pub enum Command {
 pub struct CaseArm {
     pub patterns: Vec<Word>,
     pub body: Program,
+    pub end: CaseEnd,
+}
+
+/// What follows a `case` arm that ran.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CaseEnd {
+    /// `;;`: the `case` is done.
+    #[default]
+    Break,
+    /// `;&`: the next arm's body runs too, without testing it.
+    FallThrough,
+    /// `;;&`: the next arms are still tested.
+    Continue,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -183,6 +199,12 @@ pub enum Compound {
         /// `if`/`elif` conditions with their bodies, in order.
         branches: Vec<(Program, Program)>,
         otherwise: Option<Program>,
+    },
+    /// `select name in words; do ...; done`: a numbered menu.
+    Select {
+        var: String,
+        words: Option<Vec<Word>>,
+        body: Program,
     },
     For {
         var: String,

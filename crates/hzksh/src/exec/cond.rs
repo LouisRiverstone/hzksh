@@ -1,5 +1,6 @@
 //! Evaluates `[[ ... ]]`: no word splitting or globbing, `==` matches a
-//! pattern, `=~` a regular expression (the match lands in `BASH_REMATCH`).
+//! pattern, `=~` a regular expression (the match and its groups land in
+//! `BASH_REMATCH`).
 
 use std::path::Path;
 
@@ -116,9 +117,23 @@ fn regex_match(shell: &mut Shell, left: &Word, right: &Word) -> Result<bool, She
     let source = expand_regex(right, &mut Expander { shell })?;
     let regex = regex::Regex::new(&source)
         .map_err(|_| ShellError::new(COND_BAD_REGEX, format!("[[: invalid regex: {source}")))?;
-    let found = regex.find(&value).map(|m| m.as_str().to_owned());
-    shell
-        .vars
-        .set("BASH_REMATCH", found.as_deref().unwrap_or_default());
-    Ok(found.is_some())
+    // `BASH_REMATCH`: the match, then each group (empty when it did not
+    // take part).
+    let groups: Vec<(Option<String>, String)> = regex
+        .captures(&value)
+        .map(|captures| {
+            captures
+                .iter()
+                .map(|group| {
+                    (
+                        None,
+                        group.map_or_else(String::new, |m| m.as_str().to_owned()),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let matched = !groups.is_empty();
+    shell.vars.set_list("BASH_REMATCH", groups, false);
+    Ok(matched)
 }

@@ -380,6 +380,11 @@ pub struct Shell {
     pub lineno: usize,
     /// Where `getopts` stopped.
     pub getopts: crate::builtins::getopts::Cursor,
+    /// `<(cmd)` / `>(cmd)` of the running commands: the shell's end of each
+    /// pipe and the process at the other end.
+    pub proc_subs: Vec<(std::os::fd::OwnedFd, nix::unistd::Pid)>,
+    /// Processes of finished `<(...)` / `>(...)` not reaped yet.
+    pub proc_sub_pids: Vec<nix::unistd::Pid>,
     /// When the shell started (`$SECONDS`).
     started: std::time::Instant,
     /// State of the `$RANDOM` generator.
@@ -429,6 +434,8 @@ impl Shell {
             dir_stack: Vec::new(),
             lineno: 1,
             getopts: crate::builtins::getopts::Cursor::default(),
+            proc_subs: Vec::new(),
+            proc_sub_pids: Vec::new(),
             started: std::time::Instant::now(),
             random: std::cell::Cell::new(random_seed()),
         }

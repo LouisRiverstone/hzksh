@@ -8,7 +8,7 @@ use super::jobs;
 use super::redirect::Streams;
 use super::{EXEC_SPAWN_FAILED, Expander, STATUS_FAILURE, report, run_commands, run_program};
 use crate::ShellError;
-use crate::parse::ast::{CaseArm, Command, Compound, Redirect, Word};
+use crate::parse::ast::{CaseArm, CaseEnd, Command, Compound, Redirect, Word};
 use crate::parse::expand::{arithmetic_status, expand_joined, expand_pattern, expand_words};
 use crate::shell::{Flow, Shell};
 
@@ -68,6 +68,9 @@ pub fn run_in_shell(shell: &mut Shell, command: &Command, base: &Streams) -> i32
             otherwise,
         } => Ok(run_if(shell, branches, otherwise.as_ref(), &streams)),
         Compound::For { var, words, body } => run_for(shell, var, words.as_deref(), body, &streams),
+        Compound::Select { var, words, body } => {
+            run_select(shell, var, words.as_deref(), body, &streams)
+        }
         Compound::While {
             condition,
             body,
@@ -165,6 +168,67 @@ fn run_for(
     }))
 }
 
+/// `select`: shows the words numbered on stderr, reads a choice after
+/// `$PS3`, and runs the body with `var` set to the chosen word (empty for
+/// a bad number) and `$REPLY` to the line, until `break` or end of input.
+fn run_select(
+    shell: &mut Shell,
+    var: &str,
+    words: Option<&[Word]>,
+    body: &crate::parse::ast::Program,
+    streams: &Streams,
+) -> Result<i32, ShellError> {
+    use std::io::Write;
+    let items = match words {
+        Some(words) => expand_words(words, &mut Expander { shell })?,
+        None => shell.positional.clone(),
+    };
+    let copy = streams
+        .try_clone()
+        .map_err(|error| ShellError::new(EXEC_SPAWN_FAILED, error.to_string()))?;
+    let mut stdio = crate::exec::redirect::StdIo::from_streams(copy);
+    let width = items.len().to_string().len();
+    let menu: String = items
+        .iter()
+        .enumerate()
+        .map(|(index, item)| format!("{:>width$}) {item}\n", index + 1))
+        .collect();
+    Ok(in_loop(shell, |shell| {
+        let mut status = 0;
+        let mut show_menu = true;
+        loop {
+            let prompt = shell.var("PS3").unwrap_or_else(|| "#? ".to_owned());
+            let shown = match show_menu {
+                true => format!("{menu}{prompt}"),
+                false => prompt,
+            };
+            let _ = stdio.stderr.write_all(shown.as_bytes());
+            let _ = stdio.stderr.flush();
+            let line = crate::builtins::flow::read_line(&mut *stdio.stdin, b'\n');
+            let Ok(Some(line)) = line else {
+                let _ = stdio.stderr.write_all(b"\n");
+                break;
+            };
+            let reply = String::from_utf8_lossy(&line).trim().to_owned();
+            show_menu = reply.is_empty();
+            if reply.is_empty() {
+                continue;
+            }
+            let chosen = reply
+                .parse::<usize>()
+                .ok()
+                .and_then(|number| items.get(number.wrapping_sub(1)));
+            shell.vars.set(var, chosen.map_or("", String::as_str));
+            shell.vars.set("REPLY", &reply);
+            status = run_program(shell, body, streams);
+            if !next_iteration(shell) {
+                break;
+            }
+        }
+        status
+    }))
+}
+
 fn run_while(
     shell: &mut Shell,
     condition: &crate::parse::ast::Program,
@@ -195,18 +259,37 @@ fn run_case(
     streams: &Streams,
 ) -> Result<i32, ShellError> {
     let text = expand_joined(subject, &mut Expander { shell })?;
+    let mut status = 0;
+    // After `;&`, the next arm runs without being tested.
+    let mut fall_through = false;
     for arm in arms {
-        for pattern in &arm.patterns {
-            let pattern = expand_pattern(pattern, &mut Expander { shell })?;
-            // An invalid pattern (a lone `[`) can still match literally.
-            let matches = glob::Pattern::new(&pattern)
-                .map_or(pattern == text, |compiled| compiled.matches(&text));
-            if matches {
-                return Ok(run_program(shell, &arm.body, streams));
-            }
+        if !fall_through && !arm_matches(shell, arm, &text)? {
+            continue;
+        }
+        status = run_program(shell, &arm.body, streams);
+        if stop_requested(shell) {
+            return Ok(status);
+        }
+        match arm.end {
+            CaseEnd::Break => return Ok(status),
+            CaseEnd::FallThrough => fall_through = true,
+            CaseEnd::Continue => fall_through = false,
         }
     }
-    Ok(0)
+    Ok(status)
+}
+
+fn arm_matches(shell: &mut Shell, arm: &CaseArm, text: &str) -> Result<bool, ShellError> {
+    for pattern in &arm.patterns {
+        let pattern = expand_pattern(pattern, &mut Expander { shell })?;
+        // An invalid pattern (a lone `[`) can still match literally.
+        let matches =
+            glob::Pattern::new(&pattern).map_or(pattern == text, |compiled| compiled.matches(text));
+        if matches {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Calls a shell function: `args[0]` is its name, the rest become `$1...`.

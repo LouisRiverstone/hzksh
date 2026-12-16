@@ -9,6 +9,7 @@ pub mod redirect;
 use std::fs::File;
 use std::io::IsTerminal;
 use std::io::{self, Read, Write};
+use std::os::fd::OwnedFd;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::PathBuf;
 use std::process::{Child, Command as Process};
@@ -109,6 +110,127 @@ impl ExpandEnv for Expander<'_> {
     fn is_assoc(&self, name: &str) -> bool {
         self.shell.vars.is_assoc(name)
     }
+
+    fn process_substitution(&mut self, source: &str, output: bool) -> Result<String, ShellError> {
+        process_substitution(self.shell, source, output)
+    }
+}
+
+/// Forks `source` with its stdout (or, for `>(...)`, its stdin) on a pipe
+/// and returns `/dev/fd/N` for the shell's end, which the command being
+/// expanded inherits. The pipe stays open until that command's pipeline
+/// ends (see `release_proc_subs`).
+fn process_substitution(
+    shell: &mut Shell,
+    source: &str,
+    output: bool,
+) -> Result<String, ShellError> {
+    use nix::fcntl::{FcntlArg, FdFlag, fcntl};
+    use std::os::fd::AsRawFd;
+    let program = parse_with_aliases(shell, source)?;
+    let spawn_error = |error: io::Error| ShellError::new(EXEC_SPAWN_FAILED, error.to_string());
+    let (reader, writer) = io::pipe().map_err(spawn_error)?;
+    let (ours, theirs): (OwnedFd, OwnedFd) = match output {
+        false => (reader.into(), writer.into()),
+        true => (writer.into(), reader.into()),
+    };
+    // SAFETY: the child only runs shell code and exits without returning
+    // into the caller's frames.
+    match unsafe { nix::unistd::fork() } {
+        Ok(nix::unistd::ForkResult::Child) => {
+            drop(ours);
+            // Only its own end of the pipe: an inherited end of a pipeline
+            // pipe would keep that pipe open after its reader is gone.
+            let moved = match output {
+                true => nix::unistd::dup2_stdin(&theirs),
+                false => nix::unistd::dup2_stdout(&theirs),
+            };
+            if moved.is_err() {
+                std::process::exit(STATUS_FAILURE);
+            }
+            drop(theirs);
+            close_inherited_fds();
+            // Its own process group, so Ctrl+C can end it with what it
+            // started (see `release_proc_subs`); default signals.
+            if shell.job_control.is_some() {
+                let _ = setpgid(Pid::from_raw(0), Pid::from_raw(0));
+                jobs::reset_signals();
+            }
+            // A reader that stops early ends the writer, as in a pipeline.
+            // SAFETY: setting a default disposition is async-signal-safe.
+            let _ = unsafe {
+                nix::sys::signal::signal(
+                    nix::sys::signal::Signal::SIGPIPE,
+                    nix::sys::signal::SigHandler::SigDfl,
+                )
+            };
+            shell.job_control = None;
+            // Their descriptors are closed already.
+            std::mem::forget(std::mem::take(&mut shell.proc_subs));
+            let status = run_program(shell, &program, &Streams::inherit());
+            std::process::exit(status);
+        }
+        Ok(nix::unistd::ForkResult::Parent { child }) => {
+            drop(theirs);
+            if shell.job_control.is_some() {
+                let _ = setpgid(child, child);
+            }
+            // The command that gets the path must inherit the descriptor.
+            let fd = ours.as_raw_fd();
+            fcntl(&ours, FcntlArg::F_SETFD(FdFlag::empty()))
+                .map_err(|errno| ShellError::new(EXEC_SPAWN_FAILED, errno.desc()))?;
+            shell.proc_subs.push((ours, child));
+            Ok(format!("/dev/fd/{fd}"))
+        }
+        Err(errno) => Err(ShellError::new(EXEC_SPAWN_FAILED, errno.desc())),
+    }
+}
+
+/// Points every descriptor above 2 of a freshly forked child at
+/// `/dev/null`: the pipes it inherited are let go, while the numbers stay
+/// valid for the objects that own them and close them later.
+fn close_inherited_fds() {
+    use std::os::fd::AsRawFd;
+    let Ok(null) = File::options().read(true).write(true).open("/dev/null") else {
+        return;
+    };
+    let Ok(entries) = std::fs::read_dir("/proc/self/fd") else {
+        return;
+    };
+    let fds: Vec<i32> = entries
+        .filter_map(|entry| entry.ok()?.file_name().to_str()?.parse().ok())
+        .filter(|fd| *fd > 2 && *fd != null.as_raw_fd())
+        .collect();
+    for fd in fds {
+        // SAFETY: dup2 onto a number replaces what it held atomically; no
+        // Rust object is left with a closed descriptor.
+        unsafe { nix::libc::dup2(null.as_raw_fd(), fd) };
+    }
+}
+
+/// Closes the pipes of `<(...)` / `>(...)` opened past `mark` and reaps
+/// what already ended, without waiting: a process nobody reads from
+/// (`<(sleep 30)`) must not hold the prompt. After Ctrl+C they are ended.
+fn release_proc_subs(shell: &mut Shell, mark: usize) {
+    if shell.proc_subs.len() <= mark && shell.proc_sub_pids.is_empty() {
+        return;
+    }
+    let start = mark.min(shell.proc_subs.len());
+    let opened: Vec<_> = shell.proc_subs.drain(start..).collect();
+    shell
+        .proc_sub_pids
+        .extend(opened.into_iter().map(|(_, pid)| pid));
+    let interrupted = jobs::interrupted();
+    shell.proc_sub_pids.retain(|pid| {
+        if interrupted {
+            // Its group when it has one, with whatever it started.
+            let term = nix::sys::signal::Signal::SIGTERM;
+            let _ = nix::sys::signal::killpg(*pid, term)
+                .or_else(|_| nix::sys::signal::kill(*pid, term));
+        }
+        let status = waitpid(*pid, Some(nix::sys::wait::WaitPidFlag::WNOHANG));
+        matches!(status, Ok(WaitStatus::StillAlive))
+    });
 }
 
 pub const VAR_READONLY: &str = "VAR_READONLY";
@@ -777,7 +899,9 @@ fn set_pipestatus(shell: &mut Shell, statuses: &[i32]) {
 }
 
 fn run_pipeline(shell: &mut Shell, pipeline: &Pipeline, base: &Streams) -> i32 {
+    let mark = shell.proc_subs.len();
     let status = run_commands(shell, &pipeline.commands, base);
+    release_proc_subs(shell, mark);
     if pipeline.commands.len() == 1 {
         set_pipestatus(shell, &[status]);
     }
@@ -1048,6 +1172,7 @@ fn describe_command(command: &Command) -> String {
         crate::parse::ast::Compound::Subshell(_) => "( ... )",
         crate::parse::ast::Compound::If { .. } => "if",
         crate::parse::ast::Compound::For { .. } => "for",
+        crate::parse::ast::Compound::Select { .. } => "select",
         crate::parse::ast::Compound::While { until: false, .. } => "while",
         crate::parse::ast::Compound::While { until: true, .. } => "until",
         crate::parse::ast::Compound::Case { .. } => "case",

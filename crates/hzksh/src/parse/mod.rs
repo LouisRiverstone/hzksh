@@ -10,7 +10,7 @@ use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 
 use ast::{
-    AndOr, Assignment, CaseArm, Command, Compound, Connector, ListItem, Pipeline, Program,
+    AndOr, Assignment, CaseArm, CaseEnd, Command, Compound, Connector, ListItem, Pipeline, Program,
     Redirect, SimpleCommand, Word, unquoted_text,
 };
 use lexer::{Op, PARSE_INCOMPLETE, PARSE_UNEXPECTED_TOKEN, Token, tokenize};
@@ -66,9 +66,9 @@ fn incomplete(after: &str) -> ShellError {
 const CLOSERS: [&str; 8] = ["then", "elif", "else", "fi", "do", "done", "esac", "}"];
 
 /// Words that start a block in command position.
-pub const KEYWORDS: [&str; 17] = [
+pub const KEYWORDS: [&str; 18] = [
     "if", "then", "elif", "else", "fi", "for", "in", "do", "done", "while", "until", "case",
-    "esac", "function", "{", "}", "[[",
+    "esac", "function", "{", "}", "[[", "select",
 ];
 
 /// `)` stands for the closing parenthesis of a subshell in a closer list.
@@ -218,10 +218,10 @@ impl Parser<'_> {
         if self.peek_op() == Some(Op::RParen) {
             return closers.contains(&RPAREN);
         }
-        // `;;` ends a `case` arm.
+        // `;;`, `;&` and `;;&` end a `case` arm.
         if closers.contains(&";;")
             && self.peek_op() == Some(Op::Semi)
-            && matches!(self.tokens.get(1), Some(Token::Op(Op::Semi)))
+            && matches!(self.tokens.get(1), Some(Token::Op(Op::Semi | Op::Amp)))
         {
             return true;
         }
@@ -397,7 +397,7 @@ impl Parser<'_> {
         let parse = match keyword {
             "{" => Self::group,
             "if" => Self::if_clause,
-            "for" => Self::for_clause,
+            "for" | "select" => Self::for_clause,
             "while" | "until" => Self::while_clause,
             "case" => Self::case_clause,
             _ => return Ok(None),
@@ -440,7 +440,9 @@ impl Parser<'_> {
     }
 
     /// `for name [in words]; do list; done`
+    /// `for` and `select`, which share their syntax.
     fn for_clause(&mut self) -> Result<Compound, ShellError> {
+        let select = self.peek_word() == Some("select");
         self.tokens.pop_front();
         let var = match self.tokens.pop_front() {
             Some(Token::Word(word)) => match unquoted_text(&word).filter(|n| is_valid_name(n)) {
@@ -467,7 +469,10 @@ impl Parser<'_> {
         }
         self.expect_word("do")?;
         let body = self.block("done")?;
-        Ok(Compound::For { var, words, body })
+        match select {
+            true => Ok(Compound::Select { var, words, body }),
+            false => Ok(Compound::For { var, words, body }),
+        }
     }
 
     fn while_clause(&mut self) -> Result<Compound, ShellError> {
@@ -501,12 +506,28 @@ impl Parser<'_> {
             }
             let patterns = self.case_patterns()?;
             let body = self.list(&[";;", "esac"])?;
-            arms.push(CaseArm { patterns, body });
             if self.peek_op() == Some(Op::Semi) {
                 self.tokens.pop_front();
-                self.tokens.pop_front();
+                let end = match self.tokens.pop_front() {
+                    Some(Token::Op(Op::Amp)) => CaseEnd::FallThrough,
+                    _ if self.peek_op() == Some(Op::Amp) => {
+                        self.tokens.pop_front();
+                        CaseEnd::Continue
+                    }
+                    _ => CaseEnd::Break,
+                };
+                arms.push(CaseArm {
+                    patterns,
+                    body,
+                    end,
+                });
                 continue;
             }
+            arms.push(CaseArm {
+                patterns,
+                body,
+                end: CaseEnd::Break,
+            });
             if self.peek().is_none() {
                 return Err(incomplete("esac"));
             }
@@ -715,6 +736,56 @@ mod tests {
 
     fn names(cmd: &SimpleCommand) -> Vec<String> {
         cmd.words.iter().filter_map(literal_text).collect()
+    }
+
+    #[test]
+    fn process_substitution_select_and_case_ends() {
+        let program = parse("diff <(a) >(b) < <(c)", &no_alias).unwrap();
+        let cmd = simple(&program, 0);
+        assert_eq!(
+            cmd.words[1],
+            [Part::ProcSub {
+                source: "a".into(),
+                output: false
+            }]
+        );
+        assert_eq!(
+            cmd.words[2],
+            [Part::ProcSub {
+                source: "b".into(),
+                output: true
+            }]
+        );
+        assert_eq!(
+            cmd.redirects[0].target,
+            [Part::ProcSub {
+                source: "c".into(),
+                output: false
+            }]
+        );
+        let select = parse("select x in a b; do break; done", &no_alias).unwrap();
+        let Command::Compound(ast::Compound::Select { var, words, .. }, _) =
+            &select.items[0].and_or.first.commands[0]
+        else {
+            panic!("not a select");
+        };
+        assert_eq!((var.as_str(), words.as_ref().map(Vec::len)), ("x", Some(2)));
+        let case = parse("case x in a) :;& b) :;;& c) :;; d) :\nesac", &no_alias).unwrap();
+        let Command::Compound(ast::Compound::Case { arms, .. }, _) =
+            &case.items[0].and_or.first.commands[0]
+        else {
+            panic!("not a case");
+        };
+        let ends: Vec<_> = arms.iter().map(|arm| arm.end).collect();
+        assert_eq!(
+            ends,
+            [
+                CaseEnd::FallThrough,
+                CaseEnd::Continue,
+                CaseEnd::Break,
+                CaseEnd::Break
+            ]
+        );
     }
 
     #[test]

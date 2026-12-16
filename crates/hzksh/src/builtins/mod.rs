@@ -5,7 +5,7 @@ mod core;
 mod declare;
 mod dirs;
 mod fc;
-mod flow;
+pub mod flow;
 pub mod getopts;
 mod limits;
 mod options;
