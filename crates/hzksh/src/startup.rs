@@ -21,6 +21,8 @@ struct Args {
     script: Option<PathBuf>,
     rcfile: Option<PathBuf>,
     norc: bool,
+    /// `-i`: read the rc files even with `-c` or a script, as zsh does.
+    force_interactive: bool,
 }
 
 fn parse_args(raw: &[String]) -> Result<Args, ShellError> {
@@ -34,7 +36,8 @@ fn parse_args(raw: &[String]) -> Result<Args, ShellError> {
                 args.rcfile = Some(rest.next().ok_or_else(|| missing("--rcfile"))?.into());
             }
             "--norc" => args.norc = true,
-            "-i" | "-l" | "--login" => {}
+            "-i" => args.force_interactive = true,
+            "-l" | "--login" => {}
             "--version" => {
                 println!("hzksh {}", env!("CARGO_PKG_VERSION"));
                 return Err(ShellError::new("EXIT", ""));
@@ -134,6 +137,9 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
         load_plugins(&mut shell, &plugins, config_file);
     }
 
+    if args.force_interactive && !args.norc && !interactive {
+        run_rc_files(&mut shell, &args, home.as_deref());
+    }
     if let Some(command) = &args.command {
         return status_code(run_line(&mut shell, command));
     }
@@ -172,6 +178,8 @@ mod tests {
         let args = parse(&["hzksh", "--norc", "-c", "echo hi"]);
         assert!(args.norc);
         assert_eq!(args.command.as_deref(), Some("echo hi"));
+        assert!(!args.force_interactive);
+        assert!(parse(&["hzksh", "-i", "-c", "exit"]).force_interactive);
         let args = parse(&["hzksh", "--rcfile", "/tmp/rc", "script.sh", "-c"]);
         assert_eq!(args.rcfile, Some(PathBuf::from("/tmp/rc")));
         assert_eq!(args.script, Some(PathBuf::from("script.sh")));

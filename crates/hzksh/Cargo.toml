@@ -34,4 +34,9 @@ reedline = { version = "0.53.0", features = ["sqlite"] }
 toml = "1"
 
 [dev-dependencies]
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 toml = "1"
+
+[[bench]]
+name = "interactive"
+harness = false

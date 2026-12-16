@@ -43,7 +43,9 @@ fn installed(name: &str) -> bool {
     let Some(path) = std::env::var_os("PATH") else {
         return false;
     };
-    std::env::split_paths(&path).any(|dir| dir.join(name).is_file())
+    std::env::split_paths(&path)
+        .filter(|dir| !hzksh_api::is_windows_mount(dir))
+        .any(|dir| dir.join(name).is_file())
 }
 
 pub struct CommonAliases;
