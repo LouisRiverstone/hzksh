@@ -70,3 +70,8 @@
 # then `hzksh rebuild` (they are listed in plugins.toml next to this file).
 # [build]
 # source = "/path/to/hzksh"   # checkout to build against (default: auto)
+
+# Once a day an interactive shell looks for a new release in the background;
+# the next shell asks before installing it. `hzksh update` installs now.
+# [update]
+# check = true

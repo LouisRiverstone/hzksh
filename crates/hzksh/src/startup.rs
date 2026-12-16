@@ -1,6 +1,7 @@
 //! Wires everything together: arguments, config, plugins, rc files, REPL.
 
 use std::io::IsTerminal;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -13,7 +14,7 @@ use crate::exec::run_line;
 use crate::plugin_host::PluginHost;
 use crate::rc::{create_user_files, source_file};
 use crate::shell::{Shell, Vars};
-use crate::{ShellError, builtins, repl};
+use crate::{ShellError, builtins, repl, update};
 
 #[derive(Debug, Default)]
 struct Args {
@@ -179,7 +180,35 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
     if !args.norc && interactive {
         run_rc_files(&mut shell, &args, home.as_deref());
     }
+    if interactive && update::enabled(&shell.config) {
+        offer_update(&shell);
+    }
     status_code(repl::run(&mut shell, interactive))
+}
+
+/// Offers what the last daily check found, then starts the next check in
+/// the background. After an install the shell restarts on the new binary.
+fn offer_update(shell: &Shell) {
+    let Some(state) = update::state_file(&|name| shell.var(name)) else {
+        return;
+    };
+    match update::offer(&state) {
+        Ok(true) => {
+            let error = builtins::current_binary().map(|binary| {
+                std::process::Command::new(binary)
+                    .env_clear()
+                    .envs(shell.vars.exported())
+                    .current_dir(&shell.cwd)
+                    .exec()
+            });
+            match error {
+                Ok(error) => eprintln!("hzksh: could not restart: {error}"),
+                Err(error) => eprintln!("hzksh: could not restart: {error}"),
+            }
+        }
+        Ok(false) => update::check_in_background(state),
+        Err(error) => report(&error),
+    }
 }
 
 #[cfg(test)]

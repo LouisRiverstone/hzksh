@@ -16,6 +16,7 @@ pub mod rc;
 pub mod repl;
 pub mod shell;
 mod startup;
+pub mod update;
 
 pub use bundle::bundled_plugins;
 pub use error::ShellError;
