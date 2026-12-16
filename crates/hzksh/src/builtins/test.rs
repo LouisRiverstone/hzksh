@@ -39,6 +39,19 @@ pub fn file_test(op: &str, path: &Path) -> Option<bool> {
         "-c" => path
             .metadata()
             .is_ok_and(|m| m.file_type().is_char_device()),
+        "-k" => path
+            .metadata()
+            .is_ok_and(|m| m.permissions().mode() & 0o1000 != 0),
+        "-O" => path.metadata().is_ok_and(|m| {
+            std::os::unix::fs::MetadataExt::uid(&m) == nix::unistd::geteuid().as_raw()
+        }),
+        "-G" => path.metadata().is_ok_and(|m| {
+            std::os::unix::fs::MetadataExt::gid(&m) == nix::unistd::getegid().as_raw()
+        }),
+        "-N" => path.metadata().is_ok_and(|m| {
+            use std::os::unix::fs::MetadataExt;
+            (m.mtime(), m.mtime_nsec()) > (m.atime(), m.atime_nsec())
+        }),
         _ => return None,
     };
     Some(result)
@@ -65,7 +78,7 @@ fn int(text: &str) -> Result<i64, ShellError> {
         .map_err(|_| syntax(format!("integer expression expected: {text}")))
 }
 
-fn binary(left: &str, op: &str, right: &str) -> Result<bool, ShellError> {
+fn binary(cwd: &Path, left: &str, op: &str, right: &str) -> Result<bool, ShellError> {
     let result = match op {
         "=" | "==" => left == right,
         "!=" => left != right,
@@ -79,31 +92,174 @@ fn binary(left: &str, op: &str, right: &str) -> Result<bool, ShellError> {
         "-ge" => int(left)? >= int(right)?,
         "-nt" => modified(left)? > modified(right)?,
         "-ot" => modified(left)? < modified(right)?,
+        "-ef" => same_file(&cwd.join(left), &cwd.join(right)),
         _ => return Err(syntax(format!("unknown operator {op}"))),
     };
     Ok(result)
+}
+
+/// `-ef`: both names are the same file (device and inode).
+fn same_file(left: &Path, right: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    match (left.metadata(), right.metadata()) {
+        (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
+        _ => false,
+    }
 }
 
 pub fn modified(path: &str) -> Result<Option<std::time::SystemTime>, ShellError> {
     Ok(Path::new(path).metadata().and_then(|m| m.modified()).ok())
 }
 
-/// Evaluates an expression of up to four words (POSIX `test` rules).
-pub fn evaluate(cwd: &Path, words: &[&str]) -> Result<bool, ShellError> {
+/// `-v name`: asks the shell whether a variable is set.
+pub type IsSet<'a> = &'a mut dyn FnMut(&str) -> bool;
+
+const BINARY: &[&str] = &[
+    "=", "==", "!=", "<", ">", "-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-nt", "-ot", "-ef",
+];
+
+fn is_binary(word: &str) -> bool {
+    BINARY.contains(&word)
+}
+
+fn is_unary(word: &str) -> bool {
+    matches!(
+        word,
+        "-n" | "-z"
+            | "-v"
+            | "-t"
+            | "-e"
+            | "-f"
+            | "-d"
+            | "-L"
+            | "-h"
+            | "-s"
+            | "-p"
+            | "-S"
+            | "-r"
+            | "-w"
+            | "-x"
+            | "-u"
+            | "-g"
+            | "-b"
+            | "-c"
+            | "-k"
+            | "-O"
+            | "-G"
+            | "-N"
+    )
+}
+
+fn unary(cwd: &Path, op: &str, operand: &str, is_set: IsSet<'_>) -> Result<bool, ShellError> {
+    match op {
+        "-n" => Ok(!operand.is_empty()),
+        "-z" => Ok(operand.is_empty()),
+        "-v" => Ok(is_set(operand)),
+        "-t" => Ok(is_terminal(operand)),
+        _ => file_test(op, &cwd.join(operand))
+            .ok_or_else(|| syntax(format!("unknown condition {op}"))),
+    }
+}
+
+/// Evaluates a `test` expression. Up to four words follow the POSIX rules
+/// by count; longer ones are parsed with `!`, `-a`, `-o` and parentheses
+/// (`!` binds tightest, `-o` loosest).
+pub fn evaluate(cwd: &Path, words: &[&str], is_set: IsSet<'_>) -> Result<bool, ShellError> {
     match words {
         [] => Ok(false),
         [single] => Ok(!single.is_empty()),
-        ["!", rest @ ..] => evaluate(cwd, rest).map(|value| !value),
-        ["-n", value] => Ok(!value.is_empty()),
-        ["-z", value] => Ok(value.is_empty()),
-        [op, path] if op.starts_with('-') => {
-            if *op == "-t" {
-                return Ok(is_terminal(path));
+        ["!", rest @ ..] if rest.len() <= 2 => evaluate(cwd, rest, is_set).map(|value| !value),
+        [op, operand] if op.starts_with('-') => unary(cwd, op, operand, is_set),
+        [left, op, right] if is_binary(op) => binary(cwd, left, op, right),
+        [left, "-a", right] => Ok(!left.is_empty() && !right.is_empty()),
+        [left, "-o", right] => Ok(!left.is_empty() || !right.is_empty()),
+        ["(", inner, ")"] => Ok(!inner.is_empty()),
+        ["!", rest @ ..] if rest.len() == 3 => evaluate(cwd, rest, is_set).map(|value| !value),
+        ["(", a, b, ")"] => evaluate(cwd, &[a, b], is_set),
+        [_, _] | [_, _, _] => Err(syntax(format!("unknown condition {}", words[1]))),
+        _ => {
+            let mut parser = Parser {
+                words,
+                pos: 0,
+                cwd,
+                is_set,
+            };
+            let value = parser.or()?;
+            match parser.words.get(parser.pos) {
+                None => Ok(value),
+                Some(extra) => Err(syntax(format!("unexpected {extra}"))),
             }
-            file_test(op, &cwd.join(path)).ok_or_else(|| syntax(format!("unknown condition {op}")))
         }
-        [left, op, right] => binary(left, op, right),
-        _ => Err(syntax("too many arguments")),
+    }
+}
+
+struct Parser<'a, 'b> {
+    words: &'a [&'a str],
+    pos: usize,
+    cwd: &'a Path,
+    is_set: IsSet<'b>,
+}
+
+impl<'a> Parser<'a, '_> {
+    fn peek(&self) -> Option<&'a str> {
+        self.words.get(self.pos).copied()
+    }
+
+    fn or(&mut self) -> Result<bool, ShellError> {
+        let mut value = self.and()?;
+        while self.peek() == Some("-o") {
+            self.pos += 1;
+            let right = self.and()?;
+            value = value || right;
+        }
+        Ok(value)
+    }
+
+    fn and(&mut self) -> Result<bool, ShellError> {
+        let mut value = self.not()?;
+        while self.peek() == Some("-a") {
+            self.pos += 1;
+            let right = self.not()?;
+            value = value && right;
+        }
+        Ok(value)
+    }
+
+    fn not(&mut self) -> Result<bool, ShellError> {
+        if self.peek() == Some("!") {
+            self.pos += 1;
+            return self.not().map(|value| !value);
+        }
+        self.primary()
+    }
+
+    fn primary(&mut self) -> Result<bool, ShellError> {
+        let Some(word) = self.peek() else {
+            return Err(syntax("argument expected"));
+        };
+        let next = self.words.get(self.pos + 1).copied();
+        let after = self.words.get(self.pos + 2).copied();
+        if let (Some(op), Some(right)) = (next, after)
+            && is_binary(op)
+        {
+            self.pos += 3;
+            return binary(self.cwd, word, op, right);
+        }
+        if word == "(" {
+            self.pos += 1;
+            let value = self.or()?;
+            if self.peek() != Some(")") {
+                return Err(syntax("missing )"));
+            }
+            self.pos += 1;
+            return Ok(value);
+        }
+        if let Some(operand) = next.filter(|_| is_unary(word)) {
+            self.pos += 2;
+            return unary(self.cwd, word, operand, &mut *self.is_set);
+        }
+        self.pos += 1;
+        Ok(!word.is_empty())
     }
 }
 
@@ -112,21 +268,30 @@ pub fn test(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, Sh
     if args[0] == "[" && words.pop() != Some("]") {
         return Err(syntax("missing ]"));
     }
-    // `-v name` needs the shell's variables, which `evaluate` does not see.
-    let truth = match words.as_slice() {
-        ["-v", name] => crate::exec::is_set(shell, name),
-        ["!", "-v", name] => !crate::exec::is_set(shell, name),
-        _ => evaluate(&shell.cwd, &words)?,
-    };
+    let cwd = shell.cwd.clone();
+    let truth = evaluate(&cwd, &words, &mut |name| crate::exec::is_set(shell, name))?;
     Ok(i32::from(!truth))
 }
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn and_or_not_and_parentheses_follow_precedence() {
+        // `-a` binds tighter than `-o`: true -o (false -a false).
+        assert!(check(&["a", "-o", "", "-a", ""]));
+        assert!(!check(&["(", "a", "-o", "", ")", "-a", ""]));
+        assert!(check(&["!", "", "-a", "x"]));
+        assert!(check(&["1", "-eq", "1", "-a", "2", "-gt", "1"]));
+        // An operator word as an operand of a comparison.
+        assert!(check(&["-n", "=", "-n", "-a", "x"]));
+        assert!(evaluate(Path::new("/"), &["(", "a", "-o", "b"], &mut |_| false).is_err());
+    }
+
     use super::*;
 
     fn check(words: &[&str]) -> bool {
-        evaluate(Path::new("/"), words).unwrap()
+        evaluate(Path::new("/"), words, &mut |_| false).unwrap()
     }
 
     #[test]
@@ -139,7 +304,7 @@ mod tests {
         assert!(check(&["a", "!=", "b"]));
         assert!(check(&["10", "-gt", "9"]));
         assert!(check(&["!", "1", "-eq", "2"]));
-        assert!(evaluate(Path::new("/"), &["a", "-eq", "1"]).is_err());
+        assert!(evaluate(Path::new("/"), &["a", "-eq", "1"], &mut |_| false).is_err());
     }
 
     #[test]
@@ -148,6 +313,6 @@ mod tests {
         assert!(check(&["-e", "/bin/sh"]));
         assert!(check(&["-x", "/bin/sh"]));
         assert!(!check(&["-f", "/nonexistent"]));
-        assert!(evaluate(Path::new("/"), &["-q", "x"]).is_err());
+        assert!(evaluate(Path::new("/"), &["-q", "x"], &mut |_| false).is_err());
     }
 }

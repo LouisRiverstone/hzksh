@@ -29,6 +29,11 @@ struct Args {
     positional: Vec<String>,
     /// `-c cmd name`: the `$0` given.
     arg0: Option<String>,
+    /// `-l`, or started with a name beginning with `-` (as `login` does):
+    /// read `/etc/profile` and `~/.profile` first.
+    login: bool,
+    /// `--noprofile`: a login shell that skips the profile files.
+    noprofile: bool,
 }
 
 const HELP: &str = "usage: hzksh [options] [script [args...]]
@@ -39,7 +44,8 @@ options:
   -i                       read the rc files even with -c or a script
   --rcfile FILE            read FILE instead of ~/.hzkshrc
   --norc                   skip the rc files
-  -l, --login              accepted for login shells
+  -l, --login              login shell: read /etc/profile and ~/.profile first
+  --noprofile              skip the profile files of a login shell
   --version                print the version
   -h, --help               print this help
 
@@ -88,7 +94,10 @@ fn split_flags(raw: &[String]) -> Vec<String> {
 }
 
 fn parse_args(raw: &[String]) -> Result<Args, ShellError> {
-    let mut args = Args::default();
+    let mut args = Args {
+        login: raw.first().is_some_and(|name| name.starts_with('-')),
+        ..Args::default()
+    };
     let raw = split_flags(raw);
     let mut rest = raw.iter().skip(1);
     let missing = |flag: &str| ShellError::new("BAD_ARGS", format!("{flag} needs a value"));
@@ -100,7 +109,8 @@ fn parse_args(raw: &[String]) -> Result<Args, ShellError> {
             }
             "--norc" => args.norc = true,
             "-i" => args.force_interactive = true,
-            "-l" | "--login" => {}
+            "-l" | "--login" => args.login = true,
+            "--noprofile" => args.noprofile = true,
             "--version" => {
                 println!("hzksh {}", env!("CARGO_PKG_VERSION"));
                 return Err(ShellError::new("EXIT", ""));
@@ -176,6 +186,45 @@ pub(crate) fn load_plugins(
     loaded.timings
 }
 
+/// A login shell reads `/etc/profile` and `~/.profile`: the system's
+/// `PATH` and environment, in POSIX shell syntax.
+fn run_profile_files(shell: &mut Shell, home: Option<&Path>) {
+    let user = home.map(|home| home.join(".profile"));
+    let files = std::iter::once(PathBuf::from("/etc/profile")).chain(user);
+    for file in files.filter(|file| file.is_file()) {
+        let _ = source_file(shell, &file).map_err(|e| report(&e));
+    }
+}
+
+/// Variables every shell has: who runs it, where, and on what.
+fn set_standard_vars(shell: &mut Shell) {
+    let readonly = [
+        ("UID", nix::unistd::getuid().to_string()),
+        ("EUID", nix::unistd::geteuid().to_string()),
+    ];
+    for (name, value) in readonly {
+        shell.vars.set(name, &value);
+        shell.vars.attributes(name).readonly = true;
+    }
+    let os = match cfg!(target_env = "musl") {
+        true => format!("{}-musl", std::env::consts::OS),
+        false => format!("{}-gnu", std::env::consts::OS),
+    };
+    let vendor = match std::env::consts::ARCH {
+        "x86_64" | "x86" => "pc",
+        _ => "unknown",
+    };
+    let machine = format!("{}-{vendor}-{os}", std::env::consts::ARCH);
+    let host = nix::unistd::gethostname()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    for (name, value) in [("OSTYPE", os), ("MACHTYPE", machine), ("HOSTNAME", host)] {
+        if shell.vars.get(name).is_none() {
+            shell.vars.set(name, &value);
+        }
+    }
+}
+
 fn run_rc_files(shell: &mut Shell, args: &Args, home: Option<&Path>) {
     let etc = Path::new("/etc/hzkshrc");
     if etc.exists() {
@@ -209,6 +258,10 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
     let mut shell = Shell::new(Vars::from_env(), cwd);
     builtins::install(&mut shell);
     shell.vars.set("HZKSH_VERSION", env!("CARGO_PKG_VERSION"));
+    set_standard_vars(&mut shell);
+    if args.command.is_some() {
+        shell.invocation_flags.push('c');
+    }
 
     let home = shell.var("HOME").map(PathBuf::from);
     let config_file = config_dir(&|name| shell.var(name)).map(|dir| dir.join("config.toml"));
@@ -237,6 +290,9 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
     }
     if let Some(script) = &args.script {
         shell.arg0 = script.display().to_string();
+    }
+    if args.login && !args.noprofile {
+        run_profile_files(&mut shell, home.as_deref());
     }
     if args.force_interactive && !args.norc && !interactive {
         run_rc_files(&mut shell, &args, home.as_deref());

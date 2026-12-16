@@ -354,6 +354,32 @@ impl Pattern {
         Pattern { tokens, nocase }
     }
 
+    /// Where a match of the pattern can end when it starts at `start` of
+    /// `text` (char indices, ascending), in one pass over the text.
+    pub fn ends_from(&self, text: &[char], start: usize) -> Vec<usize> {
+        let mut starts = vec![false; text.len() + 1];
+        starts[start] = true;
+        let reached = ends(&self.tokens, text, starts, self.nocase);
+        (0..reached.len()).filter(|end| reached[*end]).collect()
+    }
+
+    /// Where a match of the pattern can start when it ends at the end of
+    /// `text` (char indices, ascending): the same pass over the reversed
+    /// text with the reversed pattern.
+    pub fn starts_to_end(&self, text: &[char]) -> Vec<usize> {
+        let tokens = reversed(&self.tokens);
+        let backwards: Vec<char> = text.iter().rev().copied().collect();
+        let mut starts = vec![false; text.len() + 1];
+        starts[0] = true;
+        let reached = ends(&tokens, &backwards, starts, self.nocase);
+        let mut found: Vec<usize> = (0..reached.len())
+            .filter(|length| reached[*length])
+            .map(|length| text.len() - length)
+            .collect();
+        found.reverse();
+        found
+    }
+
     /// Whether the pattern has a wildcard (false for plain or escaped text).
     pub fn is_literal(&self) -> bool {
         self.tokens.iter().all(|t| matches!(t, Token::Char(_)))
@@ -408,6 +434,25 @@ impl Pattern {
         }
         self.tokens[p..].iter().all(|t| *t == Token::Star)
     }
+}
+
+/// The pattern read right to left: it matches the reverse of every text
+/// the original matches.
+fn reversed(tokens: &[Token]) -> Vec<Token> {
+    tokens
+        .iter()
+        .rev()
+        .map(|token| match token {
+            Token::Group {
+                repeat,
+                alternatives,
+            } => Token::Group {
+                repeat: *repeat,
+                alternatives: alternatives.iter().map(|a| reversed(a)).collect(),
+            },
+            other => other.clone(),
+        })
+        .collect()
 }
 
 fn item_matches(item: &ClassItem, c: char) -> bool {

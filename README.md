@@ -113,6 +113,10 @@ command -v hzksh | sudo tee -a /etc/shells   # the packages already do this
 chsh -s "$(command -v hzksh)"
 ```
 
+As a login shell (`-l`, or started by `login` and terminals that ask for
+one), hzksh first reads `/etc/profile` and `~/.profile`, so the `PATH` and
+environment from `/etc/profile.d` are there. `--noprofile` skips them.
+
 You can also try it without changing anything: run `hzksh`, then `exit` to go
 back.
 
@@ -317,7 +321,7 @@ every plugin, not only the slowest.
 
 `cd` (`-L` keeps symbolic links in the path, `CDPATH` is searched for
 plain names), `pwd` (`-P`), `echo`, `export`, `unset`, `alias`, `unalias`, `abbr`, `bind`,
-`source` / `.`, `test` / `[`, `type` (`-a`, `-t`), `command` (`-v`, `-V`),
+`source` / `.`, `test` / `[` (with `-a`, `-o`, `!` and parentheses), `type` (`-a`, `-t`), `command` (`-v`, `-V`),
 `hash`, `rehash`, `reload`, `jobs`, `fg`, `bg`, `wait` (`-n` for the
 first to end), `kill` (`%1`),
 `disown`, `pushd`, `popd`, `dirs`, `read` (`-r`, `-a`, `-p`, `-d`, `-s`,
@@ -337,8 +341,10 @@ the text), `let`, `getopts`, `shift`, `return`, `break`,
 `Alt+E` opens the line being typed in `$VISUAL` or `$EDITOR` (`vi` when
 neither is set) and loads the edited text back.
 `~+` and `~-` expand to the current and previous directory; `$RANDOM`,
-`$SECONDS`, `$PPID`, `$LINENO`, `$EPOCHSECONDS`, `$EPOCHREALTIME` and
-`${FUNCNAME[@]}` work as usual; `RANDOM=n` seeds `$RANDOM`. `help` lists
+`$SECONDS`, `$PPID`, `$LINENO`, `$EPOCHSECONDS`, `$EPOCHREALTIME`,
+`${FUNCNAME[@]}`, `$UID`, `$EUID`, `$HOSTNAME`, `$OSTYPE`, `$MACHTYPE` and
+`$COLUMNS` / `$LINES` work as usual (`$HZKSH_PID` is the process running
+the command, which differs from `$$` in a subshell); `RANDOM=n` seeds `$RANDOM`. `help` lists
 the builtins (`help cd` shows one), `caller` says where the running
 function was called from and `times` prints the CPU time used. Arithmetic takes
 `0x1f`, octal `017` and any base from 2 to 64 (`2#1010`, `16#ff`,
