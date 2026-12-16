@@ -1,0 +1,4 @@
+/target
+*.md
+*.swp
+.DS_Store
