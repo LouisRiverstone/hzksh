@@ -1514,6 +1514,7 @@ dependencies = [
  "hzksh-seg-go",
  "hzksh-seg-google-app-cred",
  "hzksh-seg-haskell",
+ "hzksh-seg-ip",
  "hzksh-seg-java",
  "hzksh-seg-jobs",
  "hzksh-seg-kube",
@@ -1522,10 +1523,13 @@ dependencies = [
  "hzksh-seg-lua",
  "hzksh-seg-nix-shell",
  "hzksh-seg-node",
+ "hzksh-seg-nordvpn",
  "hzksh-seg-os-icon",
  "hzksh-seg-package",
  "hzksh-seg-perl",
  "hzksh-seg-php",
+ "hzksh-seg-proxy",
+ "hzksh-seg-public-ip",
  "hzksh-seg-python",
  "hzksh-seg-ram",
  "hzksh-seg-ruby",
@@ -1537,6 +1541,8 @@ dependencies = [
  "hzksh-seg-time",
  "hzksh-seg-toolbox",
  "hzksh-seg-ts",
+ "hzksh-seg-vpn-ip",
+ "hzksh-seg-wifi",
  "nix",
  "nu-ansi-term",
  "reedline",
@@ -1707,6 +1713,7 @@ name = "hzksh-seg-common"
 version = "0.1.0"
 dependencies = [
  "hzksh-api",
+ "nix",
 ]
 
 [[package]]
@@ -1801,6 +1808,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-ip"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
 name = "hzksh-seg-java"
 version = "0.1.0"
 dependencies = [
@@ -1861,6 +1875,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-nordvpn"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
 name = "hzksh-seg-os-icon"
 version = "0.1.0"
 dependencies = [
@@ -1889,6 +1910,20 @@ version = "0.1.0"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-proxy"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-public-ip"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
 ]
 
 [[package]]
@@ -1973,6 +2008,20 @@ version = "0.1.0"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-vpn-ip"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-wifi"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
 ]
 
 [[package]]
@@ -2217,6 +2266,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "memoffset"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a"
+dependencies = [
+ "autocfg",
+]
+
+[[package]]
 name = "mio"
 version = "1.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2238,6 +2296,7 @@ dependencies = [
  "cfg-if",
  "cfg_aliases",
  "libc",
+ "memoffset",
 ]
 
 [[package]]

@@ -60,5 +60,11 @@ pub fn bundled_plugins() -> Vec<Box<dyn Plugin>> {
         Box::new(hzksh_seg_ram::plugin()),
         Box::new(hzksh_seg_swap::plugin()),
         Box::new(hzksh_seg_disk_usage::plugin()),
+        Box::new(hzksh_seg_ip::plugin()),
+        Box::new(hzksh_seg_public_ip::plugin()),
+        Box::new(hzksh_seg_vpn_ip::plugin()),
+        Box::new(hzksh_seg_proxy::plugin()),
+        Box::new(hzksh_seg_wifi::plugin()),
+        Box::new(hzksh_seg_nordvpn::plugin()),
     ]
 }
