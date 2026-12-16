@@ -1,0 +1,177 @@
+//! Wires everything together: arguments, config, plugins, rc files, REPL.
+
+use std::io::IsTerminal;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::sync::Arc;
+
+use hzksh_api::Plugin;
+
+use crate::config::{Config, config_dir};
+use crate::exec::jobs::JobControl;
+use crate::exec::run_line;
+use crate::plugin_host::PluginHost;
+use crate::rc::{create_user_files, source_file};
+use crate::shell::{Shell, Vars};
+use crate::{ShellError, builtins, repl};
+
+#[derive(Debug, Default)]
+struct Args {
+    command: Option<String>,
+    script: Option<PathBuf>,
+    rcfile: Option<PathBuf>,
+    norc: bool,
+}
+
+fn parse_args(raw: &[String]) -> Result<Args, ShellError> {
+    let mut args = Args::default();
+    let mut rest = raw.iter().skip(1);
+    let missing = |flag: &str| ShellError::new("BAD_ARGS", format!("{flag} needs a value"));
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "-c" => args.command = Some(rest.next().ok_or_else(|| missing("-c"))?.clone()),
+            "--rcfile" => {
+                args.rcfile = Some(rest.next().ok_or_else(|| missing("--rcfile"))?.into());
+            }
+            "--norc" => args.norc = true,
+            "-i" | "-l" | "--login" => {}
+            "--version" => {
+                println!("hzksh {}", env!("CARGO_PKG_VERSION"));
+                return Err(ShellError::new("EXIT", ""));
+            }
+            script => {
+                args.script = Some(script.into());
+                break;
+            }
+        }
+    }
+    Ok(args)
+}
+
+fn status_code(status: i32) -> ExitCode {
+    ExitCode::from(u8::try_from(status & 0xff).unwrap_or(1))
+}
+
+fn report(error: &ShellError) {
+    eprintln!("{error}");
+}
+
+/// Loads config and plugins into `shell`.
+fn load_plugins(shell: &mut Shell, plugins: &[Box<dyn Plugin>], config_file: &Path) {
+    let (config, config_error) = Config::load(config_file);
+    if let Some(error) = config_error {
+        report(&error);
+    }
+    let loaded = PluginHost::load(plugins, config.plugin_configs(), |name| {
+        config.is_enabled(name)
+    });
+    for failure in &loaded.failures {
+        report(failure);
+    }
+    for alias in &loaded.host.registry.aliases {
+        let (name, value) = &alias.item;
+        shell.aliases.insert(name.clone(), value.clone());
+    }
+    for abbr in &loaded.host.registry.abbreviations {
+        let (name, value) = &abbr.item;
+        shell.abbreviations.insert(name.clone(), value.clone());
+    }
+    shell.plugins = Arc::new(loaded.host);
+    shell.config = config;
+}
+
+fn run_rc_files(shell: &mut Shell, args: &Args, home: Option<&Path>) {
+    let etc = Path::new("/etc/hzkshrc");
+    if etc.exists() {
+        let _ = source_file(shell, etc).map_err(|e| report(&e));
+    }
+    let rc = args
+        .rcfile
+        .clone()
+        .or_else(|| home.map(|h| h.join(".hzkshrc")));
+    if let Some(rc) = rc.filter(|path| path.exists()) {
+        let _ = source_file(shell, &rc).map_err(|e| report(&e));
+    }
+}
+
+/// Entry point of the shell binary. `plugins` are compiled in: the built-in
+/// ones plus any added with `hzksh plugin add`.
+pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
+    let raw: Vec<String> = std::env::args().collect();
+    let args = match parse_args(&raw) {
+        Ok(args) => args,
+        Err(error) if error.code == "EXIT" => return ExitCode::SUCCESS,
+        Err(error) => {
+            report(&error);
+            return ExitCode::from(2);
+        }
+    };
+    let cwd = std::env::current_dir().unwrap_or_else(|_| "/".into());
+    let mut shell = Shell::new(Vars::from_env(), cwd);
+    builtins::install(&mut shell);
+    shell.vars.set("HZKSH_VERSION", env!("CARGO_PKG_VERSION"));
+
+    let home = shell.var("HOME").map(PathBuf::from);
+    let config_file = config_dir(&|name| shell.var(name)).map(|dir| dir.join("config.toml"));
+    let interactive =
+        args.command.is_none() && args.script.is_none() && std::io::stdin().is_terminal();
+
+    if interactive
+        && !args.norc
+        && let (Some(home), Some(config_file)) = (&home, &config_file)
+    {
+        match create_user_files(home, config_file) {
+            Ok(created) => created
+                .iter()
+                .for_each(|path| eprintln!("hzksh: created {}", path.display())),
+            Err(error) => report(&error),
+        }
+    }
+    if let Some(config_file) = &config_file {
+        load_plugins(&mut shell, &plugins, config_file);
+    }
+
+    if let Some(command) = &args.command {
+        return status_code(run_line(&mut shell, command));
+    }
+    if let Some(script) = &args.script {
+        return match source_file(&mut shell, script) {
+            Ok(status) => status_code(status),
+            Err(error) => {
+                report(&error);
+                ExitCode::from(127)
+            }
+        };
+    }
+    if interactive {
+        match JobControl::enable() {
+            Ok(control) => shell.job_control = Some(control),
+            Err(error) => report(&error),
+        }
+    }
+    if !args.norc && interactive {
+        run_rc_files(&mut shell, &args, home.as_deref());
+    }
+    status_code(repl::run(&mut shell, interactive))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(list: &[&str]) -> Args {
+        let raw: Vec<String> = list.iter().map(|s| (*s).to_owned()).collect();
+        parse_args(&raw).unwrap()
+    }
+
+    #[test]
+    fn arguments() {
+        let args = parse(&["hzksh", "--norc", "-c", "echo hi"]);
+        assert!(args.norc);
+        assert_eq!(args.command.as_deref(), Some("echo hi"));
+        let args = parse(&["hzksh", "--rcfile", "/tmp/rc", "script.sh", "-c"]);
+        assert_eq!(args.rcfile, Some(PathBuf::from("/tmp/rc")));
+        assert_eq!(args.script, Some(PathBuf::from("script.sh")));
+        assert!(args.command.is_none());
+    }
+}

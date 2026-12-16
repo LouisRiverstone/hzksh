@@ -9,6 +9,9 @@ use std::io::{self, Read, Write};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::PathBuf;
 use std::process::{Child, Command as Process};
+use std::sync::Arc;
+
+use hzksh_api::Command as PluginCommand;
 
 use nix::unistd::{ForkResult, Pid, fork, setpgid};
 
@@ -137,7 +140,10 @@ fn run_and_or(shell: &mut Shell, and_or: &AndOr, base: &Streams) -> i32 {
 
 enum Target {
     Builtin(Builtin),
+    Plugin(&'static str, Arc<dyn PluginCommand>),
     External(PathBuf),
+    /// A directory typed as a command: `cd` into it (zsh `AUTO_CD`).
+    AutoCd,
     /// Only assignments: they apply to the shell itself.
     AssignOnly,
 }
@@ -149,14 +155,38 @@ struct Stage {
     streams: Streams,
 }
 
-fn resolve(shell: &mut Shell, name: &str) -> Result<Target, ShellError> {
+/// Name of the plugin command run for unknown commands (as in zsh).
+pub const NOT_FOUND_HANDLER: &str = "command_not_found_handler";
+
+fn plugin_command(shell: &Shell, name: &str) -> Option<Target> {
+    let entry = shell.plugins.registry.commands.get(name)?;
+    if shell.plugins.is_disabled(entry.owner) {
+        return None;
+    }
+    Some(Target::Plugin(entry.owner, Arc::clone(&entry.item)))
+}
+
+/// Finds what runs for `args[0]`: builtin, plugin command, executable, a
+/// directory to enter, or the not-found handler (which gets `args` prepended
+/// with its own name).
+fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellError> {
+    let name = args[0].as_str();
     if let Some(builtin) = shell.builtins.get(name) {
         return Ok(Target::Builtin(*builtin));
     }
-    shell
-        .find_executable(name)
-        .map(Target::External)
-        .ok_or_else(|| ShellError::new(CMD_NOT_FOUND, format!("command not found: {name}")))
+    if let Some(target) = plugin_command(shell, name) {
+        return Ok(target);
+    }
+    if let Some(path) = shell.find_executable(name) {
+        return Ok(Target::External(path));
+    }
+    if args.len() == 1 && shell.cwd.join(name).is_dir() {
+        return Ok(Target::AutoCd);
+    }
+    let not_found = ShellError::new(CMD_NOT_FOUND, format!("command not found: {name}"));
+    let handler = plugin_command(shell, NOT_FOUND_HANDLER).ok_or(not_found)?;
+    args.insert(0, NOT_FOUND_HANDLER.to_owned());
+    Ok(handler)
 }
 
 /// Expands a simple command and sets up its streams.
@@ -189,7 +219,8 @@ fn prepare(
             return Err((error, streams));
         }
     }
-    let Some(name) = args.first() else {
+    let mut args = args;
+    if args.is_empty() {
         return Ok(Stage {
             target: Target::AssignOnly,
             args,
@@ -197,7 +228,7 @@ fn prepare(
             streams,
         });
     };
-    match resolve(shell, name) {
+    match resolve(shell, &mut args) {
         Ok(target) => Ok(Stage {
             target,
             args,
@@ -240,9 +271,9 @@ fn spawn(shell: &Shell, stage: Stage, pgid: Option<Pid>) -> Result<Child, (Shell
     })
 }
 
-/// Runs a builtin in the shell process. `VAR=x builtin` sets the variables
-/// only for the duration of the builtin.
-fn run_in_process(shell: &mut Shell, builtin: Builtin, stage: Stage) -> i32 {
+/// Runs a builtin or plugin command in the shell process. `VAR=x cmd` sets
+/// the variables only while it runs.
+fn run_in_process(shell: &mut Shell, stage: Stage) -> i32 {
     let error_stream = stage.streams.0[2].try_clone().unwrap_or(Io::Inherit);
     let saved: Vec<_> = stage
         .assignments
@@ -254,13 +285,26 @@ fn run_in_process(shell: &mut Shell, builtin: Builtin, stage: Stage) -> i32 {
         })
         .collect();
     let mut stdio = StdIo::from_streams(stage.streams);
-    let status = match builtin(shell, &stage.args, &mut stdio) {
-        Ok(status) => status,
-        Err(error) => {
-            report(&error_stream, &error);
-            STATUS_FAILURE
+    let result = match stage.target {
+        Target::Builtin(builtin) => builtin(shell, &stage.args, &mut stdio),
+        Target::Plugin(owner, command) => {
+            let host = Arc::clone(&shell.plugins);
+            let mut io = hzksh_api::Io {
+                stdin: &mut *stdio.stdin,
+                stdout: &mut *stdio.stdout,
+                stderr: &mut *stdio.stderr,
+            };
+            host.guard(owner, || command.run(&stage.args, &mut io, shell))
         }
+        Target::AutoCd => shell
+            .set_cwd(std::path::Path::new(&stage.args[0]))
+            .map(|()| 0),
+        Target::External(_) | Target::AssignOnly => Ok(STATUS_FAILURE),
     };
+    let status = result.unwrap_or_else(|error| {
+        report(&error_stream, &error);
+        STATUS_FAILURE
+    });
     let _ = stdio.stdout.flush();
     for (name, previous) in saved {
         shell.vars.restore(&name, previous);
@@ -521,7 +565,6 @@ fn describe(and_or: &AndOr) -> String {
 
 fn finish_in_process(shell: &mut Shell, stage: Stage) -> i32 {
     match stage.target {
-        Target::Builtin(builtin) => run_in_process(shell, builtin, stage),
         Target::AssignOnly => {
             for (name, value) in &stage.assignments {
                 shell.vars.set(name, value);
@@ -529,6 +572,7 @@ fn finish_in_process(shell: &mut Shell, stage: Stage) -> i32 {
             0
         }
         Target::External(_) => STATUS_FAILURE,
+        _ => run_in_process(shell, stage),
     }
 }
 

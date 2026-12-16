@@ -65,6 +65,14 @@ fn init_one(
 }
 
 impl PluginHost {
+    /// A host with no plugin loaded.
+    pub fn empty() -> Self {
+        PluginHost {
+            registry: Registry::default(),
+            disabled: RwLock::new(HashSet::new()),
+        }
+    }
+
     /// Initializes every plugin for which `enabled(name)` holds, in order.
     pub fn load(
         plugins: &[Box<dyn Plugin>],

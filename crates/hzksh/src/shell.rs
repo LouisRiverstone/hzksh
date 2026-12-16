@@ -2,11 +2,16 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use hzksh_api::{HookEvent, Key, PluginError};
 
 use crate::ShellError;
+use crate::config::Config;
 use crate::exec::jobs::{JobControl, JobTable};
 use crate::exec::path_hash::PathCache;
 use crate::exec::redirect::StdIo;
+use crate::plugin_host::PluginHost;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Var {
@@ -89,6 +94,15 @@ impl Vars {
 /// A command implemented inside the shell (cd, export, ...).
 pub type Builtin = fn(&mut Shell, &[String], &mut StdIo) -> Result<i32, ShellError>;
 
+/// What a user `bind` runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UserBinding {
+    pub key: Key,
+    pub command: String,
+    /// `bind --edit`: open the current buffer in `command` instead.
+    pub edit: bool,
+}
+
 pub struct Shell {
     pub vars: Vars,
     pub aliases: HashMap<String, String>,
@@ -103,6 +117,12 @@ pub struct Shell {
     pub job_control: Option<JobControl>,
     /// Pid of the last `&` job (`$!`).
     pub last_background: Option<i32>,
+    pub plugins: Arc<PluginHost>,
+    pub abbreviations: HashMap<String, String>,
+    pub user_bindings: Vec<UserBinding>,
+    pub config: Config,
+    /// Supplies history to plugins once the line editor exists.
+    pub history: Option<Box<dyn Fn(usize) -> Vec<String>>>,
 }
 
 impl Shell {
@@ -118,6 +138,11 @@ impl Shell {
             jobs: JobTable::default(),
             job_control: None,
             last_background: None,
+            plugins: Arc::new(PluginHost::empty()),
+            abbreviations: HashMap::new(),
+            user_bindings: Vec::new(),
+            history: None,
+            config: Config::default(),
         }
     }
 
@@ -152,6 +177,60 @@ impl Shell {
         self.vars.set("OLDPWD", &old.to_string_lossy());
         let cwd = self.cwd.to_string_lossy().into_owned();
         self.vars.export("PWD", Some(&cwd));
+        if old != self.cwd {
+            let new = self.cwd.clone();
+            self.fire(&HookEvent::Chpwd {
+                old: &old,
+                new: &new,
+            });
+        }
         Ok(())
+    }
+
+    /// Runs every plugin hook for `event`; failures are printed, not fatal.
+    pub fn fire(&mut self, event: &HookEvent<'_>) {
+        let host = Arc::clone(&self.plugins);
+        for hook in &host.registry.hooks {
+            let result = host.guard(hook.owner, || hook.item.call(event, self));
+            if let Err(error) = result {
+                eprintln!("{error}");
+            }
+        }
+    }
+}
+
+impl hzksh_api::Shell for Shell {
+    fn cwd(&self) -> &Path {
+        &self.cwd
+    }
+
+    fn chdir(&mut self, path: &Path) -> Result<(), PluginError> {
+        self.set_cwd(path)
+            .map_err(|error| PluginError::new(error.code, error.message))
+    }
+
+    fn var(&self, name: &str) -> Option<String> {
+        Shell::var(self, name)
+    }
+
+    fn set_var(&mut self, name: &str, value: &str, export: bool) {
+        match export {
+            true => self.vars.export(name, Some(value)),
+            false => self.vars.set(name, value),
+        }
+    }
+
+    fn unset_var(&mut self, name: &str) {
+        self.vars.unset(name);
+    }
+
+    fn last_status(&self) -> i32 {
+        self.last_status
+    }
+
+    fn history(&self, limit: usize) -> Vec<String> {
+        self.history
+            .as_ref()
+            .map_or_else(Vec::new, |history| history(limit))
     }
 }
