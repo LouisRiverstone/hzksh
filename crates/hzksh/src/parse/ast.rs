@@ -15,6 +15,8 @@ pub enum Part {
     },
     /// `$(...)` or `` `...` ``, kept as source and parsed when run.
     Cmd { source: String, quoted: bool },
+    /// `$(( expr ))`: the raw expression, expanded then evaluated.
+    Arith(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,6 +93,50 @@ pub struct SimpleCommand {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     Simple(SimpleCommand),
+    /// A block (`if`, `for`, `{ }`, ...) with the redirections after it.
+    Compound(Compound, Vec<Redirect>),
+    /// `name() body` / `function name body`.
+    Function {
+        name: String,
+        body: std::sync::Arc<Command>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CaseArm {
+    pub patterns: Vec<Word>,
+    pub body: Program,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Compound {
+    /// `{ list; }`
+    Group(Program),
+    /// `( list )`: runs in a forked copy of the shell.
+    Subshell(Program),
+    If {
+        /// `if`/`elif` conditions with their bodies, in order.
+        branches: Vec<(Program, Program)>,
+        otherwise: Option<Program>,
+    },
+    For {
+        var: String,
+        /// `None`: `for x; do`, iterates the positional parameters.
+        words: Option<Vec<Word>>,
+        body: Program,
+    },
+    While {
+        condition: Program,
+        body: Program,
+        /// `until`: loops while the condition fails.
+        until: bool,
+    },
+    Case {
+        subject: Word,
+        arms: Vec<CaseArm>,
+    },
+    /// `(( expr ))`: status 0 when the result is not zero.
+    Arith(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

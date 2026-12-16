@@ -4,7 +4,9 @@
 //! globbed, unquoted `$(...)` output is split on whitespace, and a glob with
 //! no match is an error (`NO_MATCH`).
 
+use super::arith::{ArithVars, evaluate};
 use super::ast::{Part, VarOp, Word};
+use super::lexer::lex_word;
 use crate::ShellError;
 
 pub const NO_MATCH: &str = "NO_MATCH";
@@ -15,6 +17,35 @@ pub trait ExpandEnv {
     fn set_var(&mut self, name: &str, value: &str);
     /// Runs `source` and returns its stdout.
     fn command_output(&mut self, source: &str) -> Result<String, ShellError>;
+    /// `$1`, `$2`, ...: what `$@` expands to.
+    fn positional(&self) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+/// Lets arithmetic read and assign shell variables.
+struct ArithEnv<'a>(&'a mut dyn ExpandEnv);
+
+impl ArithVars for ArithEnv<'_> {
+    fn get(&self, name: &str) -> Option<String> {
+        self.0.var(name)
+    }
+
+    fn set(&mut self, name: &str, value: i64) {
+        self.0.set_var(name, &value.to_string());
+    }
+}
+
+/// `$(( expr ))`: `$x` and `$(cmd)` inside are expanded first.
+fn arithmetic(raw: &str, env: &mut dyn ExpandEnv) -> Result<String, ShellError> {
+    let expanded = expand_joined(&lex_word(raw, true)?, env)?;
+    evaluate(&expanded, &mut ArithEnv(env)).map(|value| value.to_string())
+}
+
+/// Evaluates the text of `(( expr ))`.
+pub fn arithmetic_status(raw: &str, env: &mut dyn ExpandEnv) -> Result<i64, ShellError> {
+    let expanded = expand_joined(&lex_word(raw, true)?, env)?;
+    evaluate(&expanded, &mut ArithEnv(env))
 }
 
 #[derive(Default)]
@@ -110,6 +141,26 @@ fn expand_parts(word: &Word, env: &mut dyn ExpandEnv) -> Result<Expansion, Shell
                 expansion.keep_empty = true;
                 expansion.current().push_quoted(text);
             }
+            Part::Var {
+                name,
+                op: None,
+                quoted,
+            } if name == "@" || (name == "*" && !quoted) => {
+                // Each parameter is its own argument, never split further.
+                let params = env.positional();
+                expansion.keep_empty |= *quoted && !params.is_empty();
+                for (index, param) in params.iter().enumerate() {
+                    if index > 0 {
+                        expansion.fields.push(Field::default());
+                    }
+                    expansion.current().push_quoted(param);
+                }
+            }
+            Part::Arith(raw) => {
+                expansion.keep_empty = true;
+                let value = arithmetic(raw, env)?;
+                expansion.current().push_quoted(&value);
+            }
             Part::Var { name, op, quoted } => {
                 expansion.keep_empty |= *quoted;
                 let value = var_value(name, op.as_ref(), env)?;
@@ -143,6 +194,14 @@ pub fn expand_joined(word: &Word, env: &mut dyn ExpandEnv) -> Result<String, She
     let expansion = expand_parts(word, env)?;
     let texts: Vec<String> = expansion.fields.into_iter().map(|f| f.text).collect();
     Ok(texts.join(" "))
+}
+
+/// Expands a `case` pattern: quoted parts and variable values match
+/// literally, unquoted `*`, `?` and `[...]` are wildcards.
+pub fn expand_pattern(word: &Word, env: &mut dyn ExpandEnv) -> Result<String, ShellError> {
+    let expansion = expand_parts(word, env)?;
+    let patterns: Vec<String> = expansion.fields.into_iter().map(|f| f.pattern).collect();
+    Ok(patterns.join(" "))
 }
 
 fn glob_field(field: Field, out: &mut Vec<String>) -> Result<(), ShellError> {
@@ -212,6 +271,9 @@ mod tests {
         }
         fn set_var(&mut self, name: &str, value: &str) {
             self.vars.insert(name.into(), value.into());
+        }
+        fn positional(&self) -> Vec<String> {
+            vec!["a b".into(), String::new(), "c".into()]
         }
         fn command_output(&mut self, source: &str) -> Result<String, ShellError> {
             match source {
@@ -314,6 +376,38 @@ mod tests {
         assert_eq!(missing.code, NO_MATCH);
 
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn positional_parameters_stay_separate() {
+        let mut env = env();
+        assert_eq!(expand("\"$@\" x", &mut env).unwrap(), ["a b", "", "c", "x"]);
+        assert_eq!(expand("p$@q", &mut env).unwrap(), ["pa b", "", "cq"]);
+        assert_eq!(expand("\"$*\"", &mut env).unwrap(), [""]);
+    }
+
+    #[test]
+    fn arithmetic_expands_variables_first() {
+        let mut env = env();
+        env.set_var("N", "4");
+        assert_eq!(
+            expand("$((N * 2)) $(( $N + 1 )) \"$((N++))\"", &mut env).unwrap(),
+            ["8", "5", "4"]
+        );
+        assert_eq!(env.var("N").as_deref(), Some("5"));
+    }
+
+    #[test]
+    fn case_patterns_keep_quoted_text_literal() {
+        let mut env = env();
+        env.set_var("STAR", "*");
+        let word = |source: &str| match tokenize(source).unwrap().remove(0) {
+            Token::Word(w) => w,
+            _ => unreachable!(),
+        };
+        assert_eq!(expand_pattern(&word("*.rs"), &mut env).unwrap(), "*.rs");
+        assert_eq!(expand_pattern(&word("'*'.rs"), &mut env).unwrap(), "[*].rs");
+        assert_eq!(expand_pattern(&word("$STAR"), &mut env).unwrap(), "[*]");
     }
 
     #[test]

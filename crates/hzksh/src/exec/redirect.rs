@@ -125,6 +125,20 @@ fn open_for_write(path: &Path, append: bool) -> io::Result<File> {
 }
 
 /// Streams of a builtin running inside the shell process.
+/// The shell's own fd 0, read without the buffer of `io::stdin()`: what a
+/// builtin does not read stays for the next command (`read` in a loop).
+struct ShellStdin;
+
+impl Read for ShellStdin {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        use std::os::fd::FromRawFd;
+        // SAFETY: fd 0 stays open for the whole life of the shell, and
+        // ManuallyDrop keeps this File from closing it.
+        let mut stdin = std::mem::ManuallyDrop::new(unsafe { File::from_raw_fd(0) });
+        stdin.read(buf)
+    }
+}
+
 pub struct StdIo {
     pub stdin: Box<dyn Read>,
     pub stdout: Box<dyn Write>,
@@ -135,7 +149,7 @@ impl StdIo {
     pub fn from_streams(streams: Streams) -> Self {
         let [stdin, stdout, stderr] = streams.0;
         let stdin: Box<dyn Read> = match stdin {
-            Io::Inherit => Box::new(io::stdin()),
+            Io::Inherit => Box::new(ShellStdin),
             Io::Fd(fd) => Box::new(File::from(fd)),
         };
         let stdout: Box<dyn Write> = match stdout {

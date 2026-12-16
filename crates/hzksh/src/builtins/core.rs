@@ -132,9 +132,15 @@ pub fn export(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
     Ok(0)
 }
 
+/// `unset name...`, `unset -f function...`
 pub fn unset(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
-    for name in &args[1..] {
-        shell.vars.unset(name);
+    let functions = args.get(1).is_some_and(|flag| flag == "-f");
+    let start = if functions { 2 } else { 1 };
+    for name in &args[start..] {
+        match functions {
+            true => shell.functions.remove(name).map(|_| ()),
+            false => shell.vars.unset(name).map(|_| ()),
+        };
     }
     Ok(0)
 }
@@ -156,6 +162,10 @@ pub fn type_of(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
     for name in &args[1..] {
         let line = if let Some(alias) = shell.aliases.get(name) {
             format!("{name} is an alias for {alias}")
+        } else if crate::parse::KEYWORDS.contains(&name.as_str()) {
+            format!("{name} is a reserved word")
+        } else if shell.functions.contains_key(name) {
+            format!("{name} is a shell function")
         } else if shell.builtins.contains_key(name.as_str()) {
             format!("{name} is a shell builtin")
         } else if let Some(entry) = shell.plugins.registry.commands.get(name) {

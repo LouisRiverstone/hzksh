@@ -94,6 +94,16 @@ impl Vars {
 /// A command implemented inside the shell (cd, export, ...).
 pub type Builtin = fn(&mut Shell, &[String], &mut StdIo) -> Result<i32, ShellError>;
 
+/// Control flow leaving the command being run: `return`, `break`,
+/// `continue`. Lists stop while it is set; whoever it targets clears it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Flow {
+    Return(i32),
+    /// Levels of loops still to leave.
+    Break(usize),
+    Continue(usize),
+}
+
 /// What a user `bind` runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserBinding {
@@ -125,6 +135,16 @@ pub struct Shell {
     pub last_duration: Option<std::time::Duration>,
     /// Supplies history to plugins once the line editor exists.
     pub history: Option<Box<dyn Fn(usize) -> Vec<String>>>,
+    pub functions: HashMap<String, Arc<crate::parse::ast::Command>>,
+    /// `$1`, `$2`, ...
+    pub positional: Vec<String>,
+    /// `$0`: the shell, or the script being run.
+    pub arg0: String,
+    pub flow: Option<Flow>,
+    /// One frame per running function: values `local` hid, to restore.
+    pub local_frames: Vec<Vec<(String, Option<Var>)>>,
+    /// Loops being run, for `break`/`continue` outside of one.
+    pub loop_depth: usize,
 }
 
 impl Shell {
@@ -146,15 +166,28 @@ impl Shell {
             history: None,
             config: Config::default(),
             last_duration: None,
+            functions: HashMap::new(),
+            positional: Vec::new(),
+            arg0: "hzksh".to_owned(),
+            flow: None,
+            local_frames: Vec::new(),
+            loop_depth: 0,
         }
     }
 
-    /// Value of a variable, including the specials `?` and `$`.
+    /// Value of a variable, including the specials (`?`, `$`, `#`, `1`...).
     pub fn var(&self, name: &str) -> Option<String> {
+        if let Ok(index) = name.parse::<usize>()
+            && index > 0
+        {
+            return self.positional.get(index - 1).cloned();
+        }
         match name {
             "?" => Some(self.last_status.to_string()),
             "$" => Some(std::process::id().to_string()),
-            "0" => Some("hzksh".to_owned()),
+            "0" => Some(self.arg0.clone()),
+            "#" => Some(self.positional.len().to_string()),
+            "@" | "*" => Some(self.positional.join(" ")),
             "!" => self.last_background.map(|pid| pid.to_string()),
             "PWD" => Some(self.cwd.to_string_lossy().into_owned()),
             _ => self.vars.get(name).map(str::to_owned),

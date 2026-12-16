@@ -19,7 +19,12 @@ pub enum Op {
 pub enum Token {
     Word(Word),
     Op(Op),
-    Redirect { fd: i32, kind: RedirectKind },
+    Redirect {
+        fd: i32,
+        kind: RedirectKind,
+    },
+    /// `(( expr ))` in command position.
+    Arith(String),
 }
 
 /// Input ended in the middle of a construct: the editor should ask for more.
@@ -128,6 +133,7 @@ impl Lexer {
             ('&', Some('>')) => return self.redirect_both().map(Some),
             ('&', _) => (Op::Amp, 1),
             (';', _) => (Op::Semi, 1),
+            ('(', Some('(')) => return self.arith_command(),
             ('(', _) => (Op::LParen, 1),
             (')', _) => (Op::RParen, 1),
             ('<' | '>', _) => return self.redirect(None).map(Some),
@@ -135,6 +141,19 @@ impl Lexer {
         };
         self.pos += len;
         Ok(Some(Token::Op(op)))
+    }
+
+    /// `(( expr ))`. `((a); b)` (a subshell inside a subshell) is told
+    /// apart by the missing second `)`.
+    fn arith_command(&mut self) -> Result<Option<Token>, ShellError> {
+        let start = self.pos;
+        self.pos += 2;
+        let expr = self.until_closing('(', ')', "arithmetic command")?;
+        if self.eat(')') {
+            return Ok(Some(Token::Arith(expr)));
+        }
+        self.pos = start + 1;
+        Ok(Some(Token::Op(Op::LParen)))
     }
 
     /// `&>` and `&>>`
@@ -276,6 +295,19 @@ impl Lexer {
 
     fn dollar(&mut self, word: &mut Word, quoted: bool) -> Result<(), ShellError> {
         match self.peek() {
+            Some('(') if self.peek_at(1) == Some('(') => {
+                let start = self.pos;
+                self.pos += 2;
+                let expr = self.until_closing('(', ')', "arithmetic expansion")?;
+                if self.eat(')') {
+                    word.push(Part::Arith(expr));
+                    return Ok(());
+                }
+                // `$((cmd) | x)`: a command substitution starting with `(`.
+                self.pos = start + 1;
+                let source = self.until_closing('(', ')', "command substitution")?;
+                word.push(Part::Cmd { source, quoted });
+            }
             Some('(') => {
                 self.pos += 1;
                 let source = self.until_closing('(', ')', "command substitution")?;
@@ -423,8 +455,9 @@ fn braced_var(body: &str, quoted: bool) -> Result<Part, ShellError> {
     Ok(var(Some(op)))
 }
 
-/// Lexes `text` as the inside of one word (used for `${X:-word}` operands).
-fn lex_word(text: &str, quoted: bool) -> Result<Word, ShellError> {
+/// Lexes `text` as the inside of one word (used for `${X:-word}` operands
+/// and arithmetic expressions).
+pub fn lex_word(text: &str, quoted: bool) -> Result<Word, ShellError> {
     let mut lexer = Lexer {
         chars: text.chars().collect(),
         pos: 0,

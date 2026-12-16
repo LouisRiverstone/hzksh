@@ -4,7 +4,9 @@ use std::io;
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd, RawFd};
 
 use nix::errno::Errno;
-use nix::sys::signal::{SigHandler, Signal, killpg, signal};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, killpg, sigaction, signal};
 use nix::sys::termios::{SetArg, Termios, tcgetattr, tcsetattr};
 use nix::sys::wait::{WaitPidFlag, WaitStatus, waitpid};
 use nix::unistd::{Pid, getpgrp, getpid, setpgid, tcsetpgrp};
@@ -22,6 +24,31 @@ const JOB_SIGNALS: [Signal; 5] = [
     Signal::SIGTTIN,
     Signal::SIGTTOU,
 ];
+
+/// Set by Ctrl+C while the shell itself runs code (a loop, a function),
+/// or when a foreground command died of it: what is left of the command
+/// line is abandoned, as in zsh.
+static INTERRUPTED: AtomicBool = AtomicBool::new(false);
+
+pub fn interrupted() -> bool {
+    INTERRUPTED.load(Ordering::Relaxed)
+}
+
+/// A foreground command died of Ctrl+C: the command line stops there.
+pub fn note_interrupt() {
+    INTERRUPTED.store(true, Ordering::Relaxed);
+}
+
+pub fn clear_interrupt() {
+    INTERRUPTED.store(false, Ordering::Relaxed);
+}
+
+/// Status of a command line cut short by Ctrl+C (128 + SIGINT).
+pub const STATUS_INTERRUPTED: i32 = 128 + Signal::SIGINT as i32;
+
+extern "C" fn on_interrupt(_: nix::libc::c_int) {
+    INTERRUPTED.store(true, Ordering::Relaxed);
+}
 
 /// Exit status reported for a job stopped by Ctrl+Z (128 + SIGTSTP).
 pub const STATUS_STOPPED: i32 = 128 + Signal::SIGTSTP as i32;
@@ -43,6 +70,15 @@ impl JobControl {
             // SAFETY: installing SIG_IGN has no handler code to run.
             unsafe { signal(sig, SigHandler::SigIgn) }.map_err(job_error)?;
         }
+        // Ctrl+C only reaches the shell while it runs code itself: the
+        // handler just records it. SA_RESTART keeps waitpid and reads going.
+        let action = SigAction::new(
+            SigHandler::Handler(on_interrupt),
+            SaFlags::SA_RESTART,
+            SigSet::empty(),
+        );
+        // SAFETY: the handler only stores to an atomic.
+        unsafe { sigaction(Signal::SIGINT, &action) }.map_err(job_error)?;
         let pid = getpid();
         // EPERM when the shell already leads its session: nothing to change.
         let _ = setpgid(pid, pid);
@@ -282,6 +318,10 @@ pub fn wait_job(job: &mut Job) {
             }
             return;
         };
+        // A foreground command killed by Ctrl+C ends the command line.
+        if matches!(status, WaitStatus::Signaled(_, Signal::SIGINT, _)) {
+            note_interrupt();
+        }
         if let Some((pid, state)) = wait_state(status) {
             job.update(pid, state);
         }

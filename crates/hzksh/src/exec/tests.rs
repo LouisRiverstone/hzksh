@@ -184,3 +184,169 @@ fn background_runs_builtins_and_chains() {
     assert!(shell.vars.get("X").is_none(), "background runs in a copy");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+fn language_shell() -> Shell {
+    let mut shell = shell();
+    crate::builtins::install(&mut shell);
+    shell
+}
+
+#[test]
+fn conditionals_and_loops() {
+    let mut shell = language_shell();
+    let source = "for i in 1 2 3 4 5 6; do
+        if (( i == 2 )); then continue
+        elif [ $i -eq 5 ]; then break
+        else echo $i; fi
+    done";
+    assert_eq!(out(&mut shell, source), "1\n3\n4\n");
+    assert_eq!(
+        out(
+            &mut shell,
+            "n=0; while (( n < 3 )); do n=$((n + 1)); done; echo $n"
+        ),
+        "3\n"
+    );
+    assert_eq!(
+        out(&mut shell, "until true; do echo no; done; echo $?"),
+        "0\n"
+    );
+    let nested =
+        "for a in x y; do for b in 1 2; do [ $b = 2 ] && continue 2; echo $a$b; done; done";
+    assert_eq!(out(&mut shell, nested), "x1\ny1\n");
+    assert_eq!(
+        out(
+            &mut shell,
+            "for a in 1; do for b in 1; do break 2; done; echo no; done; echo ok"
+        ),
+        "ok\n"
+    );
+    assert_eq!(out(&mut shell, "if false; then echo a; fi; echo $?"), "0\n");
+}
+
+#[test]
+fn case_matches_first_arm() {
+    let mut shell = language_shell();
+    let source = "for f in a.rs b.toml c.go '*'; do
+        case $f in
+            *.rs|*.toml) echo rust;;
+            '*') echo star;;
+            *) echo other;;
+        esac
+    done";
+    assert_eq!(out(&mut shell, source), "rust\nrust\nother\nstar\n");
+}
+
+#[test]
+fn functions_arguments_locals_and_return() {
+    let mut shell = language_shell();
+    run_line(
+        &mut shell,
+        "greet() { local name=${1:-world}; echo \"hi $name $#\"; }; x=outer",
+    );
+    assert_eq!(
+        out(&mut shell, "greet; greet ana bia"),
+        "hi world 0\nhi ana 2\n"
+    );
+    assert_eq!(shell.var("name"), None);
+
+    run_line(&mut shell, "f() { local x=inner; g; }; g() { echo $x; }");
+    assert_eq!(out(&mut shell, "f; echo $x"), "inner\nouter\n");
+
+    run_line(&mut shell, "r() { return 3; echo unreachable; }");
+    assert_eq!(out(&mut shell, "r; echo $?"), "3\n");
+
+    run_line(
+        &mut shell,
+        "fact() { if (( $1 <= 1 )); then echo 1; else echo $(( $1 * $(fact $(( $1 - 1 ))) )); fi; }",
+    );
+    assert_eq!(out(&mut shell, "fact 5"), "120\n");
+    assert_eq!(
+        out(
+            &mut shell,
+            "args() { for a; do echo \"<$a>\"; done; }; args 'a b' c"
+        ),
+        "<a b>\n<c>\n"
+    );
+    assert_eq!(
+        out(&mut shell, "s() { shift; echo $1 $#; }; s a b c"),
+        "b 2\n"
+    );
+}
+
+#[test]
+fn deep_recursion_stops_with_an_error() {
+    // Function frames live on the shell's stack: give the test the stack of
+    // a main thread.
+    let handle = std::thread::Builder::new()
+        .stack_size(8 << 20)
+        .spawn(|| {
+            let mut shell = language_shell();
+            run_line(&mut shell, "down() { down; }");
+            run_line(&mut shell, "down 2>/dev/null")
+        })
+        .unwrap();
+    assert_eq!(handle.join().unwrap(), 1);
+}
+
+#[test]
+fn blocks_take_redirects_and_join_pipelines() {
+    let mut shell = language_shell();
+    assert_eq!(out(&mut shell, "{ echo a; echo b; } | count"), "2\n");
+    assert_eq!(
+        out(&mut shell, "for w in x y; do echo $w; done | upper"),
+        "X\nY\n"
+    );
+    assert_eq!(
+        out(
+            &mut shell,
+            "printf '1 one\\n2 two\\n' | while read n word; do echo $word$n; done"
+        ),
+        "one1\ntwo2\n"
+    );
+    let dir = temp_dir("blocks");
+    let file = dir.join("out.txt").display().to_string();
+    run_line(
+        &mut shell,
+        &format!("if true; then echo in-file; fi > {file}"),
+    );
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "in-file\n");
+    assert_eq!(
+        out(
+            &mut shell,
+            &format!("while read line; do echo \"[$line]\"; done < {file}")
+        ),
+        "[in-file]\n"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn subshells_do_not_leak_state() {
+    let mut shell = language_shell();
+    assert_eq!(
+        out(&mut shell, "v=1; (v=2; cd /; echo $v $PWD); echo $v"),
+        "2 /\n1\n"
+    );
+    assert_eq!(shell.cwd, std::env::temp_dir());
+    assert_eq!(run_line(&mut shell, "(exit 4)"), 4);
+    assert_eq!(shell.exit_requested, None);
+}
+
+#[test]
+fn loop_control_outside_a_loop_fails() {
+    let mut shell = language_shell();
+    assert_eq!(run_line(&mut shell, "break 2>/dev/null"), 1);
+    assert_eq!(run_line(&mut shell, "local x 2>/dev/null"), 1);
+    // `$(break)` runs in a copy: the loop around goes on.
+    assert_eq!(
+        out(
+            &mut shell,
+            "for i in 1 2; do x=$(break 2>/dev/null); echo $i; done"
+        ),
+        "1\n2\n"
+    );
+    // A top-level `return` does not stick to the next line.
+    run_line(&mut shell, "return 5");
+    assert_eq!(out(&mut shell, "echo after"), "after\n");
+}
