@@ -1,6 +1,6 @@
 [package]
 name = "hzksh"
-description = "A fast interactive shell with a fish-like UX"
+description = "A fast interactive shell"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

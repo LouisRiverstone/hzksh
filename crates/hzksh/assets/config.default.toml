@@ -18,7 +18,7 @@
 # muted = 244                 # segments still loading
 
 [plugins]                     # built-in plugins, all on by default
-# git = true                    # omz git aliases (gst, gco, gcm...)
+# git = true                    # git aliases (gst, gco, gcm...)
 # common-aliases = true         # l, la, ll, rm -i, cp -i, mv -i...
 # sudo = true                   # Esc Esc toggles `sudo`
 # dirhistory = true             # Alt+arrows walk directories

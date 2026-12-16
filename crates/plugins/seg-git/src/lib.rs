@@ -173,7 +173,7 @@ fn count_changes(repo: &gix::Repository, summary: &mut Summary) -> Result<(), Pl
     Ok(())
 }
 
-/// Text in powerlevel10k's lean style: ` main ⇣1⇡2 *1 ~1 +1 !2 ?3`.
+/// Text in lean style: ` main ⇣1⇡2 *1 ~1 +1 !2 ?3`.
 pub fn describe(summary: &Summary) -> String {
     let mut text = summary.branch.clone();
     let mut push = |count: usize, marker: &str, glue: &str| {
@@ -235,7 +235,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn describes_like_p10k_lean() {
+    fn describes_in_lean_style() {
         let summary = Summary {
             branch: "main".into(),
             ahead: 2,

@@ -69,7 +69,7 @@ impl ExpandEnv for Expander<'_> {
 }
 
 /// Runs `source` with stdout captured, like `$(...)`. Variable and directory
-/// changes made inside do not leak out, as with zsh's subshell.
+/// changes made inside do not leak out, as in a subshell.
 pub fn capture(shell: &mut Shell, source: &str) -> Result<String, ShellError> {
     let program = parse_with_aliases(shell, source)?;
     let spawn_error = |error: io::Error| ShellError::new(EXEC_SPAWN_FAILED, error.to_string());
@@ -172,7 +172,7 @@ enum Target {
     Builtin(Builtin),
     Plugin(&'static str, Arc<dyn PluginCommand>),
     External(PathBuf),
-    /// A directory typed as a command: `cd` into it (zsh `AUTO_CD`).
+    /// A directory typed as a command: `cd` into it.
     AutoCd,
     /// Only assignments: they apply to the shell itself.
     AssignOnly,
@@ -185,7 +185,7 @@ struct Stage {
     streams: Streams,
 }
 
-/// Name of the plugin command run for unknown commands (as in zsh).
+/// Name of the plugin command run for unknown commands.
 pub const NOT_FOUND_HANDLER: &str = "command_not_found_handler";
 
 fn plugin_command(shell: &Shell, name: &str) -> Option<Target> {

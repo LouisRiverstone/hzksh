@@ -1,4 +1,4 @@
-//! Syntax highlighting while typing (zsh-syntax-highlighting / fish style).
+//! Syntax highlighting while typing.
 
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
@@ -259,7 +259,7 @@ impl Highlighter for ShellHighlighter {
         styled
     }
 
-    /// Abbreviations expand only in command position, like fish. reedline
+    /// Abbreviations expand only in command position. reedline
     /// passes the byte offset where the word starts.
     fn should_expand_abbr(&self, line: &str, word_start: usize, _: AbbrExpandContext) -> bool {
         let before = line.get(..word_start).unwrap_or(line).trim_end();

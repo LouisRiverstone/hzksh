@@ -1,4 +1,4 @@
-//! Aliases of oh-my-zsh's git plugin (MIT), for muscle memory.
+//! Short git aliases (`gst`, `gco`, `gcm`...).
 
 pub const ALIASES: &[(&str, &str)] = &[
     ("grt", r#"cd "$(git rev-parse --show-toplevel || echo .)""#),

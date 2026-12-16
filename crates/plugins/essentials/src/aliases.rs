@@ -1,8 +1,8 @@
-//! `common-aliases` and `colored-man-pages` from oh-my-zsh (MIT).
+//! `common-aliases` and `colored-man-pages`.
 
 use hzksh_api::{Plugin, PluginConfig, PluginError, Registry};
 
-/// zsh global (`alias -g`) and suffix (`alias -s`) aliases are left out:
+/// Global (`alias -g`) and suffix (`alias -s`) aliases are left out:
 /// hzksh has neither.
 const COMMON: &[(&str, &str)] = &[
     ("l", "ls -lFh"),

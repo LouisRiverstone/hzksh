@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# Startup time of hzksh against zsh (with your ~/.zshrc), both loading
-# their rc files: `-i -c exit`. Uses hyperfine when installed.
+# Startup time of hzksh loading its rc files (`-i -c exit`). Other shells
+# given as arguments are measured the same way, for comparison.
+# Uses hyperfine when installed.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cargo build --release --quiet --manifest-path "$root/Cargo.toml"
-hzksh="$root/target/release/hzksh"
+shells=("$root/target/release/hzksh" "$@")
 
 if command -v hyperfine >/dev/null; then
-    exec hyperfine --warmup 3 -N "$hzksh -i -c exit" "zsh -i -c exit"
+    exec hyperfine --warmup 3 -N "${shells[@]/%/ -i -c exit}"
 fi
 
 runs=30
-for shell in "$hzksh" zsh; do
+for shell in "${shells[@]}"; do
     for _ in 1 2 3; do "$shell" -i -c exit >/dev/null 2>&1; done
     start=$(date +%s%N)
     for _ in $(seq "$runs"); do "$shell" -i -c exit >/dev/null 2>&1; done

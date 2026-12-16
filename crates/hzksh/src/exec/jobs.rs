@@ -27,7 +27,7 @@ const JOB_SIGNALS: [Signal; 5] = [
 
 /// Set by Ctrl+C while the shell itself runs code (a loop, a function),
 /// or when a foreground command died of it: what is left of the command
-/// line is abandoned, as in zsh.
+/// line is abandoned.
 static INTERRUPTED: AtomicBool = AtomicBool::new(false);
 
 pub fn interrupted() -> bool {

@@ -50,7 +50,7 @@ fn completion_state(shell: &Shell) -> CompletionState {
     }
 }
 
-/// Prints finished background jobs, as zsh does before a prompt.
+/// Prints finished background jobs before a prompt.
 pub fn notify_jobs(shell: &mut Shell) {
     shell.jobs.poll();
     for line in shell.jobs.take_finished() {

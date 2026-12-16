@@ -17,7 +17,7 @@ pub const DEFAULT_RC: &str = include_str!("../assets/hzkshrc.default");
 
 /// Runs a script's text. Commands spanning lines (open quotes, trailing
 /// `|`, blocks) are collected first. A broken command is reported with its
-/// line number and the rest still runs, as in zsh.
+/// line number and the rest still runs.
 pub fn run_script(shell: &mut Shell, name: &str, text: &str) -> i32 {
     let mut pending = String::new();
     let mut start_line = 1;
@@ -78,16 +78,6 @@ pub fn source(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, 
     source_file(shell, &path)
 }
 
-/// Lines of a `.zshrc` worth carrying over: top-level `export` and `alias`
-/// lines that do not depend on oh-my-zsh or powerlevel10k.
-pub fn import_zshrc(text: &str) -> Vec<&str> {
-    const ZSH_ONLY: [&str; 5] = ["ZSH", "ZSH_THEME", "POWERLEVEL", "p10k", "oh-my-zsh"];
-    text.lines()
-        .filter(|line| line.starts_with("export ") || line.starts_with("alias "))
-        .filter(|line| !ZSH_ONLY.iter().any(|word| line.contains(word)))
-        .collect()
-}
-
 fn write_new(path: &Path, text: &str) -> Result<bool, ShellError> {
     if path.exists() {
         return Ok(false);
@@ -103,22 +93,12 @@ fn write_new(path: &Path, text: &str) -> Result<bool, ShellError> {
     Ok(true)
 }
 
-/// On first run, creates `~/.hzkshrc` (with the exports and aliases of
-/// `~/.zshrc`) and the config file. Returns the paths it created.
+/// On first run, creates `~/.hzkshrc` and the config file from their
+/// templates. Returns the paths it created.
 pub fn create_user_files(home: &Path, config_file: &Path) -> Result<Vec<PathBuf>, ShellError> {
     let mut created = Vec::new();
     let rc = home.join(".hzkshrc");
-    let zshrc = std::fs::read_to_string(home.join(".zshrc")).unwrap_or_default();
-    let imported = import_zshrc(&zshrc);
-    let mut text = DEFAULT_RC.to_owned();
-    if !imported.is_empty() {
-        text.push_str("\n# Imported from ~/.zshrc\n");
-        for line in imported {
-            text.push_str(line);
-            text.push('\n');
-        }
-    }
-    if write_new(&rc, &text)? {
+    if write_new(&rc, DEFAULT_RC)? {
         created.push(rc);
     }
     if write_new(config_file, DEFAULT_CONFIG)? {
@@ -131,15 +111,6 @@ pub fn create_user_files(home: &Path, config_file: &Path) -> Result<Vec<PathBuf>
 mod tests {
     use super::*;
     use crate::shell::Vars;
-
-    #[test]
-    fn imports_only_portable_zshrc_lines() {
-        let zshrc = "export ZSH=\"$HOME/.oh-my-zsh\"\nZSH_THEME=x\nexport PATH=\"$HOME/bin:$PATH\"\n  export INDENTED=1\nalias ll='ls -l'\nsource $ZSH/oh-my-zsh.sh\n";
-        assert_eq!(
-            import_zshrc(zshrc),
-            ["export PATH=\"$HOME/bin:$PATH\"", "alias ll='ls -l'"]
-        );
-    }
 
     #[test]
     fn scripts_continue_after_errors_and_join_lines() {
@@ -166,13 +137,12 @@ mod tests {
     fn first_run_creates_files_once() {
         let home = std::env::temp_dir().join(format!("hzksh-rc-{}", std::process::id()));
         std::fs::create_dir_all(&home).unwrap();
-        std::fs::write(home.join(".zshrc"), "export FOO=bar\n").unwrap();
         let config = home.join(".config/hzksh/config.toml");
 
         let created = create_user_files(&home, &config).unwrap();
         assert_eq!(created.len(), 2);
         let rc = std::fs::read_to_string(home.join(".hzkshrc")).unwrap();
-        assert!(rc.ends_with("export FOO=bar\n"));
+        assert_eq!(rc, DEFAULT_RC);
         assert!(create_user_files(&home, &config).unwrap().is_empty());
 
         std::fs::remove_dir_all(home).unwrap();

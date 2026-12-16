@@ -13,7 +13,7 @@ use crate::parse::ast::{CaseArm, Command, Compound, Redirect, Word};
 use crate::parse::expand::{arithmetic_status, expand_joined, expand_pattern, expand_words};
 use crate::shell::{Flow, Shell};
 
-/// Nested function calls allowed before giving up, like zsh's `FUNCNEST`.
+/// Nested function calls allowed before giving up.
 /// Each call takes stack in the shell process.
 pub const MAX_FUNCTION_DEPTH: usize = 200;
 pub const FUNCTION_TOO_DEEP: &str = "FUNCTION_TOO_DEEP";

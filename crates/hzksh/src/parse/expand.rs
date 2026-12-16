@@ -1,6 +1,6 @@
 //! Word expansion: tilde, parameters, command substitution and globs.
 //!
-//! Follows zsh defaults: unquoted variables are not split into fields nor
+//! Defaults: unquoted variables are not split into fields nor
 //! globbed, unquoted `$(...)` output is split on whitespace, and a glob with
 //! no match is an error (`NO_MATCH`).
 
