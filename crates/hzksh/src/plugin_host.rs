@@ -1,0 +1,240 @@
+//! Loads compiled-in plugins and isolates their failures: a plugin that
+//! errors during `init` or panics at any point is switched off for the
+//! session, the shell keeps running.
+
+use std::any::Any;
+use std::collections::{HashMap, HashSet};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::RwLock;
+
+use hzksh_api::{API_VERSION, Plugin, PluginConfig, PluginError, Registry};
+
+use crate::ShellError;
+
+pub struct PluginHost {
+    pub registry: Registry,
+    disabled: RwLock<HashSet<&'static str>>,
+}
+
+/// Result of loading: the host plus one error per plugin that failed.
+pub struct Loaded {
+    pub host: PluginHost,
+    pub failures: Vec<ShellError>,
+}
+
+fn panic_message(payload: &(dyn Any + Send)) -> String {
+    if let Some(text) = payload.downcast_ref::<&str>() {
+        return (*text).to_owned();
+    }
+    if let Some(text) = payload.downcast_ref::<String>() {
+        return text.clone();
+    }
+    "unknown panic".to_owned()
+}
+
+fn init_one(
+    plugin: &dyn Plugin,
+    registry: &mut Registry,
+    config: &PluginConfig,
+) -> Result<(), ShellError> {
+    let name = plugin.name();
+    if plugin.api_version() != API_VERSION {
+        return Err(ShellError::new(
+            "PLUGIN_API_MISMATCH",
+            format!(
+                "plugin {name} targets API v{}, shell provides v{API_VERSION}",
+                plugin.api_version()
+            ),
+        ));
+    }
+    registry.set_owner(name);
+    let outcome = catch_unwind(AssertUnwindSafe(|| plugin.init(registry, config)));
+    let failure = match outcome {
+        Ok(Ok(())) => return Ok(()),
+        Ok(Err(error)) => ShellError::new(
+            "PLUGIN_INIT_FAILED",
+            format!("plugin {name}: {}", error.message),
+        ),
+        Err(payload) => ShellError::new(
+            "PLUGIN_PANICKED",
+            format!("plugin {name}: {}", panic_message(payload.as_ref())),
+        ),
+    };
+    registry.remove_owner(name);
+    Err(failure)
+}
+
+impl PluginHost {
+    /// Initializes every plugin for which `enabled(name)` holds, in order.
+    pub fn load(
+        plugins: &[Box<dyn Plugin>],
+        configs: &HashMap<String, PluginConfig>,
+        enabled: impl Fn(&str) -> bool,
+    ) -> Loaded {
+        let mut registry = Registry::default();
+        let empty = PluginConfig::default();
+        let failures = plugins
+            .iter()
+            .filter(|plugin| enabled(plugin.name()))
+            .filter_map(|plugin| {
+                let config = configs.get(plugin.name()).unwrap_or(&empty);
+                init_one(plugin.as_ref(), &mut registry, config).err()
+            })
+            .collect();
+        Loaded {
+            host: PluginHost {
+                registry,
+                disabled: RwLock::new(HashSet::new()),
+            },
+            failures,
+        }
+    }
+
+    pub fn is_disabled(&self, owner: &str) -> bool {
+        self.disabled
+            .read()
+            .map(|set| set.contains(owner))
+            .unwrap_or(true)
+    }
+
+    fn disable(&self, owner: &'static str) {
+        if let Ok(mut set) = self.disabled.write() {
+            set.insert(owner);
+        }
+    }
+
+    /// Runs a call into plugin code. A panic disables `owner` for the rest of
+    /// the session and is reported as `PLUGIN_PANICKED`.
+    pub fn guard<T>(
+        &self,
+        owner: &'static str,
+        call: impl FnOnce() -> Result<T, PluginError>,
+    ) -> Result<T, ShellError> {
+        if self.is_disabled(owner) {
+            return Err(ShellError::new(
+                "PLUGIN_DISABLED",
+                format!("plugin {owner} was disabled after a failure"),
+            ));
+        }
+        match catch_unwind(AssertUnwindSafe(call)) {
+            Ok(result) => result.map_err(ShellError::from),
+            Err(payload) => {
+                self.disable(owner);
+                Err(ShellError::new(
+                    "PLUGIN_PANICKED",
+                    format!("plugin {owner}: {}", panic_message(payload.as_ref())),
+                ))
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Good;
+    impl Plugin for Good {
+        fn name(&self) -> &'static str {
+            "good"
+        }
+        fn init(&self, registry: &mut Registry, config: &PluginConfig) -> Result<(), PluginError> {
+            registry.alias("g", config.str("target", "git"));
+            Ok(())
+        }
+    }
+
+    struct Failing;
+    impl Plugin for Failing {
+        fn name(&self) -> &'static str {
+            "failing"
+        }
+        fn init(&self, registry: &mut Registry, _: &PluginConfig) -> Result<(), PluginError> {
+            registry.alias("half", "registered");
+            Err(PluginError::new("BOOM", "nope"))
+        }
+    }
+
+    struct Panicking;
+    impl Plugin for Panicking {
+        fn name(&self) -> &'static str {
+            "panicking"
+        }
+        fn init(&self, registry: &mut Registry, _: &PluginConfig) -> Result<(), PluginError> {
+            registry.alias("p", "x");
+            panic!("init exploded")
+        }
+    }
+
+    struct OldApi;
+    impl Plugin for OldApi {
+        fn name(&self) -> &'static str {
+            "old"
+        }
+        fn api_version(&self) -> u32 {
+            0
+        }
+        fn init(&self, _: &mut Registry, _: &PluginConfig) -> Result<(), PluginError> {
+            Ok(())
+        }
+    }
+
+    fn plugins() -> Vec<Box<dyn Plugin>> {
+        vec![
+            Box::new(Failing),
+            Box::new(Panicking),
+            Box::new(OldApi),
+            Box::new(Good),
+        ]
+    }
+
+    #[test]
+    fn failed_plugins_leave_nothing_behind_and_others_load() {
+        let mut configs = HashMap::new();
+        let mut table = toml::Table::new();
+        table.insert("target".into(), "git status".into());
+        configs.insert("good".to_owned(), PluginConfig::new(table));
+
+        let loaded = PluginHost::load(&plugins(), &configs, |_| true);
+
+        let codes: Vec<_> = loaded.failures.iter().map(|f| f.code).collect();
+        assert_eq!(
+            codes,
+            [
+                "PLUGIN_INIT_FAILED",
+                "PLUGIN_PANICKED",
+                "PLUGIN_API_MISMATCH"
+            ]
+        );
+        let aliases: Vec<_> = loaded
+            .host
+            .registry
+            .aliases
+            .iter()
+            .map(|a| a.item.clone())
+            .collect();
+        assert_eq!(aliases, [("g".to_owned(), "git status".to_owned())]);
+    }
+
+    #[test]
+    fn disabled_plugins_are_skipped() {
+        let loaded = PluginHost::load(&plugins(), &HashMap::new(), |name| name == "good");
+        assert!(loaded.failures.is_empty());
+        assert_eq!(loaded.host.registry.aliases.len(), 1);
+    }
+
+    #[test]
+    fn guard_disables_plugin_after_panic() {
+        let host = PluginHost::load(&[], &HashMap::new(), |_| true).host;
+
+        let ok = host.guard("seg", || Ok(1));
+        assert_eq!(ok, Ok(1));
+
+        let panicked: Result<(), _> = host.guard("seg", || panic!("render exploded"));
+        assert_eq!(panicked.map_err(|e| e.code), Err("PLUGIN_PANICKED"));
+
+        let after = host.guard("seg", || Ok(2));
+        assert_eq!(after.map_err(|e| e.code), Err("PLUGIN_DISABLED"));
+        assert_eq!(host.guard("other", || Ok(3)), Ok(3));
+    }
+}

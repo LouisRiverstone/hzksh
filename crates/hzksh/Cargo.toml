@@ -1,5 +1,6 @@
 [package]
 name = "hzksh"
+description = "A fast interactive shell with a fish-like UX"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,4 +9,15 @@ repository.workspace = true
 [lints]
 workspace = true
 
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "hzksh"
+path = "src/main.rs"
+
 [dependencies]
+hzksh-api = { path = "../hzksh-api" }
+
+[dev-dependencies]
+toml = "1"
