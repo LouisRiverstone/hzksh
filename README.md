@@ -329,7 +329,10 @@ the text), `let`, `getopts`, `shift`, `return`, `break`,
 `-e`), `true`, `false`, `:` and `exit`. `export -n` stops exporting a
 variable.
 `~+` and `~-` expand to the current and previous directory; `$RANDOM`,
-`$SECONDS`, `$PPID` and `$LINENO` work as usual. Arithmetic takes
+`$SECONDS`, `$PPID`, `$LINENO`, `$EPOCHSECONDS`, `$EPOCHREALTIME` and
+`${FUNCNAME[@]}` work as usual; `RANDOM=n` seeds `$RANDOM`. `help` lists
+the builtins (`help cd` shows one), `caller` says where the running
+function was called from and `times` prints the CPU time used. Arithmetic takes
 `0x1f`, octal `017` and any base from 2 to 64 (`2#1010`, `16#ff`,
 `10#08`).
 

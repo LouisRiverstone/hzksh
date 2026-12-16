@@ -1,0 +1,358 @@
+//! `help`, `caller` and `times`: what the shell is and is doing.
+
+use std::io::Write;
+
+use super::io_error;
+use crate::ShellError;
+use crate::exec::redirect::StdIo;
+use crate::shell::Shell;
+
+/// One line of usage and one of description per builtin, for `help`.
+const HELP: &[(&str, &str, &str)] = &[
+    (":", ":", "Does nothing and succeeds."),
+    ("true", "true", "Succeeds."),
+    ("false", "false", "Fails (status 1)."),
+    (
+        "cd",
+        "cd [-L|-P] [dir | -]",
+        "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path.",
+    ),
+    (
+        "pwd",
+        "pwd [-P]",
+        "Prints the current directory; -P resolves symbolic links.",
+    ),
+    (
+        "echo",
+        "echo [-neE] [text...]",
+        "Prints its arguments. -n leaves out the newline, -e decodes backslash escapes.",
+    ),
+    (
+        "printf",
+        "printf [-v name] format [args...]",
+        "Formats and prints its arguments (%s %d %x %f %b %q...); the format repeats while arguments are left. -v stores the text in name.",
+    ),
+    (
+        "exit",
+        "exit [n]",
+        "Ends the shell with status n (the last status by default).",
+    ),
+    (
+        "export",
+        "export [-n] [name[=value]...]",
+        "Puts variables in the environment of the commands run; -n takes them out. Without names, lists them.",
+    ),
+    (
+        "unset",
+        "unset [-f|-v|-n] name...",
+        "Removes variables (or functions with -f). -n removes a reference itself instead of what it names.",
+    ),
+    (
+        "type",
+        "type [-a|-t] name...",
+        "Says what runs for each name: alias, keyword, function, builtin or file. -a lists every match.",
+    ),
+    (
+        "rehash",
+        "rehash",
+        "Forgets the cached locations of programs.",
+    ),
+    (
+        "reload",
+        "reload",
+        "Reads config.toml and the rc file again.",
+    ),
+    (
+        "alias",
+        "alias [name[=value]...]",
+        "Defines or lists aliases.",
+    ),
+    (
+        "unalias",
+        "unalias [-a] name...",
+        "Removes aliases (-a: all of them).",
+    ),
+    (
+        "abbr",
+        "abbr [name[=expansion]...]",
+        "Defines or lists abbreviations, expanded in the line when Space or Enter is pressed.",
+    ),
+    (
+        "bind",
+        "bind [key command]",
+        "Binds a key to a command, or lists the bindings.",
+    ),
+    (
+        "test",
+        "test expr / [ expr ]",
+        "Checks files (-f -d -e -r -w -x...), strings (-z -n = !=), numbers (-eq -lt...) and variables (-v).",
+    ),
+    (
+        "source",
+        "source file [args...] / . file [args...]",
+        "Runs a file in this shell; the arguments become $1, $2 while it runs.",
+    ),
+    ("jobs", "jobs [-l|-p]", "Lists background and stopped jobs."),
+    ("fg", "fg [%n]", "Brings a job to the foreground."),
+    ("bg", "bg [%n]", "Resumes a stopped job in the background."),
+    (
+        "wait",
+        "wait [-n] [%n | pid...]",
+        "Waits for jobs to end and returns the status of the last; -n returns at the first to end.",
+    ),
+    (
+        "kill",
+        "kill [-s sig | -sig] %n|pid... / kill -l",
+        "Sends a signal (TERM by default) to jobs or processes; -l lists the signals.",
+    ),
+    (
+        "disown",
+        "disown [%n...]",
+        "Forgets jobs, so they keep running after the shell ends.",
+    ),
+    (
+        "return",
+        "return [n]",
+        "Leaves a function (or a sourced file) with status n.",
+    ),
+    (
+        "break",
+        "break [n]",
+        "Leaves the innermost loop (or n loops).",
+    ),
+    (
+        "continue",
+        "continue [n]",
+        "Goes to the next turn of the innermost loop (or of the n-th).",
+    ),
+    (
+        "local",
+        "local [-a|-A|-n|-l|-u...] name[=value]...",
+        "Declares variables that exist only while the function runs.",
+    ),
+    (
+        "shift",
+        "shift [n]",
+        "Drops the first n positional parameters (1 by default).",
+    ),
+    (
+        "read",
+        "read [-rs] [-a name] [-d c] [-n n|-N n] [-p prompt] [-t secs] [name...]",
+        "Reads a line and splits it into the names (REPLY without names). Status 1 at end of input, 142 when -t runs out.",
+    ),
+    (
+        "mapfile",
+        "mapfile [-t] [-d c] [name]",
+        "Reads every line of input into an array (MAPFILE by default). -t drops the newlines, -d splits on another character.",
+    ),
+    (
+        "set",
+        "set [-euxfC] [-o option] [--] [args...]",
+        "Turns options on (-) or off (+), or sets the positional parameters. -o alone lists the options.",
+    ),
+    (
+        "shopt",
+        "shopt [-s|-u|-q|-p] [name...]",
+        "Globbing and matching options: nullglob, dotglob, nocaseglob, nocasematch (extglob and globstar are always on).",
+    ),
+    (
+        "let",
+        "let expr...",
+        "Evaluates arithmetic; status 0 when the last value is not 0.",
+    ),
+    (
+        "trap",
+        "trap [command] [signal | EXIT | ERR...]",
+        "Runs a command on a signal, on exit or on a failing command. Without arguments, lists the traps.",
+    ),
+    (
+        "eval",
+        "eval [args...]",
+        "Runs its arguments, joined by spaces, as a command line.",
+    ),
+    (
+        "exec",
+        "exec [command [args...]] [redirections]",
+        "Replaces the shell with a command, or applies redirections to the shell itself (exec 3>file).",
+    ),
+    (
+        "command",
+        "command [-v|-V] name [args...]",
+        "Runs a command, skipping functions and aliases; -v and -V say what it is.",
+    ),
+    (
+        "hash",
+        "hash [-r] [name...]",
+        "Lists or remembers program locations; -r forgets them.",
+    ),
+    (
+        "pushd",
+        "pushd [dir | +n]",
+        "Changes directory and keeps the old one on the stack.",
+    ),
+    (
+        "popd",
+        "popd [+n]",
+        "Goes back to the directory on top of the stack.",
+    ),
+    ("dirs", "dirs [-c|-v|-p]", "Lists the directory stack."),
+    (
+        "declare",
+        "declare [-aAilnrux] [-p] [-g] [name[=value]...]",
+        "Sets variable attributes: array, associative, integer, lower/upper case, reference (-n), read-only, exported. -p prints them.",
+    ),
+    (
+        "readonly",
+        "readonly [-p] [name[=value]...]",
+        "Makes variables read-only.",
+    ),
+    (
+        "getopts",
+        "getopts optstring name [args...]",
+        "Parses options in a loop: each call puts the next one in name, its value in OPTARG.",
+    ),
+    (
+        "umask",
+        "umask [-S] [mode]",
+        "Shows or sets the mask of permissions for new files.",
+    ),
+    (
+        "ulimit",
+        "ulimit [-a] [-cdfnstv] [limit]",
+        "Shows or sets resource limits.",
+    ),
+    (
+        "fc",
+        "fc [-l] [-s] [-e editor] [first [last]]",
+        "Lists, edits or runs again commands from history.",
+    ),
+    (
+        "help",
+        "help [name]",
+        "Shows these lines; for a name that is not a builtin, its manual page.",
+    ),
+    (
+        "caller",
+        "caller [n]",
+        "Prints the line and file (and with n, the function) of the call to the running function.",
+    ),
+    (
+        "times",
+        "times",
+        "Prints the user and system time used by the shell and by the commands it ran.",
+    ),
+];
+
+/// Names that are the same builtin as another entry.
+fn canonical(name: &str) -> &str {
+    match name {
+        "[" => "test",
+        "." => "source",
+        "readarray" => "mapfile",
+        "typeset" => "declare",
+        other => other,
+    }
+}
+
+/// `help [name...]`: the usage of builtins, or every builtin listed.
+/// A name that is not a builtin opens its manual page.
+pub fn help(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    if args.len() == 1 {
+        let width = HELP
+            .iter()
+            .map(|(_, usage, _)| usage.len())
+            .max()
+            .unwrap_or(0)
+            .min(44);
+        for (_, usage, description) in HELP {
+            let first = description.split(". ").next().unwrap_or(description);
+            let first = first.trim_end_matches('.');
+            writeln!(io.stdout, "{usage:<width$}  {first}").map_err(io_error)?;
+        }
+        return Ok(0);
+    }
+    let mut status = 0;
+    for name in &args[1..] {
+        let Some((_, usage, description)) = HELP.iter().find(|(n, _, _)| *n == canonical(name))
+        else {
+            let line = format!("man {}", super::quote(name));
+            let aliases = &shell.aliases;
+            let program = crate::parse::parse(&line, &|n: &str| aliases.get(n).cloned())?;
+            io.stdout.flush().map_err(io_error)?;
+            status = crate::exec::run_program(shell, &program, &io.streams);
+            continue;
+        };
+        writeln!(io.stdout, "{usage}\n    {description}").map_err(io_error)?;
+    }
+    Ok(status)
+}
+
+/// `caller [n]`: where the running function (or the n-th one out) was
+/// called from: `line file`, or `line function file` with `n`. Status 1
+/// outside functions.
+pub fn caller(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    let depth = match args.get(1) {
+        Some(text) => Some(text.parse::<usize>().map_err(|_| {
+            ShellError::new("BUILTIN_USAGE", format!("caller: {text}: invalid number"))
+        })?),
+        None => None,
+    };
+    let frames = shell.calls.len();
+    let Some(frame) = frames.checked_sub(1 + depth.unwrap_or(0)) else {
+        return Ok(1);
+    };
+    let line = shell.calls[frame].1;
+    let file = shell.arg0.clone();
+    let Some(_) = depth else {
+        writeln!(io.stdout, "{line} {file}").map_err(io_error)?;
+        return Ok(0);
+    };
+    let outer = match frame.checked_sub(1) {
+        Some(index) => shell.calls[index].0.clone(),
+        None => "main".to_owned(),
+    };
+    writeln!(io.stdout, "{line} {outer} {file}").map_err(io_error)?;
+    Ok(0)
+}
+
+fn minutes(time: nix::sys::time::TimeVal) -> String {
+    let total = time.tv_sec() as f64 + time.tv_usec() as f64 / 1_000_000.0;
+    let whole = (total / 60.0).floor();
+    format!("{}m{:.3}s", whole as i64, total - whole * 60.0)
+}
+
+/// `times`: user and system time of the shell, then of its children.
+pub fn times(_: &mut Shell, _: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    use nix::sys::resource::{UsageWho, getrusage};
+    for who in [UsageWho::RUSAGE_SELF, UsageWho::RUSAGE_CHILDREN] {
+        let usage = getrusage(who).map_err(|errno| ShellError::new("BUILTIN_IO", errno.desc()))?;
+        writeln!(
+            io.stdout,
+            "{} {}",
+            minutes(usage.user_time()),
+            minutes(usage.system_time())
+        )
+        .map_err(io_error)?;
+    }
+    Ok(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_builtin_has_help() {
+        let mut shell = Shell::new(crate::shell::Vars::default(), std::path::PathBuf::from("/"));
+        crate::builtins::install(&mut shell);
+        for name in shell.builtins.keys() {
+            assert!(
+                HELP.iter().any(|(n, _, _)| *n == canonical(name)),
+                "no help for {name}"
+            );
+        }
+        for (name, _, _) in HELP {
+            assert!(shell.builtins.contains_key(name), "help for unknown {name}");
+        }
+    }
+}

@@ -474,6 +474,9 @@ pub struct Shell {
     pub proc_sub_pids: Vec<nix::unistd::Pid>,
     /// Descriptors 3 and up opened with `exec 3>file`.
     pub fds: crate::exec::redirect::ShellFds,
+    /// Functions being run, innermost last, each with the line it was
+    /// called from (`FUNCNAME`, `caller`).
+    pub calls: Vec<(String, usize)>,
     /// When the shell started (`$SECONDS`).
     started: std::time::Instant,
     /// State of the `$RANDOM` generator.
@@ -495,6 +498,13 @@ fn lexical(path: &Path) -> PathBuf {
         }
     }
     out
+}
+
+/// Time since 1970.
+fn epoch() -> std::time::Duration {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
 }
 
 /// A non-zero seed for `$RANDOM` from the clock and the pid.
@@ -543,6 +553,7 @@ impl Shell {
             proc_subs: Vec::new(),
             proc_sub_pids: Vec::new(),
             fds: Default::default(),
+            calls: Vec::new(),
             started: std::time::Instant::now(),
             random: std::cell::Cell::new(random_seed()),
         }
@@ -574,8 +585,36 @@ impl Shell {
             "SECONDS" => Some(self.started.elapsed().as_secs().to_string()),
             "PPID" => Some(nix::unistd::getppid().to_string()),
             "LINENO" => Some(self.lineno.to_string()),
+            "EPOCHSECONDS" => Some(epoch().as_secs().to_string()),
+            "EPOCHREALTIME" => {
+                let now = epoch();
+                Some(format!("{}.{:06}", now.as_secs(), now.subsec_micros()))
+            }
+            "FUNCNAME" => self
+                .special_array(name)
+                .and_then(|names| names.into_iter().next()),
             _ => self.vars.get(name).map(str::to_owned),
         }
+    }
+
+    /// Arrays the shell computes: `FUNCNAME` (the running functions,
+    /// innermost first, then `main` in a script). `None` for others.
+    pub fn special_array(&self, name: &str) -> Option<Vec<String>> {
+        if name != "FUNCNAME" || self.calls.is_empty() {
+            return None;
+        }
+        let mut names: Vec<String> = self.calls.iter().rev().map(|(n, _)| n.clone()).collect();
+        if self.job_control.is_none() {
+            names.push("main".to_owned());
+        }
+        Some(names)
+    }
+
+    /// `RANDOM=n`: the same seed gives the same numbers.
+    pub fn seed_random(&self, seed: &str) {
+        let value = seed.trim().parse::<u64>().unwrap_or(0);
+        self.random
+            .set(value.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
     }
 
     /// `$RANDOM`: a number from 0 to 32767 (xorshift, not for secrets).
