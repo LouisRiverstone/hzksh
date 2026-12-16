@@ -121,6 +121,8 @@ pub struct Shell {
     pub abbreviations: HashMap<String, String>,
     pub user_bindings: Vec<UserBinding>,
     pub config: Config,
+    /// How long the last command line took (for the prompt).
+    pub last_duration: Option<std::time::Duration>,
     /// Supplies history to plugins once the line editor exists.
     pub history: Option<Box<dyn Fn(usize) -> Vec<String>>>,
 }
@@ -143,6 +145,7 @@ impl Shell {
             user_bindings: Vec::new(),
             history: None,
             config: Config::default(),
+            last_duration: None,
         }
     }
 

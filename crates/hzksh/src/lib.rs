@@ -4,6 +4,7 @@
 
 pub mod builtins;
 pub mod config;
+pub mod editor;
 pub mod error;
 pub mod exec;
 pub mod parse;
