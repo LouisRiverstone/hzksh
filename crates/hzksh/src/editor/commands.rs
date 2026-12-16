@@ -99,6 +99,14 @@ impl CommandIndex {
         }
     }
 
+    /// Every known command name.
+    pub fn all(&self) -> Vec<String> {
+        self.matching("")
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect()
+    }
+
     /// Every known command name starting with `prefix`; `true` when it
     /// belongs to the shell (builtin, alias, plugin) rather than `$PATH`.
     pub fn matching(&self, prefix: &str) -> Vec<(String, bool)> {

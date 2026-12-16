@@ -2,7 +2,8 @@ use std::fmt;
 
 use hzksh_api::PluginError;
 
-/// Error of the shell core. `code` is stable and shown to the user.
+/// Error of the shell core. `code` is stable, for tests and callers; the
+/// user sees only `message`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShellError {
     pub code: &'static str,
@@ -20,7 +21,7 @@ impl ShellError {
 
 impl fmt::Display for ShellError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "hzksh: {} ({})", self.message, self.code)
+        write!(f, "hzksh: {}", tidy(&self.message))
     }
 }
 
@@ -28,8 +29,26 @@ impl std::error::Error for ShellError {}
 
 /// Red `hzksh:` prefix in colored error lines.
 const PREFIX_COLOR: &str = "\x1b[1;31m";
-/// The error code, set apart from the message.
-const CODE_COLOR: &str = "\x1b[38;5;244m";
+
+/// `message` without the ` (os error 2)` the system adds to IO errors.
+pub fn tidy(message: &str) -> String {
+    let mut out = String::with_capacity(message.len());
+    let mut rest = message;
+    while let Some(at) = rest.find(" (os error ") {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + " (os error ".len()..];
+        let digits = after.chars().take_while(char::is_ascii_digit).count();
+        match after[digits..].strip_prefix(')') {
+            Some(tail) if digits > 0 => rest = tail,
+            _ => {
+                out.push_str(" (os error ");
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
 
 pub fn no_color_unset() -> bool {
     std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty())
@@ -43,6 +62,7 @@ pub fn stderr_color() -> bool {
 
 /// `hzksh: message`, with a newline.
 pub fn line(message: &str, color: bool) -> String {
+    let message = tidy(message);
     match color {
         true => format!("{PREFIX_COLOR}hzksh:\x1b[0m {message}\n"),
         false => format!("hzksh: {message}\n"),
@@ -50,16 +70,10 @@ pub fn line(message: &str, color: bool) -> String {
 }
 
 impl ShellError {
-    /// The error as shown to the user: `hzksh: message (CODE)`, the prefix
-    /// in red and the code dimmed when `color`.
+    /// The error as shown to the user: `hzksh: message`, the prefix in red
+    /// when `color`.
     pub fn render(&self, color: bool) -> String {
-        match color {
-            true => format!(
-                "{PREFIX_COLOR}hzksh:\x1b[0m {} {CODE_COLOR}({})\x1b[0m",
-                self.message, self.code
-            ),
-            false => self.to_string(),
-        }
+        line(&self.message, color).trim_end_matches('\n').to_owned()
     }
 
     /// Prints the error on stderr, colored on a terminal. Writes fd 2
@@ -84,14 +98,22 @@ mod tests {
     #[test]
     fn errors_with_and_without_color() {
         let error = ShellError::new("CD_NO_SUCH_DIR", "cd: nope: no such directory");
-        assert_eq!(
-            error.render(false),
-            "hzksh: cd: nope: no such directory (CD_NO_SUCH_DIR)"
-        );
+        assert_eq!(error.render(false), "hzksh: cd: nope: no such directory");
+        assert_eq!(error.to_string(), error.render(false));
         assert_eq!(
             error.render(true),
-            "\x1b[1;31mhzksh:\x1b[0m cd: nope: no such directory \x1b[38;5;244m(CD_NO_SUCH_DIR)\x1b[0m"
+            "\x1b[1;31mhzksh:\x1b[0m cd: nope: no such directory"
         );
         assert_eq!(line("x", false), "hzksh: x\n");
+    }
+
+    #[test]
+    fn system_error_numbers_are_dropped() {
+        assert_eq!(
+            tidy("cd: /nope: No such file or directory (os error 2)"),
+            "cd: /nope: No such file or directory"
+        );
+        assert_eq!(tidy("a (os error 13) b (os error 2)"), "a b");
+        assert_eq!(tidy("keeps (os error x) as is"), "keeps (os error x) as is");
     }
 }
