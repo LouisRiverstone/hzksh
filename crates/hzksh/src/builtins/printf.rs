@@ -1,0 +1,494 @@
+//! `printf` and `let`.
+
+use std::io::Write;
+
+use super::io_error;
+use crate::ShellError;
+use crate::exec::redirect::StdIo;
+use crate::shell::Shell;
+
+const PRINTF_USAGE: &str = "PRINTF_USAGE";
+
+/// A `%` conversion: flags, width, precision and the letter.
+#[derive(Default)]
+struct Spec {
+    left: bool,
+    plus: bool,
+    space: bool,
+    alternate: bool,
+    zero: bool,
+    width: Option<usize>,
+    precision: Option<usize>,
+}
+
+/// Decodes the backslash escapes of a format (or of `%b`). Returns the text
+/// and whether `\c` asked to stop all output.
+fn escapes(text: &str, in_b: bool) -> (String, bool) {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        let Some(next) = chars.next() else {
+            out.push('\\');
+            break;
+        };
+        let simple = match next {
+            'n' => Some('\n'),
+            't' => Some('\t'),
+            'r' => Some('\r'),
+            'a' => Some('\x07'),
+            'b' => Some('\x08'),
+            'f' => Some('\x0c'),
+            'v' => Some('\x0b'),
+            'e' | 'E' => Some('\x1b'),
+            '\\' => Some('\\'),
+            '"' => Some('"'),
+            '\'' => Some('\''),
+            _ => None,
+        };
+        if let Some(simple) = simple {
+            out.push(simple);
+            continue;
+        }
+        let (radix, max) = match next {
+            'x' => (16, 2),
+            'u' => (16, 4),
+            'U' => (16, 8),
+            // `%b` takes `\0nnn`; the format itself takes `\nnn`.
+            '0' if in_b => (8, 3),
+            '0'..='7' if !in_b => (8, 2),
+            'c' => return (out, true),
+            _ => (0, 0),
+        };
+        if radix == 0 {
+            out.push('\\');
+            out.push(next);
+            continue;
+        }
+        let mut value = match (radix, next) {
+            (8, digit) if !in_b => digit.to_digit(8).unwrap_or(0),
+            _ => 0,
+        };
+        let mut digits = 0;
+        while digits < max {
+            let Some(digit) = chars.peek().and_then(|c| c.to_digit(radix)) else {
+                break;
+            };
+            chars.next();
+            value = value * radix + digit;
+            digits += 1;
+        }
+        match char::from_u32(value) {
+            Some(decoded) if radix == 8 || digits > 0 => out.push(decoded),
+            _ => {
+                out.push('\\');
+                out.push(next);
+            }
+        }
+    }
+    (out, false)
+}
+
+/// An integer argument: decimal, `0x` hex, `0` octal, or `'c` (the code
+/// of the character).
+fn integer(arg: &str, errors: &mut Vec<String>) -> i64 {
+    let text = arg.trim();
+    if let Some(quoted) = text.strip_prefix(['\'', '"']) {
+        return quoted.chars().next().map_or(0, |c| i64::from(c as u32));
+    }
+    if text.is_empty() {
+        return 0;
+    }
+    let (negative, digits) = match text.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, text.strip_prefix('+').unwrap_or(text)),
+    };
+    let parsed = match digits
+        .strip_prefix("0x")
+        .or_else(|| digits.strip_prefix("0X"))
+    {
+        Some(hex) => i64::from_str_radix(hex, 16),
+        None if digits.len() > 1 && digits.starts_with('0') => i64::from_str_radix(&digits[1..], 8),
+        None => digits.parse(),
+    };
+    match parsed {
+        Ok(value) if negative => value.wrapping_neg(),
+        Ok(value) => value,
+        Err(_) => {
+            errors.push(format!("printf: {arg}: invalid number"));
+            0
+        }
+    }
+}
+
+fn float(arg: &str, errors: &mut Vec<String>) -> f64 {
+    let text = arg.trim();
+    if text.is_empty() {
+        return 0.0;
+    }
+    if let Some(quoted) = text.strip_prefix(['\'', '"']) {
+        return quoted.chars().next().map_or(0.0, |c| f64::from(c as u32));
+    }
+    text.parse().unwrap_or_else(|_| {
+        errors.push(format!("printf: {arg}: invalid number"));
+        0.0
+    })
+}
+
+/// `1.5e2` as `1.500000e+02`: sign and at least two exponent digits.
+fn exponent(value: f64, precision: usize, upper: bool) -> String {
+    let text = format!("{value:.precision$e}");
+    let (mantissa, power) = text.split_once('e').unwrap_or((&text, "0"));
+    let power: i32 = power.parse().unwrap_or(0);
+    let sign = if power < 0 { '-' } else { '+' };
+    let letter = if upper { 'E' } else { 'e' };
+    format!("{mantissa}{letter}{sign}{:02}", power.abs())
+}
+
+/// `%g`: the shorter of `%e` and `%f`, without trailing zeros.
+fn general(value: f64, precision: usize, alternate: bool, upper: bool) -> String {
+    let precision = precision.max(1);
+    if value == 0.0 {
+        return "0".to_owned();
+    }
+    let power = value.abs().log10().floor() as i32;
+    let text = if power < -4 || power >= precision as i32 {
+        exponent(value, precision - 1, upper)
+    } else {
+        let decimals = (precision as i32 - 1 - power).max(0) as usize;
+        format!("{value:.decimals$}")
+    };
+    if alternate {
+        return text;
+    }
+    let (number, suffix) = match text.find(['e', 'E']) {
+        Some(at) => text.split_at(at),
+        None => (text.as_str(), ""),
+    };
+    let number = match number.contains('.') {
+        true => number.trim_end_matches('0').trim_end_matches('.'),
+        false => number,
+    };
+    format!("{number}{suffix}")
+}
+
+/// Pads `body` (a sign or `0x` prefix first) to the spec's width.
+fn pad(spec: &Spec, prefix: &str, body: &str, numeric: bool) -> String {
+    let length = prefix.chars().count() + body.chars().count();
+    let fill = spec.width.unwrap_or(0).saturating_sub(length);
+    if spec.left {
+        return format!("{prefix}{body}{}", " ".repeat(fill));
+    }
+    if spec.zero && numeric {
+        return format!("{prefix}{}{body}", "0".repeat(fill));
+    }
+    format!("{}{prefix}{body}", " ".repeat(fill))
+}
+
+fn sign(spec: &Spec, negative: bool) -> &'static str {
+    match (negative, spec.plus, spec.space) {
+        (true, _, _) => "-",
+        (false, true, _) => "+",
+        (false, false, true) => " ",
+        _ => "",
+    }
+}
+
+/// Formats one conversion. `None` when `letter` is not a conversion.
+fn convert(
+    spec: &Spec,
+    letter: char,
+    arg: &str,
+    errors: &mut Vec<String>,
+) -> Option<(String, bool)> {
+    let text = match letter {
+        's' => {
+            let shown: String = match spec.precision {
+                Some(limit) => arg.chars().take(limit).collect(),
+                None => arg.to_owned(),
+            };
+            pad(spec, "", &shown, false)
+        }
+        'b' => {
+            let (decoded, stop) = escapes(arg, true);
+            return Some((pad(spec, "", &decoded, false), stop));
+        }
+        'q' => pad(spec, "", &super::quote(arg), false),
+        'c' => pad(
+            spec,
+            "",
+            &arg.chars().next().map(String::from).unwrap_or_default(),
+            false,
+        ),
+        'd' | 'i' => {
+            let value = integer(arg, errors);
+            let mut digits = value.unsigned_abs().to_string();
+            if let Some(precision) = spec.precision {
+                digits = format!("{digits:0>precision$}");
+            }
+            let zero_ok = spec.precision.is_none();
+            let spec_zero = Spec {
+                zero: spec.zero && zero_ok,
+                ..Spec { ..*spec }
+            };
+            pad(&spec_zero, sign(spec, value < 0), &digits, true)
+        }
+        'u' | 'o' | 'x' | 'X' => {
+            let value = integer(arg, errors) as u64;
+            let mut digits = match letter {
+                'o' => format!("{value:o}"),
+                'x' => format!("{value:x}"),
+                'X' => format!("{value:X}"),
+                _ => value.to_string(),
+            };
+            if let Some(precision) = spec.precision {
+                digits = format!("{digits:0>precision$}");
+            }
+            let prefix = match (spec.alternate && value != 0, letter) {
+                (true, 'x') => "0x",
+                (true, 'X') => "0X",
+                (true, 'o') if !digits.starts_with('0') => "0",
+                _ => "",
+            };
+            pad(spec, prefix, &digits, true)
+        }
+        'f' | 'F' | 'e' | 'E' | 'g' | 'G' => {
+            let value = float(arg, errors);
+            let precision = spec.precision.unwrap_or(6);
+            let magnitude = value.abs();
+            let body = match letter {
+                'f' | 'F' => format!("{magnitude:.precision$}"),
+                'e' | 'E' => exponent(magnitude, precision, letter == 'E'),
+                _ => general(magnitude, precision, spec.alternate, letter == 'G'),
+            };
+            pad(
+                spec,
+                sign(spec, value.is_sign_negative() && value != 0.0),
+                &body,
+                true,
+            )
+        }
+        _ => return None,
+    };
+    Some((text, false))
+}
+
+/// Reads a number (or `*`, taken from the arguments) at `chars[*index]`.
+fn number_at(
+    chars: &[char],
+    index: &mut usize,
+    args: &[String],
+    next: &mut usize,
+) -> Option<usize> {
+    if chars.get(*index) == Some(&'*') {
+        *index += 1;
+        let value = args
+            .get(*next)
+            .and_then(|a| a.trim().parse::<i64>().ok())
+            .unwrap_or(0);
+        *next += 1;
+        return Some(value.max(0) as usize);
+    }
+    let start = *index;
+    while chars.get(*index).is_some_and(char::is_ascii_digit) {
+        *index += 1;
+    }
+    let digits: String = chars[start..*index].iter().collect();
+    digits.parse().ok()
+}
+
+/// One pass over the format. Returns whether output must stop (`\c`).
+fn render(
+    format: &[char],
+    args: &[String],
+    next: &mut usize,
+    out: &mut String,
+    errors: &mut Vec<String>,
+) -> Result<bool, ShellError> {
+    let mut index = 0;
+    let mut literal = String::new();
+    while let Some(&c) = format.get(index) {
+        index += 1;
+        if c != '%' {
+            literal.push(c);
+            continue;
+        }
+        if format.get(index) == Some(&'%') {
+            index += 1;
+            literal.push('%');
+            continue;
+        }
+        let (decoded, stop) = escapes(&std::mem::take(&mut literal), false);
+        out.push_str(&decoded);
+        if stop {
+            return Ok(true);
+        }
+        let mut spec = Spec::default();
+        while let Some(&flag) = format.get(index) {
+            match flag {
+                '-' => spec.left = true,
+                '+' => spec.plus = true,
+                ' ' => spec.space = true,
+                '#' => spec.alternate = true,
+                '0' => spec.zero = true,
+                _ => break,
+            }
+            index += 1;
+        }
+        spec.width = number_at(format, &mut index, args, next);
+        if format.get(index) == Some(&'.') {
+            index += 1;
+            spec.precision = Some(number_at(format, &mut index, args, next).unwrap_or(0));
+        }
+        let Some(&letter) = format.get(index) else {
+            return Err(ShellError::new(
+                PRINTF_USAGE,
+                "printf: missing format character",
+            ));
+        };
+        index += 1;
+        let arg = args.get(*next).map_or("", String::as_str);
+        *next += 1;
+        let Some((text, stop)) = convert(&spec, letter, arg, errors) else {
+            let message = format!("printf: %{letter}: invalid directive");
+            return Err(ShellError::new(PRINTF_USAGE, message));
+        };
+        out.push_str(&text);
+        if stop {
+            return Ok(true);
+        }
+    }
+    let (decoded, stop) = escapes(&literal, false);
+    out.push_str(&decoded);
+    Ok(stop)
+}
+
+/// `printf [-v name] format [args...]`. The format repeats while arguments
+/// are left; missing ones are empty (or 0). `-v` stores the text in `name`.
+pub fn printf(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    let mut rest = &args[1..];
+    let mut target = None;
+    if rest.first().is_some_and(|arg| arg == "-v") {
+        let Some(name) = rest.get(1) else {
+            return Err(ShellError::new(
+                PRINTF_USAGE,
+                "printf: -v: needs a variable name",
+            ));
+        };
+        target = Some(name.clone());
+        rest = &rest[2..];
+    }
+    if rest.first().is_some_and(|arg| arg == "--") {
+        rest = &rest[1..];
+    }
+    let Some(format) = rest.first() else {
+        return Err(ShellError::new(
+            PRINTF_USAGE,
+            "usage: printf [-v name] format [arguments]",
+        ));
+    };
+    let format: Vec<char> = format.chars().collect();
+    let values = &rest[1..];
+    let mut out = String::new();
+    let mut errors = Vec::new();
+    let mut next = 0;
+    loop {
+        let before = next;
+        if render(&format, values, &mut next, &mut out, &mut errors)? {
+            break;
+        }
+        // Repeats only while it uses arguments and some are left.
+        if next == before || next >= values.len() {
+            break;
+        }
+    }
+    for error in &errors {
+        let line = crate::error::line(error, false);
+        io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
+    }
+    match target {
+        Some(name) => crate::exec::assign(shell, &name, &out)?,
+        None => io.stdout.write_all(out.as_bytes()).map_err(io_error)?,
+    }
+    Ok(i32::from(!errors.is_empty()))
+}
+
+/// `let expr...`: evaluates each argument as arithmetic. The status is 0
+/// when the last value is not 0.
+pub fn let_(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+    if args.len() < 2 {
+        return Err(ShellError::new(PRINTF_USAGE, "let: expression expected"));
+    }
+    let mut last = 0;
+    for expr in &args[1..] {
+        last = crate::exec::arithmetic(shell, expr)?;
+    }
+    Ok(i32::from(last == 0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(format: &str, args: &[&str]) -> String {
+        let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
+        let format: Vec<char> = format.chars().collect();
+        let (mut out, mut errors, mut next) = (String::new(), Vec::new(), 0);
+        loop {
+            let before = next;
+            if render(&format, &args, &mut next, &mut out, &mut errors).unwrap() {
+                break;
+            }
+            if next == before || next >= args.len() {
+                break;
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn strings_and_integers() {
+        assert_eq!(run("%s-%s\\n", &["a", "b", "c"]), "a-b\nc-\n");
+        assert_eq!(
+            run("[%5s][%-5s][%.2s]", &["ab", "cd", "xyz"]),
+            "[   ab][cd   ][xy]"
+        );
+        assert_eq!(
+            run("%03d %+d % d %d", &["7", "5", "5", "-3"]),
+            "007 +5  5 -3"
+        );
+        assert_eq!(
+            run("%x %X %#x %o %#o", &["255", "255", "255", "8", "8"]),
+            "ff FF 0xff 10 010"
+        );
+        assert_eq!(run("%d %d %d", &["0x10", "010", "'A"]), "16 8 65");
+        assert_eq!(run("%5.3d|%-4d|", &["7", "1"]), "  007|1   |");
+        assert_eq!(run("%*d|%.*s", &["4", "1", "2", "abc"]), "   1|ab");
+        assert_eq!(run("100%%\\n", &[]), "100%\n");
+        assert_eq!(run("%c%c", &["hello", "w"]), "hw");
+    }
+
+    #[test]
+    fn floats() {
+        assert_eq!(run("%.2f", &["3.14159"]), "3.14");
+        assert_eq!(run("%8.3f|", &["-2.5"]), "  -2.500|");
+        assert_eq!(run("%e", &["1500"]), "1.500000e+03");
+        assert_eq!(run("%.1E", &["0.00012"]), "1.2E-04");
+        assert_eq!(
+            run("%g %g %g", &["100000", "1000000", "0.0001"]),
+            "100000 1e+06 0.0001"
+        );
+        assert_eq!(run("%g", &["3.50"]), "3.5");
+    }
+
+    #[test]
+    fn escapes_and_b() {
+        assert_eq!(run("a\\tb\\x41\\101\\u00e9", &[]), "a\tbAAé");
+        assert_eq!(run("%b|", &["x\\ny\\0101"]), "x\nyA|");
+        assert_eq!(run("%b%s", &["stop\\chere", "never"]), "stop");
+        assert_eq!(run("%q", &["a b"]), "'a b'");
+    }
+}

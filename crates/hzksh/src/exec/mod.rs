@@ -9,7 +9,7 @@ pub mod redirect;
 use std::fs::File;
 use std::io::IsTerminal;
 use std::io::{self, Read, Write};
-use std::os::fd::OwnedFd;
+use std::os::fd::{OwnedFd, RawFd};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::PathBuf;
 use std::process::{Child, Command as Process};
@@ -55,6 +55,11 @@ fn report(stderr: &Io, error: &ShellError) {
 
 struct Expander<'a> {
     shell: &'a mut Shell,
+}
+
+/// Evaluates `expr` as arithmetic with the shell's variables (`let`).
+pub fn arithmetic(shell: &mut Shell, expr: &str) -> Result<i64, ShellError> {
+    crate::parse::expand::arithmetic_status(expr, &mut Expander { shell })
 }
 
 impl ExpandEnv for Expander<'_> {
@@ -951,12 +956,29 @@ pub fn run_commands(shell: &mut Shell, commands: &[Command], base: &Streams) -> 
             return STATUS_FAILURE;
         }
     };
-    let mut running = Vec::with_capacity(streams.len());
+    let mut running: Vec<Running> = Vec::with_capacity(streams.len());
     let mut group = ForegroundGroup::default();
-    for (command, stage_streams) in commands.iter().zip(streams) {
+    let mut later: std::collections::VecDeque<Streams> = streams.into();
+    for command in commands {
+        let Some(stage_streams) = later.pop_front() else {
+            break;
+        };
         let Command::Simple(simple) = command else {
             group.describe(&[describe_command(command)]);
-            let state = match compound::fork_stage(shell, command, &stage_streams, group.pgid) {
+            // The fork must not keep the other stages' pipe ends: a builtin
+            // that runs later still holds its writer, and the block would
+            // never see the end of its input.
+            let others: Vec<RawFd> = running
+                .iter()
+                .filter_map(|state| match state {
+                    Running::Pending(stage) => Some(redirect::raw_fds(&stage.streams)),
+                    _ => None,
+                })
+                .chain(later.iter().map(redirect::raw_fds))
+                .flatten()
+                .collect();
+            let forked = compound::fork_stage(shell, command, &stage_streams, group.pgid, &others);
+            let state = match forked {
                 Ok(pid) => {
                     group.join_pid(pid);
                     Running::Forked(pid)
