@@ -1,0 +1,485 @@
+//! Lean prompt, powerlevel10k style. Segments render in parallel; those
+//! that miss the time budget show their last value dimmed and the prompt is
+//! repainted in place when they finish (like p10k's async gitstatus).
+
+pub mod dir;
+pub mod versions;
+
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
+
+use hzksh_api::{DirCtx, Owned, PromptCtx, Segment, SegmentOut, VersionCache};
+use reedline::{Prompt, PromptEditMode, PromptHistorySearch, RepaintSignal};
+
+use crate::plugin_host::PluginHost;
+use crate::shell::Shell;
+use dir::{DirColors, DirIndex, render_dir};
+use versions::DiskVersionCache;
+
+/// How long the prompt waits for slow segments before drawing.
+const BUDGET: Duration = Duration::from_millis(20);
+
+#[derive(Debug, Clone)]
+pub struct PromptConfig {
+    pub add_newline: bool,
+    pub transient: bool,
+    pub left: Vec<String>,
+    pub right: Vec<String>,
+    pub char_ok: String,
+    pub char_err: String,
+    pub ok: u8,
+    pub error: u8,
+    pub muted: u8,
+    pub dir: DirColors,
+}
+
+fn list(table: Option<&toml::Table>, key: &str, default: &[&str]) -> Vec<String> {
+    table
+        .and_then(|t| t.get(key))
+        .and_then(toml::Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_else(|| default.iter().map(|s| (*s).to_owned()).collect())
+}
+
+impl PromptConfig {
+    pub fn from_config(config: &crate::config::Config) -> Self {
+        let prompt = config.section("prompt");
+        let colors = config.section("colors");
+        let flag = |key: &str, default: bool| {
+            prompt
+                .and_then(|t| t.get(key))
+                .and_then(toml::Value::as_bool)
+                .unwrap_or(default)
+        };
+        let text = |key: &str, default: &str| {
+            prompt
+                .and_then(|t| t.get(key))
+                .and_then(toml::Value::as_str)
+                .unwrap_or(default)
+                .to_owned()
+        };
+        let color = |key: &str, default: u8| {
+            colors
+                .and_then(|t| t.get(key))
+                .and_then(toml::Value::as_integer)
+                .and_then(|v| u8::try_from(v).ok())
+                .unwrap_or(default)
+        };
+        Self {
+            add_newline: flag("add_newline", true),
+            transient: flag("transient", true),
+            left: list(prompt, "left", &["context", "dir", "git"]),
+            right: list(
+                prompt,
+                "right",
+                &[
+                    "status", "duration", "jobs", "node", "ts", "bun", "rust", "go", "php",
+                    "python", "aws", "kube", "gcloud", "time",
+                ],
+            ),
+            char_ok: text("char_ok", "❯"),
+            char_err: text("char_err", "❯"),
+            ok: color("ok", 76),
+            error: color("error", 196),
+            muted: color("muted", 244),
+            dir: DirColors {
+                normal: color("dir", 31),
+                anchor: color("dir_anchor", 39),
+                short: color("dir_short", 103),
+            },
+        }
+    }
+}
+
+/// One slot of a rendered line.
+#[derive(Debug, Clone)]
+enum Slot {
+    Fixed(String),
+    Segment(Option<SegmentOut>, bool),
+}
+
+#[derive(Debug, Default)]
+struct State {
+    generation: u64,
+    left: Vec<Slot>,
+    right: Vec<Slot>,
+    ok: bool,
+    pending: usize,
+    /// The prompt was drawn: later results must request a repaint.
+    drawn: bool,
+}
+
+fn paint(out: &SegmentOut, stale: bool, muted: u8) -> String {
+    let color = if stale { muted } else { out.color };
+    let weight = if out.bold { "1;" } else { "" };
+    let icon = out
+        .icon
+        .as_deref()
+        .map(|i| format!("{i} "))
+        .unwrap_or_default();
+    format!("\x1b[{weight}38;5;{color}m{icon}{}\x1b[0m", out.text)
+}
+
+fn join(slots: &[Slot], muted: u8) -> String {
+    slots
+        .iter()
+        .filter_map(|slot| match slot {
+            Slot::Fixed(text) => Some(text.clone()),
+            Slot::Segment(Some(out), stale) => Some(paint(out, *stale, muted)),
+            Slot::Segment(None, _) => None,
+        })
+        .filter(|text| !text.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+type Shared = Arc<(Mutex<State>, Condvar)>;
+
+pub struct PromptEngine {
+    pub config: PromptConfig,
+    dirs: DirIndex,
+    versions: Arc<DiskVersionCache>,
+    shared: Shared,
+    generation: AtomicU64,
+    /// Last value of each segment per directory, shown dimmed while a new
+    /// one is computed.
+    last_values: Arc<Mutex<HashMap<(String, PathBuf), SegmentOut>>>,
+    repaint: Option<RepaintSignal>,
+}
+
+/// Everything a segment thread needs, owned.
+struct Job {
+    host: Arc<PluginHost>,
+    segment: Owned<Arc<dyn Segment>>,
+    dir: Arc<DirCtx>,
+    env: Arc<HashMap<String, String>>,
+    versions: Arc<DiskVersionCache>,
+    status: i32,
+    duration: Option<Duration>,
+    jobs: usize,
+}
+
+impl Job {
+    fn with_ctx<T>(&self, run: impl FnOnce(&PromptCtx<'_>) -> T) -> T {
+        let env = |name: &str| self.env.get(name).cloned();
+        let ctx = PromptCtx {
+            dir: &self.dir,
+            env: &env,
+            last_status: self.status,
+            last_duration: self.duration,
+            jobs: self.jobs,
+            versions: self.versions.as_ref() as &dyn VersionCache,
+        };
+        run(&ctx)
+    }
+
+    fn applies(&self) -> bool {
+        let segment = &self.segment;
+        self.with_ctx(|ctx| {
+            self.host
+                .guard(segment.owner, || Ok(segment.item.applies(ctx)))
+                .unwrap_or(false)
+        })
+    }
+
+    fn render(&self) -> Option<SegmentOut> {
+        let segment = &self.segment;
+        self.with_ctx(|ctx| {
+            self.host
+                .guard(segment.owner, || segment.item.render(ctx))
+                .ok()
+                .flatten()
+        })
+    }
+}
+
+impl PromptEngine {
+    pub fn new(config: PromptConfig, cache_file: Option<PathBuf>) -> Self {
+        Self {
+            config,
+            dirs: DirIndex::default(),
+            versions: Arc::new(DiskVersionCache::open(cache_file)),
+            shared: Arc::new((Mutex::new(State::default()), Condvar::new())),
+            generation: AtomicU64::new(0),
+            last_values: Arc::new(Mutex::new(HashMap::new())),
+            repaint: None,
+        }
+    }
+
+    pub fn set_repaint(&mut self, signal: RepaintSignal) {
+        self.repaint = Some(signal);
+    }
+
+    /// Computes the next prompt. Returns once every segment is done or the
+    /// budget ran out; late segments repaint the prompt when ready.
+    pub fn render(&mut self, shell: &Shell, width: usize) -> LeanPrompt {
+        let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
+        let home = shell.var("HOME").map(PathBuf::from);
+        let dir = Arc::new(self.dirs.build(&shell.cwd, home.as_deref()));
+        let env: Arc<HashMap<String, String>> = Arc::new(
+            shell
+                .vars
+                .iter()
+                .map(|(name, var)| (name.clone(), var.value.clone()))
+                .collect(),
+        );
+        let segments: HashMap<&str, &Owned<Arc<dyn Segment>>> = shell
+            .plugins
+            .registry
+            .segments
+            .iter()
+            .filter(|s| !shell.plugins.is_disabled(s.owner))
+            .map(|s| (s.item.name(), s))
+            .collect();
+        let make_job = |segment: &Owned<Arc<dyn Segment>>| Job {
+            host: Arc::clone(&shell.plugins),
+            segment: segment.clone(),
+            dir: Arc::clone(&dir),
+            env: Arc::clone(&env),
+            versions: Arc::clone(&self.versions),
+            status: shell.last_status,
+            duration: shell.last_duration,
+            jobs: shell.jobs.jobs.len(),
+        };
+
+        let mut jobs: Vec<(bool, usize, Job)> = Vec::new();
+        let mut layout = |names: &[String], is_left: bool| -> Vec<Slot> {
+            let mut slots = Vec::new();
+            for name in names {
+                if name == "dir" {
+                    let text = render_dir(&shell.cwd, home.as_deref(), width / 2, &self.config.dir);
+                    slots.push(Slot::Fixed(text));
+                    continue;
+                }
+                let Some(segment) = segments.get(name.as_str()) else {
+                    continue;
+                };
+                let job = make_job(segment);
+                if !job.applies() {
+                    continue;
+                }
+                let stale = self
+                    .last_values
+                    .lock()
+                    .ok()
+                    .and_then(|values| values.get(&(name.clone(), shell.cwd.clone())).cloned());
+                jobs.push((is_left, slots.len(), job));
+                slots.push(Slot::Segment(stale, true));
+            }
+            slots
+        };
+        let left = layout(&self.config.left, true);
+        let right = layout(&self.config.right, false);
+
+        {
+            let (lock, _) = &*self.shared;
+            if let Ok(mut state) = lock.lock() {
+                *state = State {
+                    generation,
+                    left,
+                    right,
+                    ok: shell.last_status == 0,
+                    pending: jobs.len(),
+                    drawn: false,
+                };
+            }
+        }
+        for (is_left, index, job) in jobs {
+            self.spawn(generation, is_left, index, job, shell.cwd.clone());
+        }
+        self.wait();
+        LeanPrompt {
+            shared: Arc::clone(&self.shared),
+            config: self.config.clone(),
+        }
+    }
+
+    fn spawn(&self, generation: u64, is_left: bool, index: usize, job: Job, cwd: PathBuf) {
+        let shared = Arc::clone(&self.shared);
+        let last_values = Arc::clone(&self.last_values);
+        let repaint = self.repaint.clone();
+        std::thread::spawn(move || {
+            let out = job.render();
+            let name = job.segment.item.name().to_owned();
+            if let (Some(out), Ok(mut values)) = (&out, last_values.lock()) {
+                values.insert((name, cwd), out.clone());
+            }
+            let (lock, ready) = &*shared;
+            let Ok(mut state) = lock.lock() else {
+                return;
+            };
+            if state.generation != generation {
+                return;
+            }
+            let slots = if is_left {
+                &mut state.left
+            } else {
+                &mut state.right
+            };
+            if let Some(slot) = slots.get_mut(index) {
+                *slot = Slot::Segment(out, false);
+            }
+            state.pending = state.pending.saturating_sub(1);
+            if state.drawn
+                && let Some(signal) = &repaint
+            {
+                signal.request_repaint();
+            }
+            ready.notify_all();
+        });
+    }
+
+    /// Blocks until all segments are in or the budget is spent.
+    fn wait(&self) {
+        let deadline = Instant::now() + BUDGET;
+        let (lock, ready) = &*self.shared;
+        let Ok(mut state) = lock.lock() else {
+            return;
+        };
+        while state.pending > 0 {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                break;
+            }
+            let Ok((next, _)) = ready.wait_timeout(state, left) else {
+                return;
+            };
+            state = next;
+        }
+        state.drawn = true;
+    }
+
+    pub fn transient(&self) -> TransientPrompt {
+        TransientPrompt {
+            shared: Arc::clone(&self.shared),
+            config: self.config.clone(),
+        }
+    }
+}
+
+fn indicator(shared: &Shared, config: &PromptConfig) -> String {
+    let ok = shared.0.lock().map(|s| s.ok).unwrap_or(true);
+    let (symbol, color) = match ok {
+        true => (&config.char_ok, config.ok),
+        false => (&config.char_err, config.error),
+    };
+    format!("\x1b[38;5;{color}m{symbol}\x1b[0m ")
+}
+
+/// The full two-line prompt.
+pub struct LeanPrompt {
+    shared: Shared,
+    config: PromptConfig,
+}
+
+impl Prompt for LeanPrompt {
+    fn render_prompt_left(&self) -> Cow<'_, str> {
+        let left = self
+            .shared
+            .0
+            .lock()
+            .map(|s| join(&s.left, self.config.muted))
+            .unwrap_or_default();
+        Cow::Owned(format!("{left}\n"))
+    }
+
+    fn render_prompt_right(&self) -> Cow<'_, str> {
+        let right = self
+            .shared
+            .0
+            .lock()
+            .map(|s| join(&s.right, self.config.muted))
+            .unwrap_or_default();
+        Cow::Owned(right)
+    }
+
+    fn render_prompt_indicator(&self, _: PromptEditMode) -> Cow<'_, str> {
+        Cow::Owned(indicator(&self.shared, &self.config))
+    }
+
+    fn render_prompt_multiline_indicator(&self) -> Cow<'_, str> {
+        Cow::Owned(format!("\x1b[38;5;{}m∙\x1b[0m ", self.config.muted))
+    }
+
+    fn render_prompt_history_search_indicator(&self, _: PromptHistorySearch) -> Cow<'_, str> {
+        Cow::Owned(format!("\x1b[38;5;{}msearch:\x1b[0m ", self.config.muted))
+    }
+}
+
+/// What past prompts collapse to: just `❯ command`.
+pub struct TransientPrompt {
+    shared: Shared,
+    config: PromptConfig,
+}
+
+impl Prompt for TransientPrompt {
+    fn render_prompt_left(&self) -> Cow<'_, str> {
+        Cow::Borrowed("")
+    }
+
+    fn render_prompt_right(&self) -> Cow<'_, str> {
+        Cow::Borrowed("")
+    }
+
+    fn render_prompt_indicator(&self, _: PromptEditMode) -> Cow<'_, str> {
+        Cow::Owned(indicator(&self.shared, &self.config))
+    }
+
+    fn render_prompt_multiline_indicator(&self) -> Cow<'_, str> {
+        Cow::Borrowed("  ")
+    }
+
+    fn render_prompt_history_search_indicator(&self, _: PromptHistorySearch) -> Cow<'_, str> {
+        Cow::Borrowed("")
+    }
+}
+
+pub fn cache_file(home: Option<&Path>) -> Option<PathBuf> {
+    let cache = std::env::var("XDG_CACHE_HOME")
+        .ok()
+        .filter(|d| !d.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| home.map(|h| h.join(".cache")))?;
+    Some(cache.join("hzksh/versions"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_defaults_and_overrides() {
+        let config = crate::config::Config::parse(
+            "[prompt]\nleft = [\"dir\"]\ntransient = false\n[colors]\nok = 2\n",
+        )
+        .unwrap();
+        let prompt = PromptConfig::from_config(&config);
+        assert_eq!(prompt.left, ["dir"]);
+        assert!(!prompt.transient && prompt.add_newline);
+        assert_eq!(prompt.ok, 2);
+        assert_eq!(prompt.right.last().map(String::as_str), Some("time"));
+    }
+
+    #[test]
+    fn stale_segments_are_muted_and_empty_ones_skipped() {
+        let slots = vec![
+            Slot::Fixed("dir".into()),
+            Slot::Segment(None, true),
+            Slot::Segment(Some(SegmentOut::new("main", 76).icon("I")), true),
+            Slot::Segment(Some(SegmentOut::new("1s", 101)), false),
+        ];
+        assert_eq!(
+            join(&slots, 244),
+            "dir \x1b[38;5;244mI main\x1b[0m \x1b[38;5;101m1s\x1b[0m"
+        );
+    }
+}

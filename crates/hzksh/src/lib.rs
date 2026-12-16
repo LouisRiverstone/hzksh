@@ -9,6 +9,7 @@ pub mod error;
 pub mod exec;
 pub mod parse;
 pub mod plugin_host;
+pub mod prompt;
 pub mod rc;
 pub mod repl;
 pub mod shell;

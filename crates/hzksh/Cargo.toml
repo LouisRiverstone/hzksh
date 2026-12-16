@@ -17,8 +17,11 @@ name = "hzksh"
 path = "src/main.rs"
 
 [dependencies]
+crossterm = "0.29"
 glob = "0.3.4"
 hzksh-api = { path = "../hzksh-api" }
+hzksh-seg-git = { path = "../plugins/seg-git" }
+hzksh-seg-sys = { path = "../plugins/seg-sys" }
 nix = { version = "0.32.0", features = ["signal", "process", "term", "fs"] }
 nu-ansi-term = "0.50"
 reedline = { version = "0.53.0", features = ["sqlite"] }
