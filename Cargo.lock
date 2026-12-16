@@ -1483,15 +1483,46 @@ dependencies = [
  "crossterm",
  "glob",
  "hzksh-api",
+ "hzksh-plugin-clipboard",
+ "hzksh-plugin-colored-man-pages",
+ "hzksh-plugin-command-not-found",
+ "hzksh-plugin-common-aliases",
  "hzksh-plugin-completions",
- "hzksh-plugin-essentials",
+ "hzksh-plugin-dirhistory",
  "hzksh-plugin-extract",
+ "hzksh-plugin-fzf",
  "hzksh-plugin-git",
- "hzksh-plugin-tools",
- "hzksh-seg-cloud",
+ "hzksh-plugin-history",
+ "hzksh-plugin-history-substring-search",
+ "hzksh-plugin-nvm",
+ "hzksh-plugin-sudo",
+ "hzksh-plugin-z",
+ "hzksh-seg-aws",
+ "hzksh-seg-bun",
+ "hzksh-seg-context",
+ "hzksh-seg-dotnet",
+ "hzksh-seg-duration",
+ "hzksh-seg-flutter",
+ "hzksh-seg-gcloud",
  "hzksh-seg-git",
- "hzksh-seg-lang",
- "hzksh-seg-sys",
+ "hzksh-seg-go",
+ "hzksh-seg-haskell",
+ "hzksh-seg-java",
+ "hzksh-seg-jobs",
+ "hzksh-seg-kube",
+ "hzksh-seg-laravel",
+ "hzksh-seg-lua",
+ "hzksh-seg-node",
+ "hzksh-seg-package",
+ "hzksh-seg-perl",
+ "hzksh-seg-php",
+ "hzksh-seg-python",
+ "hzksh-seg-ruby",
+ "hzksh-seg-rust",
+ "hzksh-seg-scala",
+ "hzksh-seg-status",
+ "hzksh-seg-time",
+ "hzksh-seg-ts",
  "nix",
  "nu-ansi-term",
  "reedline",
@@ -1506,6 +1537,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-lang-common"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+ "serde_json",
+]
+
+[[package]]
+name = "hzksh-plugin-clipboard"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-plugin-colored-man-pages"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-plugin-command-not-found"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-plugin-common-aliases"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
 name = "hzksh-plugin-completions"
 version = "0.1.0"
 dependencies = [
@@ -1515,7 +1582,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "hzksh-plugin-essentials"
+name = "hzksh-plugin-dirhistory"
 version = "0.1.0"
 dependencies = [
  "hzksh-api",
@@ -1535,6 +1602,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-plugin-fzf"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
 name = "hzksh-plugin-git"
 version = "0.1.0"
 dependencies = [
@@ -1543,17 +1617,97 @@ dependencies = [
 ]
 
 [[package]]
-name = "hzksh-plugin-tools"
+name = "hzksh-plugin-history"
 version = "0.1.0"
 dependencies = [
  "hzksh-api",
 ]
 
 [[package]]
-name = "hzksh-seg-cloud"
+name = "hzksh-plugin-history-substring-search"
 version = "0.1.0"
 dependencies = [
  "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-plugin-nvm"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-plugin-sudo"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-plugin-z"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-seg-aws"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-bun"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-common"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-seg-context"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-dotnet"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-duration"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-flutter"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-gcloud"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
 ]
 
 [[package]]
@@ -1565,19 +1719,144 @@ dependencies = [
 ]
 
 [[package]]
-name = "hzksh-seg-lang"
+name = "hzksh-seg-go"
 version = "0.1.0"
 dependencies = [
  "hzksh-api",
- "serde_json",
+ "hzksh-lang-common",
 ]
 
 [[package]]
-name = "hzksh-seg-sys"
+name = "hzksh-seg-haskell"
 version = "0.1.0"
 dependencies = [
  "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-java"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-jobs"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-kube"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-laravel"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-lua"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-node"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-package"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-perl"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-php"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-python"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-ruby"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-rust"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-scala"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-status"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-time"
+version = "0.1.0"
+dependencies = [
+ "hzksh-seg-common",
  "jiff 0.2.46",
+]
+
+[[package]]
+name = "hzksh-seg-ts"
+version = "0.1.0"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
 ]
 
 [[package]]

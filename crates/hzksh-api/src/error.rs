@@ -23,3 +23,18 @@ impl fmt::Display for PluginError {
 }
 
 impl std::error::Error for PluginError {}
+
+/// Any IO failure inside a plugin: `IO_ERROR`.
+impl From<std::io::Error> for PluginError {
+    fn from(error: std::io::Error) -> Self {
+        PluginError::new("IO_ERROR", error.to_string())
+    }
+}
+
+/// A key name a plugin or its config gave that does not parse:
+/// `BIND_INVALID_KEY`.
+impl From<crate::KeyParseError> for PluginError {
+    fn from(error: crate::KeyParseError) -> Self {
+        PluginError::new("BIND_INVALID_KEY", error.to_string())
+    }
+}

@@ -21,6 +21,9 @@ use hzksh::shell::{Shell, Vars};
 use reedline::{Completer, Highlighter};
 
 fn repo_root() -> std::path::PathBuf {
+    if let Ok(dir) = std::env::var("HZKSH_BENCH_DIR") {
+        return dir.into();
+    }
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
