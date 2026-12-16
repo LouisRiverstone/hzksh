@@ -360,6 +360,10 @@ fn interactive(shell: &mut Shell) -> i32 {
     let mut last_prompt: Option<(PathBuf, i32, LeanPrompt)> = None;
     loop {
         notify_jobs(shell);
+        if let Ok((columns, lines)) = crossterm::terminal::size() {
+            shell.vars.set("COLUMNS", &columns.to_string());
+            shell.vars.set("LINES", &lines.to_string());
+        }
         shared.commands.refresh(shell);
         if let Ok(mut cwd) = shared.cwd.write() {
             cwd.clone_from(&shell.cwd);

@@ -98,7 +98,7 @@ hzksh-seg-todo = { path = "../plugins/seg-todo" }
 hzksh-seg-taskwarrior = { path = "../plugins/seg-taskwarrior" }
 hzksh-seg-timewarrior = { path = "../plugins/seg-timewarrior" }
 hzksh-plugin-per-directory-history = { path = "../plugins/per-directory-history" }
-nix = { version = "0.32.0", features = ["signal", "process", "term", "fs", "resource"] }
+nix = { version = "0.32.0", features = ["signal", "process", "term", "fs", "resource", "user", "hostname"] }
 lscolors = "0.21"
 nu-ansi-term = "0.50"
 reedline = { version = "0.53.0", features = ["sqlite"] }

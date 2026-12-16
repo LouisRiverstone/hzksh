@@ -499,3 +499,45 @@ fn complete_definitions_list_and_remove() {
         "complete -W 'a b' x\ncomplete -d -f y\ncomplete -d -f y\n1\n"
     );
 }
+
+#[test]
+fn test_takes_and_or_and_parentheses() {
+    let (out, _) = hzksh(
+        "[ -n a -a -n b ] && echo and; [ -z a -o -n b ] && echo or; \
+         [ \\( -z '' -o x = y \\) -a ! -d /nope ] && echo group; [ a -a '' ] || echo empty; \
+         x=1; [ -v x -a 1 -eq 1 ] && echo v; [ / -ef /. ] && echo same; [ \\( a = b ]; echo $?",
+    );
+    assert_eq!(out, "and\nor\ngroup\nempty\nv\nsame\n1\n");
+}
+
+#[test]
+fn standard_variables_and_the_shell_pid() {
+    let (out, _) = hzksh(
+        "[ \"$$\" = \"$(echo $$)\" ] && (test \"$$\" != \"$HZKSH_PID\" && echo sub-differs); \
+         ( [ \"$$\" = \"$PPID\" ] || echo pid-kept ); \
+         [ \"$UID\" = \"$(id -u)\" ] && echo uid; UID=0 2>/dev/null || echo readonly; \
+         [ -n \"$HOSTNAME\" ] && [ -n \"$MACHTYPE\" ] && echo host; echo \"$-\"",
+    );
+    assert_eq!(out, "sub-differs\npid-kept\nuid\nreadonly\nhost\nc\n");
+}
+
+#[test]
+fn a_login_shell_reads_the_profile() {
+    let home = std::env::temp_dir().join(format!("hzksh-login-{}", std::process::id()));
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(home.join(".profile"), "export FROM_PROFILE=yes\n").unwrap();
+    let run = |args: &[&str]| {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+            .args(args)
+            .env("HOME", &home)
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    };
+    let show = "echo ${FROM_PROFILE:-no}";
+    assert_eq!(run(&["--norc", "-l", "-c", show]), "yes\n");
+    assert_eq!(run(&["--norc", "-lc", show]), "yes\n");
+    assert_eq!(run(&["--norc", "-l", "--noprofile", "-c", show]), "no\n");
+    assert_eq!(run(&["--norc", "-c", show]), "no\n");
+    std::fs::remove_dir_all(&home).unwrap();
+}

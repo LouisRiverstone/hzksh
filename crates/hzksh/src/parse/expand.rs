@@ -293,51 +293,60 @@ fn boundaries(value: &str) -> Vec<usize> {
 }
 
 fn trim_prefix(value: &str, pattern: &Pattern, longest: bool) -> String {
-    let mut ends = boundaries(value);
-    if longest {
-        ends.reverse();
-    }
-    ends.into_iter()
-        .find(|end| pattern.matches(&value[..*end]))
-        .map_or_else(|| value.to_owned(), |end| value[end..].to_owned())
+    let chars: Vec<char> = value.chars().collect();
+    let ends = pattern.ends_from(&chars, 0);
+    let end = match longest {
+        true => ends.last(),
+        false => ends.first(),
+    };
+    let bounds = boundaries(value);
+    end.map_or_else(|| value.to_owned(), |end| value[bounds[*end]..].to_owned())
 }
 
 fn trim_suffix(value: &str, pattern: &Pattern, longest: bool) -> String {
-    let mut starts = boundaries(value);
-    if !longest {
-        starts.reverse();
-    }
-    starts
-        .into_iter()
-        .find(|start| pattern.matches(&value[*start..]))
-        .map_or_else(|| value.to_owned(), |start| value[..start].to_owned())
+    let chars: Vec<char> = value.chars().collect();
+    let starts = pattern.starts_to_end(&chars);
+    let start = match longest {
+        true => starts.first(),
+        false => starts.last(),
+    };
+    let bounds = boundaries(value);
+    start.map_or_else(
+        || value.to_owned(),
+        |start| value[..bounds[*start]].to_owned(),
+    )
 }
 
 /// `${X/pattern/with}`: replaces the longest match at the first (or every)
 /// position where one starts.
 fn replace(value: &str, pattern: &Pattern, with: &str, mode: ReplaceMode) -> String {
     let bounds = boundaries(value);
+    let chars: Vec<char> = value.chars().collect();
     let mut out = String::with_capacity(value.len());
     let mut index = 0;
-    while index + 1 < bounds.len() {
-        let start = bounds[index];
-        let anchored_out = mode == ReplaceMode::Prefix && start > 0;
-        let end = bounds[index + 1..]
-            .iter()
-            .rev()
-            .filter(|end| mode != ReplaceMode::Suffix || **end == value.len())
-            .find(|end| !anchored_out && pattern.matches(&value[start..**end]));
+    while index < chars.len() {
+        let anchored_out = mode == ReplaceMode::Prefix && index > 0;
+        // The longest non-empty match starting here.
+        let end = match anchored_out {
+            true => None,
+            false => pattern
+                .ends_from(&chars, index)
+                .into_iter()
+                .rev()
+                .filter(|end| mode != ReplaceMode::Suffix || *end == chars.len())
+                .find(|end| *end > index),
+        };
         let Some(end) = end else {
-            out.push_str(&value[start..bounds[index + 1]]);
+            out.push_str(&value[bounds[index]..bounds[index + 1]]);
             index += 1;
             continue;
         };
         out.push_str(with);
         if mode != ReplaceMode::All {
-            out.push_str(&value[*end..]);
+            out.push_str(&value[bounds[end]..]);
             return out;
         }
-        index = bounds.iter().position(|b| b == end).unwrap_or(bounds.len());
+        index = end;
     }
     out
 }

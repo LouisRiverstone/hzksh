@@ -472,6 +472,12 @@ pub struct Shell {
     pub positional: Vec<String>,
     /// `$0`: the shell, or the script being run.
     pub arg0: String,
+    /// The shell's process id: `$$`, the same in subshells.
+    pub pid: u32,
+    /// `$PPID`: the parent of the shell, also fixed at startup.
+    pub ppid: i32,
+    /// Flags `$-` shows besides the options: `c` when running `-c`.
+    pub invocation_flags: String,
     pub flow: Option<Flow>,
     /// One frame per running function: values `local` hid, to restore.
     pub local_frames: Vec<Vec<(String, Option<Var>)>>,
@@ -568,6 +574,9 @@ impl Shell {
             functions: HashMap::new(),
             positional: Vec::new(),
             arg0: "hzksh".to_owned(),
+            pid: std::process::id(),
+            ppid: nix::unistd::getppid().as_raw(),
+            invocation_flags: String::new(),
             flow: None,
             local_frames: Vec::new(),
             loop_depth: 0,
@@ -598,7 +607,10 @@ impl Shell {
         }
         match name {
             "?" => Some(self.last_status.to_string()),
-            "$" => Some(std::process::id().to_string()),
+            "$" => Some(self.pid.to_string()),
+            // The process running this command, which differs from `$$`
+            // in a subshell.
+            "HZKSH_PID" => Some(std::process::id().to_string()),
             "0" => Some(self.arg0.clone()),
             "#" => Some(self.positional.len().to_string()),
             "@" | "*" => Some(self.positional.join(" ")),
@@ -608,12 +620,13 @@ impl Shell {
                 if self.job_control.is_some() {
                     flags.push('i');
                 }
+                flags.push_str(&self.invocation_flags);
                 Some(flags)
             }
             "PWD" => Some(self.cwd.to_string_lossy().into_owned()),
             "RANDOM" => Some(self.next_random().to_string()),
             "SECONDS" => Some(self.started.elapsed().as_secs().to_string()),
-            "PPID" => Some(nix::unistd::getppid().to_string()),
+            "PPID" => Some(self.ppid.to_string()),
             "LINENO" => Some(self.lineno.to_string()),
             "EPOCHSECONDS" => Some(epoch().as_secs().to_string()),
             "EPOCHREALTIME" => {
