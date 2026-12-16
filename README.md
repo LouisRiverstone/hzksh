@@ -181,8 +181,8 @@ error = 196
 fzf = false
 time = false
 
-[plugins.sys]            # options of one plugin
-duration_threshold_ms = 3000
+[plugins.duration]       # options of one plugin
+threshold_ms = 3000
 ```
 
 ## Prompt segments

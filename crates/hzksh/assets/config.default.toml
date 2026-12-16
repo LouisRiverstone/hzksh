@@ -41,11 +41,18 @@
 # aws = true                    # profile + region, while typing aws/terraform/...
 # kube = true                   # context/namespace, while typing kubectl/helm/...
 # gcloud = true                 # project, while typing gcloud/gsutil
+# context = true                # user@host over SSH or as root
+# status = true                 # exit code of a failed command
+# duration = true               # how long the last command took
+# jobs = true                   # background jobs
+# time = true                   # the clock
 
 # Options of a plugin go in its own table:
-# [plugins.sys]
-# duration_threshold_ms = 3000
-# time_format = "%H:%M:%S"
+# [plugins.duration]
+# threshold_ms = 3000
+#
+# [plugins.time]
+# format = "%H:%M:%S"
 #
 # [plugins.sudo]
 # key = "esc"                 # Esc Esc; any other key toggles on one press

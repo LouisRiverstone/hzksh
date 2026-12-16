@@ -1,0 +1,94 @@
+//! Shared pieces of the prompt segment crates: environment and config file
+//! helpers, [`segment_plugin!`] to register one segment as one plugin, and
+//! test helpers.
+
+#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
+
+pub mod testing;
+
+use std::path::PathBuf;
+
+pub use hzksh_api;
+use hzksh_api::PromptCtx;
+
+/// Declares `pub fn plugin()` for a crate whose plugin registers exactly one
+/// segment, so it can be turned off in `[plugins]` by `name`.
+#[macro_export]
+macro_rules! segment_plugin {
+    ($name:literal, $segment:expr $(,)?) => {
+        /// The plugin that registers this crate's segment.
+        pub struct SegmentPlugin;
+
+        impl $crate::hzksh_api::Plugin for SegmentPlugin {
+            fn name(&self) -> &'static str {
+                $name
+            }
+            fn init(
+                &self,
+                registry: &mut $crate::hzksh_api::Registry,
+                _: &$crate::hzksh_api::PluginConfig,
+            ) -> Result<(), $crate::hzksh_api::PluginError> {
+                registry.segment($segment);
+                Ok(())
+            }
+        }
+
+        /// The plugin of this crate's segment.
+        pub fn plugin() -> SegmentPlugin {
+            SegmentPlugin
+        }
+    };
+}
+
+/// A non-empty environment variable.
+pub fn env(ctx: &PromptCtx<'_>, name: &str) -> Option<String> {
+    (ctx.env)(name).filter(|value| !value.is_empty())
+}
+
+pub fn home(ctx: &PromptCtx<'_>) -> Option<PathBuf> {
+    env(ctx, "HOME").map(PathBuf::from)
+}
+
+/// `key` in `[section]` of an INI file.
+pub fn ini_value(text: &str, section: &str, key: &str) -> Option<String> {
+    let mut in_section = false;
+    for line in text.lines().map(str::trim) {
+        if line.starts_with(['#', ';']) || line.is_empty() {
+            continue;
+        }
+        if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
+            in_section = name.trim() == section;
+            continue;
+        }
+        if !in_section {
+            continue;
+        }
+        let Some((name, value)) = line.split_once('=') else {
+            continue;
+        };
+        if name.trim() == key {
+            return Some(value.trim().to_owned()).filter(|v| !v.is_empty());
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ini_sections_and_comments() {
+        let text = "[default]\nregion = us-east-1\n\n[profile work]\n# comment\nregion = sa-east-1\nempty =\n";
+        assert_eq!(
+            ini_value(text, "profile work", "region").as_deref(),
+            Some("sa-east-1")
+        );
+        assert_eq!(
+            ini_value(text, "default", "region").as_deref(),
+            Some("us-east-1")
+        );
+        assert_eq!(ini_value(text, "profile work", "empty"), None);
+        assert_eq!(ini_value(text, "missing", "region"), None);
+    }
+}
