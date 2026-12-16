@@ -2,7 +2,9 @@
 //!
 //! Defaults: unquoted variables are not split into fields nor
 //! globbed, unquoted `$(...)` output is split on whitespace, and a glob with
-//! no match is an error (`NO_MATCH`).
+//! no match is an error (`NO_MATCH`). A script that sets `IFS` to something
+//! else (`IFS=:`) asks for splitting: unquoted variables and `$(...)` are
+//! then split on its characters.
 
 use super::arith::{ArithVars, evaluate};
 use super::ast::{Part, VarOp, Word};
@@ -86,6 +88,57 @@ impl Expansion {
     }
 }
 
+/// The default `IFS`: splitting on it is the shell's normal behavior.
+const DEFAULT_IFS: &str = " \t\n";
+
+/// `IFS` when a script set it to something other than the default.
+fn custom_ifs(env: &dyn ExpandEnv) -> Option<String> {
+    env.var("IFS")
+        .filter(|ifs| !ifs.is_empty() && ifs != DEFAULT_IFS)
+}
+
+/// `value` split on the characters of `ifs`. Runs of whitespace separators
+/// count as one; each other separator ends a field, so `a::b` with `IFS=:`
+/// gives `a`, ``, `b`.
+fn split_ifs(value: &str, ifs: &str) -> Vec<String> {
+    let mut fields = Vec::new();
+    let mut current = String::new();
+    let mut pending = false;
+    for c in value.chars() {
+        if !ifs.contains(c) {
+            current.push(c);
+            pending = true;
+            continue;
+        }
+        if c.is_whitespace() {
+            if pending {
+                fields.push(std::mem::take(&mut current));
+                pending = false;
+            }
+            continue;
+        }
+        fields.push(std::mem::take(&mut current));
+        pending = false;
+    }
+    if pending {
+        fields.push(current);
+    }
+    fields
+}
+
+impl Expansion {
+    /// Adds `pieces` as separate fields, the first one joining the current
+    /// field.
+    fn push_split(&mut self, pieces: Vec<String>) {
+        for (index, piece) in pieces.iter().enumerate() {
+            if index > 0 {
+                self.fields.push(Field::default());
+            }
+            self.current().push_quoted(piece);
+        }
+    }
+}
+
 fn tilde(text: &str, is_first: bool, env: &dyn ExpandEnv) -> Option<String> {
     if !is_first {
         return None;
@@ -164,7 +217,10 @@ fn expand_parts(word: &Word, env: &mut dyn ExpandEnv) -> Result<Expansion, Shell
             Part::Var { name, op, quoted } => {
                 expansion.keep_empty |= *quoted;
                 let value = var_value(name, op.as_ref(), env)?;
-                expansion.current().push_quoted(&value);
+                match custom_ifs(env).filter(|_| !*quoted) {
+                    Some(ifs) => expansion.push_split(split_ifs(&value, &ifs)),
+                    None => expansion.current().push_quoted(&value),
+                }
             }
             Part::Cmd { source, quoted } => {
                 let output = env.command_output(source)?;
@@ -174,14 +230,8 @@ fn expand_parts(word: &Word, env: &mut dyn ExpandEnv) -> Result<Expansion, Shell
                     expansion.current().push_quoted(output);
                     continue;
                 }
-                let mut pieces = output.split_whitespace();
-                if let Some(first) = pieces.next() {
-                    expansion.current().push_quoted(first);
-                }
-                for piece in pieces {
-                    expansion.fields.push(Field::default());
-                    expansion.current().push_quoted(piece);
-                }
+                let ifs = custom_ifs(env).unwrap_or_else(|| DEFAULT_IFS.to_owned());
+                expansion.push_split(split_ifs(output, &ifs));
             }
         }
     }
@@ -204,13 +254,57 @@ pub fn expand_pattern(word: &Word, env: &mut dyn ExpandEnv) -> Result<String, Sh
     Ok(patterns.join(" "))
 }
 
+/// Whether a pattern component asks for hidden names: it starts with a
+/// literal dot, written or quoted (`.g*`, `'.'g*`).
+fn wants_hidden(component: &str) -> bool {
+    component.starts_with('.') || component.starts_with("[.]")
+}
+
+/// Hidden names match only components that ask for them; `*` and `?` never
+/// match a leading dot. Done here because the glob library also hides them
+/// from patterns that start with a dot. Components under `**` must not be
+/// hidden.
+fn visible_for(pattern: &str, path: &str) -> bool {
+    let pattern: Vec<&str> = pattern.split('/').collect();
+    let path: Vec<&str> = path.split('/').collect();
+    let hidden = |name: &str| name.starts_with('.') && name != "." && name != "..";
+    let first_deep = pattern.iter().position(|c| *c == "**");
+    let Some(first_deep) = first_deep else {
+        return pattern.len() != path.len()
+            || pattern
+                .iter()
+                .zip(&path)
+                .all(|(p, n)| wants_hidden(p) || !hidden(n));
+    };
+    let last_deep = pattern
+        .iter()
+        .rposition(|c| *c == "**")
+        .unwrap_or(first_deep);
+    let tail = pattern.len() - last_deep - 1;
+    if path.len() < first_deep + tail {
+        return true;
+    }
+    let head_ok = pattern[..first_deep]
+        .iter()
+        .zip(&path)
+        .all(|(p, n)| wants_hidden(p) || !hidden(n));
+    let tail_ok = pattern[last_deep + 1..]
+        .iter()
+        .zip(&path[path.len() - tail..])
+        .all(|(p, n)| wants_hidden(p) || !hidden(n));
+    let middle_ok = path[first_deep..path.len() - tail]
+        .iter()
+        .all(|n| !hidden(n));
+    head_ok && tail_ok && middle_ok
+}
+
 fn glob_field(field: Field, out: &mut Vec<String>) -> Result<(), ShellError> {
     if !field.has_glob {
         out.push(field.text);
         return Ok(());
     }
     let options = glob::MatchOptions {
-        require_literal_leading_dot: true,
+        require_literal_leading_dot: false,
         ..glob::MatchOptions::new()
     };
     // An invalid pattern (e.g. a lone `[`) is kept as plain text.
@@ -221,6 +315,7 @@ fn glob_field(field: Field, out: &mut Vec<String>) -> Result<(), ShellError> {
     let mut matches: Vec<String> = paths
         .filter_map(Result::ok)
         .map(|path| path.to_string_lossy().into_owned())
+        .filter(|path| visible_for(&field.pattern, path))
         .collect();
     if matches.is_empty() {
         return Err(ShellError::new(
@@ -368,6 +463,10 @@ mod tests {
 
         let found = expand(&format!("{base}/*.rs"), &mut env).unwrap();
         assert_eq!(found, [format!("{base}/a.rs"), format!("{base}/b.rs")]);
+        let hidden = expand(&format!("{base}/.h*"), &mut env).unwrap();
+        assert_eq!(hidden, [format!("{base}/.hidden.rs")]);
+        let quoted_dot = expand(&format!("{base}/'.'*.rs"), &mut env).unwrap();
+        assert_eq!(quoted_dot, [format!("{base}/.hidden.rs")]);
 
         let quoted = expand(&format!("'{base}/*.rs'"), &mut env).unwrap();
         assert_eq!(quoted, [format!("{base}/*.rs")]);
@@ -408,6 +507,35 @@ mod tests {
         assert_eq!(expand_pattern(&word("*.rs"), &mut env).unwrap(), "*.rs");
         assert_eq!(expand_pattern(&word("'*'.rs"), &mut env).unwrap(), "[*].rs");
         assert_eq!(expand_pattern(&word("$STAR"), &mut env).unwrap(), "[*]");
+    }
+
+    #[test]
+    fn hidden_names_follow_the_pattern() {
+        assert!(visible_for("src/.g*", "src/.github"));
+        assert!(!visible_for("src/*", "src/.github"));
+        assert!(!visible_for("*/x", ".cache/x"));
+        assert!(visible_for(".cache/*", ".cache/x"));
+        assert!(!visible_for(".cache/*", ".cache/.y"));
+        assert!(visible_for("a/**/*.rs", "a/b/c/d.rs"));
+        assert!(!visible_for("a/**/*.rs", "a/.git/c/d.rs"));
+        assert!(!visible_for("a/**/*.rs", "a/b/.d.rs"));
+        assert!(visible_for("a/**/.d*", "a/b/.d.rs"));
+    }
+
+    #[test]
+    fn a_custom_ifs_splits_unquoted_expansions() {
+        let mut env = env();
+        env.set_var("V", "a:b::c");
+        assert_eq!(
+            expand("$V", &mut env).unwrap(),
+            ["a:b::c"],
+            "default IFS: no split"
+        );
+        env.set_var("IFS", ":");
+        assert_eq!(expand("$V", &mut env).unwrap(), ["a", "b", "", "c"]);
+        assert_eq!(expand("\"$V\"", &mut env).unwrap(), ["a:b::c"]);
+        assert_eq!(expand("x$(list)", &mut env).unwrap(), ["xa b\nc"]);
+        assert_eq!(split_ifs("  a  b ", " \t\n"), ["a", "b"]);
     }
 
     #[test]
