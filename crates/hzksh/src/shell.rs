@@ -233,7 +233,7 @@ impl Shell {
         for hook in &host.registry.hooks {
             let result = host.guard(hook.owner, || hook.item.call(event, self));
             if let Err(error) = result {
-                eprintln!("{error}");
+                error.print();
             }
         }
     }

@@ -3,10 +3,11 @@
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 
-use nu_ansi_term::{Color, Style};
+use nu_ansi_term::Style;
 use reedline::{AbbrExpandContext, Highlighter, StyledText};
 
 use super::commands::{CommandIndex, Known};
+use crate::theme::Theme;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Role {
@@ -23,19 +24,18 @@ enum Role {
     Assignment,
 }
 
-fn style(role: Role) -> Style {
+fn style(role: Role, theme: &Theme) -> Style {
     match role {
         Role::Plain => Style::new(),
-        Role::Command => Color::Fixed(76).normal(),
-        Role::Keyword => Color::Fixed(170).normal(),
-        Role::UnknownCommand => Color::Fixed(196).bold(),
-        Role::Option => Color::Fixed(110).normal(),
+        Role::Command => theme.command.to_nu().normal(),
+        Role::Keyword => theme.keyword.to_nu().normal(),
+        Role::UnknownCommand => theme.unknown_command.to_nu().bold(),
+        Role::Option => theme.option.to_nu().normal(),
         Role::Path => Style::new().underline(),
-        Role::Quoted => Color::Fixed(178).normal(),
-        Role::Variable => Color::Fixed(81).normal(),
-        Role::Operator => Color::Fixed(244).bold(),
-        Role::Comment => Color::Fixed(244).italic(),
-        Role::Assignment => Color::Fixed(81).normal(),
+        Role::Quoted => theme.string.to_nu().normal(),
+        Role::Variable | Role::Assignment => theme.variable.to_nu().normal(),
+        Role::Operator => theme.operator.to_nu().bold(),
+        Role::Comment => theme.comment.to_nu().italic(),
     }
 }
 
@@ -45,6 +45,8 @@ pub struct ShellHighlighter {
     /// Receives the command names of the line, for segments shown only
     /// while a command is typed.
     pub typed: crate::prompt::TypedCommands,
+    /// Refreshed before each prompt, so `hzksh reload` recolors.
+    pub theme: Arc<RwLock<Theme>>,
 }
 
 /// Accumulates styled text, merging runs of the same role.
@@ -250,11 +252,12 @@ impl Highlighter for ShellHighlighter {
     fn highlight(&self, line: &str, _cursor: usize) -> StyledText {
         let mut styled = StyledText::new();
         let painter = self.paint(line);
+        let theme = self.theme.read().map(|t| *t).unwrap_or_default();
         if let Ok(mut typed) = self.typed.write() {
             *typed = painter.commands;
         }
         for (role, text) in painter.runs {
-            styled.push((style(role), text));
+            styled.push((style(role, &theme), text));
         }
         styled
     }
@@ -276,8 +279,30 @@ mod tests {
             commands: CommandIndex::with_names(&["ls", "echo", "git"]),
             cwd: Arc::new(RwLock::new(PathBuf::from("/"))),
             typed: Default::default(),
+            theme: Default::default(),
         };
         highlighter.paint(line).runs
+    }
+
+    /// Font ligatures need both characters inside one color run.
+    #[test]
+    fn ligatures_stay_in_one_run() {
+        let lines = [
+            ("ls && echo", "&&"),
+            ("ls || echo", "||"),
+            ("[ a != b ]", "!="),
+            ("[ a == b ]", "=="),
+            ("echo 'x -> y'", "->"),
+            ("echo \"a => b\"", "=>"),
+            ("echo \"a >= b\"", ">="),
+        ];
+        for (line, ligature) in lines {
+            let runs = roles(line);
+            assert!(
+                runs.iter().any(|(_, text)| text.contains(ligature)),
+                "{ligature} split in {line:?}: {runs:?}"
+            );
+        }
     }
 
     #[test]
@@ -286,6 +311,7 @@ mod tests {
             commands: CommandIndex::with_names(&["ls"]),
             cwd: Arc::new(RwLock::new(PathBuf::from("/"))),
             typed: Default::default(),
+            theme: Default::default(),
         };
         highlighter.highlight("X=1 kubectl get pods | 'grep' x && ! sudo helm", 0);
         let typed = highlighter.typed.read().unwrap().clone();
@@ -349,6 +375,7 @@ mod tests {
             commands: CommandIndex::with_names(&[]),
             cwd: Arc::new(RwLock::new(PathBuf::from("/"))),
             typed: Default::default(),
+            theme: Default::default(),
         };
         let context = AbbrExpandContext::WordAbbreviation;
         assert!(highlighter.should_expand_abbr("gco ", 0, context));

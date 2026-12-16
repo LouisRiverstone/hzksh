@@ -7,6 +7,7 @@ use hzksh_api::{Plugin, PluginConfig, PluginError, Registry};
 /// Global (`alias -g`) and suffix (`alias -s`) aliases are left out:
 /// hzksh has neither.
 const COMMON: &[(&str, &str)] = &[
+    ("ls", "ls --color=auto"),
     ("l", "ls -lFh"),
     ("la", "ls -lAFh"),
     ("lr", "ls -tRFh"),

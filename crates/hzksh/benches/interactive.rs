@@ -57,6 +57,7 @@ fn keystroke(c: &mut Criterion) {
         commands: commands.clone(),
         cwd: Arc::new(RwLock::new(repo_root())),
         typed: Arc::default(),
+        theme: Arc::default(),
     };
     let line = r#"git log --oneline | grep "feat" > out.txt && echo $HOME"#;
     c.bench_function("highlight a typical line", |b| {

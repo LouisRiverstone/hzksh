@@ -6,6 +6,7 @@ pub mod path_hash;
 pub mod redirect;
 
 use std::fs::File;
+use std::io::IsTerminal;
 use std::io::{self, Read, Write};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::PathBuf;
@@ -36,11 +37,15 @@ const STATUS_NOT_EXECUTABLE: i32 = 126;
 /// Writes an error to a stream (the command's stderr, so `2>/dev/null`
 /// silences shell errors about that command too).
 fn report(stderr: &Io, error: &ShellError) {
-    let line = format!("hzksh: {}\n", error.message);
     let Io::Fd(fd) = stderr else {
+        let line = crate::error::line(&error.message, crate::error::stderr_color());
         let _ = io::stderr().write_all(line.as_bytes());
         return;
     };
+    let line = crate::error::line(
+        &error.message,
+        fd.is_terminal() && crate::error::no_color_unset(),
+    );
     if let Ok(copy) = fd.try_clone() {
         let _ = File::from(copy).write_all(line.as_bytes());
     }
@@ -330,10 +335,12 @@ fn run_in_process(shell: &mut Shell, stage: Stage) -> i32 {
         Target::Builtin(builtin) => builtin(shell, &stage.args, &mut stdio),
         Target::Plugin(owner, command) => {
             let host = Arc::clone(&shell.plugins);
+            let color = stdio.tty && shell.var("NO_COLOR").is_none();
             let mut io = hzksh_api::Io {
                 stdin: &mut *stdio.stdin,
                 stdout: &mut *stdio.stdout,
                 stderr: &mut *stdio.stderr,
+                color,
             };
             host.guard(owner, || command.run(&stage.args, &mut io, shell))
         }

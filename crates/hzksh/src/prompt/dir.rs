@@ -1,6 +1,7 @@
 //! Directory listing of the cwd and its parents for [`DirCtx`], cached by
 //! directory mtime so unchanged directories are never listed twice.
 
+use crate::theme::Paint;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -54,7 +55,7 @@ pub fn render_dir(cwd: &Path, home: Option<&Path>, max_width: usize, colors: &Di
     let parts: Vec<&str> = rest.split('/').filter(|p| !p.is_empty()).collect();
     let Some((last, parents)) = parts.split_last() else {
         let shown = if prefix.is_empty() { "/" } else { &prefix };
-        return format!("\x1b[1;38;5;{}m{shown}\x1b[0m", colors.anchor);
+        return format!("\x1b[1;{}m{shown}\x1b[0m", colors.anchor.sgr());
     };
     let full_len = prefix.chars().count() + rest.chars().count() + 1;
     let shorten = full_len > max_width;
@@ -64,28 +65,29 @@ pub fn render_dir(cwd: &Path, home: Option<&Path>, max_width: usize, colors: &Di
     } else {
         format!("{prefix}/")
     };
-    out.push_str(&format!("\x1b[38;5;{}m{lead}", colors.normal));
+    out.push_str(&format!("\x1b[{}m{lead}", colors.normal.sgr()));
     for parent in parents {
         match shorten {
             true => {
                 let short: String = parent.chars().take(1).collect();
                 out.push_str(&format!(
-                    "\x1b[38;5;{}m{short}\x1b[38;5;{}m/",
-                    colors.short, colors.normal
+                    "\x1b[{}m{short}\x1b[{}m/",
+                    colors.short.sgr(),
+                    colors.normal.sgr()
                 ));
             }
             false => out.push_str(&format!("{parent}/")),
         }
     }
-    out.push_str(&format!("\x1b[1;38;5;{}m{last}\x1b[0m", colors.anchor));
+    out.push_str(&format!("\x1b[1;{}m{last}\x1b[0m", colors.anchor.sgr()));
     out
 }
 
 #[derive(Debug, Clone, Copy)]
 pub struct DirColors {
-    pub normal: u8,
-    pub anchor: u8,
-    pub short: u8,
+    pub normal: Paint,
+    pub anchor: Paint,
+    pub short: Paint,
 }
 
 #[cfg(test)]
@@ -93,9 +95,9 @@ mod tests {
     use super::*;
 
     const COLORS: DirColors = DirColors {
-        normal: 31,
-        anchor: 39,
-        short: 103,
+        normal: Paint::Fixed(31),
+        anchor: Paint::Fixed(39),
+        short: Paint::Fixed(103),
     };
 
     fn plain(text: &str) -> String {

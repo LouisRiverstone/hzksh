@@ -275,7 +275,8 @@ impl JobTable {
             .into_iter()
             .partition(Job::is_done);
         self.jobs = alive;
-        done.iter().map(format_job).collect()
+        let color = crate::error::stderr_color();
+        done.iter().map(|job| format_job(job, color)).collect()
     }
 
     /// `%n`, `n`, or nothing for the most recent job.
@@ -298,8 +299,22 @@ impl JobTable {
     }
 }
 
-pub fn format_job(job: &Job) -> String {
-    format!("[{}]  {}  {}", job.id, job.describe(), job.text)
+/// `[1]  running  sleep 10`; with `color`, the state is green while
+/// running, yellow when suspended and dimmed when done.
+pub fn format_job(job: &Job, color: bool) -> String {
+    let state = job.describe();
+    if !color {
+        return format!("[{}]  {state}  {}", job.id, job.text);
+    }
+    let state_color = match state {
+        "running" => "32",
+        "suspended" => "33",
+        _ => "38;5;244",
+    };
+    format!(
+        "\x1b[1m[{}]\x1b[0m  \x1b[{state_color}m{state}\x1b[0m  {}",
+        job.id, job.text
+    )
 }
 
 /// Blocks until every process of `job` exited or the job stopped.
@@ -361,6 +376,18 @@ mod tests {
         assert_eq!(table.jobs[0].status(), 3);
         assert_eq!(table.take_finished(), ["[1]  done  a | b"]);
         assert!(table.jobs.is_empty());
+    }
+
+    #[test]
+    fn job_lines_in_color() {
+        let mut table = JobTable::default();
+        table.add(pid(20), vec![pid(20)], "sleep 9".into());
+        let job = &table.jobs[0];
+        assert_eq!(format_job(job, false), "[1]  running  sleep 9");
+        assert_eq!(
+            format_job(job, true),
+            "\x1b[1m[1]\x1b[0m  \x1b[32mrunning\x1b[0m  sleep 9"
+        );
     }
 
     #[test]

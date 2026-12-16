@@ -35,6 +35,21 @@ fn file_test(op: &str, path: &Path) -> Option<bool> {
     Some(result)
 }
 
+/// `-t fd`: the descriptor is open on a terminal.
+fn is_terminal(fd: &str) -> bool {
+    use std::os::fd::BorrowedFd;
+    let Ok(fd) = fd.parse::<i32>() else {
+        return false;
+    };
+    if fd < 0 {
+        return false;
+    }
+    // SAFETY: only borrowed for the isatty call; isatty reports a closed
+    // descriptor as an error, which counts as "not a terminal".
+    let borrowed = unsafe { BorrowedFd::borrow_raw(fd) };
+    nix::unistd::isatty(borrowed).unwrap_or(false)
+}
+
 fn int(text: &str) -> Result<i64, ShellError> {
     text.trim()
         .parse()
@@ -73,6 +88,9 @@ pub fn evaluate(cwd: &Path, words: &[&str]) -> Result<bool, ShellError> {
         ["-n", value] => Ok(!value.is_empty()),
         ["-z", value] => Ok(value.is_empty()),
         [op, path] if op.starts_with('-') => {
+            if *op == "-t" {
+                return Ok(is_terminal(path));
+            }
             file_test(op, &cwd.join(path)).ok_or_else(|| syntax(format!("unknown condition {op}")))
         }
         [left, op, right] => binary(left, op, right),

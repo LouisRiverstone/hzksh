@@ -68,7 +68,7 @@ fn status_code(status: i32) -> ExitCode {
 }
 
 fn report(error: &ShellError) {
-    eprintln!("{error}");
+    error.print();
 }
 
 /// Loads config and plugins into `shell`.
@@ -176,6 +176,11 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
             Ok(control) => shell.job_control = Some(control),
             Err(error) => report(&error),
         }
+    }
+    if interactive && shell.var("LS_COLORS").is_none() {
+        shell
+            .vars
+            .export("LS_COLORS", Some(crate::theme::DEFAULT_LS_COLORS));
     }
     if !args.norc && interactive {
         run_rc_files(&mut shell, &args, home.as_deref());

@@ -38,7 +38,12 @@ impl Command for PrintHistory {
         };
         let entries = shell.history(limit);
         for (i, entry) in entries.iter().rev().enumerate() {
-            writeln!(io.stdout, "{:>5}  {entry}", i + 1).map_err(PluginError::from)?;
+            let number = format!("{:>5}", i + 1);
+            let number = match io.color {
+                true => format!("\x1b[38;5;244m{number}\x1b[0m"),
+                false => number,
+            };
+            writeln!(io.stdout, "{number}  {entry}").map_err(PluginError::from)?;
         }
         Ok(0)
     }

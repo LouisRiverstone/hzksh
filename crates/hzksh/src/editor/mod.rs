@@ -81,6 +81,7 @@ pub struct EditorShared {
     pub completion: Arc<RwLock<CompletionState>>,
     pub plugins: Arc<PluginHost>,
     pub typed: crate::prompt::TypedCommands,
+    pub theme: Arc<RwLock<crate::theme::Theme>>,
 }
 
 pub fn history_path(home: Option<&str>) -> Option<PathBuf> {
@@ -190,14 +191,21 @@ pub fn build(
     style: EditStyle,
 ) -> Result<Reedline, ShellError> {
     let session = Reedline::create_history_session_id();
+    let suggestion = shared
+        .theme
+        .read()
+        .map(|t| t.suggestion)
+        .unwrap_or(crate::theme::Theme::DARK.suggestion)
+        .to_nu();
     let mut editor = Reedline::create()
         .with_highlighter(Box::new(ShellHighlighter {
             commands: shared.commands.clone(),
             cwd: Arc::clone(&shared.cwd),
             typed: Arc::clone(&shared.typed),
+            theme: Arc::clone(&shared.theme),
         }))
         .with_hinter(Box::new(
-            CwdAwareHinter::default().with_style(nu_ansi_term::Color::Fixed(242).normal()),
+            CwdAwareHinter::default().with_style(suggestion.normal()),
         ))
         .with_validator(Box::new(ShellValidator))
         .with_completer(Box::new(ShellCompleter {
@@ -209,7 +217,7 @@ pub fn build(
             ColumnarMenu::default()
                 .with_name(COMPLETION_MENU)
                 .with_marker("❯ ")
-                .with_description_text_style(nu_ansi_term::Color::Fixed(244).normal()),
+                .with_description_text_style(suggestion.normal()),
         )))
         .with_quick_completions(true)
         .with_partial_completions(true)
