@@ -167,5 +167,23 @@ case "$family" in
         ;;
 esac
 
-say "hzksh $version is installed. To make it your login shell:"
-printf '    chsh -s %s\n' "$(command -v hzksh 2>/dev/null || echo "${dir:-/usr/bin}/hzksh")"
+bin="$(command -v hzksh 2>/dev/null || echo "${dir:-/usr/bin}/hzksh")"
+say "hzksh $version is installed"
+current=""
+if command -v getent >/dev/null 2>&1; then
+    current="$(getent passwd "$(id -un)" | cut -d: -f7)"
+fi
+if [ "$current" = "$bin" ]; then
+    exit 0
+fi
+# Asked on the terminal (stdin is the download when piped into sh), and
+# never during `hzksh update`.
+if [ -z "${HZKSH_NO_PROMPT:-}" ] && [ -t 2 ] && { : </dev/tty; } 2>/dev/null; then
+    printf 'Make hzksh your login shell? [y/N] ' >/dev/tty
+    answer=""
+    read -r answer </dev/tty || answer=""
+    case "$answer" in
+        [yY]*) "$bin" set-default && exit 0 ;;
+    esac
+fi
+say "To make it your login shell later: $bin set-default"

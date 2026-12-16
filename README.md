@@ -109,9 +109,14 @@ bundled SQLite and zstd.
 ### Make it your login shell
 
 ```sh
-command -v hzksh | sudo tee -a /etc/shells   # the packages already do this
-chsh -s "$(command -v hzksh)"
+hzksh set-default
 ```
+
+`chsh` only accepts shells listed in `/etc/shells`. The distro packages add
+hzksh there; for a binary in `~/.local/bin`, `set-default` adds it (asking
+for your password through `sudo`) and then runs `chsh`. The install script
+offers to do this at the end. `hzksh update` replaces the binary in the same
+place, so the entry stays valid.
 
 As a login shell (`-l`, or started by `login` and terminals that ask for
 one), hzksh first reads `/etc/profile` and `~/.profile`, so the `PATH` and

@@ -541,3 +541,38 @@ fn a_login_shell_reads_the_profile() {
     assert_eq!(run(&["--norc", "-c", show]), "no\n");
     std::fs::remove_dir_all(&home).unwrap();
 }
+
+#[test]
+fn set_default_registers_the_shell_and_runs_chsh() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("hzksh-setdefault-{}", std::process::id()));
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let log = dir.join("log");
+    let fake = |name: &str, body: &str| {
+        let path = bin.join(name);
+        std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    fake("sudo", "\"$@\"");
+    fake(
+        "add-shell",
+        &format!("echo \"add-shell $*\" >> {}", log.display()),
+    );
+    fake("chsh", &format!("echo \"chsh $*\" >> {}", log.display()));
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .arg("set-default")
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .output()
+        .unwrap();
+    let binary = std::fs::canonicalize(env!("CARGO_BIN_EXE_hzksh")).unwrap();
+    let logged = std::fs::read_to_string(&log).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let binary = binary.display();
+    assert_eq!(logged, format!("add-shell {binary}\nchsh -s {binary}\n"));
+}
