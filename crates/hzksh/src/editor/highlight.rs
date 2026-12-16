@@ -47,6 +47,41 @@ pub struct ShellHighlighter {
     pub typed: crate::prompt::TypedCommands,
     /// Refreshed before each prompt, so `hzksh reload` recolors.
     pub theme: Arc<RwLock<Theme>>,
+    /// The shell's aliases (in the completion state): `k` also counts as
+    /// the `kubectl` it stands for.
+    pub completion: Arc<RwLock<super::complete::CompletionState>>,
+}
+
+/// How many aliases deep a command is followed (`alias a=b b=c`).
+const ALIAS_DEPTH: usize = 4;
+
+/// `commands` plus the command each alias stands for (`k` → `kubectl`,
+/// `kgp='kubectl get pods'` → `kubectl`, past `sudo` and `VAR=x`).
+pub fn with_alias_targets(
+    commands: Vec<String>,
+    aliases: &std::collections::HashMap<String, String>,
+) -> Vec<String> {
+    let mut all = commands.clone();
+    for command in commands {
+        let mut current = command;
+        for _ in 0..ALIAS_DEPTH {
+            let Some(value) = aliases.get(&current) else {
+                break;
+            };
+            let target = value
+                .split_whitespace()
+                .find(|word| !word.contains('=') && !PRECOMMANDS.contains(word));
+            let Some(target) = target.map(unquote) else {
+                break;
+            };
+            if all.contains(&target) {
+                break;
+            }
+            all.push(target.clone());
+            current = target;
+        }
+    }
+    all
 }
 
 /// Accumulates styled text, merging runs of the same role.
@@ -293,8 +328,14 @@ impl Highlighter for ShellHighlighter {
         let mut styled = StyledText::new();
         let painter = self.paint(line);
         let theme = self.theme.read().map(|t| *t).unwrap_or_default();
+        let commands = match self.completion.read() {
+            Ok(state) if !state.aliases.is_empty() => {
+                with_alias_targets(painter.commands, &state.aliases)
+            }
+            _ => painter.commands,
+        };
         if let Ok(mut typed) = self.typed.write() {
-            *typed = painter.commands;
+            *typed = commands;
         }
         for (role, text) in painter.runs {
             styled.push((style(role, &theme), text));
@@ -337,6 +378,7 @@ mod tests {
             cwd: Arc::new(RwLock::new(PathBuf::from("/"))),
             typed: Default::default(),
             theme: Default::default(),
+            completion: Default::default(),
         };
         highlighter.paint(line).runs
     }
@@ -363,12 +405,36 @@ mod tests {
     }
 
     #[test]
+    fn aliases_count_as_their_command() {
+        let aliases = [
+            ("k", "kubectl"),
+            ("kgp", "k get pods"),
+            ("s", "sudo TERM=x helm"),
+            ("x", "x -v"),
+        ]
+        .map(|(a, b)| (a.to_owned(), b.to_owned()))
+        .into_iter()
+        .collect();
+        let typed = |list: &[&str]| list.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();
+        assert_eq!(
+            with_alias_targets(typed(&["kgp"]), &aliases),
+            ["kgp", "k", "kubectl"]
+        );
+        assert_eq!(with_alias_targets(typed(&["s"]), &aliases), ["s", "helm"]);
+        assert_eq!(
+            with_alias_targets(typed(&["x", "ls"]), &aliases),
+            ["x", "ls"]
+        );
+    }
+
+    #[test]
     fn records_typed_commands() {
         let highlighter = ShellHighlighter {
             commands: CommandIndex::with_names(&["ls"]),
             cwd: Arc::new(RwLock::new(PathBuf::from("/"))),
             typed: Default::default(),
             theme: Default::default(),
+            completion: Default::default(),
         };
         highlighter.highlight("X=1 kubectl get pods | 'grep' x && ! sudo helm", 0);
         let typed = highlighter.typed.read().unwrap().clone();
@@ -433,6 +499,7 @@ mod tests {
             cwd: Arc::new(RwLock::new(PathBuf::from("/"))),
             typed: Default::default(),
             theme: Default::default(),
+            completion: Default::default(),
         };
         let context = AbbrExpandContext::WordAbbreviation;
         assert!(highlighter.should_expand_abbr("gco ", 0, context));

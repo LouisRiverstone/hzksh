@@ -204,6 +204,7 @@ pub fn build(
             cwd: Arc::clone(&shared.cwd),
             typed: Arc::clone(&shared.typed),
             theme: Arc::clone(&shared.theme),
+            completion: Arc::clone(&shared.completion),
         }))
         .with_hinter(Box::new(
             CwdAwareHinter::default().with_style(suggestion.normal()),

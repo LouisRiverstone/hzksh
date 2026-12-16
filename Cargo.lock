@@ -1916,6 +1916,7 @@ name = "hzksh-seg-kube"
 version = "0.3.0"
 dependencies = [
  "hzksh-seg-common",
+ "toml",
 ]
 
 [[package]]
