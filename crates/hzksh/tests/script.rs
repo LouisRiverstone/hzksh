@@ -99,3 +99,21 @@ fn disown_forgets_jobs() {
         "ok\n"
     );
 }
+
+#[test]
+fn umask_shows_and_sets_the_mask() {
+    let script = "umask 022; umask; umask -S; umask 077; umask; umask u=rwx,g=rx,o=; umask; \
+                  umask g+w; umask -S; umask 9 2>/dev/null; echo $?";
+    assert_eq!(
+        hzksh(script).0,
+        "0022\nu=rwx,g=rx,o=rx\n0077\n0027\nu=rwx,g=rwx,o=\n1\n"
+    );
+}
+
+#[test]
+fn ulimit_shows_and_lowers_limits() {
+    let (out, _) = hzksh(
+        "ulimit -n 256; ulimit -n; ulimit -Sn; ulimit -a | grep -c '(-n)'; ulimit -z 2>/dev/null; echo $?",
+    );
+    assert_eq!(out, "256\n256\n1\n1\n");
+}

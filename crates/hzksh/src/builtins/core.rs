@@ -112,7 +112,16 @@ pub fn exit(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, Sh
 }
 
 /// `export NAME=value`, `export NAME`, or `export` alone to list.
+/// `export -n NAME` keeps the variable but stops exporting it.
 pub fn export(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    if args.get(1).is_some_and(|flag| flag == "-n") {
+        for name in &args[2..] {
+            let name = name.split_once('=').map_or(name.as_str(), |(name, _)| name);
+            shell.vars.attributes(name).exported = false;
+        }
+        shell.path_cache.clear();
+        return Ok(0);
+    }
     let names: Vec<&String> = args[1..].iter().filter(|a| *a != "-p").collect();
     if names.is_empty() {
         let mut exported: Vec<_> = shell.vars.exported().collect();
@@ -122,27 +131,48 @@ pub fn export(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
         }
         return Ok(0);
     }
+    let mut status = 0;
     for arg in names {
-        match arg.split_once('=') {
-            Some((name, value)) => shell.vars.export(name, Some(value)),
-            None => shell.vars.export(arg, None),
+        let (name, value) = match arg.split_once('=') {
+            Some((name, value)) => (name, Some(value)),
+            None => (arg.as_str(), None),
+        };
+        let assigned = value.map_or(Ok(()), |value| crate::exec::assign(shell, name, value));
+        if let Err(error) = assigned {
+            let line = crate::error::line(&format!("export: {}", error.message), false);
+            io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
+            status = 1;
+            continue;
         }
+        shell.vars.export(name, None);
     }
     shell.path_cache.clear();
-    Ok(0)
+    Ok(status)
 }
 
 /// `unset name...`, `unset -f function...`
-pub fn unset(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+pub fn unset(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let functions = args.get(1).is_some_and(|flag| flag == "-f");
-    let start = if functions { 2 } else { 1 };
+    let start = if functions || args.get(1).is_some_and(|flag| flag == "-v") {
+        2
+    } else {
+        1
+    };
+    let mut status = 0;
     for name in &args[start..] {
-        match functions {
-            true => shell.functions.remove(name).map(|_| ()),
-            false => shell.vars.unset(name).map(|_| ()),
-        };
+        if functions {
+            shell.functions.remove(name);
+            continue;
+        }
+        if shell.vars.is_readonly(name) {
+            let line = crate::error::line(&format!("unset: {name}: readonly variable"), false);
+            io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
+            status = 1;
+            continue;
+        }
+        shell.vars.unset(name);
     }
-    Ok(0)
+    Ok(status)
 }
 
 /// Quotes a value for display so it can be pasted back.

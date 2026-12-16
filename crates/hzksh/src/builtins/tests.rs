@@ -320,3 +320,105 @@ fn special_variables() {
     let ppid = std::os::unix::process::parent_id().to_string();
     assert_eq!(out(&mut shell, "echo $PPID").trim(), ppid);
 }
+
+/// A shell whose history is `entries` (oldest first) plus the `fc` line.
+fn shell_with_history(entries: &[&str], current: &str) -> Shell {
+    let mut shell = shell();
+    let mut newest_first: Vec<String> = entries.iter().map(|e| (*e).to_owned()).collect();
+    newest_first.push(current.to_owned());
+    newest_first.reverse();
+    shell.history = Some(Box::new(move |limit, _| {
+        newest_first.iter().take(limit).cloned().collect()
+    }));
+    shell
+}
+
+#[test]
+fn fc_lists_and_reruns_history() {
+    let mut shell = shell_with_history(&["echo one", "echo two"], "fc -l");
+    assert_eq!(
+        out(&mut shell, "fc -l"),
+        "    1  echo one\n    2  echo two\n"
+    );
+    assert_eq!(out(&mut shell, "fc -ln 1"), "\techo one\n");
+    assert_eq!(
+        out(&mut shell, "fc -lr"),
+        "    2  echo two\n    1  echo one\n"
+    );
+    assert_eq!(out(&mut shell, "fc -s two=three 2>/dev/null"), "three\n");
+    assert_eq!(out(&mut shell, "fc -s 'echo o' 2>/dev/null"), "one\n");
+    run_line(&mut shell, "fc -l nope 2>/dev/null");
+    assert_eq!(shell.last_status, 1);
+}
+
+#[test]
+fn fc_edits_then_runs() {
+    let mut shell = shell_with_history(&["echo one"], "fc");
+    assert_eq!(
+        out(&mut shell, "fc -e 'sed -i s/one/four/' 2>/dev/null"),
+        "four\n"
+    );
+    assert_eq!(out(&mut shell, "fc -e false 2>/dev/null; echo $?"), "1\n");
+}
+
+#[test]
+fn readonly_variables_refuse_changes() {
+    let mut shell = shell();
+    let script = "readonly R=1; R=2 2>/dev/null; echo $? $R; unset R 2>/dev/null; echo $?; \
+                  export R=3 2>/dev/null; echo $R; readonly -p";
+    let output = out(&mut shell, script);
+    assert!(output.starts_with("1 1\n1\n1\n"), "{output}");
+    assert!(output.contains("declare -r R=1"), "{output}");
+}
+
+#[test]
+fn declare_sets_attributes() {
+    let mut shell = shell();
+    let script = "declare -i N=2+3; echo $N; N=N*2; echo $N; declare -p N; \
+                  declare -x X=1; sh -c 'echo $X'; declare +x X; sh -c 'echo [$X]'; \
+                  typeset -r T=9; T=1 2>/dev/null; echo $T";
+    assert_eq!(
+        out(&mut shell, script),
+        "5\n10\ndeclare -i N=10\n1\n[]\n9\n"
+    );
+}
+
+#[test]
+fn declare_in_a_function_is_local_unless_global() {
+    let mut shell = shell();
+    let script = "V=out; f(){ declare V=in; declare -g G=glob; echo $V; }; f; echo $V $G";
+    assert_eq!(out(&mut shell, script), "in\nout glob\n");
+}
+
+#[test]
+fn export_n_stops_exporting() {
+    let mut shell = shell();
+    assert_eq!(
+        out(
+            &mut shell,
+            "export E=1; export -n E; sh -c 'echo [$E]'; echo $E"
+        ),
+        "[]\n1\n"
+    );
+}
+
+#[test]
+fn declaration_values_are_not_split() {
+    let mut shell = shell();
+    let script = "f(){ local x=$(printf 'a b\\nc'); echo \"[$x]\"; }; f; export Y=$(echo 1 2); echo \"[$Y]\"";
+    assert_eq!(out(&mut shell, script), "[a b\nc]\n[1 2]\n");
+}
+
+#[test]
+fn getopts_walks_the_options() {
+    let mut shell = shell();
+    let script = "set -- -a -b val -cd x -- rest; while getopts 'ab:cd' o; do echo \"$o ${OPTARG:-}\"; done; \
+                  shift $((OPTIND-1)); echo \"$*\"";
+    assert_eq!(out(&mut shell, script), "a \nb val\nc \nd \nx -- rest\n");
+    let silent = "OPTIND=1; set -- -z -b; while getopts ':ab:' o; do echo \"$o $OPTARG\"; done";
+    assert_eq!(out(&mut shell, silent), "? z\n: b\n");
+    let loud = "OPTIND=1; set -- -z; getopts 'a' o 2>&1; echo $o";
+    assert_eq!(out(&mut shell, loud), "hzksh: illegal option -- z\n?\n");
+    let attached = "OPTIND=1; getopts 'b:' o -bVALUE file; echo $o=$OPTARG $OPTIND";
+    assert_eq!(out(&mut shell, attached), "b=VALUE 2\n");
+}

@@ -1,0 +1,213 @@
+//! `declare` / `typeset` and `readonly`: variable attributes.
+
+use std::io::Write;
+
+use super::io_error;
+use crate::ShellError;
+use crate::builtins::core::quote;
+use crate::exec::assign;
+use crate::exec::redirect::StdIo;
+use crate::shell::{Shell, Var};
+
+const DECLARE_BAD_OPTION: &str = "DECLARE_BAD_OPTION";
+
+/// Attributes to turn on (`-x`) or off (`+x`); `None` leaves them as they are.
+#[derive(Default)]
+struct Change {
+    exported: Option<bool>,
+    readonly: Option<bool>,
+    integer: Option<bool>,
+    /// `-p`: print the declarations instead of changing anything.
+    print: bool,
+    /// `-F` / `-f`: list functions.
+    functions: bool,
+    /// `-g`: global even inside a function.
+    global: bool,
+}
+
+fn parse_flags<'a>(
+    args: &'a [String],
+    command: &str,
+) -> Result<(Change, &'a [String]), ShellError> {
+    let mut change = Change::default();
+    let mut rest = args;
+    while let Some(arg) = rest.first() {
+        let on = match arg.chars().next() {
+            Some('-') if arg.len() > 1 => true,
+            Some('+') if arg.len() > 1 => false,
+            _ => break,
+        };
+        rest = &rest[1..];
+        if arg == "--" {
+            break;
+        }
+        for flag in arg[1..].chars() {
+            match flag {
+                'x' => change.exported = Some(on),
+                'r' if !on => {
+                    let message = format!("{command}: cannot remove the readonly attribute");
+                    return Err(ShellError::new(DECLARE_BAD_OPTION, message));
+                }
+                'r' => change.readonly = Some(true),
+                'i' => change.integer = Some(on),
+                'p' => change.print = true,
+                'f' | 'F' => change.functions = true,
+                'g' => change.global = true,
+                other => {
+                    let message = format!("{command}: -{other}: unsupported option");
+                    return Err(ShellError::new(DECLARE_BAD_OPTION, message));
+                }
+            }
+        }
+    }
+    Ok((change, rest))
+}
+
+fn flags_of(var: &Var) -> String {
+    let flags: String = [(var.integer, 'i'), (var.readonly, 'r'), (var.exported, 'x')]
+        .iter()
+        .filter(|(on, _)| *on)
+        .map(|(_, flag)| *flag)
+        .collect();
+    match flags.is_empty() {
+        true => "--".to_owned(),
+        false => format!("-{flags}"),
+    }
+}
+
+/// `declare -x name="value"` lines for the variables matching `keep`.
+fn print_vars(
+    shell: &Shell,
+    names: &[String],
+    keep: impl Fn(&Var) -> bool,
+    io: &mut StdIo,
+) -> Result<i32, ShellError> {
+    let mut status = 0;
+    if !names.is_empty() {
+        for name in names {
+            let Some(var) = shell.vars.get_var(name) else {
+                status = 1;
+                continue;
+            };
+            writeln!(
+                io.stdout,
+                "declare {} {name}={}",
+                flags_of(var),
+                quote(&var.value)
+            )
+            .map_err(io_error)?;
+        }
+        return Ok(status);
+    }
+    let mut vars: Vec<_> = shell.vars.iter().filter(|(_, var)| keep(var)).collect();
+    vars.sort_unstable_by(|a, b| a.0.cmp(b.0));
+    for (name, var) in vars {
+        writeln!(
+            io.stdout,
+            "declare {} {name}={}",
+            flags_of(var),
+            quote(&var.value)
+        )
+        .map_err(io_error)?;
+    }
+    Ok(status)
+}
+
+/// Saves the outer value of `name` in the running function's frame, so it
+/// comes back when the function returns (`declare` inside a function is
+/// `local`).
+fn make_local(shell: &mut Shell, name: &str) {
+    let Some(frame) = shell.local_frames.last_mut() else {
+        return;
+    };
+    if frame.iter().any(|(saved, _)| saved == name) {
+        return;
+    }
+    let previous = shell.vars.unset(name);
+    frame.push((name.to_owned(), previous));
+}
+
+fn declare_one(shell: &mut Shell, arg: &str, change: &Change) -> Result<(), ShellError> {
+    let (name, value) = match arg.split_once('=') {
+        Some((name, value)) => (name, Some(value)),
+        None => (arg, None),
+    };
+    if !change.global {
+        make_local(shell, name);
+    }
+    let var = shell.vars.attributes(name);
+    if let Some(integer) = change.integer {
+        var.integer = integer;
+    }
+    if let Some(exported) = change.exported {
+        var.exported = exported;
+    }
+    if let Some(value) = value {
+        assign(shell, name, value)?;
+    }
+    if change.readonly == Some(true) {
+        shell.vars.attributes(name).readonly = true;
+    }
+    Ok(())
+}
+
+fn run(
+    shell: &mut Shell,
+    args: &[String],
+    io: &mut StdIo,
+    change: Change,
+    names: &[String],
+) -> Result<i32, ShellError> {
+    if change.functions {
+        let mut functions: Vec<&String> = shell.functions.keys().collect();
+        functions.sort_unstable();
+        for name in functions
+            .into_iter()
+            .filter(|n| names.is_empty() || names.contains(n))
+        {
+            writeln!(io.stdout, "declare -f {name}").map_err(io_error)?;
+        }
+        return Ok(0);
+    }
+    let only_flags =
+        change.exported.is_none() && change.readonly.is_none() && change.integer.is_none();
+    if change.print || (names.is_empty() && only_flags) {
+        return print_vars(shell, names, |_| true, io);
+    }
+    if names.is_empty() {
+        let readonly = change.readonly == Some(true);
+        let exported = change.exported == Some(true);
+        let integer = change.integer == Some(true);
+        let keep = |var: &Var| {
+            (!readonly || var.readonly) && (!exported || var.exported) && (!integer || var.integer)
+        };
+        return print_vars(shell, names, keep, io);
+    }
+    let mut status = 0;
+    for arg in names {
+        if let Err(error) = declare_one(shell, arg, &change) {
+            let line = crate::error::line(&format!("{}: {}", args[0], error.message), false);
+            io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
+            status = 1;
+        }
+    }
+    Ok(status)
+}
+
+/// `declare` / `typeset [-irxpgF] [+ix] [name[=value]...]`. Inside a
+/// function the names are local unless `-g` is given.
+pub fn declare(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    let (change, names) = parse_flags(&args[1..], &args[0])?;
+    run(shell, args, io, change, names)
+}
+
+/// `readonly [-p] [name[=value]...]`: global and read-only.
+pub fn readonly(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    let (mut change, names) = parse_flags(&args[1..], "readonly")?;
+    change.readonly = Some(true);
+    change.global = true;
+    if names.is_empty() {
+        return print_vars(shell, &[], |var| var.readonly, io);
+    }
+    run(shell, args, io, change, names)
+}

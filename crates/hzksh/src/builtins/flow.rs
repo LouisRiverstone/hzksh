@@ -69,6 +69,9 @@ pub fn local(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, S
             Some((name, value)) => (name, value),
             None => (arg.as_str(), ""),
         };
+        if shell.vars.is_readonly(name) {
+            return Err(usage(format!("local: {name}: readonly variable")));
+        }
         if !frame.iter().any(|(saved, _)| saved == name) {
             let previous = shell.vars.unset(name);
             frame.push((name.to_owned(), previous));
