@@ -458,7 +458,10 @@ pub fn capture(shell: &mut Shell, source: &str) -> Result<String, ShellError> {
     let saved_traps = std::mem::take(&mut shell.traps);
     // `$(break)` or `$(return)` must not reach the loop or function around.
     let saved_loops = std::mem::take(&mut shell.loop_depth);
-    let base = Streams([Io::Inherit, Io::Fd(writer.into()), Io::Inherit]);
+    let base = Streams(
+        [Io::Inherit, Io::Fd(writer.into()), Io::Inherit],
+        Default::default(),
+    );
     let mut status = run_program(shell, &program, &base);
     // `$(exit 3)` ends the substitution with status 3, not the shell.
     if let Some(code) = shell.exit_requested.take() {
@@ -696,7 +699,7 @@ fn prepare(
         let mut redirects = Vec::new();
         for redirect in &command.redirects {
             let target = expand_joined(&redirect.target, &mut expander)?;
-            redirects.push((redirect.fd, redirect.kind, target));
+            redirects.push((redirect.fd, redirect.kind, target, redirect.var.clone()));
         }
         Ok((assignments, args, redirects, arrays))
     })();
@@ -704,9 +707,10 @@ fn prepare(
         Ok(parts) => parts,
         Err(error) => return Err((error, streams)),
     };
-    for (fd, kind, target) in &redirects {
+    for (fd, kind, target, var) in &redirects {
+        let fd = redirect::named_fd(shell, &streams, *fd, *kind, target, var.as_deref());
         let noclobber = shell.options.noclobber;
-        if let Err(error) = streams.apply(*fd, *kind, target, &shell.cwd, noclobber) {
+        if let Err(error) = streams.apply(fd, *kind, target, &shell.cwd, noclobber, &shell.fds) {
             return Err((error, streams));
         }
     }
@@ -748,9 +752,13 @@ fn spawn(shell: &Shell, stage: Stage, pgid: Option<Pid>) -> Result<Child, (Shell
             Io::Inherit,
         ));
     };
+    let child_fds = stage.streams.child_fds(&shell.fds);
+    // Holds the command's own fds 3 and up open until the program starts.
+    let _extra = stage.streams.1;
     let [stdin, stdout, stderr] = stage.streams.0;
     let error_stream = stderr.try_clone().unwrap_or(Io::Inherit);
     let mut process = Process::new(path);
+    redirect::pass_fds(&mut process, child_fds);
     process
         .arg0(&stage.args[0])
         .args(&stage.args[1..])
@@ -884,7 +892,9 @@ fn pipeline_streams(count: usize, base: &Streams) -> Result<Vec<Streams>, ShellE
             }
         };
         let stderr = base.0[2].try_clone().map_err(spawn_error)?;
-        all.push(Streams([stdin, stdout, stderr]));
+        // Descriptors 3 and up are the same for every stage.
+        let extra = base.try_clone().map_err(spawn_error)?.1;
+        all.push(Streams([stdin, stdout, stderr], extra));
     }
     Ok(all)
 }

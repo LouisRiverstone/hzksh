@@ -352,3 +352,44 @@ fn help_and_unknown_options() {
     let combined = run(&["--norc", "-lc", "echo $0 $1", "name", "one"]);
     assert_eq!(String::from_utf8_lossy(&combined.stdout), "name one\n");
 }
+
+/// Runs `source` in a scratch directory, for scripts that write files.
+fn in_scratch(source: &str) -> String {
+    let dir = std::env::temp_dir().join(format!(
+        "hzksh-fd-{}-{:x}",
+        std::process::id(),
+        source.len()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc", "-c", source])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    String::from_utf8_lossy(&output.stdout).into_owned() + &String::from_utf8_lossy(&output.stderr)
+}
+
+#[test]
+fn exec_opens_and_closes_numbered_descriptors() {
+    let out = in_scratch("exec 3>f; echo a >&3; sh -c 'echo b >&3'; exec 3>&-; cat f; echo c >&3");
+    assert_eq!(out, "a\nb\nhzksh: 3: bad file descriptor\n");
+}
+
+#[test]
+fn numbered_descriptors_on_commands_blocks_and_reads() {
+    let out = in_scratch(
+        "{ echo a >&3; echo b >&3; } 3>f; cat f; exec 7<f; read l <&7; echo got $l; \
+         cat 5<f <&5 | wc -l; echo xy > g; cat <> g",
+    );
+    assert_eq!(out, "a\nb\ngot a\n2\nxy\n");
+}
+
+#[test]
+fn named_descriptors_pipe_both_and_closing_stderr() {
+    let out = in_scratch(
+        "exec {fd}>f; echo $fd; echo w >&$fd; exec {fd}>&-; cat f; \
+         ls /nope |& wc -l; ls /nope 2>&-; echo st=$?",
+    );
+    assert_eq!(out, "10\nw\n1\nst=2\n");
+}

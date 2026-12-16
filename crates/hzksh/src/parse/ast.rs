@@ -107,8 +107,10 @@ pub enum RedirectKind {
     WriteBoth,
     /// `&>>`
     AppendBoth,
-    /// `N>&M`: target is the fd number.
+    /// `N>&M` / `N<&M`: target is the fd number, or `-` to close it.
     Duplicate,
+    /// `<>`: open for reading and writing, without truncating.
+    ReadWrite,
     /// `<<EOF`: the target word is the document's text.
     HereDoc,
     /// `<<<word`: the word, plus a newline.
@@ -134,6 +136,8 @@ pub struct Redirect {
     pub fd: i32,
     pub kind: RedirectKind,
     pub target: Word,
+    /// `{name}>file`: the shell picks the fd and stores it in `$name`.
+    pub var: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

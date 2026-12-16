@@ -1,9 +1,10 @@
 //! File descriptors of a command: inherited, pipes, or redirected files.
 
+use std::collections::BTreeMap;
 use std::fs::{File, OpenOptions};
 use std::io::IsTerminal;
 use std::io::{self, Read, Write};
-use std::os::fd::{AsFd, OwnedFd};
+use std::os::fd::{AsFd, AsRawFd, OwnedFd, RawFd};
 use std::path::Path;
 use std::process::Stdio;
 
@@ -55,18 +56,126 @@ impl Io {
     }
 }
 
-/// The three streams of a command, before it is started.
+/// Descriptors 3 and up of a command: `Some` open, `None` closed
+/// (`3>&-`). A number not in the map is the shell's own, if it has one.
+pub type ExtraFds = BTreeMap<i32, Option<OwnedFd>>;
+
+/// The shell's own descriptors 3 and up, opened with `exec 3>file`. Kept
+/// here, at whatever number the system gave, instead of on fd 3 itself:
+/// the shell's own files (terminal, history) may already use that number.
+/// Programs get them at their number when they start.
+pub type ShellFds = BTreeMap<i32, OwnedFd>;
+
+/// The streams of a command, before it is started.
 #[derive(Debug)]
-pub struct Streams(pub [Io; 3]);
+pub struct Streams(pub [Io; 3], pub ExtraFds);
+
+fn bad_fd(fd: impl std::fmt::Display) -> ShellError {
+    ShellError::new(REDIRECT_BAD_FD, format!("{fd}: bad file descriptor"))
+}
+
+/// The fd a redirection uses: `fd` itself, or for `{name}>file` the lowest
+/// from 10 up that is free, stored in `$name`. `{name}>&-` closes the fd
+/// whose number `$name` holds.
+pub fn named_fd(
+    shell: &mut crate::shell::Shell,
+    streams: &Streams,
+    fd: i32,
+    kind: RedirectKind,
+    target: &str,
+    var: Option<&str>,
+) -> i32 {
+    let Some(name) = var else {
+        return fd;
+    };
+    if kind == RedirectKind::Duplicate && target == "-" {
+        return shell
+            .vars
+            .get(name)
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(-1);
+    }
+    let free = (10..)
+        .find(|n| !shell.fds.contains_key(n) && !streams.1.contains_key(n))
+        .unwrap_or(10);
+    shell.vars.set(name, &free.to_string());
+    free
+}
 
 impl Streams {
     pub fn inherit() -> Self {
-        Streams([Io::Inherit, Io::Inherit, Io::Inherit])
+        Streams([Io::Inherit, Io::Inherit, Io::Inherit], ExtraFds::new())
     }
 
     pub fn try_clone(&self) -> io::Result<Self> {
         let [a, b, c] = &self.0;
-        Ok(Streams([a.try_clone()?, b.try_clone()?, c.try_clone()?]))
+        let mut extra = ExtraFds::new();
+        for (number, fd) in &self.1 {
+            let copy = match fd {
+                Some(fd) => Some(fd.try_clone()?),
+                None => None,
+            };
+            extra.insert(*number, copy);
+        }
+        Ok(Streams(
+            [a.try_clone()?, b.try_clone()?, c.try_clone()?],
+            extra,
+        ))
+    }
+
+    /// A copy of descriptor `number` as this command sees it.
+    fn descriptor(&self, number: i32, shell_fds: &ShellFds) -> Result<OwnedFd, ShellError> {
+        let copy = match number {
+            0..=2 => self.0[number as usize].to_owned_fd(number as usize),
+            _ => match self.1.get(&number) {
+                Some(Some(fd)) => fd.try_clone(),
+                Some(None) => return Err(bad_fd(number)),
+                None => match shell_fds.get(&number) {
+                    Some(fd) => fd.try_clone(),
+                    None => return Err(bad_fd(number)),
+                },
+            },
+        };
+        copy.map_err(|_| bad_fd(number))
+    }
+
+    fn set(&mut self, number: i32, fd: OwnedFd) {
+        match number {
+            0..=2 => self.0[number as usize] = Io::Fd(fd),
+            _ => {
+                self.1.insert(number, Some(fd));
+            }
+        }
+    }
+
+    /// `N>&-`. The standard streams become `/dev/null` rather than closed:
+    /// a program would otherwise reuse their number for its next file.
+    fn close(&mut self, number: i32) -> Result<(), ShellError> {
+        if number > 2 {
+            self.1.insert(number, None);
+            return Ok(());
+        }
+        let null = OpenOptions::new()
+            .read(number == 0)
+            .write(number != 0)
+            .open("/dev/null")
+            .map_err(|_| bad_fd(number))?;
+        self.set(number, null.into());
+        Ok(())
+    }
+
+    /// The descriptors 3 and up a program gets: the shell's own, then the
+    /// command's redirections over them. The raw numbers stay valid while
+    /// `self` and `shell_fds` live.
+    pub fn child_fds(&self, shell_fds: &ShellFds) -> Vec<(i32, Option<RawFd>)> {
+        let mut fds: BTreeMap<i32, Option<RawFd>> = shell_fds
+            .iter()
+            .map(|(number, fd)| (*number, Some(fd.as_raw_fd())))
+            .collect();
+        for (number, fd) in &self.1 {
+            fds.insert(*number, fd.as_ref().map(AsRawFd::as_raw_fd));
+        }
+        fds.into_iter().collect()
     }
 
     /// Applies one redirection whose target word is already expanded.
@@ -79,11 +188,11 @@ impl Streams {
         target: &str,
         cwd: &Path,
         noclobber: bool,
+        shell_fds: &ShellFds,
     ) -> Result<(), ShellError> {
-        let index = usize::try_from(fd)
-            .ok()
-            .filter(|i| *i <= 2)
-            .ok_or_else(|| ShellError::new(REDIRECT_BAD_FD, format!("unsupported fd {fd}")))?;
+        if fd < 0 {
+            return Err(bad_fd(fd));
+        }
         let open_error =
             |error: io::Error| ShellError::new(REDIRECT_OPEN_FAILED, format!("{target}: {error}"));
         let path = cwd.join(target);
@@ -95,12 +204,22 @@ impl Streams {
         match kind {
             RedirectKind::Read => {
                 let file = File::open(&path).map_err(open_error)?;
-                self.0[index] = Io::Fd(file.into());
+                self.set(fd, file.into());
+            }
+            RedirectKind::ReadWrite => {
+                let file = OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .create(true)
+                    .truncate(false)
+                    .open(&path)
+                    .map_err(open_error)?;
+                self.set(fd, file.into());
             }
             RedirectKind::Write | RedirectKind::Clobber | RedirectKind::Append => {
                 let file =
                     open_for_write(&path, kind == RedirectKind::Append).map_err(open_error)?;
-                self.0[index] = Io::Fd(file.into());
+                self.set(fd, file.into());
             }
             RedirectKind::WriteBoth | RedirectKind::AppendBoth => {
                 let file =
@@ -115,18 +234,19 @@ impl Streams {
                     text.push('\n');
                 }
                 let reader = text_pipe(text).map_err(open_error)?;
-                self.0[index] = Io::Fd(reader);
+                self.set(fd, reader);
             }
             RedirectKind::Duplicate => {
+                if target == "-" {
+                    return self.close(fd);
+                }
                 let source = target
-                    .parse::<usize>()
+                    .parse::<i32>()
                     .ok()
-                    .filter(|s| *s <= 2)
-                    .ok_or_else(|| {
-                        ShellError::new(REDIRECT_BAD_FD, format!("bad fd for >&: {target}"))
-                    })?;
-                let copy = self.0[source].to_owned_fd(source).map_err(open_error)?;
-                self.0[index] = Io::Fd(copy);
+                    .filter(|s| *s >= 0)
+                    .ok_or_else(|| bad_fd(target))?;
+                let copy = self.descriptor(source, shell_fds)?;
+                self.set(fd, copy);
             }
         }
         Ok(())
@@ -158,6 +278,46 @@ fn text_pipe(text: String) -> io::Result<OwnedFd> {
     removed?;
     io::Seek::seek(&mut file, io::SeekFrom::Start(0))?;
     Ok(file.into())
+}
+
+/// Gives a program its descriptors 3 and up (`fds` from
+/// [`Streams::child_fds`]) right before it starts.
+pub fn pass_fds(process: &mut std::process::Command, mut fds: Vec<(i32, Option<RawFd>)>) {
+    use std::os::unix::process::CommandExt;
+    if fds.is_empty() {
+        return;
+    }
+    let floor = fds.iter().map(|(number, _)| *number).max().unwrap_or(0) + 1;
+    // SAFETY: only fcntl, dup2 and close, which are async-signal-safe, on
+    // a list built before the fork (nothing is allocated here).
+    unsafe {
+        process.pre_exec(move || {
+            // Every source moves above the targets first, so installing one
+            // cannot overwrite the source of another.
+            for (_, source) in fds.iter_mut() {
+                let Some(raw) = source else {
+                    continue;
+                };
+                let moved = nix::libc::fcntl(*raw, nix::libc::F_DUPFD_CLOEXEC, floor);
+                if moved < 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                *raw = moved;
+            }
+            for (number, source) in &fds {
+                match source {
+                    Some(raw) if nix::libc::dup2(*raw, *number) < 0 => {
+                        return Err(io::Error::last_os_error());
+                    }
+                    Some(_) => {}
+                    None => {
+                        nix::libc::close(*number);
+                    }
+                }
+            }
+            Ok(())
+        });
+    }
 }
 
 fn open_for_write(path: &Path, append: bool) -> io::Result<File> {

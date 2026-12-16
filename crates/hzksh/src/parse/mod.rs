@@ -42,6 +42,7 @@ fn unexpected(token: &Token) -> ShellError {
         Token::Op(Op::RParen) => ")",
         Token::Redirect { .. } => "redirection",
         Token::Arith(_) => "((",
+        Token::NamedFd(_) => "redirection",
         Token::Cond(_) => "[[",
         Token::Word(word) => {
             return ShellError::new(
@@ -347,7 +348,7 @@ impl Parser<'_> {
         loop {
             match self.peek() {
                 Some(Token::Word(_)) => self.command_word(&mut simple)?,
-                Some(Token::Redirect { .. }) => {
+                Some(Token::Redirect { .. } | Token::NamedFd(_)) => {
                     let redirect = self.redirect()?;
                     simple.redirects.push(redirect);
                 }
@@ -366,7 +367,10 @@ impl Parser<'_> {
     /// Redirections after a block: `done < file`, `} > out`.
     fn redirects(&mut self) -> Result<Vec<Redirect>, ShellError> {
         let mut redirects = Vec::new();
-        while matches!(self.peek(), Some(Token::Redirect { .. })) {
+        while matches!(
+            self.peek(),
+            Some(Token::Redirect { .. } | Token::NamedFd(_))
+        ) {
             redirects.push(self.redirect()?);
         }
         Ok(redirects)
@@ -661,11 +665,22 @@ impl Parser<'_> {
     }
 
     fn redirect(&mut self) -> Result<Redirect, ShellError> {
+        let mut var = None;
+        if let Some(Token::NamedFd(_)) = self.peek()
+            && let Some(Token::NamedFd(name)) = self.tokens.pop_front()
+        {
+            var = Some(name);
+        }
         let Some(Token::Redirect { fd, kind }) = self.tokens.pop_front() else {
             return Err(incomplete("redirection"));
         };
         match self.tokens.pop_front() {
-            Some(Token::Word(target)) => Ok(Redirect { fd, kind, target }),
+            Some(Token::Word(target)) => Ok(Redirect {
+                fd,
+                kind,
+                target,
+                var,
+            }),
             Some(token) => Err(unexpected(&token)),
             None => Err(incomplete("redirection")),
         }

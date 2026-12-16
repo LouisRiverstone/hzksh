@@ -385,6 +385,8 @@ pub struct Shell {
     pub proc_subs: Vec<(std::os::fd::OwnedFd, nix::unistd::Pid)>,
     /// Processes of finished `<(...)` / `>(...)` not reaped yet.
     pub proc_sub_pids: Vec<nix::unistd::Pid>,
+    /// Descriptors 3 and up opened with `exec 3>file`.
+    pub fds: crate::exec::redirect::ShellFds,
     /// When the shell started (`$SECONDS`).
     started: std::time::Instant,
     /// State of the `$RANDOM` generator.
@@ -436,6 +438,7 @@ impl Shell {
             getopts: crate::builtins::getopts::Cursor::default(),
             proc_subs: Vec::new(),
             proc_sub_pids: Vec::new(),
+            fds: Default::default(),
             started: std::time::Instant::now(),
             random: std::cell::Cell::new(random_seed()),
         }

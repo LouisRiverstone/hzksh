@@ -29,7 +29,14 @@ pub fn eval(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
 }
 
 /// `exec > file`: the redirections stay on the shell's own streams.
-fn redirect_shell(io: &mut StdIo) -> Result<i32, ShellError> {
+/// Descriptors 3 and up go in the shell's table (see `ShellFds`).
+fn redirect_shell(shell: &mut Shell, io: &mut StdIo) -> Result<i32, ShellError> {
+    for (number, fd) in std::mem::take(&mut io.streams.1) {
+        match fd {
+            Some(fd) => shell.fds.insert(number, fd),
+            None => shell.fds.remove(&number),
+        };
+    }
     io.stdout.flush().map_err(io_error)?;
     for (target, stream) in (0..).zip(&io.streams.0) {
         let Io::Fd(fd) = stream else {
@@ -51,7 +58,7 @@ fn redirect_shell(io: &mut StdIo) -> Result<i32, ShellError> {
 /// only redirections applies them to the shell itself.
 pub fn exec(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let Some(name) = args.get(1) else {
-        return redirect_shell(io);
+        return redirect_shell(shell, io);
     };
     let Some(path) = shell.find_executable(name) else {
         // A script that cannot `exec` stops there; a terminal stays open.
@@ -64,8 +71,12 @@ pub fn exec(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         ));
     };
     io.stdout.flush().map_err(io_error)?;
-    let [stdin, stdout, stderr] = std::mem::replace(&mut io.streams, Streams::inherit()).0;
+    let streams = std::mem::replace(&mut io.streams, Streams::inherit());
+    let child_fds = streams.child_fds(&shell.fds);
+    let _extra = streams.1;
+    let [stdin, stdout, stderr] = streams.0;
     let mut process = Process::new(path);
+    crate::exec::redirect::pass_fds(&mut process, child_fds);
     process
         .arg0(name)
         .args(&args[2..])
