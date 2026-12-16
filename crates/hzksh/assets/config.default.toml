@@ -57,3 +57,8 @@
 #
 # [plugins.z]
 # command = "z"
+
+# Your own plugin crates: `hzksh plugin new <name>`, `hzksh plugin add <dir>`,
+# then `hzksh rebuild` (they are listed in plugins.toml next to this file).
+# [build]
+# source = "/path/to/hzksh"   # checkout to build against (default: auto)

@@ -176,9 +176,21 @@ pub fn rehash(shell: &mut Shell, _: &[String], _: &mut StdIo) -> Result<i32, She
     Ok(0)
 }
 
-/// Replaces the shell with a fresh copy that re-reads every config file.
+/// Path of the running binary. Once `hzksh rebuild` replaced the file,
+/// Linux reports it as `/path/hzksh (deleted)`: the new file is at `/path/hzksh`.
+pub fn current_binary() -> std::io::Result<std::path::PathBuf> {
+    let path = std::env::current_exe()?;
+    let text = path.to_string_lossy();
+    match text.strip_suffix(" (deleted)") {
+        Some(live) => Ok(live.into()),
+        None => Ok(path),
+    }
+}
+
+/// Replaces the shell with a fresh copy that re-reads every config file
+/// (and picks up a binary swapped in by `hzksh rebuild`).
 pub fn reload(shell: &mut Shell, _: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
-    let binary = std::env::current_exe().map_err(io_error)?;
+    let binary = current_binary().map_err(io_error)?;
     let error = std::process::Command::new(binary)
         .env_clear()
         .envs(shell.vars.exported())

@@ -98,6 +98,9 @@ fn run_rc_files(shell: &mut Shell, args: &Args, home: Option<&Path>) {
 /// ones plus any added with `hzksh plugin add`.
 pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
     let raw: Vec<String> = std::env::args().collect();
+    if let Some(code) = crate::cli::dispatch(&raw, &plugins) {
+        return code;
+    }
     let args = match parse_args(&raw) {
         Ok(args) => args,
         Err(error) if error.code == "EXIT" => return ExitCode::SUCCESS,

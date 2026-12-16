@@ -2,6 +2,8 @@
 
 mod alias;
 mod core;
+
+pub use core::current_binary;
 mod job;
 pub mod test;
 
