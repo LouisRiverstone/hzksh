@@ -76,6 +76,39 @@ impl ExpandEnv for Expander<'_> {
     fn nounset(&self) -> bool {
         self.shell.options.nounset
     }
+
+    fn values(&self, name: &str) -> Option<Vec<String>> {
+        match self.shell.vars.array(name) {
+            Some(array) => Some(array.values()),
+            None => self.shell.var(name).map(|value| vec![value]),
+        }
+    }
+
+    fn keys(&self, name: &str) -> Vec<String> {
+        match self.shell.vars.array(name) {
+            Some(array) => array.keys(),
+            None => self
+                .shell
+                .var(name)
+                .map(|_| vec!["0".to_owned()])
+                .unwrap_or_default(),
+        }
+    }
+
+    fn element(&self, name: &str, key: &str) -> Option<String> {
+        match self.shell.vars.array(name) {
+            Some(array) => array.get(key).cloned(),
+            None => self.shell.var(name).filter(|_| key == "0"),
+        }
+    }
+
+    fn set_element(&mut self, name: &str, key: &str, value: &str) {
+        self.shell.vars.set_element(name, key, value);
+    }
+
+    fn is_assoc(&self, name: &str) -> bool {
+        self.shell.vars.is_assoc(name)
+    }
 }
 
 pub const VAR_READONLY: &str = "VAR_READONLY";
@@ -97,6 +130,191 @@ pub fn assign(shell: &mut Shell, name: &str, value: &str) -> Result<(), ShellErr
     let number = crate::parse::expand::arithmetic_status(value, &mut Expander { shell })?;
     shell.vars.set(name, &number.to_string());
     Ok(())
+}
+
+/// An assignment after expansion.
+#[derive(Debug, Clone)]
+pub struct Assigned {
+    pub name: String,
+    /// `name[index]=`, the index expanded but not yet evaluated.
+    pub index: Option<String>,
+    pub append: bool,
+    pub value: Assignment,
+}
+
+/// What an assignment stores.
+#[derive(Debug, Clone)]
+pub enum Assignment {
+    Text(String),
+    /// `name=(...)`: values, with the key of `[key]=value` items.
+    List(Vec<(Option<String>, String)>),
+}
+
+impl Assigned {
+    /// `NAME=value`, the only kind that goes in a command's environment.
+    fn plain(&self) -> Option<(&str, &str)> {
+        match (&self.index, self.append, &self.value) {
+            (None, false, Assignment::Text(value)) => Some((&self.name, value)),
+            _ => None,
+        }
+    }
+
+    fn shown(&self) -> String {
+        let index = self
+            .index
+            .as_ref()
+            .map(|i| format!("[{i}]"))
+            .unwrap_or_default();
+        let op = if self.append { "+=" } else { "=" };
+        let value = match &self.value {
+            Assignment::Text(value) => crate::builtins::quote(value),
+            Assignment::List(items) => {
+                let items: Vec<String> = items
+                    .iter()
+                    .map(|(key, value)| match key {
+                        Some(key) => format!("[{key}]={}", crate::builtins::quote(value)),
+                        None => crate::builtins::quote(value),
+                    })
+                    .collect();
+                format!("({})", items.join(" "))
+            }
+        };
+        format!("{}{index}{op}{value}", self.name)
+    }
+}
+
+/// Expands an assignment's index and value. The items of `name=(...)` are
+/// split and globbed like arguments; `[key]=value` items keep the value
+/// whole.
+pub fn expand_assignment(
+    assignment: &crate::parse::ast::Assignment,
+    env: &mut dyn crate::parse::expand::ExpandEnv,
+) -> Result<Assigned, ShellError> {
+    let index = assignment
+        .index
+        .as_ref()
+        .map(|index| expand_joined(index, env))
+        .transpose()?;
+    let value = match &assignment.list {
+        None => Assignment::Text(expand_joined(&assignment.value, env)?),
+        Some(words) => {
+            let mut items = Vec::new();
+            for word in words {
+                if let Some((key, value)) = crate::parse::keyed_element(word) {
+                    items.push((Some(expand_joined(&key, env)?), expand_joined(&value, env)?));
+                    continue;
+                }
+                let values = crate::parse::expand::expand_words(std::slice::from_ref(word), env)?;
+                items.extend(values.into_iter().map(|value| (None, value)));
+            }
+            Assignment::List(items)
+        }
+    };
+    Ok(Assigned {
+        name: assignment.name.clone(),
+        index,
+        append: assignment.append,
+        value,
+    })
+}
+
+pub const ARRAY_BAD_SUBSCRIPT: &str = "ARRAY_BAD_SUBSCRIPT";
+
+/// The key `index` names in `name`: the text itself in an associative
+/// array, else an arithmetic index, negative counting from the end.
+pub fn resolve_key(shell: &mut Shell, name: &str, index: &str) -> Result<String, ShellError> {
+    if shell.vars.is_assoc(name) {
+        return Ok(index.to_owned());
+    }
+    let position = crate::parse::expand::arithmetic_status(index, &mut Expander { shell })?;
+    if position >= 0 {
+        return Ok(position.to_string());
+    }
+    let keys = Expander { shell }.keys(name);
+    let end = keys
+        .iter()
+        .filter_map(|key| key.parse::<i64>().ok())
+        .max()
+        .map_or(0, |last| last + 1);
+    if end + position < 0 {
+        let message = format!("{name}[{index}]: bad array subscript");
+        return Err(ShellError::new(ARRAY_BAD_SUBSCRIPT, message));
+    }
+    Ok((end + position).to_string())
+}
+
+/// A value for an integer variable (`declare -i`): evaluated, and with
+/// `+=` added to `current`.
+fn integer_value(
+    shell: &mut Shell,
+    current: Option<&str>,
+    value: &str,
+) -> Result<String, ShellError> {
+    let expr = match current {
+        Some(current) => format!(
+            "{}+({value})",
+            if current.is_empty() { "0" } else { current }
+        ),
+        None => value.to_owned(),
+    };
+    crate::parse::expand::arithmetic_status(&expr, &mut Expander { shell }).map(|n| n.to_string())
+}
+
+/// Applies an expanded assignment: text, element, appended or whole array.
+pub fn assign_to(shell: &mut Shell, assigned: &Assigned) -> Result<(), ShellError> {
+    let name = assigned.name.as_str();
+    if shell.vars.is_readonly(name) {
+        return Err(ShellError::new(
+            VAR_READONLY,
+            format!("{name}: readonly variable"),
+        ));
+    }
+    let integer = shell.vars.get_var(name).is_some_and(|var| var.integer);
+    match (&assigned.index, &assigned.value) {
+        (None, Assignment::Text(value)) if !assigned.append => assign(shell, name, value),
+        (None, Assignment::Text(value)) => {
+            let current = shell.var(name).unwrap_or_default();
+            let joined = match integer {
+                true => integer_value(shell, Some(&current), value)?,
+                false => current + value,
+            };
+            shell.vars.set(name, &joined);
+            Ok(())
+        }
+        (Some(index), Assignment::Text(value)) => {
+            let key = resolve_key(shell, name, index)?;
+            let current = Expander { shell }.element(name, &key);
+            let value = match (integer, assigned.append) {
+                (true, append) => {
+                    integer_value(shell, current.as_deref().filter(|_| append), value)?
+                }
+                (false, true) => current.unwrap_or_default() + value,
+                (false, false) => value.clone(),
+            };
+            shell.vars.set_element(name, &key, &value);
+            Ok(())
+        }
+        (None, Assignment::List(items)) => {
+            let mut resolved = Vec::with_capacity(items.len());
+            for (key, value) in items {
+                let key = key
+                    .as_deref()
+                    .map(|key| resolve_key(shell, name, key))
+                    .transpose()?;
+                let value = match integer {
+                    true => integer_value(shell, None, value)?,
+                    false => value.clone(),
+                };
+                resolved.push((key, value));
+            }
+            shell.vars.set_list(name, resolved, assigned.append);
+            Ok(())
+        }
+        (Some(index), Assignment::List(_)) => {
+            let message = format!("{name}[{index}]: cannot assign a list to an element");
+            Err(ShellError::new(ARRAY_BAD_SUBSCRIPT, message))
+        }
+    }
 }
 
 /// Runs `source` with stdout captured, like `$(...)`. Variable and directory
@@ -265,7 +483,9 @@ enum Target {
 struct Stage {
     target: Target,
     args: Vec<String>,
-    assignments: Vec<(String, String)>,
+    assignments: Vec<Assigned>,
+    /// `local a=(x y)`: arrays assigned once the declaration ran.
+    arrays: Vec<Assigned>,
     streams: Streams,
 }
 
@@ -313,11 +533,11 @@ fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellErr
 }
 
 /// `set -x`: prints the expanded command, after `$PS4` (`+ `).
-fn trace(shell: &Shell, assignments: &[(String, String)], args: &[String], stderr: &Io) {
+fn trace(shell: &Shell, assignments: &[Assigned], args: &[String], stderr: &Io) {
     let prefix = shell.var("PS4").unwrap_or_else(|| "+ ".to_owned());
     let words: Vec<String> = assignments
         .iter()
-        .map(|(name, value)| format!("{name}={}", crate::builtins::quote(value)))
+        .map(Assigned::shown)
         .chain(args.iter().map(|arg| crate::builtins::quote(arg)))
         .collect();
     let line = format!("{prefix}{}\n", words.join(" "));
@@ -344,18 +564,21 @@ fn prepare(
     let expanded = (|| {
         let mut assignments = Vec::new();
         for assignment in &command.assignments {
-            let value = expand_joined(&assignment.value, &mut expander)?;
-            assignments.push((assignment.name.clone(), value));
+            assignments.push(expand_assignment(assignment, &mut expander)?);
         }
         let args = expand_command(&command.words, &mut expander)?;
+        let mut arrays = Vec::new();
+        for assignment in &command.arrays {
+            arrays.push(expand_assignment(assignment, &mut expander)?);
+        }
         let mut redirects = Vec::new();
         for redirect in &command.redirects {
             let target = expand_joined(&redirect.target, &mut expander)?;
             redirects.push((redirect.fd, redirect.kind, target));
         }
-        Ok((assignments, args, redirects))
+        Ok((assignments, args, redirects, arrays))
     })();
-    let (assignments, args, redirects) = match expanded {
+    let (assignments, args, redirects, arrays) = match expanded {
         Ok(parts) => parts,
         Err(error) => return Err((error, streams)),
     };
@@ -378,6 +601,7 @@ fn prepare(
             target: Target::AssignOnly(shell.substitution_status.take().unwrap_or(0)),
             args,
             assignments,
+            arrays,
             streams,
         });
     };
@@ -386,6 +610,7 @@ fn prepare(
             target,
             args,
             assignments,
+            arrays,
             streams,
         }),
         Err(error) => Err((error, streams)),
@@ -409,7 +634,7 @@ fn spawn(shell: &Shell, stage: Stage, pgid: Option<Pid>) -> Result<Child, (Shell
         .args(&stage.args[1..])
         .env_clear()
         .envs(shell.vars.exported())
-        .envs(stage.assignments.iter().map(|(k, v)| (k, v)))
+        .envs(stage.assignments.iter().filter_map(Assigned::plain))
         .current_dir(&shell.cwd)
         .stdin(stdin.into_stdio())
         .stdout(stdout.into_stdio())
@@ -432,10 +657,11 @@ fn run_in_process(shell: &mut Shell, stage: Stage) -> i32 {
     let saved: Vec<_> = stage
         .assignments
         .iter()
+        .filter_map(Assigned::plain)
         .map(|(name, value)| {
             let previous = shell.vars.unset(name);
             shell.vars.export(name, Some(value));
-            (name.clone(), previous)
+            (name.to_owned(), previous)
         })
         .collect();
     if let Target::Function(body) = &stage.target {
@@ -464,7 +690,7 @@ fn run_in_process(shell: &mut Shell, stage: Stage) -> i32 {
             .map(|()| 0),
         Target::External(_) | Target::AssignOnly(_) | Target::Function(_) => Ok(STATUS_FAILURE),
     };
-    let status = result.unwrap_or_else(|error| {
+    let mut status = result.unwrap_or_else(|error| {
         report(&error_stream, &error);
         STATUS_FAILURE
     });
@@ -472,7 +698,27 @@ fn run_in_process(shell: &mut Shell, stage: Stage) -> i32 {
     for (name, previous) in saved {
         shell.vars.restore(&name, previous);
     }
+    if status == 0 {
+        status = assign_declared(shell, &stage.arrays, &error_stream);
+    }
     status
+}
+
+/// `local a=(x)`, `readonly r=(y)`: the arrays a declaration was given,
+/// assigned after it ran (so `local` scopes them first). A `readonly` it
+/// just set does not stop its own value.
+fn assign_declared(shell: &mut Shell, arrays: &[Assigned], stderr: &Io) -> i32 {
+    for assigned in arrays {
+        let readonly = shell.vars.is_readonly(&assigned.name);
+        shell.vars.attributes(&assigned.name).readonly = false;
+        let result = assign_to(shell, assigned);
+        shell.vars.attributes(&assigned.name).readonly = readonly;
+        if let Err(error) = result {
+            report(stderr, &error);
+            return STATUS_FAILURE;
+        }
+    }
+    0
 }
 
 fn exit_code(status: std::process::ExitStatus) -> i32 {
@@ -521,8 +767,20 @@ fn pipeline_streams(count: usize, base: &Streams) -> Result<Vec<Streams>, ShellE
     Ok(all)
 }
 
+/// `$PIPESTATUS`: the status of each command of the last pipeline.
+fn set_pipestatus(shell: &mut Shell, statuses: &[i32]) {
+    let items = statuses
+        .iter()
+        .map(|status| (None, status.to_string()))
+        .collect();
+    shell.vars.set_list("PIPESTATUS", items, false);
+}
+
 fn run_pipeline(shell: &mut Shell, pipeline: &Pipeline, base: &Streams) -> i32 {
     let status = run_commands(shell, &pipeline.commands, base);
+    if pipeline.commands.len() == 1 {
+        set_pipestatus(shell, &[status]);
+    }
     match pipeline.negated {
         true => i32::from(status == 0),
         false => status,
@@ -624,6 +882,7 @@ pub fn run_commands(shell: &mut Shell, commands: &[Command], base: &Streams) -> 
             Running::Forked(pid) => wait_forked(pid),
         })
         .collect();
+    set_pipestatus(shell, &statuses);
     pipeline_status(&statuses, shell.options.pipefail)
 }
 
@@ -711,6 +970,7 @@ fn wait_foreground(shell: &mut Shell, running: Vec<Running>, group: ForegroundGr
             },
         })
         .collect();
+    set_pipestatus(shell, &statuses);
     pipeline_status(&statuses, shell.options.pipefail)
 }
 
@@ -814,8 +1074,8 @@ fn wait_forked(pid: Pid) -> i32 {
 fn finish_in_process(shell: &mut Shell, stage: Stage) -> i32 {
     match stage.target {
         Target::AssignOnly(status) => {
-            for (name, value) in &stage.assignments {
-                if let Err(error) = assign(shell, name, value) {
+            for assigned in &stage.assignments {
+                if let Err(error) = assign_to(shell, assigned) {
                     report(&stage.streams.0[2], &error);
                     return STATUS_FAILURE;
                 }

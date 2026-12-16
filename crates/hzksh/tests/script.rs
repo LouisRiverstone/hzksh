@@ -160,3 +160,45 @@ fn large_here_documents_do_not_block() {
     std::fs::remove_file(&path).unwrap();
     assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "200001");
 }
+
+#[test]
+fn indexed_arrays() {
+    let script = r#"a=(um "dois tres" quatro)
+        echo ${#a[@]} "${a[1]}" ${a[-1]} $a
+        for x in "${a[@]}"; do echo "<$x>"; done
+        a+=(cinco); a[7]=sete; i=1; a[i+1]=X
+        echo ${!a[@]} "${a[*]}"
+        echo ${a[@]:1:2} "${a[@]#d}" ${#a[1]}
+        unset 'a[1]'; echo ${!a[@]}
+        c=([2]=x [0]=y z); echo ${!c[@]} ${c[@]}
+        e=(); echo ${#e[@]} "[${e[@]}]" ${e[@]:-empty}
+        n=1; n+=2; declare -i k=1; k+=2; echo $n $k"#;
+    let expected = "3 dois tres quatro um\n<um>\n<dois tres>\n<quatro>\n\
+                    0 1 2 3 7 um dois tres X cinco sete\n\
+                    dois tres X um ois tres X cinco sete 9\n0 2 3 7\n\
+                    0 1 2 y z x\n0 [] empty\n12 3\n";
+    assert_eq!(hzksh(script), (expected.into(), 0));
+}
+
+#[test]
+fn associative_arrays_and_declarations() {
+    let script = r#"declare -A m; m[ab]=1; k="c d"; m[$k]=2
+        echo ${m[$k]} ${#m[@]} ${!m[@]}
+        declare -p m
+        f() { local -a l=("$@"); echo ${#l[@]} ${l[1]}; }; f a "b c"; echo "[${l[@]}]"
+        readonly r=(p q); echo ${r[1]}; r[0]=z || echo refused"#;
+    let expected = "2 2 ab c d\ndeclare -A m=([ab]=1 ['c d']=2)\n2 b c\n[]\nq\nrefused\n";
+    assert_eq!(hzksh(script).0, expected);
+}
+
+#[test]
+fn read_mapfile_and_pipestatus() {
+    let script = r#"IFS=: read -ra p <<< "/a:/b c:/d"; echo ${#p[@]} "${p[1]}"
+        read -r x y <<< "  um dois  tres  "; echo "[$x][$y]"
+        IFS= read -r l <<< "  keep  "; echo "[$l]"
+        IFS=, read a b c <<< "1,,3"; echo "[$a][$b][$c]"
+        printf 'a\nb c\n' | { mapfile -t lines; echo ${#lines[@]} "${lines[1]}"; }
+        true | false | (exit 3); echo ${PIPESTATUS[@]}"#;
+    let expected = "3 /b c\n[um][dois  tres]\n[  keep  ]\n[1][][3]\n2 b c\n0 1 3\n";
+    assert_eq!(hzksh(script).0, expected);
+}

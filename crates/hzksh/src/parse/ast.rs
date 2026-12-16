@@ -133,10 +133,16 @@ pub struct Redirect {
     pub target: Word,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Assignment {
     pub name: String,
+    /// `name[index]=value`
+    pub index: Option<Word>,
     pub value: Word,
+    /// `name+=value`: appends to the text or the array.
+    pub append: bool,
+    /// `name=(a b c)`: the words of an array.
+    pub list: Option<Vec<Word>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -144,6 +150,9 @@ pub struct SimpleCommand {
     pub assignments: Vec<Assignment>,
     pub words: Vec<Word>,
     pub redirects: Vec<Redirect>,
+    /// Array literals given to a declaration (`local a=(x y)`): the name
+    /// is one of `words`, and the array is assigned once the builtin ran.
+    pub arrays: Vec<Assignment>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

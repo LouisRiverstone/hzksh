@@ -1,6 +1,6 @@
 //! Mutable state of a running shell.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -21,6 +21,84 @@ pub struct Var {
     pub readonly: bool,
     /// `declare -i`: assigned values are evaluated as arithmetic.
     pub integer: bool,
+    /// The elements of an array. `value` mirrors element 0 (key `0`), which
+    /// is what `$name` reads.
+    pub array: Option<Array>,
+}
+
+/// The elements of an array variable.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Array {
+    /// `a=(x y)`, `a[3]=z`: may have holes.
+    Indexed(BTreeMap<usize, String>),
+    /// `declare -A m; m[key]=value`
+    Assoc(BTreeMap<String, String>),
+}
+
+impl Array {
+    pub fn get(&self, key: &str) -> Option<&String> {
+        match self {
+            Array::Indexed(map) => map.get(&key.parse::<usize>().ok()?),
+            Array::Assoc(map) => map.get(key),
+        }
+    }
+
+    pub fn values(&self) -> Vec<String> {
+        match self {
+            Array::Indexed(map) => map.values().cloned().collect(),
+            Array::Assoc(map) => map.values().cloned().collect(),
+        }
+    }
+
+    pub fn keys(&self) -> Vec<String> {
+        match self {
+            Array::Indexed(map) => map.keys().map(usize::to_string).collect(),
+            Array::Assoc(map) => map.keys().cloned().collect(),
+        }
+    }
+
+    fn insert(&mut self, key: &str, value: String) {
+        match self {
+            Array::Indexed(map) => {
+                if let Ok(index) = key.parse::<usize>() {
+                    map.insert(index, value);
+                }
+            }
+            Array::Assoc(map) => {
+                map.insert(key.to_owned(), value);
+            }
+        }
+    }
+
+    fn remove(&mut self, key: &str) {
+        match self {
+            Array::Indexed(map) => {
+                if let Ok(index) = key.parse::<usize>() {
+                    map.remove(&index);
+                }
+            }
+            Array::Assoc(map) => {
+                map.remove(key);
+            }
+        }
+    }
+
+    /// The index after the last element, where `a+=(x)` appends.
+    fn next_index(&self) -> usize {
+        match self {
+            Array::Indexed(map) => map.keys().next_back().map_or(0, |last| last + 1),
+            Array::Assoc(_) => 0,
+        }
+    }
+}
+
+impl Var {
+    /// `value` follows element 0 after an array changes.
+    fn sync(&mut self) {
+        if let Some(array) = &self.array {
+            self.value = array.get("0").cloned().unwrap_or_default();
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -58,6 +136,10 @@ impl Vars {
             return;
         }
         entry.value = value.to_owned();
+        // `a=x` on an array sets element 0.
+        if let Some(array) = &mut entry.array {
+            array.insert("0", value.to_owned());
+        }
     }
 
     pub fn export(&mut self, name: &str, value: Option<&str>) {
@@ -81,6 +163,87 @@ impl Vars {
         self.map.get(name).is_some_and(|var| var.readonly)
     }
 
+    pub fn array(&self, name: &str) -> Option<&Array> {
+        self.map.get(name).and_then(|var| var.array.as_ref())
+    }
+
+    pub fn is_assoc(&self, name: &str) -> bool {
+        matches!(self.array(name), Some(Array::Assoc(_)))
+    }
+
+    /// `name[key]=value`. A plain variable becomes an array whose element 0
+    /// is its old value.
+    pub fn set_element(&mut self, name: &str, key: &str, value: &str) {
+        let var = self.map.entry(name.to_owned()).or_default();
+        if var.readonly {
+            return;
+        }
+        let array = var.array.get_or_insert_with(|| {
+            let mut map = BTreeMap::new();
+            if !var.value.is_empty() {
+                map.insert(0, var.value.clone());
+            }
+            Array::Indexed(map)
+        });
+        array.insert(key, value.to_owned());
+        var.sync();
+    }
+
+    /// `name=(...)` or, with `append`, `name+=(...)`. Items with a key
+    /// (`[k]=v`) go there; the others follow the previous item.
+    pub fn set_list(&mut self, name: &str, items: Vec<(Option<String>, String)>, append: bool) {
+        let var = self.map.entry(name.to_owned()).or_default();
+        if var.readonly {
+            return;
+        }
+        let assoc = matches!(var.array, Some(Array::Assoc(_)));
+        let mut array = match (append, var.array.take()) {
+            (true, Some(array)) => array,
+            (true, None) if !var.value.is_empty() => {
+                Array::Indexed(BTreeMap::from([(0, var.value.clone())]))
+            }
+            _ if assoc => Array::Assoc(BTreeMap::new()),
+            _ => Array::Indexed(BTreeMap::new()),
+        };
+        // An item without a key goes after the previous item's index.
+        let mut next = array.next_index();
+        for (key, value) in items {
+            let key = key.unwrap_or_else(|| next.to_string());
+            if let Ok(index) = key.parse::<usize>() {
+                next = index + 1;
+            }
+            array.insert(&key, value);
+        }
+        var.array = Some(array);
+        var.sync();
+    }
+
+    /// `declare -a` / `declare -A`: an empty array, unless one exists.
+    pub fn declare_array(&mut self, name: &str, assoc: bool) {
+        let var = self.map.entry(name.to_owned()).or_default();
+        if var.array.is_some() {
+            return;
+        }
+        var.array = Some(match assoc {
+            true => Array::Assoc(BTreeMap::new()),
+            false if var.value.is_empty() => Array::Indexed(BTreeMap::new()),
+            false => Array::Indexed(BTreeMap::from([(0, var.value.clone())])),
+        });
+    }
+
+    /// `unset 'name[key]'`
+    pub fn unset_element(&mut self, name: &str, key: &str) {
+        let Some(var) = self.map.get_mut(name).filter(|var| !var.readonly) else {
+            return;
+        };
+        match &mut var.array {
+            Some(array) => array.remove(key),
+            None if key == "0" => var.value.clear(),
+            None => {}
+        }
+        var.sync();
+    }
+
     pub fn unset(&mut self, name: &str) -> Option<Var> {
         self.map.remove(name)
     }
@@ -92,10 +255,11 @@ impl Vars {
         };
     }
 
+    /// Exported variables; arrays have no place in the environment.
     pub fn exported(&self) -> impl Iterator<Item = (&str, &str)> {
         self.map
             .iter()
-            .filter(|(_, var)| var.exported)
+            .filter(|(_, var)| var.exported && var.array.is_none())
             .map(|(name, var)| (name.as_str(), var.value.as_str()))
     }
 

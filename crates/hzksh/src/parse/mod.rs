@@ -82,25 +82,102 @@ fn is_valid_name(name: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-/// `NAME=value` at the start of a command. Only the first part may hold the
-/// `=`, and it must be unquoted.
+/// Builtins whose `name=(...)` arguments assign arrays.
+const DECLARATIONS: [&str; 5] = ["declare", "typeset", "local", "readonly", "export"];
+
+/// `NAME=value`, `NAME+=value` or `NAME[index]=value` at the start of a
+/// command. The name must be unquoted text at the start of the word.
 fn as_assignment(word: &Word) -> Option<Assignment> {
     let (ast::Part::Lit(first), rest) = word.split_first()? else {
         return None;
     };
-    let (name, value_start) = first.split_once('=')?;
+    let name_len = first
+        .char_indices()
+        .find(|(_, c)| !(c.is_ascii_alphanumeric() || *c == '_'))
+        .map_or(first.len(), |(i, _)| i);
+    let name = &first[..name_len];
     if !is_valid_name(name) {
         return None;
     }
-    let mut value = Word::new();
-    if !value_start.is_empty() {
-        value.push(ast::Part::Lit(value_start.to_owned()));
+    let after = &first[name_len..];
+    if !after.starts_with('[') {
+        let (append, value_start) = match after.strip_prefix("+=") {
+            Some(value) => (true, value),
+            None => (false, after.strip_prefix('=')?),
+        };
+        let mut value = Word::new();
+        if !value_start.is_empty() {
+            value.push(ast::Part::Lit(value_start.to_owned()));
+        }
+        value.extend(rest.iter().cloned());
+        return Some(Assignment {
+            name: name.to_owned(),
+            value,
+            append,
+            ..Assignment::default()
+        });
     }
-    value.extend(rest.iter().cloned());
-    Some(Assignment {
-        name: name.to_owned(),
-        value,
-    })
+    // `a[...]=`: the index runs to the `]` followed by `=` or `+=`, maybe
+    // across expansions (`a[$i]=x`).
+    let mut parts = vec![ast::Part::Lit(after[1..].to_owned())];
+    parts.extend(rest.iter().cloned());
+    let mut index = Word::new();
+    let mut depth = 1usize;
+    for (position, part) in parts.iter().enumerate() {
+        let ast::Part::Lit(text) = part else {
+            index.push(part.clone());
+            continue;
+        };
+        for (offset, c) in text.char_indices() {
+            match c {
+                '[' => depth += 1,
+                ']' => depth -= 1,
+                _ => continue,
+            }
+            if depth > 0 {
+                continue;
+            }
+            let tail = &text[offset + 1..];
+            let (append, value_start) = match tail.strip_prefix("+=") {
+                Some(value) => (true, value),
+                None => (false, tail.strip_prefix('=')?),
+            };
+            if offset > 0 {
+                index.push(ast::Part::Lit(text[..offset].to_owned()));
+            }
+            let mut value = Word::new();
+            if !value_start.is_empty() {
+                value.push(ast::Part::Lit(value_start.to_owned()));
+            }
+            value.extend(parts[position + 1..].iter().cloned());
+            return Some(Assignment {
+                name: name.to_owned(),
+                index: Some(index),
+                value,
+                append,
+                list: None,
+            });
+        }
+        if !text.is_empty() {
+            index.push(part.clone());
+        }
+    }
+    None
+}
+
+/// `[key]=value` inside `a=(...)`: the key and value words.
+pub fn keyed_element(word: &Word) -> Option<(Word, Word)> {
+    let first = match word.first()? {
+        ast::Part::Lit(text) if text.starts_with('[') => text,
+        _ => return None,
+    };
+    let mut probe = vec![ast::Part::Lit(format!("x{first}"))];
+    probe.extend(word[1..].iter().cloned());
+    let assignment = as_assignment(&probe)?;
+    match (assignment.index, assignment.append) {
+        (Some(index), false) => Some((index, assignment.value)),
+        _ => None,
+    }
 }
 
 impl Parser<'_> {
@@ -268,7 +345,7 @@ impl Parser<'_> {
         let mut simple = SimpleCommand::default();
         loop {
             match self.peek() {
-                Some(Token::Word(_)) => self.command_word(&mut simple),
+                Some(Token::Word(_)) => self.command_word(&mut simple)?,
                 Some(Token::Redirect { .. }) => {
                     let redirect = self.redirect()?;
                     simple.redirects.push(redirect);
@@ -502,19 +579,63 @@ impl Parser<'_> {
         })
     }
 
-    fn command_word(&mut self, simple: &mut SimpleCommand) {
+    fn command_word(&mut self, simple: &mut SimpleCommand) -> Result<(), ShellError> {
         let Some(Token::Word(word)) = self.tokens.pop_front() else {
-            return;
+            return Ok(());
         };
-        if simple.words.is_empty()
-            && let Some(assignment) = as_assignment(&word)
-        {
-            simple.assignments.push(assignment);
-            // An alias may follow assignments: `FOO=1 ll`.
-            self.expand_alias();
-            return;
+        let declaration = simple
+            .words
+            .first()
+            .and_then(unquoted_text)
+            .is_some_and(|name| DECLARATIONS.contains(&name));
+        let assignment = match simple.words.is_empty() || declaration {
+            true => as_assignment(&word),
+            false => None,
+        };
+        let Some(mut assignment) = assignment else {
+            simple.words.push(word);
+            return Ok(());
+        };
+        let opens_list = assignment.value.is_empty()
+            && assignment.index.is_none()
+            && self.peek_op() == Some(Op::LParen);
+        if opens_list {
+            self.tokens.pop_front();
+            assignment.list = Some(self.array_words()?);
         }
-        simple.words.push(word);
+        if !simple.words.is_empty() {
+            // `local a=(x y)`: the builtin gets the name, the array comes
+            // after. Other `name=value` arguments stay plain words.
+            match assignment.list.is_some() {
+                true => {
+                    simple
+                        .words
+                        .push(vec![ast::Part::Lit(assignment.name.clone())]);
+                    simple.arrays.push(assignment);
+                }
+                false => simple.words.push(word),
+            }
+            return Ok(());
+        }
+        simple.assignments.push(assignment);
+        // An alias may follow assignments: `FOO=1 ll`.
+        self.expand_alias();
+        Ok(())
+    }
+
+    /// The words of `(a b c)` after `name=`, up to `)`; newlines and
+    /// comments may separate them.
+    fn array_words(&mut self) -> Result<Vec<Word>, ShellError> {
+        let mut words = Vec::new();
+        loop {
+            match self.tokens.pop_front() {
+                Some(Token::Word(word)) => words.push(word),
+                Some(Token::Op(Op::Newline)) => {}
+                Some(Token::Op(Op::RParen)) => return Ok(words),
+                Some(token) => return Err(unexpected(&token)),
+                None => return Err(incomplete("(")),
+            }
+        }
     }
 
     fn redirect(&mut self) -> Result<Redirect, ShellError> {
@@ -594,6 +715,43 @@ mod tests {
 
     fn names(cmd: &SimpleCommand) -> Vec<String> {
         cmd.words.iter().filter_map(literal_text).collect()
+    }
+
+    #[test]
+    fn array_and_indexed_assignments() {
+        let program = parse("a=(x 'y z' [3]=w) b[$i+1]=v c+=d e+=(f)", &no_alias).unwrap();
+        let cmd = simple(&program, 0);
+        let names: Vec<_> = cmd
+            .assignments
+            .iter()
+            .map(|a| (a.name.as_str(), a.append))
+            .collect();
+        assert_eq!(
+            names,
+            [("a", false), ("b", false), ("c", true), ("e", true)]
+        );
+        assert_eq!(cmd.assignments[0].list.as_ref().map(Vec::len), Some(3));
+        assert_eq!(
+            cmd.assignments[1].index,
+            Some(vec![
+                Part::Var {
+                    name: "i".into(),
+                    op: None,
+                    quoted: false
+                },
+                Part::Lit("+1".into()),
+            ])
+        );
+        let local = parse("local -a l=(1 2) x=y", &no_alias).unwrap();
+        let cmd = simple(&local, 0);
+        let words: Vec<_> = cmd.words.iter().filter_map(literal_text).collect();
+        assert_eq!(words, ["local", "-a", "l", "x=y"]);
+        assert_eq!(cmd.arrays.len(), 1);
+        assert!(parse("echo a=(1)", &no_alias).is_err());
+        assert_eq!(
+            parse("a=(1\n2", &no_alias).unwrap_err().code,
+            PARSE_INCOMPLETE
+        );
     }
 
     #[test]

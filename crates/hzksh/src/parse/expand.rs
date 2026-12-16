@@ -28,18 +28,104 @@ pub trait ExpandEnv {
     fn nounset(&self) -> bool {
         false
     }
+    /// Every element of `name`, in order: one for a plain variable, `None`
+    /// when unset.
+    fn values(&self, name: &str) -> Option<Vec<String>> {
+        self.var(name).map(|value| vec![value])
+    }
+    /// Keys of `name`'s elements (`${!a[@]}`).
+    fn keys(&self, name: &str) -> Vec<String> {
+        self.var(name)
+            .map(|_| vec!["0".to_owned()])
+            .unwrap_or_default()
+    }
+    /// `${name[key]}`; a plain variable is element 0.
+    fn element(&self, name: &str, key: &str) -> Option<String> {
+        self.var(name).filter(|_| key == "0")
+    }
+    fn set_element(&mut self, name: &str, key: &str, value: &str) {
+        if key == "0" {
+            self.set_var(name, value);
+        }
+    }
+    /// `declare -A`: subscripts are strings, not arithmetic.
+    fn is_assoc(&self, _name: &str) -> bool {
+        false
+    }
+}
+
+/// `name[sub]` → `("name", Some("sub"))`; other names have no subscript.
+pub fn split_subscript(name: &str) -> (&str, Option<&str>) {
+    match name.find('[') {
+        Some(open) if name.ends_with(']') => (&name[..open], Some(&name[open + 1..name.len() - 1])),
+        _ => (name, None),
+    }
+}
+
+/// The key that `sub` names in `base`: the expanded text for an
+/// associative array, else an arithmetic index, negative counting from the
+/// end. `None` when a negative index falls before the start.
+pub fn element_key(
+    base: &str,
+    sub: &str,
+    env: &mut dyn ExpandEnv,
+) -> Result<Option<String>, ShellError> {
+    if env.is_assoc(base) {
+        return expand_joined(&lex_word(sub, true)?, env).map(Some);
+    }
+    let index = arithmetic_status(sub, env)?;
+    if index >= 0 {
+        return Ok(Some(index.to_string()));
+    }
+    let end = env
+        .keys(base)
+        .iter()
+        .filter_map(|key| key.parse::<i64>().ok())
+        .max()
+        .map_or(0, |last| last + 1);
+    Ok((end + index >= 0).then(|| (end + index).to_string()))
+}
+
+/// The value of `name`, which may carry a subscript (`a[1]`, `a[@]`).
+pub fn lookup(name: &str, env: &mut dyn ExpandEnv) -> Result<Option<String>, ShellError> {
+    let (base, sub) = split_subscript(name);
+    let Some(sub) = sub else {
+        return Ok(env.var(name));
+    };
+    if matches!(sub, "@" | "*") {
+        return Ok(env.values(base).map(|values| values.join(" ")));
+    }
+    let Some(key) = element_key(base, sub, env)? else {
+        return Ok(None);
+    };
+    Ok(env.element(base, &key))
+}
+
+/// Assigns `name`, which may carry a subscript.
+fn store(name: &str, value: &str, env: &mut dyn ExpandEnv) -> Result<(), ShellError> {
+    let (base, sub) = split_subscript(name);
+    let Some(sub) = sub else {
+        env.set_var(name, value);
+        return Ok(());
+    };
+    if let Some(key) = element_key(base, sub, env)? {
+        env.set_element(base, &key, value);
+    }
+    Ok(())
 }
 
 /// Lets arithmetic read and assign shell variables.
 struct ArithEnv<'a>(&'a mut dyn ExpandEnv);
 
 impl ArithVars for ArithEnv<'_> {
-    fn get(&self, name: &str) -> Option<String> {
-        self.0.var(name)
+    fn get(&mut self, name: &str) -> Option<String> {
+        // A bad subscript reads as unset, which arithmetic takes as 0.
+        lookup(name, self.0).ok().flatten()
     }
 
     fn set(&mut self, name: &str, value: i64) {
-        self.0.set_var(name, &value.to_string());
+        // shortcut: a bad subscript drops the assignment silently.
+        let _ = store(name, &value.to_string(), self.0);
     }
 }
 
@@ -269,12 +355,101 @@ fn change_case(value: &str, upper: bool, all: bool) -> String {
     format!("{}{}", convert(&first.to_string()), chars.as_str())
 }
 
+/// The operators applied to each element of a list (`${a[@]#x}`).
+fn transform(
+    value: &str,
+    op: &VarOp,
+    env: &mut dyn ExpandEnv,
+) -> Result<Option<String>, ShellError> {
+    let result = match op {
+        VarOp::TrimPrefix { pattern, longest } => {
+            trim_prefix(value, &glob_pattern(pattern, env)?, *longest)
+        }
+        VarOp::TrimSuffix { pattern, longest } => {
+            trim_suffix(value, &glob_pattern(pattern, env)?, *longest)
+        }
+        VarOp::Replace {
+            pattern,
+            with,
+            mode,
+        } => {
+            let pattern = glob_pattern(pattern, env)?;
+            let with = expand_joined(with, env)?;
+            replace(value, &pattern, &with, *mode)
+        }
+        VarOp::Case { upper, all } => change_case(value, *upper, *all),
+        _ => return Ok(None),
+    };
+    Ok(Some(result))
+}
+
+/// Whether `name` stands for a list of words: `$@`, `${a[@]}`, or `$*` /
+/// `${a[*]}` outside quotes (inside them they join into one word).
+fn is_list(name: &str, quoted: bool) -> bool {
+    match split_subscript(name) {
+        (_, Some("@")) => true,
+        (_, Some("*")) => !quoted,
+        ("@", None) => true,
+        ("*", None) => !quoted,
+        _ => false,
+    }
+}
+
+/// The words of a list (`"$@"`, `"${a[@]}"`, `"${!a[@]}"`), with a slice
+/// or a per-element operator applied. `None` when `name` is not a list or
+/// the operator works on the joined text (`${a[@]:-x}`).
+fn list_items(
+    name: &str,
+    op: Option<&VarOp>,
+    quoted: bool,
+    env: &mut dyn ExpandEnv,
+) -> Result<Option<Vec<String>>, ShellError> {
+    let joined = matches!(
+        op,
+        Some(
+            VarOp::Length
+                | VarOp::Default { .. }
+                | VarOp::Assign { .. }
+                | VarOp::Alternative { .. }
+                | VarOp::Error { .. }
+        )
+    );
+    if joined || !is_list(name, quoted) {
+        return Ok(None);
+    }
+    let (base, sub) = split_subscript(name);
+    let mut items = match (sub, op) {
+        (None, _) => env.positional(),
+        (Some(_), Some(VarOp::Indirect)) => env.keys(base),
+        (Some(_), _) => env.values(base).unwrap_or_default(),
+    };
+    match op {
+        None | Some(VarOp::Indirect) => {}
+        Some(VarOp::Slice { offset, length }) => {
+            let (offset, length) = slice_bounds(offset, length.as_ref(), env)?;
+            // `${@:0}` starts at `$0`.
+            if sub.is_none() {
+                items.insert(0, env.var("0").unwrap_or_default());
+            }
+            items = slice(&items, offset, length);
+        }
+        Some(op) => {
+            let mut changed = Vec::with_capacity(items.len());
+            for item in &items {
+                changed.extend(transform(item, op, env)?);
+            }
+            items = changed;
+        }
+    }
+    Ok(Some(items))
+}
+
 fn var_value(
     name: &str,
     op: Option<&VarOp>,
     env: &mut dyn ExpandEnv,
 ) -> Result<String, ShellError> {
-    let value = env.var(name);
+    let value = lookup(name, env)?;
     let tests_value = matches!(
         op,
         Some(
@@ -284,17 +459,26 @@ fn var_value(
                 | VarOp::Error { .. }
         )
     );
-    if !tests_value && value.is_none() && env.nounset() {
+    let (base, sub) = split_subscript(name);
+    let whole_list = matches!(sub, Some("@" | "*"));
+    if !tests_value && !whole_list && value.is_none() && env.nounset() {
         let message = format!("{name}: unbound variable");
         return Err(ShellError::new(VAR_UNBOUND, message));
     }
     let Some(op) = op else {
         return Ok(value.unwrap_or_default());
     };
+    if let Some(changed) = transform(value.as_deref().unwrap_or_default(), op, env)? {
+        return Ok(changed);
+    }
     // With the colon, an empty value counts as unset.
     let present = |colon: bool| value.as_deref().is_some_and(|v| !colon || !v.is_empty());
     match op {
         VarOp::Length if matches!(name, "@" | "*") => Ok(env.positional().len().to_string()),
+        VarOp::Length if whole_list => Ok(env
+            .values(base)
+            .map_or(0, |values| values.len())
+            .to_string()),
         VarOp::Length => Ok(value.unwrap_or_default().chars().count().to_string()),
         VarOp::Default { colon, .. } | VarOp::Assign { colon, .. } if present(*colon) => {
             Ok(value.unwrap_or_default())
@@ -302,7 +486,7 @@ fn var_value(
         VarOp::Default { word, .. } => expand_joined(word, env),
         VarOp::Assign { word, .. } => {
             let fallback = expand_joined(word, env)?;
-            env.set_var(name, &fallback);
+            store(name, &fallback, env)?;
             Ok(fallback)
         }
         VarOp::Alternative { word, colon } if present(*colon) => expand_joined(word, env),
@@ -316,33 +500,20 @@ fn var_value(
             };
             Err(ShellError::new(VAR_UNBOUND, format!("{name}: {message}")))
         }
-        VarOp::TrimPrefix { pattern, longest } => {
-            let pattern = glob_pattern(pattern, env)?;
-            Ok(trim_prefix(&value.unwrap_or_default(), &pattern, *longest))
-        }
-        VarOp::TrimSuffix { pattern, longest } => {
-            let pattern = glob_pattern(pattern, env)?;
-            Ok(trim_suffix(&value.unwrap_or_default(), &pattern, *longest))
-        }
-        VarOp::Replace {
-            pattern,
-            with,
-            mode,
-        } => {
-            let pattern = glob_pattern(pattern, env)?;
-            let with = expand_joined(with, env)?;
-            Ok(replace(&value.unwrap_or_default(), &pattern, &with, *mode))
-        }
         VarOp::Slice { offset, length } => {
             let (offset, length) = slice_bounds(offset, length.as_ref(), env)?;
             let chars: Vec<char> = value.unwrap_or_default().chars().collect();
             Ok(slice(&chars, offset, length).into_iter().collect())
         }
-        VarOp::Case { upper, all } => Ok(change_case(&value.unwrap_or_default(), *upper, *all)),
         VarOp::Indirect => {
             let target = value.unwrap_or_default();
-            Ok(env.var(&target).unwrap_or_default())
+            Ok(lookup(&target, env)?.unwrap_or_default())
         }
+        // Handled by `transform`.
+        VarOp::TrimPrefix { .. }
+        | VarOp::TrimSuffix { .. }
+        | VarOp::Replace { .. }
+        | VarOp::Case { .. } => Ok(value.unwrap_or_default()),
     }
 }
 
@@ -372,33 +543,24 @@ fn expand_parts(
                 expansion.keep_empty = true;
                 expansion.current().push_quoted(text);
             }
-            Part::Var { name, op, quoted }
-                if (name == "@" || (name == "*" && !quoted))
-                    && matches!(op, None | Some(VarOp::Slice { .. })) =>
-            {
-                // Each parameter is its own argument, never split further.
-                // `${@:2}` keeps the parameters from the second one; offset 0
-                // includes `$0`.
-                let mut params = env.positional();
-                if let Some(VarOp::Slice { offset, length }) = op {
-                    let (offset, length) = slice_bounds(offset, length.as_ref(), env)?;
-                    params.insert(0, env.var("0").unwrap_or_default());
-                    params = slice(&params, offset, length);
-                }
-                expansion.keep_empty |= *quoted && !params.is_empty();
-                for (index, param) in params.iter().enumerate() {
-                    if index > 0 {
-                        expansion.fields.push(Field::default());
-                    }
-                    expansion.current().push_quoted(param);
-                }
-            }
             Part::Arith(raw) => {
                 expansion.keep_empty = true;
                 let value = arithmetic(raw, env)?;
                 expansion.current().push_quoted(&value);
             }
             Part::Var { name, op, quoted } => {
+                // Each word of a list is its own argument, never split
+                // further.
+                if let Some(items) = list_items(name, op.as_ref(), *quoted, env)? {
+                    expansion.keep_empty |= *quoted && !items.is_empty();
+                    for (index, item) in items.iter().enumerate() {
+                        if index > 0 {
+                            expansion.fields.push(Field::default());
+                        }
+                        expansion.current().push_quoted(item);
+                    }
+                    continue;
+                }
                 expansion.keep_empty |= *quoted;
                 let value = var_value(name, op.as_ref(), env)?;
                 match custom_ifs(env).filter(|_| split && !*quoted) {

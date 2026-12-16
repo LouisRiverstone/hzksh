@@ -294,8 +294,9 @@ variables and files. When a segment needs to run a tool, such as
 `cd`, `pwd`, `echo`, `export`, `unset`, `alias`, `unalias`, `abbr`, `bind`,
 `source` / `.`, `test` / `[`, `type` (`-a`, `-t`), `command` (`-v`, `-V`),
 `hash`, `rehash`, `reload`, `jobs`, `fg`, `bg`, `wait`, `kill` (`%1`),
-`disown`, `pushd`, `popd`, `dirs`, `read`, `local`, `declare` / `typeset`
-(`-i`, `-x`, `-r`), `readonly`, `getopts`, `shift`, `return`, `break`,
+`disown`, `pushd`, `popd`, `dirs`, `read` (`-r`, `-a`, `-p`, `-d`),
+`mapfile` / `readarray` (`-t`), `local`, `declare` / `typeset` (`-a`, `-A`,
+`-i`, `-x`, `-r`, `-p`), `readonly`, `getopts`, `shift`, `return`, `break`,
 `continue`, `eval`, `exec`, `trap`, `umask`, `ulimit`, `fc` (`-l`, `-s`,
 `-e`), `true`, `false`, `:` and `exit`. `export -n` stops exporting a
 variable.
@@ -319,7 +320,13 @@ pattern, `=~` a regular expression (the match goes to `BASH_REMATCH`),
 `<` and `>` compare strings, `-eq`/`-lt`... compare arithmetic values, and
 `&&`, `||`, `!` and parentheses combine tests. Here-documents (`<<EOF`,
 `<<'EOF'` without expansions, `<<-EOF` without leading tabs) and
-here-strings (`<<< "$text"`) feed a command's input. The
+here-strings (`<<< "$text"`) feed a command's input.
+
+Arrays: `a=(one "two three")`, `a[5]=x`, `a+=(more)`, `${a[1]}`, `${a[-1]}`,
+`"${a[@]}"` (one argument per element), `${#a[@]}`, `${!a[@]}` (the
+indexes), `${a[@]:1:2}` and `unset 'a[1]'`. `declare -A m` makes an
+associative array (`m[key]=value`). `$PIPESTATUS` holds the status of each
+command of the last pipeline. The
 [user guide](#documentation) covers the syntax and the keys.
 
 ## Writing a plugin
