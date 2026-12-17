@@ -33,6 +33,16 @@ fn option<'a>(options: &'a mut Options, name: &str) -> Option<&'a mut bool> {
     }
 }
 
+/// Turns a `set` option on or off by its letter or long name, as the
+/// command line's `-e`/`-o name` do. `false` when the name is unknown.
+pub fn set_option(options: &mut Options, name: &str, on: bool) -> bool {
+    let Some(flag) = option(options, name) else {
+        return false;
+    };
+    *flag = on;
+    true
+}
+
 const SHOPT_BAD_OPTION: &str = "SHOPT_BAD_OPTION";
 
 /// Names `shopt` knows. `extglob` and `globstar` are always on: they are

@@ -16,6 +16,7 @@ mod run;
 pub mod trap;
 
 pub use core::{current_binary, jobs_warning, quote};
+pub use options::set_option;
 mod job;
 pub mod test;
 
