@@ -43,6 +43,10 @@ hzksh-plugin-tool-aliases = { path = "../plugins/tool-aliases" }
 hzksh-plugin-aliases = { path = "../plugins/aliases" }
 hzksh-plugin-magic-enter = { path = "../plugins/magic-enter" }
 hzksh-plugin-web-search = { path = "../plugins/web-search" }
+hzksh-plugin-dotenv = { path = "../plugins/dotenv" }
+hzksh-plugin-direnv-load = { path = "../plugins/direnv-load" }
+hzksh-plugin-auto-env = { path = "../plugins/auto-env" }
+hzksh-plugin-ssh-agent = { path = "../plugins/ssh-agent" }
 hzksh-plugin-colored-man-pages = { path = "../plugins/colored-man-pages" }
 hzksh-plugin-command-not-found = { path = "../plugins/command-not-found" }
 hzksh-seg-git = { path = "../plugins/seg-git" }

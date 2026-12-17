@@ -1,0 +1,14 @@
+[package]
+name = "hzksh-plugin-direnv-load"
+description = "Applies the direnv environment when the directory changes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hzksh-api = { path = "../../hzksh-api" }
+serde_json = "1"
