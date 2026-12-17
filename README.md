@@ -621,6 +621,11 @@ cargo build --release && cargo run -p hzksh-docs -- demo target/release/hzksh do
                                        # records the animation above again
 ```
 
+On every pull request, CI builds `main` and the branch on the same runner,
+runs the startup time and these benchmarks for both in turns, and fails if
+the branch is more than 30% slower in any of them. The job summary has the
+table. When a slowdown is on purpose, add the `slower-ok` label to the PR.
+
 The repository has the following layout:
 
 | Path | Contents |

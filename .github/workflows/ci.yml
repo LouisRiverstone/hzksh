@@ -23,3 +23,43 @@ jobs:
         run: cargo doc -p hzksh-api --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
+
+  # Builds main and the PR on the same runner and fails when the PR makes
+  # startup, the prompt or a keystroke more than 30% slower. The two sides
+  # run in turns so both see the same noise. Label the PR `slower-ok` when
+  # the slowdown is on purpose.
+  bench:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: new
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.base_ref }}
+          path: base
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: bench
+          workspaces: |
+            base -> target
+            new -> target
+      - name: Build
+        run: |
+          for side in base new; do
+            (cd "$side" && cargo build --release --locked -p hzksh && cargo bench --locked -p hzksh --bench interactive --no-run)
+          done
+      - name: Benchmarks
+        env:
+          # Both sides render the prompt in the same repository.
+          HZKSH_BENCH_DIR: ${{ github.workspace }}/new
+        run: |
+          for run in r1 r2; do
+            for side in base new; do
+              (cd "$side" && cargo bench --locked -p hzksh --bench interactive -- --save-baseline "$run" --warm-up-time 1 --measurement-time 3)
+            done
+          done
+      - name: Compare with main
+        run: python3 new/scripts/bench-compare.py base new ${{ contains(github.event.pull_request.labels.*.name, 'slower-ok') && '--report-only' || '' }}
