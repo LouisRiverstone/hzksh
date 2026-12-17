@@ -719,3 +719,14 @@ fn interactive_command_gets_the_default_node_version() {
         "{path}"
     );
 }
+
+#[test]
+fn shlvl_counts_nested_shells() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["-c", "echo $SHLVL; \"$HZK\" -c 'echo $SHLVL'"])
+        .env("SHLVL", "2")
+        .env("HZK", env!("CARGO_BIN_EXE_hzksh"))
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "3\n4\n");
+}

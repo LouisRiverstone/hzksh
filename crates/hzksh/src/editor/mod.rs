@@ -5,7 +5,7 @@ pub mod complete;
 pub mod highlight;
 pub mod history_expand;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
 use crossterm::cursor::SetCursorStyle;
@@ -92,6 +92,34 @@ pub fn history_path(home: Option<&str>) -> Option<PathBuf> {
         .map(PathBuf::from)
         .or_else(|| home.map(|h| PathBuf::from(h).join(".local/share")))?;
     Some(data.join("hzksh/history.db"))
+}
+
+/// The history (and SQLite's `-wal`/`-shm` files next to it) readable by
+/// you alone: it holds every command you typed. Creates the file empty so
+/// SQLite never makes it with the umask's wider mode.
+pub fn keep_private(file: &Path) {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .mode(0o600)
+        .open(file);
+    let name = file.as_os_str().to_owned();
+    for suffix in ["", "-wal", "-shm"] {
+        let mut path = name.clone();
+        path.push(suffix);
+        let path = PathBuf::from(path);
+        let private = std::fs::Permissions::from_mode(0o600);
+        if path
+            .metadata()
+            .is_ok_and(|meta| meta.permissions().mode() & 0o077 != 0)
+        {
+            let _ = std::fs::set_permissions(&path, private);
+        }
+    }
 }
 
 /// What a key does in the completion menu before its binding applies:
@@ -230,9 +258,12 @@ pub fn build(
             ..CursorConfig::default()
         })
         .with_history_session_id(session)
+        // ` secret-command`: a leading space keeps a line out of history.
+        .with_history_exclusion_prefix(Some(" ".to_owned()))
         // A paste arrives as one insert: not auto-paired, not run line by line.
         .use_bracketed_paste(true);
     if let Some(file) = history_file {
+        keep_private(&file);
         let history =
             SqliteBackedHistory::with_file(file, session, Some(reedline::HistoryTimestamp::now()))
                 .map_err(|error| ShellError::new("HISTORY_UNAVAILABLE", error.to_string()))?;
@@ -243,6 +274,24 @@ pub fn build(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn history_files_are_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("hzksh-private-{}", std::process::id()));
+        let file = dir.join("h/history.db");
+        keep_private(&file);
+        let mode = |path: &Path| path.metadata().unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&file), 0o600);
+        let wal = dir.join("h/history.db-wal");
+        std::fs::write(&wal, "").unwrap();
+        std::fs::set_permissions(&wal, std::fs::Permissions::from_mode(0o644)).unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+        keep_private(&file);
+        assert_eq!(mode(&file), 0o600);
+        assert_eq!(mode(&wal), 0o600);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
     use super::*;
 
     #[test]

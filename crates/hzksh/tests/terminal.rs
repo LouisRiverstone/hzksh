@@ -107,14 +107,13 @@ impl Term {
         }
     }
 
-    /// Waits until `text` shows up after what was already checked; panics
-    /// with everything seen after 10 s.
-    fn wait_for(&mut self, text: &str) {
+    /// Waits until `text` shows up after what was already checked, and
+    /// returns everything up to it; panics with everything seen after 10 s.
+    fn wait_for(&mut self, text: &str) -> String {
         let end = Instant::now() + Duration::from_secs(10);
         while Instant::now() < end {
             if let Some(at) = self.seen.find(text) {
-                self.seen.drain(..at + text.len());
-                return;
+                return self.seen.drain(..at + text.len()).collect();
             }
             self.read(Duration::from_millis(100));
         }
@@ -212,4 +211,19 @@ fn pasted_lines_run_as_typed() {
     term.send("\r");
     term.wait_for("one1");
     term.wait_for("two2");
+}
+
+#[test]
+fn a_leading_space_keeps_a_line_out_of_history() {
+    let mut term = Term::start("space");
+    term.send(" echo hidden$((1+1))\r");
+    term.wait_for("hidden2");
+    term.settle();
+    term.send("echo shown$((2+2))\r");
+    term.wait_for("shown4");
+    term.settle();
+    term.send("history; echo end$((3+3))\r");
+    let listed = term.wait_for("end6");
+    assert!(listed.contains("echo shown"), "{listed:?}");
+    assert!(!listed.contains("echo hidden"), "{listed:?}");
 }
