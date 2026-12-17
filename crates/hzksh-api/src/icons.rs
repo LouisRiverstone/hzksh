@@ -63,6 +63,15 @@ icons! {
     KIND_PROCESS  "kind_process"  "\u{f4bc}"  "" ""     "completion: a process";
     KIND_SCRIPT   "kind_script"   "\u{f06f7}" "" ""     "completion: a package.json script";
     KIND_TARGET   "kind_target"   "\u{e673}"  "" ""     "completion: a make target";
+    MSG_OK        "msg_ok"        "\u{f42e}"  "✓" "ok"  "a step or check that worked";
+    MSG_FAIL      "msg_fail"      "\u{f467}"  "✗" "x"   "a step or check that failed";
+    MSG_WARN      "msg_warn"      "\u{f0028}" "!" "!"   "a check to look at";
+    MSG_ERROR     "msg_error"     "\u{f0159}" "" ""     "before error messages";
+    MSG_HINT      "msg_hint"      "\u{f400}"  "" ""     "before tips";
+    JOB_RUNNING   "job_running"   "\u{f040a}" "" ""     "jobs: running";
+    JOB_SUSPENDED "job_suspended" "\u{f03e4}" "" ""     "jobs: suspended";
+    JOB_DONE      "job_done"      "\u{f023c}" "" ""     "jobs: finished";
+    FOLDER        "folder"        "\u{f07b}"  "" ""     "directories in dirs and z";
 }
 
 /// The icon called `name`.

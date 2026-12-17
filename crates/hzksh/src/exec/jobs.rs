@@ -359,13 +359,15 @@ pub fn format_job(job: &Job, color: bool) -> String {
     if !color {
         return format!("[{}]  {state}  {}", job.id, job.text);
     }
-    let state_color = match state {
-        "running" => "32",
-        "suspended" => "33",
-        _ => "38;5;244",
+    use hzksh_api::icons::{JOB_DONE, JOB_RUNNING, JOB_SUSPENDED};
+    let (state_color, glyph) = match state {
+        "running" => ("32", JOB_RUNNING),
+        "suspended" => ("33", JOB_SUSPENDED),
+        _ => ("38;5;244", JOB_DONE),
     };
+    let icon = crate::theme::icon_prefix(glyph);
     format!(
-        "\x1b[1m[{}]\x1b[0m  \x1b[{state_color}m{state}\x1b[0m  {}",
+        "\x1b[1m[{}]\x1b[0m  \x1b[{state_color}m{icon}{state}\x1b[0m  {}",
         job.id, job.text
     )
 }
@@ -437,9 +439,10 @@ mod tests {
         table.add(pid(20), vec![pid(20)], "sleep 9".into());
         let job = &table.jobs[0];
         assert_eq!(format_job(job, false), "[1]  running  sleep 9");
+        let icon = crate::theme::icon_prefix(hzksh_api::icons::JOB_RUNNING);
         assert_eq!(
             format_job(job, true),
-            "\x1b[1m[1]\x1b[0m  \x1b[32mrunning\x1b[0m  sleep 9"
+            format!("\x1b[1m[1]\x1b[0m  \x1b[32m{icon}running\x1b[0m  sleep 9")
         );
     }
 

@@ -64,7 +64,10 @@ pub fn stderr_color() -> bool {
 pub fn line(message: &str, color: bool) -> String {
     let message = tidy(message);
     match color {
-        true => format!("{PREFIX_COLOR}hzksh:\x1b[0m {message}\n"),
+        true => {
+            let icon = crate::theme::icon_prefix(hzksh_api::icons::MSG_ERROR);
+            format!("{PREFIX_COLOR}{icon}hzksh:\x1b[0m {message}\n")
+        }
         false => format!("hzksh: {message}\n"),
     }
 }
@@ -100,9 +103,10 @@ mod tests {
         let error = ShellError::new("CD_NO_SUCH_DIR", "cd: nope: no such directory");
         assert_eq!(error.render(false), "hzksh: cd: nope: no such directory");
         assert_eq!(error.to_string(), error.render(false));
+        let icon = crate::theme::icon_prefix(hzksh_api::icons::MSG_ERROR);
         assert_eq!(
             error.render(true),
-            "\x1b[1;31mhzksh:\x1b[0m cd: nope: no such directory"
+            format!("\x1b[1;31m{icon}hzksh:\x1b[0m cd: nope: no such directory")
         );
         assert_eq!(line("x", false), "hzksh: x\n");
     }

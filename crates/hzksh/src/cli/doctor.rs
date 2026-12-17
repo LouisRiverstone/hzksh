@@ -227,11 +227,18 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
         true => format!("\x1b[{sgr}m{text}\x1b[0m"),
         false => text.to_owned(),
     };
+    let icons = crate::theme::current_icons();
+    // On a terminal the marks follow the icon mode; piped, they stay plain.
+    let mark = |glyph: &str, plain: &str| match color {
+        true => icons.render(glyph).into_owned(),
+        false => plain.to_owned(),
+    };
     for check in &checks {
+        use hzksh_api::icons::{MSG_FAIL, MSG_OK, MSG_WARN};
         let mark = match check.level {
-            Level::Ok => paint("32", "✓"),
-            Level::Warn => paint("33", "!"),
-            Level::Fail => paint("31", "✗"),
+            Level::Ok => paint("32", &mark(MSG_OK, "✓")),
+            Level::Warn => paint("33", &mark(MSG_WARN, "!")),
+            Level::Fail => paint("31", &mark(MSG_FAIL, "✗")),
         };
         println!("{mark} {}", check.title);
         for line in check.fix.lines() {

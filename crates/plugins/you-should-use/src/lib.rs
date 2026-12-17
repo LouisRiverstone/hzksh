@@ -96,7 +96,16 @@ impl Hook for Tips {
         let mut stderr = std::io::stderr();
         let color =
             stderr.is_terminal() && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty());
-        writeln!(stderr, "{}", tip(name, value.trim(), color))?;
+        let icon = match color {
+            true => shell.icon(hzksh_api::icons::MSG_HINT),
+            false => String::new(),
+        };
+        let icon = if icon.is_empty() {
+            icon
+        } else {
+            format!("\x1b[38;5;244m{icon}\x1b[0m ")
+        };
+        writeln!(stderr, "{icon}{}", tip(name, value.trim(), color))?;
         Ok(())
     }
 }

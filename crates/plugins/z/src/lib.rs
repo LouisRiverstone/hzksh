@@ -236,10 +236,19 @@ impl Command for Jump {
             .filter(|e| e.path.is_dir())
             .collect();
         if list || terms.is_empty() {
+            let icon = match io.color {
+                true => shell.icon(hzksh_api::icons::FOLDER),
+                false => String::new(),
+            };
+            let icon = if icon.is_empty() {
+                icon
+            } else {
+                format!("{icon} ")
+            };
             for entry in found.iter().rev() {
                 writeln!(
                     io.stdout,
-                    "{:<10.1} {}",
+                    "{:<10.1} {icon}{}",
                     entry.score(now()),
                     entry.path.display()
                 )

@@ -91,7 +91,26 @@ fn env() -> Result<Env, ShellError> {
 /// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
 /// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
+    const COMMANDS: [&str; 10] = [
+        "plugin",
+        "rebuild",
+        "update",
+        "theme",
+        "design",
+        "configure",
+        "icons",
+        "profile",
+        "set-default",
+        "doctor",
+    ];
     let command = args.get(1)?.as_str();
+    if !COMMANDS.contains(&command) {
+        return None;
+    }
+    // Their output uses the icons of the user's config.
+    if let Some(dir) = config_dir(&var) {
+        crate::theme::set_current_icons(&Config::load(&dir.join("config.toml")).0);
+    }
     let result = match command {
         "plugin" => env().and_then(|env| plugin::run(&args[2..], &env, compiled)),
         "rebuild" => env().and_then(|env| rebuild::run(&args[2..], &env)),

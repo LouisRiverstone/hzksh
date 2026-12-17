@@ -45,11 +45,21 @@ impl Detail {
     }
 }
 
-/// `✓ label` in color, or plain.
+/// `✓ label` in color with the user's icons, or plain.
 pub fn done_line(label: &str, ok: bool, color: bool) -> String {
+    use hzksh_api::icons::{MSG_FAIL, MSG_OK};
+    let icons = crate::theme::current_icons();
+    let mark = |glyph: &str, plain: &'static str| {
+        let drawn = icons.render(glyph).into_owned();
+        if drawn.is_empty() {
+            plain.to_owned()
+        } else {
+            drawn
+        }
+    };
     match (ok, color) {
-        (true, true) => format!("\x1b[32m✓\x1b[0m {label}"),
-        (false, true) => format!("\x1b[31m✗\x1b[0m {label}"),
+        (true, true) => format!("\x1b[32m{}\x1b[0m {label}", mark(MSG_OK, "✓")),
+        (false, true) => format!("\x1b[31m{}\x1b[0m {label}", mark(MSG_FAIL, "✗")),
         (true, false) => format!("✓ {label}"),
         (false, false) => format!("✗ {label}"),
     }
@@ -115,9 +125,12 @@ mod tests {
     #[test]
     fn final_lines_and_config() {
         assert_eq!(done_line("downloading", true, false), "✓ downloading");
+        let mark = crate::theme::current_icons()
+            .render(hzksh_api::icons::MSG_FAIL)
+            .into_owned();
         assert_eq!(
             done_line("downloading", false, true),
-            "\x1b[31m✗\x1b[0m downloading"
+            format!("\x1b[31m{mark}\x1b[0m downloading")
         );
         assert!(motion_enabled(&Config::default()));
         let off = Config::parse("[ui]\nmotion = false\n").unwrap();
