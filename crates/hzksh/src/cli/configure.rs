@@ -23,33 +23,69 @@ fn assigns(line: &str, key: &str) -> bool {
         .is_some_and(|(name, _)| name.trim() == key && !name.trim_start().starts_with('#'))
 }
 
+/// For each line, the depth of open `[` brackets at its start: lines
+/// inside a multi-line array have a depth above 0. Brackets inside strings
+/// and comments do not count.
+fn depths(lines: &[String]) -> Vec<usize> {
+    let mut depth = 0usize;
+    let mut out = Vec::with_capacity(lines.len());
+    for line in lines {
+        out.push(depth);
+        let mut quote: Option<char> = None;
+        for c in line.chars() {
+            match (quote, c) {
+                (Some(q), c) if c == q => quote = None,
+                (Some(_), _) => {}
+                (None, '"' | '\'') => quote = Some(c),
+                (None, '#') => break,
+                (None, '[') => depth += 1,
+                (None, ']') => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
 /// `[section]` of `text` (`""`: the top) as a range of line indexes after
 /// its header; `None` when there is no such section.
-fn section_range(lines: &[String], section: &str) -> Option<(usize, usize)> {
+fn section_range(lines: &[String], depth: &[usize], section: &str) -> Option<(usize, usize)> {
     let header = format!("[{section}]");
+    let is_header = |i: usize| depth[i] == 0 && lines[i].trim_start().starts_with('[');
     let start = match section.is_empty() {
         true => 0,
         false => {
-            lines
-                .iter()
-                .position(|l| l.trim_start().starts_with(&header))?
+            (0..lines.len())
+                .find(|&i| is_header(i) && lines[i].trim_start().starts_with(&header))?
                 + 1
         }
     };
-    let end = lines[start..]
-        .iter()
-        .position(|l| l.trim_start().starts_with('['))
-        .map_or(lines.len(), |i| start + i);
+    let end = (start..lines.len())
+        .find(|&i| is_header(i))
+        .unwrap_or(lines.len());
     Some((start, end))
 }
 
-/// `text` without the `key = ...` line of `[section]`.
+/// Index of the line `key = ...` of the range starts on, at depth 0.
+fn find_key(lines: &[String], depth: &[usize], range: (usize, usize), key: &str) -> Option<usize> {
+    (range.0..range.1).find(|&i| depth[i] == 0 && assigns(&lines[i], key))
+}
+
+/// The lines a statement starting at `i` spans: up to where the brackets
+/// it opens close again.
+fn statement_end(depth: &[usize], i: usize, end: usize) -> usize {
+    (i + 1..end).find(|&j| depth[j] == 0).unwrap_or(end)
+}
+
+/// `text` without the `key = ...` statement of `[section]`.
 pub fn remove_key(text: &str, section: &str, key: &str) -> String {
     let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
-    if let Some((start, end)) = section_range(&lines, section)
-        && let Some(i) = lines[start..end].iter().position(|l| assigns(l, key))
+    let depth = depths(&lines);
+    if let Some(range) = section_range(&lines, &depth, section)
+        && let Some(i) = find_key(&lines, &depth, range, key)
     {
-        lines.remove(start + i);
+        let end = statement_end(&depth, i, range.1);
+        lines.drain(i..end);
     }
     let mut out = lines.join("\n");
     out.push('\n');
@@ -57,73 +93,35 @@ pub fn remove_key(text: &str, section: &str, key: &str) -> String {
 }
 
 /// `value` (TOML) as `key` in `[section]` of `text` (`""`: the top, before
-/// any section). An uncommented `key = ...` there is replaced; otherwise the
-/// key goes after the section's last key (or its header), and a missing
-/// section is appended.
+/// any section). An uncommented `key = ...` there is replaced (all of its
+/// lines); otherwise the key goes after the section's last statement (or
+/// its header), and a missing section is appended.
 pub fn set_key(text: &str, section: &str, key: &str, value: &str) -> String {
     let line = format!("{key} = {value}");
     let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
-    let Some((start, end)) = section_range(&lines, section) else {
+    let depth = depths(&lines);
+    let Some(range) = section_range(&lines, &depth, section) else {
         let mut out = text.trim_end().to_owned();
         out.push_str(&format!("\n\n[{section}]\n{line}\n"));
         return out;
     };
-    let range = &lines[start..end];
-    match range.iter().position(|l| assigns(l, key)) {
-        Some(i) => lines[start + i] = line,
-        None => {
-            let after = range
-                .iter()
-                .rposition(|l| {
-                    let l = l.trim_start();
-                    !l.is_empty() && !l.starts_with('#') && l.contains('=')
-                })
-                .map_or(start, |i| start + i + 1);
-            lines.insert(after, line);
-        }
+    if let Some(i) = find_key(&lines, &depth, range, key) {
+        let end = statement_end(&depth, i, range.1);
+        lines.splice(i..end, [line]);
+    } else {
+        let last = (range.0..range.1).rev().find(|&i| {
+            let l = lines[i].trim_start();
+            depth[i] == 0 && !l.is_empty() && !l.starts_with('#') && l.contains('=')
+        });
+        let after = last.map_or(range.0, |i| statement_end(&depth, i, range.1));
+        lines.insert(after, line);
     }
     let mut out = lines.join("\n");
     out.push('\n');
     out
 }
 
-#[cfg(any())]
-fn old_set_key(text: &str, section: &str, key: &str, value: &str) -> String {
-    let line = format!("{key} = {value}");
-    let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
-    let header = format!("[{section}]");
-    let is_header = |l: &str| l.trim_start().starts_with('[');
-    let start = match section.is_empty() {
-        true => Some(0),
-        false => lines
-            .iter()
-            .position(|l| l.trim_start().starts_with(&header))
-            .map(|i| i + 1),
-    };
-    let Some(start) = start else {
-        let mut out = text.trim_end().to_owned();
-        out.push_str(&format!("\n\n{header}\n{line}\n"));
-        return out;
-    };
-    let end = lines[start..]
-        .iter()
-        .position(|l| is_header(l))
-        .map_or(lines.len(), |i| start + i);
-    let existing = lines[start..end].iter().position(|l| {
-        l.split_once('=')
-            .is_some_and(|(name, _)| name.trim() == key && !name.trim_start().starts_with('#'))
-    });
-    match existing {
-        Some(i) => lines[start + i] = line,
-        None => lines.insert(start, line),
-    }
-    let mut out = lines.join("\n");
-    out.push('\n');
-    out
-}
-
-/// One question: its title and `(key, label, edits)` per option, where the
-/// edits are `(section, key, value)` applied when it is picked.
+/// One option of a question: its label and the edits it makes.
 struct Choice {
     label: String,
     edits: Vec<Edit>,
@@ -165,6 +163,12 @@ fn config_of(text: &str, themes: &Path) -> Config {
 }
 
 fn preview(text: &str, themes: &Path) -> String {
+    if let Err(error) = Config::parse(text) {
+        return format!(
+            "\x1b[31m(config.toml would be invalid: {})\x1b[0m\n",
+            error.message
+        );
+    }
     let config = config_of(text, themes);
     sample(&Design::from_table(config.section("prompt")), &config)
 }
@@ -464,6 +468,16 @@ pub(super) fn run(args: &[String], env: &Env) -> Result<(), ShellError> {
         "\x1b[2J\x1b[H\x1b[1mResult\x1b[0m\n\n{}\n",
         preview(&text, &themes)
     );
+    // Never write a file the shell would refuse to read.
+    if let Err(error) = Config::parse(&text) {
+        return Err(ShellError::new(
+            "CONFIGURE_INVALID",
+            format!(
+                "configure: nothing saved, the result would be invalid: {}",
+                error.message
+            ),
+        ));
+    }
     if !yes_no(&format!("Save to {}?", file.display()))? {
         println!("configure: nothing changed");
         return Ok(());
@@ -520,6 +534,43 @@ mod tests {
                 .and_then(|p| p.get("design"))
                 .and_then(|v| v.as_str()),
             Some("pills")
+        );
+    }
+
+    #[test]
+    fn multi_line_arrays_stay_whole() {
+        let text = "[prompt]\nleft = [\"dir\"]\nright = [\"status\",\n   \"time\"]\n# right = [\"x\"]\n\n[colors]\n";
+        let out = set_key(text, "prompt", "design", "\"slanted\"");
+        assert!(
+            out.contains("   \"time\"]\ndesign = \"slanted\"\n"),
+            "{out}"
+        );
+        let out = set_key(&out, "prompt", "right", "[\"time\"]");
+        assert!(
+            out.contains("left = [\"dir\"]\nright = [\"time\"]\ndesign = \"slanted\"\n# right"),
+            "{out}"
+        );
+        let out = remove_key(&out, "prompt", "right");
+        assert!(!out.contains("\"time\""), "{out}");
+        Config::parse(&out).unwrap();
+    }
+
+    #[test]
+    fn every_answer_keeps_the_user_config_valid() {
+        let user = "icons = \"nerd\"\n\n[prompt]\nleft  = [\"context\", \"dir\", \"git\"]\nright = [\"status\", \"duration\",\n          \"time\"]\n# Also available:\n\n[plugins]\ntime = true\n";
+        let edits = vec![
+            edit("prompt", "design", "\"slanted\""),
+            edit("prompt", "lines", "2"),
+            edit("prompt", "fill", "\"\""),
+            edit("colors", "theme", "\"dark\""),
+            remove("plugins", "time"),
+            edit("plugins.time", "enabled", "true"),
+            edit("", "icons", "\"nerd\""),
+        ];
+        let config = Config::parse(&apply(user, &edits)).unwrap();
+        assert_eq!(
+            Design::from_table(config.section("prompt")),
+            Design::preset("slanted").unwrap()
         );
     }
 
