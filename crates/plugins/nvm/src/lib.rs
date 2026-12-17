@@ -1,7 +1,8 @@
 //! `nvm`: `use`, `current`, `ls` and `which` run natively (switching node is
 //! a `PATH` change, no bash); anything else (`install`, `ls-remote`,
 //! `alias`...) is handed to the real `nvm.sh`. The default version is put on
-//! `PATH` before the first prompt; `auto_use_nvmrc` follows `.nvmrc` files.
+//! `PATH` once the rc files are read (also for `hzksh -ic`); `auto_use_nvmrc`
+//! follows `.nvmrc` files.
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
@@ -368,7 +369,9 @@ impl Hook for Activate {
             return Ok(());
         };
         match event {
-            HookEvent::Precmd if !self.done.swap(true, Ordering::Relaxed) => {
+            // `Ready` covers `hzksh -ic` (editors reading the environment);
+            // `Precmd` covers `--norc`, where `Ready` does not fire.
+            HookEvent::Ready | HookEvent::Precmd if !self.done.swap(true, Ordering::Relaxed) => {
                 if current(shell, &nvm).is_some() {
                     return Ok(());
                 }

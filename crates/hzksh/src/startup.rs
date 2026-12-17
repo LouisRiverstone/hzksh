@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
-use hzksh_api::Plugin;
+use hzksh_api::{HookEvent, Plugin};
 
 use crate::config::{Config, config_dir};
 use crate::exec::jobs::JobControl;
@@ -260,6 +260,7 @@ fn run_rc_files(shell: &mut Shell, args: &Args, home: Option<&Path>) {
     if let Some(rc) = rc.filter(|path| path.exists()) {
         let _ = source_file(shell, &rc).map_err(|e| report(&e));
     }
+    shell.fire(&HookEvent::Ready);
 }
 
 /// Entry point of the shell binary. `plugins` are compiled in: the built-in

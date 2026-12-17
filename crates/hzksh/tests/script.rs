@@ -696,3 +696,26 @@ fn hook_functions_run_on_directory_changes() {
     );
     assert_eq!(out, "from / to /tmp\n/\nfrom / to /usr\n0\n");
 }
+
+#[test]
+fn interactive_command_gets_the_default_node_version() {
+    let dir = std::env::temp_dir().join(format!("hzksh-nvm-ic-{}", std::process::id()));
+    let nvm = dir.join(".nvm");
+    std::fs::create_dir_all(nvm.join("alias")).unwrap();
+    std::fs::create_dir_all(nvm.join("versions/node/v26.1.0/bin")).unwrap();
+    std::fs::write(nvm.join("alias/default"), "v26\n").unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["-i", "-c", "echo $PATH"])
+        .env_clear()
+        .env("HOME", &dir)
+        .env("PATH", "/usr/bin:/bin")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    let path = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        path.starts_with(&format!("{}/versions/node/v26.1.0/bin:", nvm.display())),
+        "{path}"
+    );
+}
