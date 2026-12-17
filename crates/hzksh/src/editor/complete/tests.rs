@@ -83,7 +83,7 @@ fn path_candidates_get_icons_and_ls_colors() {
     let src = &found[0];
     assert_eq!(src.value, "src/");
     assert_eq!(src.display, "\u{f07b} src/");
-    assert_eq!(src.matched, Some((2, 2)), "the match skips the icon");
+    assert_eq!(src.matched, [2, 3], "the match skips the icon");
     let blue_bold = nu_ansi_term::Color::Blue.bold();
     assert_eq!(src.style, Some(blue_bold));
     let suggestion = suggestion(src.clone(), &split("cd sr"), 5);
@@ -177,7 +177,7 @@ fn candidates_show_the_icon_of_their_kind() {
         commands: CommandIndex::with_names(&["cd", "gco", "greet"]),
         ..completer
     };
-    let shown = |text: &str| -> Vec<(String, Option<(usize, usize)>)> {
+    let shown = |text: &str| -> Vec<(String, Vec<usize>)> {
         completer
             .items(&split(text))
             .into_iter()
@@ -187,24 +187,24 @@ fn candidates_show_the_icon_of_their_kind() {
     assert_eq!(
         shown("g"),
         [
-            (format!("{KIND_ALIAS} gco"), Some((2, 1))),
-            (format!("{KIND_FUNCTION} greet"), Some((2, 1))),
+            (format!("{KIND_ALIAS} gco"), vec![2]),
+            (format!("{KIND_FUNCTION} greet"), vec![2]),
         ]
     );
     assert_eq!(shown("c")[0].0, format!("{KIND_BUILTIN} cd"));
     assert_eq!(
         shown("echo $HZ")[0],
-        (format!("{KIND_VARIABLE} $HZK"), Some((2, 3)))
+        (format!("{KIND_VARIABLE} $HZK"), vec![2, 3, 4])
     );
     // Candidates of a plugin without a kind stay as they are.
-    assert_eq!(shown("git checkout ma")[0], ("main".to_owned(), None));
+    assert_eq!(shown("git checkout ma")[0], ("main".to_owned(), vec![0, 1]));
     // No Nerd Font: no kind icons.
     if let Ok(mut state) = completer.state.write() {
         state.glyphs = crate::theme::Icons::from_config(
             &crate::config::Config::parse("icons = \"unicode\"").unwrap(),
         );
     }
-    assert_eq!(shown("g")[0], ("gco".to_owned(), None));
+    assert_eq!(shown("g")[0], ("gco".to_owned(), vec![0]));
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -246,4 +246,30 @@ fn complete_definitions_win_over_plugins() {
     assert_eq!(values(&completer, "git st"), ["start", "status", "stop"]);
     assert_eq!(values(&completer, "goto s"), ["src/"]);
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn letters_in_order_find_a_candidate_when_no_start_matches() {
+    let completer = completer(tree("t-fuzzy"));
+    let completer = ShellCompleter {
+        commands: CommandIndex::with_names(&["checkout-tool", "cherry", "docker"]),
+        ..completer
+    };
+    let values = |text: &str| -> Vec<String> {
+        completer
+            .items(&split(text))
+            .into_iter()
+            .map(|item| item.value)
+            .collect()
+    };
+    assert_eq!(values("che"), ["checkout-tool", "cherry"], "a start wins");
+    assert_eq!(values("chk"), ["checkout-tool"]);
+    assert_eq!(values("ocker"), ["docker"]);
+    assert!(values("x").is_empty(), "one letter only matches a start");
+    let found = completer.items(&split("chk"));
+    assert_eq!(
+        found[0].matched.len(),
+        3,
+        "the three letters are highlighted"
+    );
 }
