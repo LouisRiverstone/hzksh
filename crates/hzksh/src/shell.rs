@@ -485,6 +485,8 @@ pub struct Shell {
     pub flow: Option<Flow>,
     /// One frame per running function: values `local` hid, to restore.
     pub local_frames: Vec<Vec<(String, Option<Var>)>>,
+    /// `eval`, `source` and `$(...)` running inside one another.
+    pub nesting: usize,
     /// Loops being run, for `break`/`continue` outside of one.
     pub loop_depth: usize,
     pub options: Options,
@@ -591,6 +593,7 @@ impl Shell {
             invocation_flags: String::new(),
             flow: None,
             local_frames: Vec::new(),
+            nesting: 0,
             loop_depth: 0,
             options: Options::default(),
             traps: crate::builtins::trap::Traps::default(),
