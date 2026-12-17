@@ -730,3 +730,37 @@ fn shlvl_counts_nested_shells() {
         .unwrap();
     assert_eq!(String::from_utf8_lossy(&output.stdout), "3\n4\n");
 }
+
+#[test]
+fn compgen_lists_candidates() {
+    let (out, status) = hzksh(
+        "f() { :; }; compgen -A function; compgen -W 'start stop status' st; \
+         compgen -b ech; compgen -P '<' -S '>' -W 'a'; compgen -k zzz",
+    );
+    assert_eq!(out, "f\nstart\nstatus\nstop\necho\n<a>\n");
+    assert_eq!(status, 1, "no candidate is a failure");
+}
+
+#[test]
+fn logout_only_ends_a_login_shell() {
+    let (out, status) = hzksh("logout 4; echo still here");
+    assert_eq!((out.as_str(), status), ("still here\n", 0));
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args([
+            "--norc",
+            "-l",
+            "--noprofile",
+            "-c",
+            "logout 4; echo not here",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(4));
+    assert!(output.stdout.is_empty());
+}
+
+#[test]
+fn decimal_arithmetic() {
+    let (out, _) = hzksh("echo $((1.5 + 1)) $((7 / 2)) $((7 / 2.)); (( 0.5 )) && echo yes");
+    assert_eq!(out, "2.5 3 3.5\nyes\n");
+}

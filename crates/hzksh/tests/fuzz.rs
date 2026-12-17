@@ -196,7 +196,7 @@ impl ArithVars for Vars {
             _ => None,
         }
     }
-    fn set(&mut self, _: &str, _: i64) {}
+    fn set(&mut self, _: &str, _: &str) {}
 }
 
 fn rounds() -> usize {

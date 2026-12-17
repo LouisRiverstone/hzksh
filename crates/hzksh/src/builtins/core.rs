@@ -141,6 +141,15 @@ pub fn echo(_: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, Shell
     Ok(0)
 }
 
+/// `logout [n]`: `exit` for a login shell; elsewhere an error, so a typo
+/// does not close a shell you meant to keep.
+pub fn logout(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    if !shell.login {
+        return Err(usage("logout: not a login shell: use `exit`"));
+    }
+    exit(shell, args, io)
+}
+
 pub fn exit(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let status = match args.get(1) {
         Some(code) => code

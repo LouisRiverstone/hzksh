@@ -453,13 +453,16 @@ first to end), `kill` (`%1`),
 a reference to another variable), `readonly`, `printf` (`-v name` stores
 the text), `let`, `getopts`, `shift`, `return`, `break`,
 `continue`, `eval`, `exec`, `trap`, `shopt`, `umask`, `ulimit`, `fc` (`-l`, `-s`,
-`-e`), `complete`, `help`, `caller`, `times`, `true`, `false`, `:` and
-`exit`. `export -n` stops exporting a variable.
+`-e`), `complete`, `compgen`, `help`, `caller`, `times`, `true`, `false`, `:`,
+`exit` and `logout` (login shells only). `export -n` stops exporting a variable.
 
 `complete` gives a command simple completions without a plugin:
 `complete -W 'start stop status' svc` offers those words after `svc`,
 `complete -d goto` offers directories and `complete -f open` files.
 `complete -p` lists the definitions and `complete -r svc` removes one.
+`compgen` prints candidates for scripts: `compgen -c gi` (commands), `-b`
+builtins, `-a` aliases, `-A function`, `-k` keywords, `-v` variables, `-f`
+files, `-d` directories, `-W 'words'`, with `-P`/`-S` for a prefix and suffix.
 
 `Alt+E` opens the line being typed in `$VISUAL` or `$EDITOR` (`vi` when
 neither is set) and loads the edited text back. `Alt+H` shows help for the
@@ -477,7 +480,8 @@ the command, which differs from `$$` in a subshell); `RANDOM=n` seeds `$RANDOM`.
 the builtins (`help cd` shows one), `caller` says where the running
 function was called from and `times` prints the CPU time used. Arithmetic takes
 `0x1f`, octal `017` and any base from 2 to 64 (`2#1010`, `16#ff`,
-`10#08`).
+`10#08`). It is integer arithmetic until a number has a decimal point:
+`$((7 / 2))` is 3, `$((7 / 2.))` is 3.5 and `$((1.5 + 1))` is 2.5.
 
 `set` changes options and the positional parameters: `-e` stops a script at
 the first failing command, `-u` makes unset variables an error, `-x` prints

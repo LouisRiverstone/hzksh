@@ -9,7 +9,7 @@ use super::redirect::Streams;
 use super::{EXEC_SPAWN_FAILED, Expander, STATUS_FAILURE, report, run_commands, run_program};
 use crate::ShellError;
 use crate::parse::ast::{CaseArm, CaseEnd, Command, Compound, Redirect, Word};
-use crate::parse::expand::{arithmetic_status, expand_joined, expand_pattern, expand_words};
+use crate::parse::expand::{expand_joined, expand_pattern, expand_words};
 use crate::shell::{Flow, Shell};
 
 /// Nested function calls allowed before giving up.
@@ -101,7 +101,8 @@ pub fn run_in_shell(shell: &mut Shell, command: &Command, base: &Streams) -> i32
         Compound::Cond(expr) => super::cond::run(shell, expr),
         Compound::Coproc { name, body } => start_coproc(shell, name, body, &streams),
         Compound::Arith(expr) => {
-            arithmetic_status(expr, &mut Expander { shell }).map(|value| i32::from(value == 0))
+            crate::parse::expand::arithmetic_value(expr, &mut Expander { shell })
+                .map(|value| i32::from(!value.truthy()))
         }
     };
     result.unwrap_or_else(|error| {
