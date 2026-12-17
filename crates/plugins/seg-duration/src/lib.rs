@@ -50,7 +50,9 @@ impl Segment for Elapsed {
     }
     fn render(&self, ctx: &PromptCtx<'_>) -> Result<Option<SegmentOut>, PluginError> {
         let text = ctx.last_duration.map(format_duration);
-        Ok(text.map(|text| SegmentOut::new(text, 101).icon("")))
+        Ok(text.map(|text| {
+            SegmentOut::new(text, 101).icon(hzksh_seg_common::hzksh_api::icons::DURATION)
+        }))
     }
 }
 

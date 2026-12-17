@@ -85,11 +85,26 @@ pub enum IconMode {
 }
 
 impl IconMode {
+    /// `icons = "unicode"`, or `mode` inside an `[icons]` table.
     pub fn from_config(config: &Config) -> Self {
-        match config.table.get("icons").and_then(toml::Value::as_str) {
+        let value = config.table.get("icons");
+        let mode = match value {
+            Some(toml::Value::Table(table)) => table.get("mode").and_then(toml::Value::as_str),
+            _ => value.and_then(toml::Value::as_str),
+        };
+        match mode {
             Some("unicode") => IconMode::Unicode,
             Some("ascii") => IconMode::Ascii,
             _ => IconMode::Nerd,
+        }
+    }
+
+    /// The form of `icon` this mode draws.
+    pub fn form(self, icon: &hzksh_api::icons::Icon) -> &'static str {
+        match self {
+            IconMode::Nerd => icon.nerd,
+            IconMode::Unicode => icon.unicode,
+            IconMode::Ascii => icon.ascii,
         }
     }
 
@@ -129,6 +144,88 @@ impl IconMode {
             IconMode::Unicode => !glyph.chars().any(is_private_use),
             IconMode::Ascii => glyph.is_ascii(),
         }
+    }
+}
+
+/// The icon mode plus the user's overrides from `[icons]` in `config.toml`
+/// (`git_staged = "S"`), which win in every mode.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Icons {
+    pub mode: IconMode,
+    overrides: HashMap<&'static str, String>,
+}
+
+impl Icons {
+    pub fn from_config(config: &Config) -> Self {
+        let overrides = match config.table.get("icons") {
+            Some(toml::Value::Table(table)) => table
+                .iter()
+                .filter_map(|(name, value)| {
+                    let icon = hzksh_api::icons::find(name)?;
+                    Some((icon.name, value.as_str()?.to_owned()))
+                })
+                .collect(),
+            _ => HashMap::new(),
+        };
+        Self {
+            mode: IconMode::from_config(config),
+            overrides,
+        }
+    }
+
+    /// What `icon` is drawn as.
+    pub fn get(&self, icon: &hzksh_api::icons::Icon) -> &str {
+        match self.overrides.get(icon.name) {
+            Some(text) => text,
+            None => self.mode.form(icon),
+        }
+    }
+
+    /// Whether the user replaced `icon`.
+    pub fn overridden(&self, icon: &hzksh_api::icons::Icon) -> bool {
+        self.overrides.contains_key(icon.name)
+    }
+
+    /// The icon called `name` as drawn; empty for an unknown name.
+    pub fn named(&self, name: &str) -> &str {
+        hzksh_api::icons::find(name).map_or("", |icon| self.get(icon))
+    }
+
+    /// `text` with every named icon in it drawn as [`Icons::get`] says,
+    /// then the symbols of ASCII mode swapped (see [`IconMode::text`]).
+    pub fn render<'a>(&self, text: &'a str) -> std::borrow::Cow<'a, str> {
+        let text = match text
+            .chars()
+            .any(|c| hzksh_api::icons::by_glyph(c).is_some())
+        {
+            false => std::borrow::Cow::Borrowed(text),
+            true => std::borrow::Cow::Owned(
+                text.chars()
+                    .map(|c| match hzksh_api::icons::by_glyph(c) {
+                        Some(icon) => self.get(icon).to_owned(),
+                        None => c.to_string(),
+                    })
+                    .collect(),
+            ),
+        };
+        match self.mode.text(&text) {
+            std::borrow::Cow::Borrowed(_) => text,
+            std::borrow::Cow::Owned(swapped) => std::borrow::Cow::Owned(swapped),
+        }
+    }
+
+    /// A segment's icon as drawn: a named icon in its form for this mode
+    /// (or the override), any other glyph only if the mode can show it.
+    /// `None` when nothing is left to draw.
+    pub fn icon(&self, glyph: &str) -> Option<String> {
+        let named = glyph
+            .chars()
+            .any(|c| hzksh_api::icons::by_glyph(c).is_some());
+        if !named && !self.mode.allows(glyph) {
+            return None;
+        }
+        let drawn = self.render(glyph);
+        (!drawn.is_empty()).then(|| drawn.into_owned())
     }
 }
 

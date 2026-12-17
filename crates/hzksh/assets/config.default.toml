@@ -2,6 +2,12 @@
 # Shell things (env, PATH, aliases, abbreviations, key bindings) go in ~/.hzkshrc.
 
 # icons = "nerd"              # "nerd" (needs a Nerd Font), "unicode" or "ascii"
+# To change single icons, write a table instead of the line above;
+# `hzksh icons` lists every name and how it looks now:
+# [icons]
+# mode = "nerd"
+# git_staged = "+"
+# dir_home = "~"
 
 [prompt]
 # design = "lean"             # the shapes; colors come from [colors] theme.

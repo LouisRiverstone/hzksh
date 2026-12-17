@@ -37,7 +37,10 @@ impl Segment for Status {
     fn render(&self, ctx: &PromptCtx<'_>) -> Result<Option<SegmentOut>, PluginError> {
         let text =
             signal_name(ctx.last_status).map_or_else(|| ctx.last_status.to_string(), str::to_owned);
-        Ok(Some(SegmentOut::new(format!("✘{text}"), 160)))
+        Ok(Some(SegmentOut::new(
+            format!("{}{text}", hzksh_seg_common::hzksh_api::icons::STATUS_ERROR),
+            160,
+        )))
     }
 }
 
