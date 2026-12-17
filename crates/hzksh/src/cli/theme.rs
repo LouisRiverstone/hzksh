@@ -1,5 +1,6 @@
 //! `hzksh theme list` and `hzksh theme show [name]`.
 
+use std::io::IsTerminal;
 use std::path::Path;
 
 use super::Env;
@@ -29,13 +30,25 @@ fn current(env: &Env) -> String {
 
 fn list(env: &Env) {
     let current = current(env);
+    // The current theme: the check icon on a terminal with icons, else `*`.
+    let check = match std::io::stdout().is_terminal() {
+        true => crate::theme::current_icons()
+            .render(hzksh_api::icons::MSG_OK)
+            .into_owned(),
+        false => String::new(),
+    };
+    let check = if check.is_empty() {
+        "*".to_owned()
+    } else {
+        check
+    };
     let mine = user_themes(&env.config_dir.join("themes"));
     let builtin = BASES
         .iter()
         .copied()
         .chain(BUILTIN.iter().map(|(name, _)| *name));
     for name in builtin {
-        let marker = if name == current { "*" } else { " " };
+        let marker = if name == current { check.as_str() } else { " " };
         let shadowed = if mine.iter().any(|m| m == name) {
             "  (yours replaces it)"
         } else {
@@ -44,7 +57,11 @@ fn list(env: &Env) {
         println!("{marker} {name}{shadowed}");
     }
     for name in mine.iter().filter(|m| !BUILTIN.iter().any(|(b, _)| b == m)) {
-        let marker = if *name == current { "*" } else { " " };
+        let marker = if *name == current {
+            check.as_str()
+        } else {
+            " "
+        };
         println!("{marker} {name}  (yours)");
     }
 }

@@ -229,6 +229,36 @@ impl Icons {
     }
 }
 
+/// The icons of the loaded config, for output written away from the shell
+/// (error lines, `hzksh doctor`, the steps of `hzksh update`).
+static CURRENT: std::sync::RwLock<Option<Icons>> = std::sync::RwLock::new(None);
+
+/// Makes `config`'s icons the ones [`current_icons`] returns.
+pub fn set_current_icons(config: &Config) {
+    if let Ok(mut current) = CURRENT.write() {
+        *current = Some(Icons::from_config(config));
+    }
+}
+
+/// The icons of the loaded config; Nerd Font before any is loaded.
+pub fn current_icons() -> Icons {
+    CURRENT
+        .read()
+        .ok()
+        .and_then(|current| current.clone())
+        .unwrap_or_default()
+}
+
+/// A named icon as drawn now, followed by a space; empty when there is
+/// nothing to draw (the mode has no form for it).
+pub fn icon_prefix(glyph: &str) -> String {
+    let drawn = current_icons().render(glyph).into_owned();
+    match drawn.is_empty() {
+        true => drawn,
+        false => format!("{drawn} "),
+    }
+}
+
 /// Nerd Font icons live in the Private Use Areas.
 fn is_private_use(c: char) -> bool {
     matches!(c, '\u{e000}'..='\u{f8ff}' | '\u{f0000}'..='\u{10ffff}')
@@ -577,5 +607,16 @@ mod tests {
         assert!(!IconMode::Ascii.allows("⇡"));
         let config = Config::parse("icons = \"ascii\"\n").unwrap();
         assert_eq!(IconMode::from_config(&config), IconMode::Ascii);
+    }
+
+    #[test]
+    fn output_icons_follow_the_mode() {
+        use hzksh_api::icons::{MSG_ERROR, MSG_OK};
+        let icons = |text: &str| Icons::from_config(&Config::parse(text).unwrap());
+        assert_eq!(icons("").render(MSG_OK), MSG_OK);
+        assert_eq!(icons("icons = \"unicode\"").render(MSG_OK), "✓");
+        assert_eq!(icons("icons = \"ascii\"").render(MSG_OK), "ok");
+        assert_eq!(icons("icons = \"unicode\"").render(MSG_ERROR), "");
+        assert_eq!(icons("[icons]\nmsg_ok = \"+\"").render(MSG_OK), "+");
     }
 }

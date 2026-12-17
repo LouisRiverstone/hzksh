@@ -70,6 +70,11 @@ pub trait Shell {
     fn abbreviations(&self) -> Vec<(String, String)> {
         Vec::new()
     }
+    /// A named icon from [`crate::icons`] as the user's icon mode draws it
+    /// (or their override); empty when the mode has nothing for it.
+    fn icon(&self, glyph: &str) -> String {
+        glyph.to_owned()
+    }
     /// The plugin that defined alias `name`; `None` for the user's own.
     fn alias_owner(&self, name: &str) -> Option<String> {
         let _ = name;

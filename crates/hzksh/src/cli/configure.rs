@@ -501,7 +501,11 @@ pub(super) fn run(args: &[String], env: &Env) -> Result<(), ShellError> {
         std::fs::copy(&file, file.with_extension("toml.bak")).map_err(io)?;
     }
     std::fs::write(&file, text).map_err(io)?;
-    println!("✓ saved; the old file is {}.bak", file.display());
+    println!(
+        "{}saved; the old file is {}.bak",
+        crate::theme::icon_prefix(hzksh_api::icons::MSG_OK),
+        file.display()
+    );
     println!("run `reload` in open shells to see it");
     Ok(())
 }

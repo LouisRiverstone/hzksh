@@ -878,6 +878,10 @@ impl hzksh_api::Shell for Shell {
         self.alias_owners.get(name).map(|owner| (*owner).to_owned())
     }
 
+    fn icon(&self, glyph: &str) -> String {
+        crate::theme::current_icons().render(glyph).into_owned()
+    }
+
     fn run(&mut self, line: &str) -> i32 {
         crate::exec::run_line(self, line)
     }

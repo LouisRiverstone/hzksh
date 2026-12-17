@@ -184,6 +184,7 @@ pub(crate) fn load_plugins(
     config_file: &Path,
 ) -> Vec<(&'static str, Duration)> {
     let (config, config_error) = Config::load(config_file);
+    crate::theme::set_current_icons(&config);
     if let Some(error) = config_error {
         report(&error);
     }

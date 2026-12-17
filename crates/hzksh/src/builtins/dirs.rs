@@ -42,13 +42,24 @@ fn print_stack(
         .iter()
         .map(|path| shown(path, home.as_deref()))
         .collect();
+    // One directory per line on a terminal: a folder icon before each.
+    let icon = match io.tty && (numbered || one_per_line) {
+        true => crate::theme::icon_prefix(hzksh_api::icons::FOLDER),
+        false => String::new(),
+    };
     if numbered {
         for (index, entry) in entries.iter().enumerate() {
-            writeln!(io.stdout, "{index:>2}  {entry}").map_err(io_error)?;
+            writeln!(io.stdout, "{index:>2}  {icon}{entry}").map_err(io_error)?;
         }
         return Ok(());
     }
-    let separator = if one_per_line { "\n" } else { " " };
+    if one_per_line {
+        for entry in &entries {
+            writeln!(io.stdout, "{icon}{entry}").map_err(io_error)?;
+        }
+        return Ok(());
+    }
+    let separator = " ";
     writeln!(io.stdout, "{}", entries.join(separator)).map_err(io_error)
 }
 
