@@ -25,7 +25,7 @@ from <code>[plugins.&lt;name&gt;]</code>:</p>
 <tr><td><code>registry.bind(key, impl KeyAction)</code></td><td>A key that edits the line or accepts it.</td></tr>
 <tr><td><code>registry.segment(impl Segment)</code></td><td>A prompt segment.</td></tr>
 <tr><td><code>registry.completer(command, impl Completer)</code></td><td>Tab completion for a command's arguments.</td></tr>
-<tr><td><code>registry.hook(impl Hook)</code></td><td>Code run on <code>chpwd</code>, <code>precmd</code>, <code>preexec</code> and <code>postexec</code>.</td></tr>
+<tr><td><code>registry.hook(impl Hook)</code></td><td>Code run on <code>chpwd</code>, <code>ready</code> (once, after the rc files), <code>precmd</code>, <code>preexec</code>, <code>postexec</code> and Enter on an empty line.</td></tr>
 </tbody>
 </table>
 
@@ -49,6 +49,12 @@ from <code>[plugins.&lt;name&gt;]</code>:</p>
   Cache slow lookups with <code>ctx.versions</code>.</li>
   <li><strong>Color output only on a terminal.</strong> Check <code>io.color</code>
   in commands.</li>
+  <li><strong>Icons by name.</strong> <code>hzksh_api::icons</code> holds each
+  icon's Nerd Font glyph (<code>icons::GIT_STAGED</code>); the shell draws it in
+  the user's mode (Nerd Font, Unicode or ASCII) or as their <code>[icons]</code>
+  replacement. Put the constant in a segment's text or icon, mark completion
+  candidates with <code>Candidate::new(x).icon(icons::KIND_BRANCH)</code>, and
+  get the drawn form in a command with <code>shell.icon(icons::FOLDER)</code>.</li>
 </ul>
 
 <h2>API reference</h2>

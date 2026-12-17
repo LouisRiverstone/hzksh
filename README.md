@@ -14,13 +14,18 @@ into the binary.
   and never blocks typing.
 - **Interactive.** Suggestions come from history and you accept them with
   `→`. The command line is highlighted as you type: unknown commands show in
-  red. `Tab` opens a completion menu with descriptions, file icons and
+  red. `Tab` opens a completion menu with descriptions, an icon for the kind
+  of each candidate (program, alias, function, branch, host...), file icons and
   `LS_COLORS`, and the last prompt collapses to `❯ command`. Emacs or vi keys.
-- **Readable.** Dark and light themes, truecolor, Nerd Font icons (or plain
-  Unicode/ASCII), colored `ls`, and colored output from the builtins.
-- **Familiar syntax.** POSIX-style pipes, redirections, `&&` / `||`, `$(...)`,
-  globs, `if` / `for` / `while` / `case`, functions, `$(( ))` arithmetic and
-  job control (`&`, `Ctrl+Z`, `fg`, `bg`).
+- **Readable.** 11 prompt designs and 11 color themes that combine freely,
+  `hzksh configure` to pick them step by step, truecolor, Nerd Font icons (or
+  plain Unicode/ASCII) that you can replace one by one, colored `ls`, and
+  colored output from the builtins.
+- **Familiar syntax.** POSIX-style pipes, redirections, here-documents,
+  `&&` / `||`, `$(...)`, globs, brace expansion, `if` / `for` / `while` /
+  `case`, `[[ ]]`, functions, arrays, `${var#pattern}` and the other
+  parameter expansions, `$(( ))` arithmetic and job control (`&`, `Ctrl+Z`,
+  `fg`, `bg`). Scripts are checked against `/bin/sh` in CI.
 - **Native plugins.** Git aliases, `z`, `extract`, fzf bindings, sudo toggle,
   history substring search, per-directory history, nvm, clipboard helpers,
   completions for git, docker and npm/bun/pnpm/yarn, and about 60 prompt
@@ -136,7 +141,7 @@ release is out. If one is, the next shell you open asks before its first
 prompt:
 
 ```
-hzksh 0.8.0 is available (you have 0.7.0). Install it now? [Y/n]
+hzksh 0.9.0 is available (you have 0.8.0). Install it now? [Y/n]
 ```
 
 If you answer yes, hzksh installs the update the same way it was first
@@ -156,7 +161,8 @@ check = false
 ```
 
 Long commands such as `hzksh update` and `hzksh rebuild` show each step as it
-runs, with a spinner, and end it with `✓` or `✗`. To keep the messages but
+runs, with a spinner, and end it with a check or a cross (Nerd Font icons,
+or `✓` and `✗` without one). To keep the messages but
 drop the motion, set `[ui] motion = false`. Nothing moves when the output is
 not a terminal or `NO_COLOR` is set.
 
@@ -209,7 +215,7 @@ for the prompt.
 
 ```toml
 [prompt]
-style = "lean"           # or "classic", "rainbow", "minimal"
+design = "lean"          # `hzksh design list` draws them all
 add_newline = true
 transient = true
 left  = ["context", "dir", "git"]
@@ -236,9 +242,15 @@ threshold_ms = 3000
   `icons = "unicode"` (no Nerd Font glyphs) or `icons = "ascii"` (also an
   ASCII prompt char, and ASCII symbols in segments: `x1` for a failed status,
   `v1^2` for git behind/ahead) at the top of `config.toml`.
-- **Your own icons**: `hzksh icons` shows every icon by name (git state,
-  directory, status, duration, jobs) in its Nerd Font, Unicode and ASCII
-  forms. To replace one, use an `[icons]` table instead of the `icons` line:
+- **Where icons show**: the git state (staged, modified, untracked,
+  conflicts, stash, ahead/behind), the directory (home, the root of a
+  repository, `/`, and a lock where you cannot write), status, duration and
+  jobs; the kind of each completion; and the shell's own output on a
+  terminal: errors, `jobs`, `dirs -v`, `z`, tips, `hzksh doctor` and the
+  steps of `hzksh update`. Output into a file or a pipe has no icons.
+- **Your own icons**: `hzksh icons` shows every icon by name in its Nerd
+  Font, Unicode and ASCII forms, and how it is drawn now. To replace one, use
+  an `[icons]` table instead of the `icons` line:
 
   ```toml
   [icons]
@@ -246,11 +258,9 @@ threshold_ms = 3000
   git_staged = "+"
   dir_home = "~"
   ```
-- **Prompt styles**: `[prompt] style` is `lean` (colored text, two lines),
-  `classic` (one background, `[colors] prompt_bg`), `rainbow` (each segment on
-  its own color) or `minimal` (one line, left side only). The arrows need a
-  Nerd Font; with `icons = "unicode"` or `"ascii"` the blocks touch without
-  them.
+- **Prompt designs**: see [Prompt designs](#prompt-designs). The arrows and
+  rounded ends need a Nerd Font; with `icons = "unicode"` or `"ascii"` the
+  blocks touch without them.
 - **Themes**: `[colors] theme` picks `dark`, `light` or a built-in theme:
   `catppuccin`, `catppuccin-latte`, `dracula`, `gruvbox`, `nord`, `one-dark`,
   `solarized-dark`, `solarized-light` and `tokyo-night`. `hzksh theme list`
@@ -279,7 +289,7 @@ variables and files. When a segment needs to run a tool, such as
 | Segment | Shows |
 |---|---|
 | `context` | `user@host`, only over SSH or as root. |
-| `dir` | The current directory, shortened, with the project root highlighted. |
+| `dir` | The current directory, shortened, with the project root highlighted. An icon at home, at the root of a git repository and at `/`, and a lock where you cannot write. |
 | `git` | Branch or tag, ahead/behind, and staged, unstaged, untracked and conflicted counts. |
 | `status` | The exit code of the last command when it failed. |
 | `duration` | How long the last command took, past a threshold. |
@@ -540,6 +550,15 @@ impl Command for Greet {
 }
 ```
 
+Icons have names: `hzksh_api::icons` holds each one's Nerd Font glyph
+(`icons::GIT_STAGED`), and the shell draws it in the user's mode or as their
+`[icons]` override. A segment puts the constant in its text or icon, a
+completer marks its candidates with `Candidate::new(x).icon(icons::KIND_BRANCH)`,
+and a command gets the drawn form with `shell.icon(icons::FOLDER)`.
+
+Hooks run on `chpwd`, `ready` (once, after the rc files), `precmd`,
+`preexec`, `postexec` and Enter on an empty line.
+
 A plugin that panics or fails `init` is turned off with a message, and the
 shell keeps running. The API reference is in the doc comments of
 `crates/hzksh-api`: run `cargo doc -p hzksh-api --open`.
@@ -548,7 +567,8 @@ shell keeps running. The API reference is in the doc comments of
 
 ```sh
 cargo build --release                  # target/release/hzksh
-cargo test --workspace
+cargo test --workspace                 # unit, /bin/sh compatibility, fuzzing and pty tests
+HZKSH_FUZZ_ROUNDS=400000 cargo test -p hzksh --test fuzz   # fuzz longer
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 cargo bench -p hzksh --bench interactive   # prompt render, highlight, history
