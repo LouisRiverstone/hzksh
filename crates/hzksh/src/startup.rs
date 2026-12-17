@@ -62,6 +62,7 @@ commands:
   doctor                   check font, colors, login shell, config and plugins
   theme list|show NAME     list the themes or preview one
   design list|show NAME    list the prompt designs or preview one
+  configure                pick the prompt's look step by step
   profile [--all]          time plugins, rc and prompt segments
   plugin new|add|remove    manage plugins
   rebuild                  rebuild the binary with the plugins in config.toml

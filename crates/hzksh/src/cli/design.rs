@@ -19,7 +19,7 @@ const RUST: u8 = 37;
 const TIME: u8 = 66;
 
 /// Width the samples are drawn for.
-pub const SAMPLE_WIDTH: usize = 76;
+pub const SAMPLE_WIDTH: usize = 90;
 
 fn part(text: &str, color: Paint, bold: bool) -> Part {
     let weight = if bold { "1;" } else { "" };
