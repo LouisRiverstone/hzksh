@@ -79,6 +79,13 @@ impl JobControl {
         );
         // SAFETY: the handler only stores to an atomic.
         unsafe { sigaction(Signal::SIGINT, &action) }.map_err(job_error)?;
+        let hangup = SigAction::new(
+            SigHandler::Handler(on_hangup),
+            SaFlags::empty(),
+            SigSet::empty(),
+        );
+        // SAFETY: the handler only makes async-signal-safe calls.
+        unsafe { sigaction(Signal::SIGHUP, &hangup) }.map_err(job_error)?;
         let pid = getpid();
         // EPERM when the shell already leads its session: nothing to change.
         let _ = setpgid(pid, pid);
@@ -139,9 +146,51 @@ pub fn child_setup(pgid: Option<Pid>, terminal: Option<RawFd>) -> io::Result<()>
 
 /// Restores default dispositions for the job-control signals.
 pub fn reset_signals() {
-    for sig in JOB_SIGNALS {
+    for sig in JOB_SIGNALS.into_iter().chain([Signal::SIGHUP]) {
         // SAFETY: restoring SIG_DFL runs no handler code.
         let _ = unsafe { signal(sig, SigHandler::SigDfl) };
+    }
+}
+
+/// Process groups to hang up when the terminal goes away: the jobs not
+/// marked `disown -h`, copied here because a signal handler cannot read the
+/// job table. 0 is an empty slot.
+static HANGUP_GROUPS: [std::sync::atomic::AtomicI32; 64] =
+    [const { std::sync::atomic::AtomicI32::new(0) }; 64];
+
+/// Copies the table's process groups for the hangup handler.
+pub fn publish(table: &JobTable) {
+    let mut groups = table
+        .jobs
+        .iter()
+        .filter(|job| !job.nohup && !job.is_done())
+        .map(|job| job.pgid.as_raw());
+    for slot in &HANGUP_GROUPS {
+        slot.store(
+            groups.next().unwrap_or(0),
+            std::sync::atomic::Ordering::Relaxed,
+        );
+    }
+}
+
+/// `SIGHUP` on the interactive shell: its terminal is gone. Every job gets
+/// `SIGHUP` (and `SIGCONT`, so a stopped one acts on it), then the shell
+/// ends the way the signal would end it. Only async-signal-safe calls.
+extern "C" fn on_hangup(_: nix::libc::c_int) {
+    for slot in &HANGUP_GROUPS {
+        let group = slot.load(std::sync::atomic::Ordering::Relaxed);
+        if group > 0 {
+            // SAFETY: kill, signal and raise are async-signal-safe.
+            unsafe {
+                nix::libc::kill(-group, nix::libc::SIGHUP);
+                nix::libc::kill(-group, nix::libc::SIGCONT);
+            }
+        }
+    }
+    // SAFETY: as above; the default action ends the shell.
+    unsafe {
+        nix::libc::signal(nix::libc::SIGHUP, nix::libc::SIG_DFL);
+        nix::libc::raise(nix::libc::SIGHUP);
     }
 }
 
@@ -158,6 +207,8 @@ pub struct Job {
     pub pgid: Pid,
     pub procs: Vec<(Pid, ProcState)>,
     pub text: String,
+    /// `disown -h`: not hung up when the terminal goes away.
+    pub nohup: bool,
 }
 
 impl Job {
@@ -238,7 +289,9 @@ impl JobTable {
             pgid,
             procs,
             text,
+            nohup: false,
         });
+        publish(self);
         id
     }
 

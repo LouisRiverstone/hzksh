@@ -35,6 +35,8 @@ pub const EXEC_SPAWN_FAILED: &str = "EXEC_SPAWN_FAILED";
 /// Status used when the shell itself fails before running a command.
 const STATUS_FAILURE: i32 = 1;
 const STATUS_NOT_FOUND: i32 = 127;
+/// `command -p`: where the standard utilities are, whatever `PATH` says.
+pub const STANDARD_PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 const STATUS_NOT_EXECUTABLE: i32 = 126;
 
 /// Writes an error to a stream (the command's stderr, so `2>/dev/null`
@@ -696,13 +698,47 @@ fn plugin_command(shell: &Shell, name: &str) -> Option<Target> {
 /// directory to enter, or the not-found handler (which gets `args` prepended
 /// with its own name).
 fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellError> {
-    // `command name args`: runs `name` skipping shell functions.
+    // `command name args`: runs `name` skipping shell functions; `-p`
+    // looks it up in a standard `PATH`.
     let mut skip_functions = false;
-    while args.len() > 1 && args[0] == "command" && !args[1].starts_with('-') {
-        args.remove(0);
+    let mut standard_path = false;
+    while args.len() > 1 && args[0] == "command" {
+        match args[1].as_str() {
+            "-p" if args.len() > 2 => {
+                args.drain(..2);
+                standard_path = true;
+            }
+            flag if flag.starts_with('-') => break,
+            _ => {
+                args.remove(0);
+            }
+        }
         skip_functions = true;
     }
+    // `builtin name args`: only a builtin, even with a function of that name.
+    if args.len() > 1 && args[0] == "builtin" {
+        args.remove(0);
+        return match shell.builtins.get(args[0].as_str()) {
+            Some(builtin) => Ok(Target::Builtin(*builtin)),
+            None => Err(ShellError::new(
+                CMD_NOT_FOUND,
+                format!("builtin: {}: not a shell builtin", args[0]),
+            )),
+        };
+    }
     let name = args[0].as_str();
+    if standard_path && !name.contains('/') {
+        return match path_hash::search_all(name, STANDARD_PATH)
+            .into_iter()
+            .next()
+        {
+            Some(path) => Ok(Target::External(path)),
+            None => Err(ShellError::new(
+                CMD_NOT_FOUND,
+                format!("command not found: {name}"),
+            )),
+        };
+    }
     if let Some(body) = shell.functions.get(name).filter(|_| !skip_functions) {
         return Ok(Target::Function(Arc::clone(body)));
     }
@@ -1173,6 +1209,7 @@ fn wait_foreground(shell: &mut Shell, running: Vec<Running>, group: ForegroundGr
             .map(|pid| (*pid, ProcState::Running))
             .collect(),
         text: group.text.join(" | "),
+        nohup: false,
     };
     jobs::wait_job(&mut job);
     if let Some(control) = &shell.job_control {

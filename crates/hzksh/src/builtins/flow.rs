@@ -271,37 +271,144 @@ fn split_fields(line: &str, ifs: &str, max: usize) -> Vec<String> {
 
 /// `mapfile [-t] [name]` / `readarray`: every line of the input into an
 /// array (`MAPFILE` by default); `-t` drops the newlines.
+/// `mapfile [-t] [-d c] [-s skip] [-n max] [-O origin] [-u fd]
+/// [-C callback [-c every]] [name]`: reads lines into an array.
 pub fn mapfile(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let mut trim = false;
     let mut name = "MAPFILE";
     let mut delimiter = b'\n';
+    let (mut skip, mut max, mut origin) = (0usize, 0usize, None::<usize>);
+    let mut input_fd: Option<String> = None;
+    let mut callback: Option<String> = None;
+    let mut every = 5000usize;
     let mut rest = args[1..].iter();
     while let Some(arg) = rest.next() {
+        let mut value = || {
+            rest.next()
+                .cloned()
+                .ok_or_else(|| usage(format!("{}: {arg}: missing value", args[0])))
+        };
+        let number = |text: String| {
+            text.parse::<usize>()
+                .map_err(|_| usage(format!("{}: {text}: invalid number", args[0])))
+        };
         match arg.as_str() {
             "-t" => trim = true,
             // `-d ''` splits on NUL bytes (`find -print0`).
-            "-d" => {
-                let value = rest
-                    .next()
-                    .ok_or_else(|| usage(format!("{}: -d: missing value", args[0])))?;
-                delimiter = value.bytes().next().unwrap_or(0);
-            }
+            "-d" => delimiter = value()?.bytes().next().unwrap_or(0),
+            "-s" => skip = number(value()?)?,
+            "-n" => max = number(value()?)?,
+            "-O" => origin = Some(number(value()?)?),
+            "-u" => input_fd = Some(value()?),
+            "-C" => callback = Some(value()?),
+            "-c" => every = number(value()?)?.max(1),
             flag if flag.starts_with('-') => {
                 return Err(usage(format!("{}: {flag}: unsupported option", args[0])));
             }
             other => name = other,
         }
     }
-    let mut items = Vec::new();
-    while let Some(line) = read_line(&mut *io.stdin, delimiter).map_err(super::io_error)? {
+    let mut from_fd = input_fd
+        .map(|text| input_from_fd(shell, io, &text, args[0].as_str()))
+        .transpose()?;
+    let input: &mut dyn Read = match from_fd.as_mut() {
+        Some(file) => file,
+        None => &mut *io.stdin,
+    };
+    let start = origin.unwrap_or(0);
+    if origin.is_none() {
+        shell.vars.set_list(name, Vec::new(), false);
+    }
+    let mut stored = 0usize;
+    let mut seen = 0usize;
+    while max == 0 || stored < max {
+        let Some(line) = read_line(input, delimiter).map_err(super::io_error)? else {
+            break;
+        };
+        seen += 1;
+        if seen <= skip {
+            continue;
+        }
         let mut line = String::from_utf8_lossy(&line).into_owned();
         if !trim {
             line.push(char::from(delimiter));
         }
-        items.push((None, line));
+        let index = start + stored;
+        stored += 1;
+        if let Some(callback) = &callback
+            && stored.is_multiple_of(every)
+        {
+            let call = format!("{callback} {index} {}", super::quote(&line));
+            crate::exec::run_line(shell, &call);
+        }
+        shell.vars.set_element(name, &index.to_string(), &line);
     }
-    shell.vars.set_list(name, items, false);
     Ok(0)
+}
+
+/// `-u fd` of `read` and `mapfile`: a copy of the descriptor the shell
+/// knows as `text` (`exec 3<file`, a coproc, or 0 to 2).
+fn input_from_fd(
+    shell: &Shell,
+    io: &StdIo,
+    text: &str,
+    builtin: &str,
+) -> Result<std::fs::File, ShellError> {
+    use std::os::fd::{AsFd, AsRawFd, BorrowedFd};
+    let bad = || usage(format!("{builtin}: {text}: invalid file descriptor"));
+    let number = text.parse::<i32>().map_err(|_| bad())?;
+    let raw = match number {
+        0..=2 => match &io.streams.0[number as usize] {
+            crate::exec::redirect::Io::Fd(fd) => fd.as_raw_fd(),
+            crate::exec::redirect::Io::Inherit => number,
+        },
+        _ => match (io.streams.1.get(&number), shell.fds.get(&number)) {
+            (Some(Some(fd)), _) => fd.as_raw_fd(),
+            (_, Some(fd)) => fd.as_fd().as_raw_fd(),
+            _ => return Err(bad()),
+        },
+    };
+    // SAFETY: `raw` is open for the whole call: it belongs to the shell or
+    // to this command's streams, both alive until the builtin returns.
+    let borrowed = unsafe { BorrowedFd::borrow_raw(raw) };
+    let owned = borrowed.try_clone_to_owned().map_err(|_| bad())?;
+    Ok(std::fs::File::from(owned))
+}
+
+/// `read -e`: one line from the shell's editor, starting with `initial`.
+fn edit_line(prompt: &str, initial: &str) -> Option<String> {
+    struct Plain<'a>(&'a str);
+    impl reedline::Prompt for Plain<'_> {
+        fn render_prompt_left(&self) -> std::borrow::Cow<'_, str> {
+            std::borrow::Cow::Borrowed(self.0)
+        }
+        fn render_prompt_right(&self) -> std::borrow::Cow<'_, str> {
+            std::borrow::Cow::Borrowed("")
+        }
+        fn render_prompt_indicator(
+            &self,
+            _: reedline::PromptEditMode,
+        ) -> std::borrow::Cow<'_, str> {
+            std::borrow::Cow::Borrowed("")
+        }
+        fn render_prompt_multiline_indicator(&self) -> std::borrow::Cow<'_, str> {
+            std::borrow::Cow::Borrowed("")
+        }
+        fn render_prompt_history_search_indicator(
+            &self,
+            _: reedline::PromptHistorySearch,
+        ) -> std::borrow::Cow<'_, str> {
+            std::borrow::Cow::Borrowed("")
+        }
+    }
+    let mut editor = reedline::Reedline::create();
+    if !initial.is_empty() {
+        editor.run_edit_commands(&[reedline::EditCommand::InsertString(initial.to_owned())]);
+    }
+    match editor.read_line(&Plain(prompt)) {
+        Ok(reedline::Signal::Success(line)) => Some(line),
+        _ => None,
+    }
 }
 
 /// Removes backslashes (`read` without `-r`): `\x` is `x`.
@@ -330,6 +437,10 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     let mut exact = false;
     let mut timeout: Option<f64> = None;
     let mut names: Vec<&str> = Vec::new();
+    let mut prompt: Option<&str> = None;
+    let mut input_fd: Option<&str> = None;
+    let mut use_editor = false;
+    let mut initial = "";
     let mut rest = args[1..].iter();
     while let Some(arg) = rest.next() {
         let Some(flags) = arg
@@ -353,6 +464,15 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             match flag {
                 'r' => raw = true,
                 's' => silent = true,
+                'e' => use_editor = true,
+                'i' => {
+                    initial = value()?;
+                    break;
+                }
+                'u' => {
+                    input_fd = Some(value()?);
+                    break;
+                }
                 'n' | 'N' => {
                     let text = value()?;
                     let number = text
@@ -377,12 +497,7 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
                     break;
                 }
                 'p' => {
-                    let prompt = value()?;
-                    if io.tty {
-                        io.stderr
-                            .write_all(prompt.as_bytes())
-                            .map_err(super::io_error)?;
-                    }
+                    prompt = Some(value()?);
                     break;
                 }
                 'd' => {
@@ -393,10 +508,29 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             }
         }
     }
-    let fd = match &io.streams.0[0] {
-        crate::exec::redirect::Io::Fd(fd) => std::os::fd::AsRawFd::as_raw_fd(fd),
-        crate::exec::redirect::Io::Inherit => 0,
+    let mut from_fd = input_fd
+        .map(|text| input_from_fd(shell, io, text, "read"))
+        .transpose()?;
+    let fd = match (&from_fd, &io.streams.0[0]) {
+        (Some(file), _) => std::os::fd::AsRawFd::as_raw_fd(file),
+        (None, crate::exec::redirect::Io::Fd(fd)) => std::os::fd::AsRawFd::as_raw_fd(fd),
+        (None, crate::exec::redirect::Io::Inherit) => 0,
     };
+    let terminal =
+        nix::unistd::isatty(unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) }).unwrap_or(false);
+    // `-e` on a terminal: the line editor, with `-i` text already typed.
+    let edited = match use_editor && terminal {
+        true => Some(edit_line(prompt.unwrap_or(""), initial)),
+        false => None,
+    };
+    if edited.is_none()
+        && let Some(prompt) = prompt
+        && io.tty
+    {
+        io.stderr
+            .write_all(prompt.as_bytes())
+            .map_err(super::io_error)?;
+    }
     // `-t 0`: only whether input is waiting.
     if timeout == Some(0.0) {
         return Ok(i32::from(!ready(fd, std::time::Duration::ZERO)));
@@ -409,9 +543,20 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             .map(|s| std::time::Instant::now() + std::time::Duration::from_secs_f64(s)),
         fd,
     };
-    let mode = TerminalMode::new(fd, count.is_some(), silent);
-    let end = read_limited(&mut *io.stdin, &limits).map_err(super::io_error);
-    drop(mode);
+    let end = match edited {
+        Some(Some(line)) => Ok(ReadEnd::Line(line.into_bytes())),
+        Some(None) => Ok(ReadEnd::Eof(Vec::new())),
+        None => {
+            let mode = TerminalMode::new(fd, count.is_some(), silent);
+            let input: &mut dyn Read = match from_fd.as_mut() {
+                Some(file) => file,
+                None => &mut *io.stdin,
+            };
+            let end = read_limited(input, &limits).map_err(super::io_error);
+            drop(mode);
+            end
+        }
+    };
     let (line, status) = match end? {
         ReadEnd::Line(line) => (Some(line), 0),
         ReadEnd::Eof(line) => ((!line.is_empty()).then_some(line), 0),

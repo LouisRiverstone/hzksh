@@ -32,7 +32,7 @@ pub fn io_error(error: io::Error) -> ShellError {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 57] = [
+    let core: [(&'static str, crate::shell::Builtin); 60] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -72,6 +72,9 @@ pub fn install(shell: &mut Shell) {
         ("eval", run::eval),
         ("exec", run::exec),
         ("command", run::command),
+        ("builtin", run::builtin),
+        ("enable", run::enable),
+        ("suspend", run::suspend),
         ("hash", run::hash),
         ("wait", job::wait),
         ("kill", job::kill),

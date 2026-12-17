@@ -49,8 +49,8 @@ const HELP: &[(&str, &str, &str)] = &[
     ),
     (
         "type",
-        "type [-a|-t] name...",
-        "Says what runs for each name: alias, keyword, function, builtin or file. -a lists every match.",
+        "type [-a|-t|-p|-P] name...",
+        "Says what runs for each name: alias, keyword, function, builtin or file. -a lists every match; -p prints only a file's path, -P searches PATH even for builtins.",
     ),
     (
         "rehash",
@@ -92,7 +92,11 @@ const HELP: &[(&str, &str, &str)] = &[
         "source file [args...] / . file [args...]",
         "Runs a file in this shell; the arguments become $1, $2 while it runs.",
     ),
-    ("jobs", "jobs [-l|-p]", "Lists background and stopped jobs."),
+    (
+        "jobs",
+        "jobs [-lprs]",
+        "Lists background and stopped jobs; -p only their process groups, -l with them, -r running only, -s stopped only.",
+    ),
     ("fg", "fg [%n]", "Brings a job to the foreground."),
     ("bg", "bg [%n]", "Resumes a stopped job in the background."),
     (
@@ -103,12 +107,12 @@ const HELP: &[(&str, &str, &str)] = &[
     (
         "kill",
         "kill [-s sig | -sig] %n|pid... / kill -l",
-        "Sends a signal (TERM by default) to jobs or processes; -l lists the signals.",
+        "Sends a signal (TERM by default) to jobs or processes; -0 only checks that they exist; -l lists the signals.",
     ),
     (
         "disown",
-        "disown [%n...]",
-        "Forgets jobs, so they keep running after the shell ends.",
+        "disown [-ahr] [%n...]",
+        "Forgets jobs, so they keep running after the terminal closes. -h keeps them listed and only spares them the hangup; -a takes every job, -r the running ones.",
     ),
     (
         "return",
@@ -137,13 +141,13 @@ const HELP: &[(&str, &str, &str)] = &[
     ),
     (
         "read",
-        "read [-rs] [-a name] [-d c] [-n n|-N n] [-p prompt] [-t secs] [name...]",
-        "Reads a line and splits it into the names (REPLY without names). Status 1 at end of input, 142 when -t runs out.",
+        "read [-ers] [-a name] [-d c] [-i text] [-n n|-N n] [-p prompt] [-t secs] [-u fd] [name...]",
+        "Reads a line and splits it into the names (REPLY without names). -u reads from another descriptor; -e uses the line editor, with -i text already typed. Status 1 at end of input, 142 when -t runs out.",
     ),
     (
         "mapfile",
-        "mapfile [-t] [-d c] [name]",
-        "Reads every line of input into an array (MAPFILE by default). -t drops the newlines, -d splits on another character.",
+        "mapfile [-t] [-d c] [-s skip] [-n max] [-O origin] [-u fd] [-C callback [-c every]] [name]",
+        "Reads lines of input into an array (MAPFILE by default). -t drops the newlines, -d splits on another character, -s skips lines, -n stops after max, -O starts at an index and keeps the rest, -C runs a callback every -c lines.",
     ),
     (
         "set",
@@ -172,13 +176,28 @@ const HELP: &[(&str, &str, &str)] = &[
     ),
     (
         "exec",
-        "exec [command [args...]] [redirections]",
-        "Replaces the shell with a command, or applies redirections to the shell itself (exec 3>file).",
+        "exec [-c] [-a name] [command [args...]] [redirections]",
+        "Replaces the shell with a command, or applies redirections to the shell itself (exec 3>file). -a sets the command's argv[0], -c clears its environment.",
     ),
     (
         "command",
-        "command [-v|-V] name [args...]",
-        "Runs a command, skipping functions and aliases; -v and -V say what it is.",
+        "command [-p] [-v|-V] name [args...]",
+        "Runs a command, skipping functions and aliases; -p looks it up in a standard PATH; -v and -V say what it is.",
+    ),
+    (
+        "builtin",
+        "builtin name [args...]",
+        "Runs the builtin, even when a function has the same name.",
+    ),
+    (
+        "enable",
+        "enable [-n] [name...]",
+        "Lists the builtins; -n turns one off so a file or function of that name runs, enable name turns it back on.",
+    ),
+    (
+        "suspend",
+        "suspend [-f]",
+        "Stops the shell until it gets SIGCONT; a login shell needs -f.",
     ),
     (
         "hash",
