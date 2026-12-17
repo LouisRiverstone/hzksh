@@ -41,6 +41,7 @@ pub fn targets(text: &str) -> Vec<Candidate> {
             found.push(Candidate {
                 value: name.to_owned(),
                 description: description.clone(),
+                icon: Some(hzksh_api::icons::KIND_TARGET),
             });
         }
     }

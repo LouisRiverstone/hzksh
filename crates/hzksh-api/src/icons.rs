@@ -50,6 +50,19 @@ icons! {
     STATUS_ERROR  "status_error"  "\u{f00d}" "✘" "x"    "exit status of a failed command";
     DURATION      "duration"      "\u{f252}" ""  ""     "how long the last command took";
     JOBS          "jobs"          "\u{f013}" "&" "&"    "jobs in the background";
+    KIND_COMMAND  "kind_command"  "\u{f018d}" "" ""     "completion: a program";
+    KIND_BUILTIN  "kind_builtin"  "\u{f1323}" "" ""     "completion: a builtin";
+    KIND_ALIAS    "kind_alias"    "\u{f0339}" "" ""     "completion: an alias";
+    KIND_FUNCTION "kind_function" "\u{f0295}" "" ""     "completion: a function";
+    KIND_PLUGIN   "kind_plugin"   "\u{f492}"  "" ""     "completion: a plugin command";
+    KIND_VARIABLE "kind_variable" "\u{f0ae7}" "" ""     "completion: a variable";
+    KIND_BRANCH   "kind_branch"   "\u{f418}"  "" ""     "completion: a git branch";
+    KIND_TAG      "kind_tag"      "\u{f412}"  "" ""     "completion: a git tag";
+    KIND_REMOTE   "kind_remote"   "\u{f0163}" "" ""     "completion: a git remote";
+    KIND_HOST     "kind_host"     "\u{f048b}" "" ""     "completion: an ssh host";
+    KIND_PROCESS  "kind_process"  "\u{f4bc}"  "" ""     "completion: a process";
+    KIND_SCRIPT   "kind_script"   "\u{f06f7}" "" ""     "completion: a package.json script";
+    KIND_TARGET   "kind_target"   "\u{e673}"  "" ""     "completion: a make target";
 }
 
 /// The icon called `name`.

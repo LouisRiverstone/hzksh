@@ -151,6 +151,7 @@ pub fn parse(text: &str) -> Parsed {
                     parsed.options.push(Candidate {
                         value: name.to_owned(),
                         description: description.clone(),
+                        icon: None,
                     });
                 }
             }
@@ -172,6 +173,7 @@ pub fn parse(text: &str) -> Parsed {
         parsed.subcommands.push(Candidate {
             value: name.to_owned(),
             description,
+            icon: None,
         });
     }
     parsed
@@ -238,6 +240,7 @@ fn deserialize(stamp: &str, text: &str) -> Option<Parsed> {
         let item = Candidate {
             value: value.to_owned(),
             description,
+            icon: None,
         };
         match kind {
             "s" => parsed.subcommands.push(item),

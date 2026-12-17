@@ -90,6 +90,8 @@ fn completion_state(shell: &Shell) -> CompletionState {
         vars,
         ls_colors: shell.var("LS_COLORS").filter(|colors| !colors.is_empty()),
         icons: crate::theme::IconMode::from_config(&shell.config),
+        glyphs: crate::theme::Icons::from_config(&shell.config),
+        functions: shell.functions.keys().cloned().collect(),
         specs: shell.completions.clone(),
     }
 }
