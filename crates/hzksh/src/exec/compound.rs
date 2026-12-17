@@ -115,18 +115,28 @@ pub fn run_in_shell(shell: &mut Shell, command: &Command, base: &Streams) -> i32
 /// and stdout on pipes. The shell keeps the other ends as descriptors from
 /// 10 up: `${NAME[0]}` reads the command's output, `${NAME[1]}` writes to
 /// its input, `$NAME_PID` is its process.
+/// A pipe whose ends close on `exec`, so only the coprocess gets the ends
+/// handed to it. (macOS has no `pipe2`: the flag is set right after.)
+fn cloexec_pipe() -> nix::Result<(std::os::fd::OwnedFd, std::os::fd::OwnedFd)> {
+    use nix::fcntl::{F_SETFD, FdFlag, fcntl};
+    let (read, write) = nix::unistd::pipe()?;
+    for end in [&read, &write] {
+        fcntl(end, F_SETFD(FdFlag::FD_CLOEXEC))?;
+    }
+    Ok((read, write))
+}
+
 fn start_coproc(
     shell: &mut Shell,
     name: &str,
     body: &Command,
     streams: &Streams,
 ) -> Result<i32, ShellError> {
-    use nix::fcntl::OFlag;
     let failed = |errno: nix::errno::Errno| {
         ShellError::new(COPROC_FAILED, format!("coproc: {}", errno.desc()))
     };
-    let (to_child, from_parent) = nix::unistd::pipe2(OFlag::O_CLOEXEC).map_err(failed)?;
-    let (from_child, to_parent) = nix::unistd::pipe2(OFlag::O_CLOEXEC).map_err(failed)?;
+    let (to_child, from_parent) = cloexec_pipe().map_err(failed)?;
+    let (from_child, to_parent) = cloexec_pipe().map_err(failed)?;
     let mut child_streams = streams
         .try_clone()
         .map_err(|error| ShellError::new(COPROC_FAILED, error.to_string()))?;

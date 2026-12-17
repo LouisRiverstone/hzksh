@@ -9,6 +9,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 mod demo;
+mod man;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -170,6 +171,33 @@ fn builtins() -> Vec<String> {
     names
 }
 
+/// `(plugin, what it adds)` for the manual page.
+fn plugin_summaries(facts: &[PluginFacts]) -> Vec<(String, String)> {
+    facts
+        .iter()
+        .map(|plugin| {
+            let parts = [
+                ("commands", &plugin.commands),
+                ("prompt segments", &plugin.segments),
+                ("keys", &plugin.keys),
+                ("completes", &plugin.completes),
+                ("aliases", &plugin.aliases),
+                ("abbreviations", &plugin.abbreviations),
+            ];
+            let text: Vec<String> = parts
+                .iter()
+                .filter(|(_, names)| !names.is_empty())
+                .map(|(what, names)| format!("{what}: {}", names.join(", ")))
+                .collect();
+            let text = match text.is_empty() {
+                true => "hooks only".to_owned(),
+                false => text.join("; "),
+            };
+            (plugin.name.to_owned(), text)
+        })
+        .collect()
+}
+
 /// Fills the `{{name}}` slots of a page.
 fn fill(page: &str, facts: &[PluginFacts]) -> String {
     let segments: Vec<String> = facts.iter().flat_map(|p| p.segments.clone()).collect();
@@ -237,8 +265,23 @@ fn main() -> ExitCode {
             }
         };
     }
+    // `man <out.1>`: the manual page shipped in the packages.
+    if let [_, man, out] = args.as_slice()
+        && man == "man"
+    {
+        let page = man::page(env!("CARGO_PKG_VERSION"), &plugin_summaries(&facts()));
+        return match std::fs::write(out, page) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("hzksh-docs: {out}: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let Some(out) = args.get(1) else {
-        eprintln!("usage: hzksh-docs <out dir> | hzksh-docs demo <hzksh binary> <out.svg>");
+        eprintln!(
+            "usage: hzksh-docs <out dir> | hzksh-docs man <out.1> | hzksh-docs demo <hzksh binary> <out.svg>"
+        );
         return ExitCode::from(2);
     };
     match write_site(Path::new(&out)) {

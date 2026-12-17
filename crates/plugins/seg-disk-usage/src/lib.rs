@@ -48,7 +48,14 @@ impl Segment for DiskUsage {
         let Ok(stat) = nix::sys::statvfs::statvfs(cwd) else {
             return Ok(None);
         };
-        let percent = percent_used(stat.blocks(), stat.blocks_free(), stat.blocks_available());
+        // u64 on Linux, u32 on macOS.
+        #[allow(clippy::useless_conversion)]
+        let (blocks, free, available) = (
+            u64::from(stat.blocks()),
+            u64::from(stat.blocks_free()),
+            u64::from(stat.blocks_available()),
+        );
+        let percent = percent_used(blocks, free, available);
         let Some(percent) = percent.filter(|p| !self.only_warning || *p >= self.warning) else {
             return Ok(None);
         };
