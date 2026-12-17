@@ -156,7 +156,17 @@ fn expand_history(shell: &mut Shell, line: &str) -> Option<String> {
 
 const HISTORY_EVENT_NOT_FOUND: &str = "HISTORY_EVENT_NOT_FOUND";
 
+/// `$COLUMNS` and `$LINES` from the terminal's current size.
+fn update_size(shell: &mut Shell) {
+    if let Ok((columns, lines)) = crossterm::terminal::size() {
+        shell.vars.set("COLUMNS", &columns.to_string());
+        shell.vars.set("LINES", &lines.to_string());
+    }
+}
+
 fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
+    // The window may have been resized while the line was typed.
+    update_size(shell);
     if typed.trim().is_empty() {
         shell.fire(&HookEvent::EmptyLine);
         return;
@@ -426,10 +436,7 @@ fn interactive(shell: &mut Shell) -> i32 {
     let mut last_prompt: Option<(PathBuf, i32, LeanPrompt)> = None;
     loop {
         notify_jobs(shell);
-        if let Ok((columns, lines)) = crossterm::terminal::size() {
-            shell.vars.set("COLUMNS", &columns.to_string());
-            shell.vars.set("LINES", &lines.to_string());
-        }
+        update_size(shell);
         shared.commands.refresh(shell);
         if let Ok(mut cwd) = shared.cwd.write() {
             cwd.clone_from(&shell.cwd);
