@@ -127,8 +127,14 @@ impl Completer for Git {
             return Ok(Vec::new());
         };
         let mark = |list: Vec<String>, kind: &str| -> Vec<Candidate> {
+            use hzksh_api::icons::{KIND_BRANCH, KIND_REMOTE, KIND_TAG};
+            let icon = match kind {
+                "tag" => KIND_TAG,
+                "remote" => KIND_REMOTE,
+                _ => KIND_BRANCH,
+            };
             list.into_iter()
-                .map(|r| Candidate::described(r, kind))
+                .map(|r| Candidate::described(r, kind).icon(icon))
                 .collect()
         };
         match sub {

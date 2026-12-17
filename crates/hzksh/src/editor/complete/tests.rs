@@ -166,6 +166,49 @@ fn completes_commands_vars_plugins_and_aliases() {
 }
 
 #[test]
+fn candidates_show_the_icon_of_their_kind() {
+    use hzksh_api::icons::{KIND_ALIAS, KIND_BUILTIN, KIND_FUNCTION, KIND_VARIABLE};
+    let dir = tree("t6");
+    let completer = completer(dir.clone());
+    if let Ok(mut state) = completer.state.write() {
+        state.functions = vec!["greet".to_owned()];
+    }
+    let completer = ShellCompleter {
+        commands: CommandIndex::with_names(&["cd", "gco", "greet"]),
+        ..completer
+    };
+    let shown = |text: &str| -> Vec<(String, Option<(usize, usize)>)> {
+        completer
+            .items(&split(text))
+            .into_iter()
+            .map(|i| (i.display, i.matched))
+            .collect()
+    };
+    assert_eq!(
+        shown("g"),
+        [
+            (format!("{KIND_ALIAS} gco"), Some((2, 1))),
+            (format!("{KIND_FUNCTION} greet"), Some((2, 1))),
+        ]
+    );
+    assert_eq!(shown("c")[0].0, format!("{KIND_BUILTIN} cd"));
+    assert_eq!(
+        shown("echo $HZ")[0],
+        (format!("{KIND_VARIABLE} $HZK"), Some((2, 3)))
+    );
+    // Candidates of a plugin without a kind stay as they are.
+    assert_eq!(shown("git checkout ma")[0], ("main".to_owned(), None));
+    // No Nerd Font: no kind icons.
+    if let Ok(mut state) = completer.state.write() {
+        state.glyphs = crate::theme::Icons::from_config(
+            &crate::config::Config::parse("icons = \"unicode\"").unwrap(),
+        );
+    }
+    assert_eq!(shown("g")[0], ("gco".to_owned(), None));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn suggestions_replace_the_word_and_quote_it() {
     let dir = tree("t3");
     std::fs::write(dir.join("my file.txt"), "").unwrap();

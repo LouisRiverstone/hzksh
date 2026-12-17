@@ -10,7 +10,7 @@ use reedline::{Completer, CompletionResult, Span, Suggestion};
 
 use super::commands::CommandIndex;
 use crate::plugin_host::PluginHost;
-use crate::theme::{IconMode, file_icon};
+use crate::theme::{IconMode, Icons, file_icon};
 
 /// What completion needs from the shell, refreshed before each prompt (the
 /// completer runs inside the line editor, away from the shell itself).
@@ -24,6 +24,10 @@ pub struct CompletionState {
     /// `LS_COLORS`, colors path candidates.
     pub ls_colors: Option<String>,
     pub icons: IconMode,
+    /// The icons with the user's overrides, for the kind of each candidate.
+    pub glyphs: Icons,
+    /// Functions defined in the shell.
+    pub functions: Vec<String>,
     /// `complete` definitions, by command name.
     pub specs: HashMap<String, crate::shell::CompleteSpec>,
 }
@@ -245,20 +249,40 @@ pub fn paths(
         .collect()
 }
 
+/// `item` with the icon of its kind in front, the typed part (`typed`
+/// characters) still highlighted after it. No icon in this mode: unchanged.
+fn with_icon(mut item: Item, kind: Option<&str>, glyphs: &Icons, typed: usize) -> Item {
+    let Some(icon) = kind.and_then(|kind| glyphs.icon(kind)) else {
+        return item;
+    };
+    item.matched = Some((icon.chars().count() + 1, typed));
+    item.display = format!("{icon} {}", item.display);
+    item
+}
+
 impl ShellCompleter {
     fn commands(&self, prefix: &str, state: &CompletionState) -> Vec<Item> {
+        use hzksh_api::icons::{
+            KIND_ALIAS, KIND_BUILTIN, KIND_COMMAND, KIND_FUNCTION, KIND_PLUGIN,
+        };
+        let typed = prefix.chars().count();
         let mut found: Vec<Item> = self
             .commands
             .matching(prefix)
             .into_iter()
             .map(|(name, own)| {
-                let description = match (own, state.aliases.get(&name)) {
-                    (true, Some(value)) => Some(value.clone()),
-                    (true, None) if state.builtins.contains(&name) => Some("builtin".to_owned()),
-                    (true, None) => Some("plugin".to_owned()),
-                    (false, _) => None,
+                let (description, kind) = match (own, state.aliases.get(&name)) {
+                    (true, Some(value)) => (Some(value.clone()), KIND_ALIAS),
+                    (true, None) if state.builtins.contains(&name) => {
+                        (Some("builtin".to_owned()), KIND_BUILTIN)
+                    }
+                    (true, None) if state.functions.contains(&name) => {
+                        (Some("function".to_owned()), KIND_FUNCTION)
+                    }
+                    (true, None) => (Some("plugin".to_owned()), KIND_PLUGIN),
+                    (false, _) => (None, KIND_COMMAND),
                 };
-                Item {
+                let item = Item {
                     display: name.clone(),
                     value: name,
                     description,
@@ -266,7 +290,8 @@ impl ShellCompleter {
                     verbatim: false,
                     style: None,
                     matched: None,
-                }
+                };
+                with_icon(item, Some(kind), &state.glyphs, typed)
             })
             .collect();
         found.sort_by(|a, b| a.value.cmp(&b.value));
@@ -275,7 +300,7 @@ impl ShellCompleter {
     }
 
     /// Candidates of the plugin completer for `words[0]`, if any.
-    fn plugin(&self, words: &[String], cwd: &Path) -> Option<Vec<Item>> {
+    fn plugin(&self, words: &[String], cwd: &Path, glyphs: &Icons) -> Option<Vec<Item>> {
         let completers = &self.plugins.registry.completers;
         let completer = completers
             .get(words.first()?)
@@ -293,16 +318,20 @@ impl ShellCompleter {
             .guard(completer.owner, || completer.item.complete(&ctx))
             .ok()?;
         let prefix = words.last().map_or("", String::as_str);
+        let typed = prefix.chars().count();
         let items: Vec<Item> = filter_prefix(found, prefix, |c: &Candidate| &c.value)
             .into_iter()
-            .map(|c| Item {
-                display: c.value.clone(),
-                value: c.value,
-                description: c.description,
-                complete: true,
-                verbatim: false,
-                style: None,
-                matched: None,
+            .map(|c| {
+                let item = Item {
+                    display: c.value.clone(),
+                    value: c.value,
+                    description: c.description,
+                    complete: true,
+                    verbatim: false,
+                    style: None,
+                    matched: None,
+                };
+                with_icon(item, c.icon, glyphs, typed)
             })
             .collect();
         (!items.is_empty()).then_some(items)
@@ -331,16 +360,25 @@ impl ShellCompleter {
         }
         if let Some(name) = word.strip_prefix('$') {
             let vars: Vec<String> = filter_prefix(state.vars.clone(), name, String::as_str);
+            let typed = word.chars().count();
             return vars
                 .into_iter()
-                .map(|v| Item {
-                    value: format!("${v}"),
-                    display: format!("${v}"),
-                    description: None,
-                    complete: true,
-                    verbatim: true,
-                    style: None,
-                    matched: None,
+                .map(|v| {
+                    let item = Item {
+                        value: format!("${v}"),
+                        display: format!("${v}"),
+                        description: None,
+                        complete: true,
+                        verbatim: true,
+                        style: None,
+                        matched: None,
+                    };
+                    with_icon(
+                        item,
+                        Some(hzksh_api::icons::KIND_VARIABLE),
+                        &state.glyphs,
+                        typed,
+                    )
                 })
                 .collect();
         }
@@ -352,7 +390,7 @@ impl ShellCompleter {
         if let Some(spec) = state.specs.get(&words[0]) {
             return from_spec(spec, word, &state);
         }
-        if let Some(items) = self.plugin(&words, &state.cwd) {
+        if let Some(items) = self.plugin(&words, &state.cwd, &state.glyphs) {
             return items;
         }
         let dirs_only = matches!(words[0].as_str(), "cd" | "pushd" | "rmdir");

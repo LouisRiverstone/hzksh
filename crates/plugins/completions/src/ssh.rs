@@ -105,6 +105,7 @@ impl Completer for Ssh {
                 true => Candidate::new(format!("{user}{host}:")),
                 false => Candidate::new(format!("{user}{host}")),
             })
+            .map(|candidate| candidate.icon(hzksh_api::icons::KIND_HOST))
             .collect();
         Ok(found)
     }

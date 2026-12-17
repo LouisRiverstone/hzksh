@@ -81,7 +81,10 @@ impl Completer for Kill {
         }
         Ok(own_processes()
             .into_iter()
-            .map(|p| Candidate::described(p.pid.to_string(), shorten(&p.command)))
+            .map(|p| {
+                Candidate::described(p.pid.to_string(), shorten(&p.command))
+                    .icon(hzksh_api::icons::KIND_PROCESS)
+            })
             .collect())
     }
 }
@@ -96,7 +99,10 @@ impl Completer for ByName {
         let mut names: Vec<String> = own_processes().into_iter().map(|p| p.name).collect();
         names.sort();
         names.dedup();
-        Ok(names.into_iter().map(Candidate::new).collect())
+        Ok(names
+            .into_iter()
+            .map(|name| Candidate::new(name).icon(hzksh_api::icons::KIND_PROCESS))
+            .collect())
     }
 }
 

@@ -59,7 +59,10 @@ pub fn scripts(dir: &Path) -> Vec<Candidate> {
     };
     scripts
         .iter()
-        .map(|(name, command)| Candidate::described(name, command.as_str().unwrap_or_default()))
+        .map(|(name, command)| {
+            Candidate::described(name, command.as_str().unwrap_or_default())
+                .icon(hzksh_api::icons::KIND_SCRIPT)
+        })
         .collect()
 }
 
@@ -114,8 +117,8 @@ mod tests {
         assert_eq!(
             found,
             [
-                Candidate::described("dev", "vite"),
-                Candidate::described("test", "bun test")
+                Candidate::described("dev", "vite").icon(hzksh_api::icons::KIND_SCRIPT),
+                Candidate::described("test", "bun test").icon(hzksh_api::icons::KIND_SCRIPT)
             ]
         );
 

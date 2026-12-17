@@ -260,7 +260,24 @@ pub fn file_icon(name: &str, is_dir: bool) -> &'static str {
         "Dockerfile" | "docker-compose.yml" | "compose.yaml" => return "\u{f308}",
         "Makefile" | "justfile" => return "\u{f489}",
         ".gitignore" | ".gitattributes" | ".gitmodules" => return "\u{f1d3}",
+        "tsconfig.json" => return "\u{e69d}",
+        "go.mod" | "go.sum" | "go.work" => return "\u{e627}",
+        "composer.json" | "composer.lock" => return "\u{e783}",
+        "bun.lockb" | "bun.lock" | "bunfig.toml" => return "\u{e76f}",
         _ => {}
+    }
+    let upper = name.to_ascii_uppercase();
+    if upper.starts_with("README") {
+        return "\u{f405}";
+    }
+    if upper.starts_with("LICENSE") || upper.starts_with("LICENCE") || upper == "COPYING" {
+        return "\u{e60a}";
+    }
+    if name == ".env" || name.starts_with(".env.") {
+        return "\u{f43d}";
+    }
+    if name.starts_with("tsconfig.") && name.ends_with(".json") {
+        return "\u{e69d}";
     }
     let extension = name
         .rsplit_once('.')
@@ -294,6 +311,17 @@ pub fn file_icon(name: &str, is_dir: bool) -> &'static str {
             "zip" | "tar" | "gz" | "tgz" | "xz" | "zst" | "bz2" | "7z" | "rar" | "deb" | "rpm",
         ) => "\u{f410}",
         Some("sql" | "sqlite" | "db") => "\u{f1c0}",
+        Some("kt" | "kts") => "\u{e634}",
+        Some("swift") => "\u{e699}",
+        Some("zig") => "\u{e6a9}",
+        Some("ex" | "exs" | "heex") => "\u{e62d}",
+        Some("dart") => "\u{e64c}",
+        Some("svelte") => "\u{e697}",
+        Some("tf" | "tfvars" | "hcl") => "\u{e69a}",
+        Some("proto") => "\u{f40d}",
+        Some("ttf" | "otf" | "woff" | "woff2") => "\u{e659}",
+        Some("csv" | "tsv") => "\u{e64a}",
+        Some("xls" | "xlsx" | "ods") => "\u{e6a6}",
         _ => "\u{f15b}",
     }
 }
@@ -526,7 +554,16 @@ mod tests {
         assert_eq!(file_icon("main.RS", false), "\u{e7a8}");
         assert_eq!(file_icon("Cargo.toml", false), "\u{e7a8}");
         assert_eq!(file_icon("archive.tar.gz", false), "\u{f410}");
-        assert_eq!(file_icon("README", false), "\u{f15b}");
+        assert_eq!(file_icon("README", false), "\u{f405}");
+        assert_eq!(file_icon("README.md", false), "\u{f405}");
+        assert_eq!(file_icon("LICENSE-MIT", false), "\u{e60a}");
+        assert_eq!(file_icon(".env.local", false), "\u{f43d}");
+        assert_eq!(file_icon("tsconfig.build.json", false), "\u{e69d}");
+        assert_eq!(file_icon("go.mod", false), "\u{e627}");
+        assert_eq!(file_icon("bun.lockb", false), "\u{e76f}");
+        assert_eq!(file_icon("App.kt", false), "\u{e634}");
+        assert_eq!(file_icon("report.xlsx", false), "\u{e6a6}");
+        assert_eq!(file_icon("notes", false), "\u{f15b}");
         let colors = lscolors::LsColors::from_string(DEFAULT_LS_COLORS);
         assert!(colors.style_for_str("photo.png").is_some());
     }

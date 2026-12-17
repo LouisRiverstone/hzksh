@@ -32,6 +32,9 @@ pub struct Candidate {
     pub value: String,
     /// Shown dimmed next to the value.
     pub description: Option<String>,
+    /// What kind of thing it is, as a named icon from [`crate::icons`]
+    /// (`icons::KIND_BRANCH`), drawn before the value.
+    pub icon: Option<&'static str>,
 }
 
 impl Candidate {
@@ -40,6 +43,7 @@ impl Candidate {
         Self {
             value: value.into(),
             description: None,
+            icon: None,
         }
     }
 
@@ -48,7 +52,14 @@ impl Candidate {
         Self {
             value: value.into(),
             description: Some(description.into()),
+            icon: None,
         }
+    }
+
+    /// Marks the kind of thing it is: `.icon(icons::KIND_BRANCH)`.
+    pub fn icon(mut self, icon: &'static str) -> Self {
+        self.icon = Some(icon);
+        self
     }
 }
 
