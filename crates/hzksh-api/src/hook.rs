@@ -15,6 +15,9 @@ pub enum HookEvent<'a> {
         /// The new working directory.
         new: &'a Path,
     },
+    /// The rc files were read; nothing has run yet. Fires once, also for
+    /// `-i -c` and `-i script`, where no prompt is drawn.
+    Ready,
     /// About to draw the prompt.
     Precmd,
     /// A line was accepted and is about to run.
