@@ -1483,6 +1483,7 @@ dependencies = [
  "crossterm",
  "hzksh-api",
  "hzksh-plugin-aliases",
+ "hzksh-plugin-auto-env",
  "hzksh-plugin-autopair",
  "hzksh-plugin-bat",
  "hzksh-plugin-bgnotify",
@@ -1491,7 +1492,9 @@ dependencies = [
  "hzksh-plugin-command-not-found",
  "hzksh-plugin-common-aliases",
  "hzksh-plugin-completions",
+ "hzksh-plugin-direnv-load",
  "hzksh-plugin-dirhistory",
+ "hzksh-plugin-dotenv",
  "hzksh-plugin-extract",
  "hzksh-plugin-fzf",
  "hzksh-plugin-git",
@@ -1501,6 +1504,7 @@ dependencies = [
  "hzksh-plugin-magic-enter",
  "hzksh-plugin-nvm",
  "hzksh-plugin-per-directory-history",
+ "hzksh-plugin-ssh-agent",
  "hzksh-plugin-sudo",
  "hzksh-plugin-tool-aliases",
  "hzksh-plugin-web-search",
@@ -1606,6 +1610,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-plugin-auto-env"
+version = "0.6.1"
+dependencies = [
+ "hzksh-api",
+ "serde_json",
+]
+
+[[package]]
 name = "hzksh-plugin-autopair"
 version = "0.6.1"
 dependencies = [
@@ -1667,7 +1679,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-plugin-direnv-load"
+version = "0.6.1"
+dependencies = [
+ "hzksh-api",
+ "serde_json",
+]
+
+[[package]]
 name = "hzksh-plugin-dirhistory"
+version = "0.6.1"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-plugin-dotenv"
 version = "0.6.1"
 dependencies = [
  "hzksh-api",
@@ -1739,6 +1766,13 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-per-directory-history"
+version = "0.6.1"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-plugin-ssh-agent"
 version = "0.6.1"
 dependencies = [
  "hzksh-api",

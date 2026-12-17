@@ -335,6 +335,10 @@ every plugin, not only the slowest.
 | `aliases` | `als` lists every alias grouped by the plugin that defined it; `als text` shows only the ones that match. |
 | `magic-enter` | Enter on an empty line runs `git status -sb` inside a repository and `ls` elsewhere. |
 | `web-search` | `search text` opens a web search in the browser; `search -e github text` uses another engine. |
+| `dotenv` | Entering a directory with a `.env` exports its variables. The first time it asks: yes, no, always or never for that directory. |
+| `direnv-load` | When `direnv` is installed, applies its environment on `cd`, at startup and after `direnv allow`. |
+| `auto-env` | Entering a project activates its `.venv` and puts its `mise` or `asdf` tool versions on `PATH`; leaving takes them off. No shims. |
+| `ssh-agent` | Reuses the running agent or the one it started before, and starts one when `~/.ssh` has keys. Keys listed in `identities` are added to a new agent. |
 | `colored-man-pages` | Colors in `man`. |
 | `command-not-found` | For a missing command, suggests up to 3 close names (`gti` → `git`), or the package that provides it. |
 | `autopair` | Types `(`, `[`, `{` and quotes in pairs; typing the closer moves past it and `Backspace` deletes an empty pair. Not before a word, after `\`, or for a quote after a letter (`don't`). |

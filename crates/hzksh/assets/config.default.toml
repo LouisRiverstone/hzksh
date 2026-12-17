@@ -64,6 +64,10 @@
 # aliases = true                # als: every alias, grouped by plugin
 # magic-enter = true            # Enter on an empty line: git status or ls
 # web-search = true             # search text: opens it in the browser
+# dotenv = true                 # cd into a dir with .env: asks, then exports it
+# direnv-load = true            # applies direnv's environment on cd
+# auto-env = true               # .venv, mise and asdf tools on PATH on cd
+# ssh-agent = true              # starts or reuses ssh-agent
 # sudo = true                   # Esc Esc toggles `sudo`
 # dirhistory = true             # Alt+arrows walk directories
 # history-substring-search = true  # Up/Down search what is typed
@@ -164,6 +168,19 @@
 #
 # [plugins.web-search]
 # engine = "duckduckgo"       # google, bing, brave, github, stackoverflow...
+#
+# [plugins.dotenv]
+# file = ".env"
+# ask = true                  # false: load without asking
+#
+# [plugins.auto-env]
+# venv = true                 # nearest .venv
+# mise = true                 # mise env, when a mise.toml or .tool-versions is found
+# asdf = true                 # .tool-versions from ~/.asdf/installs (without mise)
+#
+# [plugins.ssh-agent]
+# identities = []             # keys to add, e.g. ["id_ed25519"]
+# lifetime = ""               # e.g. "4h"
 
 # Your own plugin crates: `hzksh plugin new <name>`, `hzksh plugin add <dir>`,
 # then `hzksh rebuild` (they are listed in plugins.toml next to this file).
