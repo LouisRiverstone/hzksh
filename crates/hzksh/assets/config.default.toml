@@ -60,6 +60,10 @@
 [plugins]                     # built-in plugins, all on by default
 # git = true                    # git aliases (gst, gco, gcm...)
 # common-aliases = true         # l, la, ll, rm -i, cp -i, mv -i...
+# tool-aliases = true          # k, kgp, dps, dcup, ni, nr, scs, agi...
+# aliases = true                # als: every alias, grouped by plugin
+# magic-enter = true            # Enter on an empty line: git status or ls
+# web-search = true             # search text: opens it in the browser
 # sudo = true                   # Esc Esc toggles `sudo`
 # dirhistory = true             # Alt+arrows walk directories
 # history-substring-search = true  # Up/Down search what is typed
@@ -146,6 +150,20 @@
 #
 # [plugins.z]
 # command = "z"
+#
+# [plugins.tool-aliases]
+# kubectl = true              # k, kgp, kgs, kctx, kns...
+# docker = true               # dps, dex, dcup, dcdn...
+# npm = true                  # ni, nr, nrd, nt...
+# systemctl = true            # scs, scr, sce, jfu...
+# package_manager = true      # apt (agi, agu), dnf (dnfi) or pacman (pacin)
+#
+# [plugins.magic-enter]
+# git_command = "git status -sb"  # Enter on an empty line inside a repository
+# command = "ls"                  # Enter on an empty line elsewhere
+#
+# [plugins.web-search]
+# engine = "duckduckgo"       # google, bing, brave, github, stackoverflow...
 
 # Your own plugin crates: `hzksh plugin new <name>`, `hzksh plugin add <dir>`,
 # then `hzksh rebuild` (they are listed in plugins.toml next to this file).

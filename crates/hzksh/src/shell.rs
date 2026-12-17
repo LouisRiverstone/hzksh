@@ -445,6 +445,8 @@ pub type CommandLister = Box<dyn Fn() -> Vec<String>>;
 pub struct Shell {
     pub vars: Vars,
     pub aliases: HashMap<String, String>,
+    /// The plugin behind each plugin alias; the user's own are not here.
+    pub alias_owners: HashMap<String, &'static str>,
     pub builtins: HashMap<&'static str, Builtin>,
     /// Builtins turned off with `enable -n`.
     pub disabled_builtins: HashMap<&'static str, Builtin>,
@@ -564,6 +566,7 @@ impl Shell {
         Self {
             vars,
             aliases: HashMap::new(),
+            alias_owners: HashMap::new(),
             builtins: HashMap::new(),
             disabled_builtins: HashMap::new(),
             cwd,
@@ -866,5 +869,13 @@ impl hzksh_api::Shell for Shell {
             .iter()
             .map(|(name, value)| (name.clone(), value.clone()))
             .collect()
+    }
+
+    fn alias_owner(&self, name: &str) -> Option<String> {
+        self.alias_owners.get(name).map(|owner| (*owner).to_owned())
+    }
+
+    fn run(&mut self, line: &str) -> i32 {
+        crate::exec::run_line(self, line)
     }
 }

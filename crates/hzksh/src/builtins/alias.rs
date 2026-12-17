@@ -32,6 +32,7 @@ pub fn alias(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
     for arg in &args[1..] {
         if let Some((name, value)) = arg.split_once('=') {
             shell.aliases.insert(name.to_owned(), value.to_owned());
+            shell.alias_owners.remove(name);
             continue;
         }
         match shell.aliases.get(arg) {

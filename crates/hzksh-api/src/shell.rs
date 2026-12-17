@@ -70,6 +70,17 @@ pub trait Shell {
     fn abbreviations(&self) -> Vec<(String, String)> {
         Vec::new()
     }
+    /// The plugin that defined alias `name`; `None` for the user's own.
+    fn alias_owner(&self, name: &str) -> Option<String> {
+        let _ = name;
+        None
+    }
+    /// Runs `line` as if typed, aliases and functions included, and returns
+    /// its status. Output goes to the terminal.
+    fn run(&mut self, line: &str) -> i32 {
+        let _ = line;
+        127
+    }
 }
 
 /// Shell variable that picks the history that history-based keys use:

@@ -20,6 +20,8 @@ pub enum HookEvent<'a> {
     Ready,
     /// About to draw the prompt.
     Precmd,
+    /// Enter was pressed on an empty line.
+    EmptyLine,
     /// A line was accepted and is about to run.
     Preexec {
         /// The line as typed.

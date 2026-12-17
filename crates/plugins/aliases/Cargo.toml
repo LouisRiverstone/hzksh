@@ -1,0 +1,13 @@
+[package]
+name = "hzksh-plugin-aliases"
+description = "als: lists every alias, grouped by the plugin that defined it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hzksh-api = { path = "../../hzksh-api" }
