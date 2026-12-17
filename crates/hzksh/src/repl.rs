@@ -158,6 +158,7 @@ const HISTORY_EVENT_NOT_FOUND: &str = "HISTORY_EVENT_NOT_FOUND";
 
 fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
     if typed.trim().is_empty() {
+        shell.fire(&HookEvent::EmptyLine);
         return;
     }
     let Some(line) = expand_history(shell, typed) else {

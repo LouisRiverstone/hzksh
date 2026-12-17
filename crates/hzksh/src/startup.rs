@@ -193,6 +193,7 @@ pub(crate) fn load_plugins(
     for alias in &loaded.host.registry.aliases {
         let (name, value) = &alias.item;
         shell.aliases.insert(name.clone(), value.clone());
+        shell.alias_owners.insert(name.clone(), alias.owner);
     }
     for abbr in &loaded.host.registry.abbreviations {
         let (name, value) = &abbr.item;

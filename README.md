@@ -331,6 +331,10 @@ every plugin, not only the slowest.
 | `bat` | When `bat` (or `batcat` on Debian and Ubuntu) is installed, `cat` runs it for syntax highlighting, line numbers and git marks. Into pipes and files the output stays plain. |
 | `jsontools` | `pp_json` prints JSON from stdin indented and colored (`curl -s url \| pp_json`); also `is_json`, `urlencode_json` and `urldecode_json`. |
 | `you-should-use` | When you type a command that has a shorter alias or abbreviation, shows it once: `tip: gst for git status`. |
+| `tool-aliases` | Short aliases for `kubectl` (`k`, `kgp`, `kctx`, `kns`), `docker` (`dps`, `dex`, `dcup`, `dcdn`), `npm` (`ni`, `nr`, `nrd`), `systemctl` (`scs`, `scr`, `jfu`) and the distro's package manager (`agi` for apt, `dnfi` for dnf, `pacin` for pacman). Each group can be turned off. |
+| `aliases` | `als` lists every alias grouped by the plugin that defined it; `als text` shows only the ones that match. |
+| `magic-enter` | Enter on an empty line runs `git status -sb` inside a repository and `ls` elsewhere. |
+| `web-search` | `search text` opens a web search in the browser; `search -e github text` uses another engine. |
 | `colored-man-pages` | Colors in `man`. |
 | `command-not-found` | For a missing command, suggests up to 3 close names (`gti` → `git`), or the package that provides it. |
 | `autopair` | Types `(`, `[`, `{` and quotes in pairs; typing the closer moves past it and `Backspace` deletes an empty pair. Not before a word, after `\`, or for a quote after a letter (`don't`). |

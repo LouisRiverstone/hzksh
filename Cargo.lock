@@ -1482,6 +1482,7 @@ dependencies = [
  "criterion",
  "crossterm",
  "hzksh-api",
+ "hzksh-plugin-aliases",
  "hzksh-plugin-autopair",
  "hzksh-plugin-bat",
  "hzksh-plugin-bgnotify",
@@ -1497,9 +1498,12 @@ dependencies = [
  "hzksh-plugin-history",
  "hzksh-plugin-history-substring-search",
  "hzksh-plugin-jsontools",
+ "hzksh-plugin-magic-enter",
  "hzksh-plugin-nvm",
  "hzksh-plugin-per-directory-history",
  "hzksh-plugin-sudo",
+ "hzksh-plugin-tool-aliases",
+ "hzksh-plugin-web-search",
  "hzksh-plugin-you-should-use",
  "hzksh-plugin-z",
  "hzksh-seg-aws",
@@ -1592,6 +1596,13 @@ version = "0.6.1"
 dependencies = [
  "hzksh-api",
  "serde_json",
+]
+
+[[package]]
+name = "hzksh-plugin-aliases"
+version = "0.6.1"
+dependencies = [
+ "hzksh-api",
 ]
 
 [[package]]
@@ -1713,6 +1724,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-plugin-magic-enter"
+version = "0.6.1"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
 name = "hzksh-plugin-nvm"
 version = "0.6.1"
 dependencies = [
@@ -1728,6 +1746,21 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-sudo"
+version = "0.6.1"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-plugin-tool-aliases"
+version = "0.6.1"
+dependencies = [
+ "hzksh-api",
+ "toml",
+]
+
+[[package]]
+name = "hzksh-plugin-web-search"
 version = "0.6.1"
 dependencies = [
  "hzksh-api",
