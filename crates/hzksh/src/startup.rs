@@ -52,6 +52,7 @@ options:
 commands:
   update [--check]         install the latest release
   set-default              make hzksh your login shell (adds it to /etc/shells)
+  doctor                   check font, colors, login shell, config and plugins
   theme list|show NAME     list the themes or preview one
   profile [--all]          time plugins, rc and prompt segments
   plugin new|add|remove    manage plugins

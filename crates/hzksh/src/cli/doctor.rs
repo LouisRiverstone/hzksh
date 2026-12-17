@@ -1,0 +1,288 @@
+//! `hzksh doctor`: checks what makes the shell look or start wrong (font,
+//! colors, login shell, config, slow plugins) and says what to do for each.
+
+use std::io::IsTerminal;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+use hzksh_api::Plugin;
+
+use super::default_shell::{listed, login_shell};
+use crate::ShellError;
+use crate::config::{Config, config_dir};
+use crate::shell::{Shell, Vars};
+use crate::theme::IconMode;
+
+/// A plugin slower than this to load is reported.
+const SLOW_PLUGIN: Duration = Duration::from_millis(5);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Level {
+    Ok,
+    Warn,
+    Fail,
+}
+
+struct Check {
+    level: Level,
+    title: String,
+    /// What to do about it; empty when nothing.
+    fix: String,
+}
+
+impl Check {
+    fn new(level: Level, title: impl Into<String>, fix: impl Into<String>) -> Check {
+        Check {
+            level,
+            title: title.into(),
+            fix: fix.into(),
+        }
+    }
+}
+
+fn config_check(file: Option<&Path>) -> Check {
+    let Some(file) = file else {
+        return Check::new(Level::Warn, "no config directory: HOME is not set", "");
+    };
+    if !file.exists() {
+        return Check::new(
+            Level::Ok,
+            format!("{}: not created yet, defaults in use", file.display()),
+            "",
+        );
+    }
+    match Config::load(file) {
+        (_, None) => Check::new(Level::Ok, format!("{} is valid", file.display()), ""),
+        (_, Some(error)) => Check::new(
+            Level::Fail,
+            error.message,
+            "fix the line it names; until then the defaults are used",
+        ),
+    }
+}
+
+/// Font families with "Nerd" in their name, from fontconfig.
+fn nerd_fonts() -> Option<Vec<String>> {
+    let output = Command::new("fc-list")
+        .args([":", "family"])
+        .output()
+        .ok()?;
+    let mut families: Vec<String> = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter(|line| line.contains("Nerd"))
+        .map(|line| line.split(',').next().unwrap_or(line).trim().to_owned())
+        .collect();
+    families.sort();
+    families.dedup();
+    Some(families)
+}
+
+fn font_check(icons: IconMode) -> Check {
+    if icons != IconMode::Nerd {
+        return Check::new(
+            Level::Ok,
+            "icons are off ([prompt] icons is not \"nerd\")",
+            "",
+        );
+    }
+    let sample = "\u{e0a0} \u{f07b} \u{e7a8} \u{e718} \u{f308}";
+    let fix = format!(
+        "these should be a branch, a folder, Rust, Node and Docker: {sample}\n\
+         if they show as boxes, install a Nerd Font in the terminal, or set icons = \"unicode\""
+    );
+    match nerd_fonts() {
+        Some(fonts) if !fonts.is_empty() => {
+            let shown = fonts.iter().take(3).cloned().collect::<Vec<_>>().join(", ");
+            Check::new(Level::Ok, format!("Nerd Font installed: {shown}"), "")
+        }
+        // Under WSL or over ssh the terminal's fonts live elsewhere.
+        _ => Check::new(Level::Warn, "no Nerd Font found on this system", fix),
+    }
+}
+
+fn color_check(vars: &dyn Fn(&str) -> Option<String>) -> Check {
+    let colorterm = vars("COLORTERM").unwrap_or_default();
+    let term = vars("TERM").unwrap_or_default();
+    if vars("NO_COLOR").is_some_and(|value| !value.is_empty()) {
+        return Check::new(
+            Level::Warn,
+            "NO_COLOR is set: output has no colors",
+            "unset NO_COLOR to get them back",
+        );
+    }
+    if matches!(colorterm.as_str(), "truecolor" | "24bit") {
+        return Check::new(Level::Ok, "the terminal shows 24-bit color", "");
+    }
+    if term.contains("256color") {
+        return Check::new(
+            Level::Ok,
+            format!("the terminal shows 256 colors ({term})"),
+            "",
+        );
+    }
+    Check::new(
+        Level::Warn,
+        format!("the terminal may show only 8 colors (TERM={term})"),
+        "themes use the nearest color; a terminal with COLORTERM=truecolor shows them exactly",
+    )
+}
+
+fn shell_checks(binary: Option<&Path>, vars: &dyn Fn(&str) -> Option<String>) -> Vec<Check> {
+    let Some(binary) = binary else {
+        return vec![Check::new(
+            Level::Warn,
+            "could not find the running binary",
+            "",
+        )];
+    };
+    let shells = std::fs::read_to_string("/etc/shells").unwrap_or_default();
+    let path = binary.display();
+    let mut checks = Vec::new();
+    checks.push(match listed(&shells, binary) {
+        true => Check::new(Level::Ok, format!("{path} is in /etc/shells"), ""),
+        false => Check::new(
+            Level::Warn,
+            format!("{path} is not in /etc/shells, so chsh refuses it"),
+            "run `hzksh set-default`",
+        ),
+    });
+    checks.push(match login_shell() {
+        Some(shell) if shell == binary => Check::new(Level::Ok, "hzksh is your login shell", ""),
+        Some(shell) => Check::new(
+            Level::Warn,
+            format!("your login shell is {}", shell.display()),
+            "run `hzksh set-default` to make it hzksh",
+        ),
+        None => Check::new(Level::Warn, "could not read your login shell", ""),
+    });
+    let env_shell = vars("SHELL").map(PathBuf::from);
+    if login_shell().as_deref() == Some(binary) && env_shell.as_deref() != Some(binary) {
+        checks.push(Check::new(
+            Level::Warn,
+            format!(
+                "$SHELL is still {}",
+                env_shell.map_or("unset".to_owned(), |p| p.display().to_string())
+            ),
+            "log out and back in: programs that open a shell read $SHELL",
+        ));
+    }
+    checks
+}
+
+fn plugin_check(plugins: &[(&'static str, Duration)]) -> Check {
+    let mut slow: Vec<&(&str, Duration)> = plugins
+        .iter()
+        .filter(|(_, time)| *time > SLOW_PLUGIN)
+        .collect();
+    if slow.is_empty() {
+        return Check::new(
+            Level::Ok,
+            format!(
+                "{} plugins, none slower than {} ms to load",
+                plugins.len(),
+                SLOW_PLUGIN.as_millis()
+            ),
+            "",
+        );
+    }
+    slow.sort_by_key(|(_, time)| std::cmp::Reverse(*time));
+    let names: Vec<String> = slow
+        .iter()
+        .map(|(name, time)| format!("{name} ({:.1} ms)", time.as_secs_f64() * 1000.0))
+        .collect();
+    Check::new(
+        Level::Warn,
+        format!("slow to load: {}", names.join(", ")),
+        "`hzksh profile` shows the details; turn off what you do not use in [plugins]",
+    )
+}
+
+/// `hzksh doctor`
+pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellError> {
+    if let Some(extra) = args.first() {
+        return Err(ShellError::new(
+            "USAGE",
+            format!("hzksh doctor: unknown argument {extra}"),
+        ));
+    }
+    let cwd = std::env::current_dir().unwrap_or_else(|_| "/".into());
+    let mut shell = Shell::new(Vars::from_env(), cwd);
+    crate::builtins::install(&mut shell);
+    let vars = |name: &str| std::env::var(name).ok();
+    let file = config_dir(&vars).map(|dir| dir.join("config.toml"));
+    let mut checks = vec![config_check(file.as_deref())];
+    let (config, _) = file.as_deref().map(Config::load).unwrap_or_default();
+    checks.push(font_check(IconMode::from_config(&config)));
+    checks.push(color_check(&vars));
+    let binary = crate::builtins::current_binary().ok();
+    checks.extend(shell_checks(binary.as_deref(), &vars));
+    if let Some(file) = &file {
+        let plugins = crate::startup::load_plugins(&mut shell, compiled, file);
+        checks.push(plugin_check(&plugins));
+    }
+
+    let color = std::io::stdout().is_terminal() && crate::error::no_color_unset();
+    let paint = |sgr: &str, text: &str| match color {
+        true => format!("\x1b[{sgr}m{text}\x1b[0m"),
+        false => text.to_owned(),
+    };
+    for check in &checks {
+        let mark = match check.level {
+            Level::Ok => paint("32", "✓"),
+            Level::Warn => paint("33", "!"),
+            Level::Fail => paint("31", "✗"),
+        };
+        println!("{mark} {}", check.title);
+        for line in check.fix.lines() {
+            println!("  {}", paint("2", line));
+        }
+    }
+    let problems = checks
+        .iter()
+        .filter(|check| check.level != Level::Ok)
+        .count();
+    match problems {
+        0 => println!("\nnothing to fix"),
+        1 => println!("\n1 thing to look at"),
+        n => println!("\n{n} things to look at"),
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn colors_from_the_environment() {
+        let env = |pairs: &'static [(&str, &str)]| {
+            move |name: &str| {
+                pairs
+                    .iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| (*value).to_owned())
+            }
+        };
+        assert!(color_check(&env(&[("COLORTERM", "truecolor")])).level == Level::Ok);
+        assert!(color_check(&env(&[("TERM", "xterm-256color")])).level == Level::Ok);
+        assert!(color_check(&env(&[("TERM", "vt100")])).level == Level::Warn);
+        assert!(
+            color_check(&env(&[("NO_COLOR", "1"), ("COLORTERM", "truecolor")])).level
+                == Level::Warn
+        );
+    }
+
+    #[test]
+    fn reports_slow_plugins_slowest_first() {
+        let plugins = [
+            ("fast", Duration::from_millis(1)),
+            ("slow", Duration::from_millis(9)),
+            ("slower", Duration::from_millis(20)),
+        ];
+        let check = plugin_check(&plugins);
+        assert!(check.level == Level::Warn);
+        assert_eq!(check.title, "slow to load: slower (20.0 ms), slow (9.0 ms)");
+        assert!(plugin_check(&plugins[..1]).level == Level::Ok);
+    }
+}

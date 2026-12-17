@@ -2,6 +2,7 @@
 //! `hzksh update`, `hzksh theme ...` and `hzksh profile`.
 
 pub mod default_shell;
+mod doctor;
 mod manifest;
 mod plugin;
 
@@ -95,6 +96,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "theme" => env().and_then(|env| theme::run(&args[2..], &env)),
         "profile" => profile::run(&args[2..], compiled),
         "set-default" => default_shell::run(&args[2..]),
+        "doctor" => doctor::run(&args[2..], compiled),
         _ => return None,
     };
     Some(match result {

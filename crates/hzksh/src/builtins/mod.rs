@@ -15,7 +15,7 @@ mod printf;
 mod run;
 pub mod trap;
 
-pub use core::{current_binary, quote};
+pub use core::{current_binary, jobs_warning, quote};
 mod job;
 pub mod test;
 

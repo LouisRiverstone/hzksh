@@ -141,15 +141,55 @@ pub fn echo(_: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, Shell
     Ok(0)
 }
 
-pub fn exit(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+pub fn exit(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let status = match args.get(1) {
         Some(code) => code
             .parse::<i32>()
             .map_err(|_| usage(format!("exit: bad status {code}")))?,
         None => shell.last_status,
     };
+    if let Some(warning) = jobs_warning(shell) {
+        let line = crate::error::line(&warning, false);
+        io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
+        return Ok(1);
+    }
     shell.exit_requested = Some(status);
     Ok(status)
+}
+
+/// In a terminal, the first `exit` with jobs left warns instead of leaving
+/// (a stopped job would be lost, a running one hung up); the next leaves.
+pub fn jobs_warning(shell: &mut Shell) -> Option<String> {
+    if shell.job_control.is_none() || shell.exit_warned {
+        return None;
+    }
+    shell.jobs.poll();
+    let stopped = shell
+        .jobs
+        .jobs
+        .iter()
+        .filter(|job| job.is_stopped())
+        .count();
+    let running = shell
+        .jobs
+        .jobs
+        .iter()
+        .filter(|job| !job.is_stopped() && !job.is_done())
+        .count();
+    let what = match (stopped, running) {
+        (0, 0) => return None,
+        (stopped, 0) => format!("{stopped} stopped"),
+        (0, running) => format!("{running} running"),
+        (stopped, running) => format!("{stopped} stopped and {running} running"),
+    };
+    shell.exit_warned = true;
+    let noun = match stopped + running {
+        1 => "job",
+        _ => "jobs",
+    };
+    Some(format!(
+        "{what} {noun} left (see `jobs`); exit again to leave"
+    ))
 }
 
 /// `export NAME=value`, `export NAME`, or `export` alone to list.

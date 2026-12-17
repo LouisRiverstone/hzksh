@@ -125,6 +125,10 @@ environment from `/etc/profile.d` are there. `--noprofile` skips them.
 You can also try it without changing anything: run `hzksh`, then `exit` to go
 back.
 
+`hzksh doctor` checks the setup and says what to do about each problem: the
+Nerd Font, the terminal's colors, `/etc/shells` and the login shell, errors
+in `config.toml`, and plugins that are slow to load.
+
 ## Updating
 
 Once a day, in the background, an interactive hzksh checks whether a newer
@@ -187,6 +191,17 @@ which rc file is read:
   `-i`.
 
 After editing, run `reload` to restart the shell with the new config.
+
+Functions with these names run on their own:
+
+```sh
+hzksh_precmd()  { :; }               # before each prompt
+hzksh_preexec() { echo "running $1"; }  # before each command line, given the line
+hzksh_chpwd()   { ls; }              # after the directory changes, given the old one
+```
+
+`$?` inside `hzksh_precmd` is the last command's status, and stays that way
+for the prompt.
 
 ### `~/.config/hzksh/config.toml`
 
@@ -344,7 +359,13 @@ the text), `let`, `getopts`, `shift`, `return`, `break`,
 `complete -p` lists the definitions and `complete -r svc` removes one.
 
 `Alt+E` opens the line being typed in `$VISUAL` or `$EDITOR` (`vi` when
-neither is set) and loads the edited text back.
+neither is set) and loads the edited text back. `Alt+H` shows help for the
+command under the cursor (`help` for a builtin, the manual page or the start
+of `--help` for a program) and keeps the line.
+
+`exit` (or Ctrl+D) with jobs still stopped or running warns first; a second
+`exit` leaves. Closing the terminal sends `SIGHUP` to the jobs, except those
+marked with `disown -h`.
 `~+` and `~-` expand to the current and previous directory; `$RANDOM`,
 `$SECONDS`, `$PPID`, `$LINENO`, `$EPOCHSECONDS`, `$EPOCHREALTIME`,
 `${FUNCNAME[@]}`, `$UID`, `$EUID`, `$HOSTNAME`, `$OSTYPE`, `$MACHTYPE` and
