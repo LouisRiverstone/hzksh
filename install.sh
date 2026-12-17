@@ -4,12 +4,14 @@
 #   curl -fsSL https://raw.githubusercontent.com/LouisRiverstone/hzksh/main/install.sh | sh
 #
 # On Debian/Ubuntu, Fedora/RHEL/openSUSE and Arch it installs the distro
-# package (which also lists hzksh in /etc/shells); anywhere else, or with
-# --binary, the static binary goes to ~/.local/bin.
+# package (which also lists hzksh in /etc/shells); anywhere else (macOS
+# included), or with --binary, the binary goes to ~/.local/bin and its
+# manual page to ~/.local/share/man/man1.
 #
 # Environment:
 #   HZKSH_VERSION      version to install (default: the latest release)
 #   HZKSH_INSTALL_DIR  where --binary puts hzksh (default: ~/.local/bin)
+#   HZKSH_MAN_DIR      where --binary puts hzksh.1 (default: ~/.local/share/man/man1)
 set -eu
 
 REPO="LouisRiverstone/hzksh"
@@ -18,7 +20,7 @@ for arg in "$@"; do
     case "$arg" in
         --binary) mode=binary ;;
         -h | --help)
-            sed -n '2,15p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'
+            sed -n '2,17p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *)
@@ -39,8 +41,9 @@ need uname
 need tar
 
 case "$(uname -s)" in
-    Linux) ;;
-    *) fail "only Linux is supported for now (got $(uname -s))" ;;
+    Linux) os=linux ;;
+    Darwin) os=macos mode=binary ;;
+    *) fail "only Linux and macOS are supported (got $(uname -s))" ;;
 esac
 
 case "$(uname -m)" in
@@ -104,9 +107,18 @@ fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
+# macOS has shasum instead of sha256sum.
+sha256_check() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum -c --quiet -
+    else
+        shasum -a 256 -c --quiet -
+    fi
+}
+
 verify() { # asset
     download SHA256SUMS "$tmp"
-    (cd "$tmp" && grep " $1\$" SHA256SUMS | sha256sum -c --quiet -) ||
+    (cd "$tmp" && grep " $1\$" SHA256SUMS | sha256_check) ||
         fail "checksum mismatch for $1"
 }
 
@@ -147,6 +159,7 @@ case "$family" in
         ;;
     *)
         target="${arch}-unknown-linux-musl"
+        [ "$os" = macos ] && target="${arch}-apple-darwin"
         asset="hzksh-${version}-${target}.tar.gz"
         dir="${HZKSH_INSTALL_DIR:-$HOME/.local/bin}"
         say "Downloading $asset"
@@ -160,6 +173,13 @@ case "$family" in
         chmod 755 "$dir/.hzksh.new"
         mv -f "$dir/.hzksh.new" "$dir/hzksh"
         say "Installed $dir/hzksh"
+        page="$tmp/hzksh-${version}-${target}/hzksh.1"
+        if [ -f "$page" ]; then
+            man_dir="${HZKSH_MAN_DIR:-$HOME/.local/share/man/man1}"
+            mkdir -p "$man_dir"
+            cp "$page" "$man_dir/hzksh.1"
+            say "Installed the manual: man hzksh"
+        fi
         case ":$PATH:" in
             *":$dir:"*) ;;
             *) say "Add $dir to your PATH to run hzksh" ;;
@@ -169,7 +189,7 @@ esac
 
 bin="$(command -v hzksh 2>/dev/null || echo "${dir:-/usr/bin}/hzksh")"
 say "hzksh $version is installed"
-current=""
+current="${SHELL:-}"
 if command -v getent >/dev/null 2>&1; then
     current="$(getent passwd "$(id -un)" | cut -d: -f7)"
 fi

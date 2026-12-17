@@ -8,7 +8,7 @@ use crate::exec::redirect::StdIo;
 use crate::shell::Shell;
 
 /// One line of usage and one of description per builtin, for `help`.
-const HELP: &[(&str, &str, &str)] = &[
+pub(crate) const HELP: &[(&str, &str, &str)] = &[
     (":", ":", "Does nothing and succeeds."),
     ("true", "true", "Succeeds."),
     ("false", "false", "Fails (status 1)."),

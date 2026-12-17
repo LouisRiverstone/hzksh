@@ -1,6 +1,7 @@
 # .deb, .rpm and Arch packages of a release build. The release workflow
 # fills these in with envsubst:
-# VERSION (0.1.0), ARCH (amd64 | arm64), BINARY (path of the built hzksh).
+# VERSION (0.1.0), ARCH (amd64 | arm64), BINARY (path of the built hzksh),
+# MANPAGE (path of the gzipped hzksh.1).
 name: hzksh
 arch: ${ARCH}
 platform: linux
@@ -21,6 +22,10 @@ contents:
     dst: /usr/bin/hzksh
     file_info:
       mode: 0755
+  - src: ${MANPAGE}
+    dst: /usr/share/man/man1/hzksh.1.gz
+    file_info:
+      mode: 0644
   - src: LICENSE
     dst: /usr/share/licenses/hzksh/LICENSE
     file_info:

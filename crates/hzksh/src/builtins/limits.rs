@@ -19,7 +19,9 @@ const PERMISSIONS: u32 = 0o777;
 fn current_umask() -> u32 {
     let mask = set_umask(Mode::empty());
     set_umask(mask);
-    mask.bits()
+    // u32 on Linux, u16 on macOS.
+    #[allow(clippy::useless_conversion)]
+    u32::from(mask.bits())
 }
 
 /// `u=rwx,g=rx,o=` for the permissions a mask leaves allowed.
@@ -115,7 +117,9 @@ struct Limit {
     unit: rlim_t,
 }
 
-const LIMITS: [Limit; 10] = [
+/// The limits `ulimit` knows; macOS lacks the locked-memory, resident-size
+/// and process limits.
+const LIMITS: &[Limit] = &[
     Limit {
         flag: 'c',
         label: "core file size (kbytes)",
@@ -134,12 +138,14 @@ const LIMITS: [Limit; 10] = [
         resource: Resource::RLIMIT_FSIZE,
         unit: 1024,
     },
+    #[cfg(target_os = "linux")]
     Limit {
         flag: 'l',
         label: "max locked memory (kbytes)",
         resource: Resource::RLIMIT_MEMLOCK,
         unit: 1024,
     },
+    #[cfg(target_os = "linux")]
     Limit {
         flag: 'm',
         label: "max memory size (kbytes)",
@@ -164,6 +170,7 @@ const LIMITS: [Limit; 10] = [
         resource: Resource::RLIMIT_CPU,
         unit: 1,
     },
+    #[cfg(target_os = "linux")]
     Limit {
         flag: 'u',
         label: "max user processes",
@@ -222,7 +229,7 @@ pub fn ulimit(_: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, She
         }
     };
     if all {
-        for limit in &LIMITS {
+        for limit in LIMITS {
             let current = pick(read_limit(limit)?);
             writeln!(
                 io.stdout,

@@ -45,8 +45,9 @@ The `docs` workflow builds the same site on every push to `main`.
 
 ## Install
 
-Releases ship ready-made binaries for Linux on x86_64 and aarch64, so you do
-not need Rust to install hzksh.
+Releases ship ready-made binaries for Linux and macOS on x86_64 and aarch64,
+so you do not need Rust to install hzksh. Every package and archive includes
+the manual page: `man hzksh`.
 
 ### Install script
 
@@ -59,7 +60,8 @@ The script reads `/etc/os-release` to pick an install method:
 - On Debian and Ubuntu it installs the `.deb` with apt.
 - On Fedora, RHEL and openSUSE it installs the `.rpm` with dnf, zypper or rpm.
 - On Arch it installs the pacman package.
-- On any other system it puts a static binary in `~/.local/bin`.
+- On macOS and any other system it puts the binary in `~/.local/bin` and
+  the manual page in `~/.local/share/man/man1`.
 
 It checks the SHA256 of every download. Two options change what it does:
 
@@ -90,15 +92,17 @@ Each release also has a `PKGBUILD` for an `hzksh-bin` package. To use it,
 download `PKGBUILD` and `hzksh.install` into a folder and run
 `makepkg -si` there.
 
-The deb, rpm and Arch packages install `/usr/bin/hzksh` and add it to
-`/etc/shells`. They need glibc 2.28 or newer: Debian 10, Ubuntu 20.04,
+The deb, rpm and Arch packages install `/usr/bin/hzksh` and its manual page,
+and add it to `/etc/shells`. They need glibc 2.28 or newer: Debian 10, Ubuntu 20.04,
 RHEL 8 or later.
 
 ### Static binary
 
 Download `hzksh-<version>-<arch>-unknown-linux-musl.tar.gz` from the
 [releases page](https://github.com/LouisRiverstone/hzksh/releases) and put
-`hzksh` somewhere on your `PATH`. This binary runs on any Linux.
+`hzksh` somewhere on your `PATH`. This binary runs on any Linux. On macOS,
+take `hzksh-<version>-<arch>-apple-darwin.tar.gz` instead. Each archive also
+has `hzksh.1`, the manual page.
 
 ### From source
 

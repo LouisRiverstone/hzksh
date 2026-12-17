@@ -28,3 +28,6 @@ pub mod update;
 pub use bundle::bundled_plugins;
 pub use error::ShellError;
 pub use startup::run;
+
+/// The text of `hzksh --help`: options and commands.
+pub const USAGE: &str = startup::HELP;

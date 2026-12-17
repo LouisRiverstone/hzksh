@@ -31,6 +31,11 @@ pub fn io_error(error: io::Error) -> ShellError {
     ShellError::new(BUILTIN_IO, error.to_string())
 }
 
+/// `(name, usage, description)` of every builtin, as `help` prints them.
+pub fn help_entries() -> &'static [(&'static str, &'static str, &'static str)] {
+    info::HELP
+}
+
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
     let core: [(&'static str, crate::shell::Builtin); 62] = [

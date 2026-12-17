@@ -57,7 +57,10 @@ impl Term {
         unsafe {
             command.pre_exec(|| {
                 nix::unistd::setsid().map_err(std::io::Error::from)?;
-                if nix::libc::ioctl(0, nix::libc::TIOCSCTTY, 0) != 0 {
+                // The request's integer type differs between Linux and macOS.
+                #[allow(clippy::useless_conversion)]
+                let tiocsctty = nix::libc::TIOCSCTTY.into();
+                if nix::libc::ioctl(0, tiocsctty, 0) != 0 {
                     return Err(std::io::Error::last_os_error());
                 }
                 Ok(())

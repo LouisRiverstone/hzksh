@@ -1,18 +1,22 @@
 name: release
-# Pushing a tag `vX.Y.Z` builds hzksh for Linux x86_64 and aarch64 and
-# publishes a GitHub release with:
-#   - hzksh-X.Y.Z-<target>.tar.gz  (glibc 2.28+ and static musl builds)
-#   - .deb, .rpm and Arch packages (glibc build; register /etc/shells)
+# Pushing a tag `vX.Y.Z` builds hzksh for Linux and macOS, x86_64 and
+# aarch64, and publishes a GitHub release with:
+#   - hzksh-X.Y.Z-<target>.tar.gz  (glibc 2.28+, static musl and macOS
+#     builds), each with the hzksh.1 manual page
+#   - .deb, .rpm and Arch packages (glibc build; register /etc/shells,
+#     install the manual page)
 #   - PKGBUILD for an hzksh-bin Arch package, and install.sh
 #   - SHA256SUMS
+# Run by hand without a tag, it builds and packages the branch's version
+# and publishes nothing: a check before tagging.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to build (vX.Y.Z)
-        required: true
+        description: Existing tag to build (vX.Y.Z); empty builds without publishing
+        required: false
 
 permissions:
   contents: write
@@ -23,20 +27,10 @@ env:
   ZIG_VERSION: 0.13.0
 
 jobs:
-  build:
+  manual:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - target: x86_64-unknown-linux-gnu
-            zig_target: x86_64-unknown-linux-gnu.2.28
-          - target: aarch64-unknown-linux-gnu
-            zig_target: aarch64-unknown-linux-gnu.2.28
-          - target: x86_64-unknown-linux-musl
-            zig_target: x86_64-unknown-linux-musl
-          - target: aarch64-unknown-linux-musl
-            zig_target: aarch64-unknown-linux-musl
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,33 +38,86 @@ jobs:
       - name: Version
         id: version
         run: |
-          tag="${{ inputs.tag || github.ref_name }}"
-          version="${tag#v}"
           crate=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
-          if [ "$version" != "$crate" ]; then
+          tag="${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}"
+          if [ -n "$tag" ] && [ "${tag#v}" != "$crate" ]; then
             echo "::error::tag $tag does not match the workspace version $crate"
             exit 1
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "version=$crate" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: manual
+      - name: Manual page
+        run: |
+          cargo run --locked -q -p hzksh-docs -- man hzksh.1
+          groff -man -ww -z hzksh.1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manual
+          path: hzksh.1
+
+  build:
+    needs: manual
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            zig_target: x86_64-unknown-linux-gnu.2.28
+            os: ubuntu-latest
+          - target: aarch64-unknown-linux-gnu
+            zig_target: aarch64-unknown-linux-gnu.2.28
+            os: ubuntu-latest
+          - target: x86_64-unknown-linux-musl
+            zig_target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+          - target: aarch64-unknown-linux-musl
+            zig_target: aarch64-unknown-linux-musl
+            os: ubuntu-latest
+          - target: x86_64-apple-darwin
+            os: macos-latest
+          - target: aarch64-apple-darwin
+            os: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
       - uses: mlugg/setup-zig@v2
+        if: runner.os == 'Linux'
         with:
           version: ${{ env.ZIG_VERSION }}
       - uses: taiki-e/install-action@v2
+        if: runner.os == 'Linux'
         with:
           tool: cargo-zigbuild
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.target }}
-      - name: Build
+      - name: Build (Linux)
+        if: runner.os == 'Linux'
         run: cargo zigbuild --release --locked -p hzksh --target ${{ matrix.zig_target }}
+      - name: Build (macOS)
+        if: runner.os == 'macOS'
+        run: cargo build --release --locked -p hzksh --target ${{ matrix.target }}
+      - name: Runs (macOS)
+        if: runner.os == 'macOS' && matrix.target == 'aarch64-apple-darwin'
+        run: |
+          target/${{ matrix.target }}/release/hzksh -c 'echo "hzksh runs: $((6 * 7))"'
+      - uses: actions/download-artifact@v4
+        with:
+          name: manual
+          path: manual
       - name: Archive
         run: |
-          name="hzksh-${{ steps.version.outputs.version }}-${{ matrix.target }}"
+          name="hzksh-${{ needs.manual.outputs.version }}-${{ matrix.target }}"
           mkdir -p "dist/$name"
-          cp "target/${{ matrix.target }}/release/hzksh" LICENSE "dist/$name/"
+          cp "target/${{ matrix.target }}/release/hzksh" LICENSE manual/hzksh.1 "dist/$name/"
           [ -f README.md ] && cp README.md "dist/$name/"
           tar -C dist -czf "dist/$name.tar.gz" "$name"
       - uses: actions/upload-artifact@v4
@@ -79,7 +126,7 @@ jobs:
           path: dist/*.tar.gz
 
   publish:
-    needs: build
+    needs: [manual, build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -95,16 +142,17 @@ jobs:
           sudo dpkg -i nfpm.deb
       - name: Packages
         run: |
-          tag="${{ inputs.tag || github.ref_name }}"
-          export VERSION="${tag#v}"
+          export VERSION="${{ needs.manual.outputs.version }}"
           cd dist
           for target in x86_64 aarch64; do
             tar -xzf "hzksh-$VERSION-$target-unknown-linux-gnu.tar.gz"
             export BINARY="dist/hzksh-$VERSION-$target-unknown-linux-gnu/hzksh"
+            export MANPAGE="dist/hzksh-$VERSION-$target-unknown-linux-gnu/hzksh.1.gz"
+            gzip -9n -c "hzksh-$VERSION-$target-unknown-linux-gnu/hzksh.1" > "../$MANPAGE"
             export ARCH=amd64
             [ "$target" = aarch64 ] && ARCH=arm64
             # nfpm does not expand variables in file paths: fill them in first.
-            envsubst '$VERSION $ARCH $BINARY' < ../packaging/nfpm.yaml > ../nfpm.yaml
+            envsubst '$VERSION $ARCH $BINARY $MANPAGE' < ../packaging/nfpm.yaml > ../nfpm.yaml
             (cd .. &&
               nfpm package -f nfpm.yaml -p deb -t "dist/hzksh_${VERSION}-1_${ARCH}.deb" &&
               nfpm package -f nfpm.yaml -p rpm -t "dist/hzksh-${VERSION}-1.${target}.rpm" &&
@@ -121,11 +169,12 @@ jobs:
           ls -l
       - name: Check the deb installs
         run: |
-          tag="${{ inputs.tag || github.ref_name }}"
-          sudo apt-get install -y "./dist/hzksh_${tag#v}-1_amd64.deb"
+          sudo apt-get install -y "./dist/hzksh_${{ needs.manual.outputs.version }}-1_amd64.deb"
           grep -x /usr/bin/hzksh /etc/shells
+          test -f /usr/share/man/man1/hzksh.1.gz
           hzksh -c 'echo "hzksh runs: $((6 * 7))"'
       - name: Release
+        if: inputs.tag != '' || github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
