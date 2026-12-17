@@ -164,6 +164,10 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
         return;
     };
     let line = line.as_str();
+    // The `exit` warning about jobs counts only right before another exit.
+    if !line.trim_start().starts_with("exit") {
+        shell.exit_warned = false;
+    }
     shell.fire(&HookEvent::Preexec { line });
     let cwd = shell.cwd.to_string_lossy().into_owned();
     let started = Instant::now();
@@ -260,6 +264,16 @@ fn run_host_command(shell: &mut Shell, editor: &mut Reedline, command: &str) -> 
         edit_buffer(shell, editor, LINE_EDITOR);
         return HostOutcome::Continue;
     }
+    if kind == "help" {
+        let line = editor.current_buffer_contents().to_owned();
+        let cursor = editor.current_insertion_point();
+        if let Some(name) = command_at(&line, cursor) {
+            println!();
+            let command = help_command(shell, &name);
+            run_line(shell, &command);
+        }
+        return HostOutcome::Continue;
+    }
     let Some(binding) = shell.user_bindings.get(index).cloned() else {
         return HostOutcome::Continue;
     };
@@ -275,13 +289,64 @@ fn run_host_command(shell: &mut Shell, editor: &mut Reedline, command: &str) -> 
 /// The program Alt+E opens the line in.
 const LINE_EDITOR: &str = "${VISUAL:-${EDITOR:-vi}}";
 
-/// Key → host command: Alt+E opens the line in `$VISUAL`/`$EDITOR`, then
+/// Words that run the command after them.
+const PRECOMMANDS: [&str; 9] = [
+    "sudo", "command", "builtin", "env", "nice", "nohup", "time", "exec", "doas",
+];
+
+/// The command the cursor is in: the first word of its pipeline stage,
+/// past assignments and words like `sudo`.
+fn command_at(line: &str, cursor: usize) -> Option<String> {
+    let before = &line[..cursor.min(line.len())];
+    let start = before
+        .rfind(['|', ';', '&', '(', '\n', '`'])
+        .map_or(0, |index| index + 1);
+    let stage = &line[start..];
+    let end = stage
+        .find(['|', ';', '&', ')', '\n', '`'])
+        .unwrap_or(stage.len());
+    stage[..end]
+        .split_whitespace()
+        .find(|word| !PRECOMMANDS.contains(word) && !word.starts_with('-') && !word.contains('='))
+        .map(str::to_owned)
+}
+
+/// What Alt+H runs for `name`: `help` for a builtin, `type` for an alias
+/// or function, the manual page when there is one, else the start of its
+/// `--help`.
+fn help_command(shell: &mut Shell, name: &str) -> String {
+    let quoted = crate::builtins::quote(name);
+    if shell.builtins.contains_key(name) || crate::parse::KEYWORDS.contains(&name) {
+        return format!("help {quoted}");
+    }
+    if shell.aliases.contains_key(name) || shell.functions.contains_key(name) {
+        return format!("type {quoted}");
+    }
+    let has_manual = std::process::Command::new("man")
+        .args(["-w", name])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success());
+    match has_manual {
+        true => format!("man {quoted}"),
+        false => format!("command {quoted} --help 2>&1 | head -n 40"),
+    }
+}
+
+/// Key → host command: Alt+E opens the line in `$VISUAL`/`$EDITOR`, Alt+H
+/// shows help for the command being typed, then
 /// plugin bindings, then user bindings (later ones win).
 fn all_bindings(shell: &Shell) -> Vec<(Key, String)> {
-    let edit = "alt-e"
-        .parse::<Key>()
-        .ok()
-        .map(|key| (key, format!("{HOST_PREFIX}edit:0")));
+    let edit = ["alt-e", "alt-h"].into_iter().filter_map(|text| {
+        let kind = match text {
+            "alt-e" => "edit",
+            _ => "help",
+        };
+        text.parse::<Key>()
+            .ok()
+            .map(|key| (key, format!("{HOST_PREFIX}{kind}:0")))
+    });
     let plugin = shell
         .plugins
         .registry
@@ -294,7 +359,7 @@ fn all_bindings(shell: &Shell) -> Vec<(Key, String)> {
         .iter()
         .enumerate()
         .map(|(i, b)| (b.key, format!("{HOST_PREFIX}user:{i}")));
-    edit.into_iter().chain(plugin).chain(user).collect()
+    edit.chain(plugin).chain(user).collect()
 }
 
 /// Settings that, when changed by builtins, need the editor rebuilt.
@@ -355,7 +420,6 @@ fn interactive(shell: &mut Shell) -> i32 {
     }
     let mut first_prompt = true;
     let mut applied: Option<EditorInputs> = None;
-    let mut warned_jobs = false;
     let mut accept_next = false;
     let mut resumed = false;
     let mut last_prompt: Option<(PathBuf, i32, LeanPrompt)> = None;
@@ -430,10 +494,9 @@ fn interactive(shell: &mut Shell) -> i32 {
                 );
             }
             Ok(Signal::CtrlD) => {
-                let has_stopped = shell.jobs.jobs.iter().any(|job| job.is_stopped());
-                if has_stopped && !warned_jobs {
-                    eprintln!("hzksh: there are suspended jobs; press Ctrl+D again to leave");
-                    warned_jobs = true;
+                if let Some(warning) = crate::builtins::jobs_warning(shell) {
+                    let warning = warning.replace("exit again", "press Ctrl+D again");
+                    crate::ShellError::new("JOBS_LEFT", warning).print();
                     continue;
                 }
                 return shell.last_status;
@@ -454,5 +517,23 @@ pub fn run(shell: &mut Shell, interactive_mode: bool) -> i32 {
     match interactive_mode {
         true => interactive(shell),
         false => run_piped(shell),
+    }
+}
+
+#[cfg(test)]
+mod help_key_tests {
+    use super::command_at;
+
+    #[test]
+    fn finds_the_command_under_the_cursor() {
+        let at = |line: &str, cursor: usize| command_at(line, cursor);
+        assert_eq!(at("git status", 3).as_deref(), Some("git"));
+        assert_eq!(
+            at("sudo -E FOO=1 apt install x", 20).as_deref(),
+            Some("apt")
+        );
+        assert_eq!(at("ls | grep foo", 12).as_deref(), Some("grep"));
+        assert_eq!(at("cd /; tar xf a.tar", 18).as_deref(), Some("tar"));
+        assert_eq!(at("   ", 2), None);
     }
 }

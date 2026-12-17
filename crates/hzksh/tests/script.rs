@@ -688,3 +688,11 @@ fn jobs_and_disown_options() {
     );
     assert_eq!(out, "2\n2\n0\n");
 }
+
+#[test]
+fn hook_functions_run_on_directory_changes() {
+    let (out, _) = hzksh(
+        "cd /; hzksh_chpwd() { echo \"from $1 to $PWD\"; cd /; }; cd /tmp; pwd; false; cd /usr; echo $?",
+    );
+    assert_eq!(out, "from / to /tmp\n/\nfrom / to /usr\n0\n");
+}

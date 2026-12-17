@@ -514,6 +514,10 @@ pub struct Shell {
     pub calls: Vec<(String, usize)>,
     /// Started as a login shell (`-l`, or `argv[0]` starting with `-`).
     pub login: bool,
+    /// `exit` (or Ctrl+D) already warned about jobs: the next one leaves.
+    pub exit_warned: bool,
+    /// A `hzksh_*` hook function is running: hooks do not nest.
+    running_hook: bool,
     /// `complete` definitions, by command name.
     pub completions: HashMap<String, CompleteSpec>,
     /// When the shell started (`$SECONDS`, `printf '%(...)T' -2`).
@@ -598,6 +602,8 @@ impl Shell {
             fds: Default::default(),
             calls: Vec::new(),
             login: false,
+            exit_warned: false,
+            running_hook: false,
             completions: HashMap::new(),
             started: std::time::Instant::now(),
             random: std::cell::Cell::new(random_seed()),
@@ -720,7 +726,9 @@ impl Shell {
         Ok(())
     }
 
-    /// Runs every plugin hook for `event`; failures are printed, not fatal.
+    /// Runs every plugin hook for `event`, then the user's function for it
+    /// (`hzksh_precmd`, `hzksh_preexec`, `hzksh_chpwd`); failures are
+    /// printed, not fatal.
     pub fn fire(&mut self, event: &HookEvent<'_>) {
         let host = Arc::clone(&self.plugins);
         for hook in &host.registry.hooks {
@@ -729,6 +737,32 @@ impl Shell {
                 error.print();
             }
         }
+        self.run_hook_function(event);
+    }
+
+    /// The `hzksh_*` function for `event`, when defined. `$?` stays what it
+    /// was, so the prompt still shows the last command's status.
+    fn run_hook_function(&mut self, event: &HookEvent<'_>) {
+        let call = match event {
+            HookEvent::Precmd => "hzksh_precmd".to_owned(),
+            HookEvent::Preexec { line } => {
+                format!("hzksh_preexec {}", crate::builtins::quote(line))
+            }
+            HookEvent::Chpwd { old, .. } => format!(
+                "hzksh_chpwd {}",
+                crate::builtins::quote(&old.to_string_lossy())
+            ),
+            _ => return,
+        };
+        let name = call.split(' ').next().unwrap_or_default();
+        if self.running_hook || !self.functions.contains_key(name) {
+            return;
+        }
+        self.running_hook = true;
+        let status = self.last_status;
+        crate::exec::run_line(self, &call);
+        self.last_status = status;
+        self.running_hook = false;
     }
 }
 
