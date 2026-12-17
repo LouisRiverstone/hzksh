@@ -880,12 +880,21 @@ mod tests {
         let plain = |text: &str| paint("git", &git, false, &look(text)).plain;
         assert_eq!(plain("icons = \"unicode\""), "main ⇡2 +1");
         assert_eq!(plain("icons = \"ascii\""), "main ^2 +1");
-        assert_eq!(plain("[icons]\nmode = \"ascii\"\ngit_staged = \"S\""), "main ^2 S1");
+        assert_eq!(
+            plain("[icons]\nmode = \"ascii\"\ngit_staged = \"S\""),
+            "main ^2 S1"
+        );
         let jobs = SegmentOut::new("", 70).icon(hzksh_api::icons::JOBS);
-        assert_eq!(paint("jobs", &jobs, false, &look("icons = \"ascii\"")).plain, "& ");
+        assert_eq!(
+            paint("jobs", &jobs, false, &look("icons = \"ascii\"")).plain,
+            "& "
+        );
         // A glyph that is not a named icon is dropped without a Nerd Font.
         let node = SegmentOut::new("v22", 70).icon("\u{e718}");
-        assert_eq!(paint("node", &node, false, &look("icons = \"unicode\"")).plain, "v22");
+        assert_eq!(
+            paint("node", &node, false, &look("icons = \"unicode\"")).plain,
+            "v22"
+        );
         let config = crate::config::Config::parse("icons = \"ascii\"\n").unwrap();
         assert_eq!(PromptConfig::from_config(&config).char_ok, ">");
     }
