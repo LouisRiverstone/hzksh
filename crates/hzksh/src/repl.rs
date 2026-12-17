@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::Instant;
 
+use crate::terminal::{self, Integration};
 use hzksh_api::{HookEvent, Key, KeyOutcome, LineBuffer};
 use reedline::{
     AutoPairs, EditCommand, History, HistoryItemId, Reedline, SearchDirection, SearchQuery, Signal,
@@ -158,6 +159,59 @@ fn expand_history(shell: &mut Shell, line: &str) -> Option<String> {
 
 const HISTORY_EVENT_NOT_FOUND: &str = "HISTORY_EVENT_NOT_FOUND";
 
+/// Prints `text` to the terminal now, before the editor or a command draws.
+fn emit(text: &str) {
+    use std::io::Write;
+    let mut out = std::io::stdout().lock();
+    let _ = out.write_all(text.as_bytes());
+    let _ = out.flush();
+}
+
+/// The directory for the terminal and the title, before each prompt.
+fn announce_prompt(shell: &Shell) {
+    let integration = shell.terminal;
+    if integration.marks {
+        let host = shell.var("HOSTNAME").unwrap_or_default();
+        emit(&terminal::before_prompt(&shell.cwd, &host, &|name| {
+            shell.var(name)
+        }));
+    }
+    if integration.title {
+        emit(&terminal::title(&title_dir(shell)));
+    }
+}
+
+/// Where the output of `line` starts, and the title while it runs.
+fn announce_command(shell: &Shell, line: &str) {
+    let integration = shell.terminal;
+    if integration.title {
+        let first = line.lines().next().unwrap_or_default().trim();
+        emit(&terminal::title(&format!("{first} · {}", title_dir(shell))));
+    }
+    if integration.marks {
+        emit(terminal::OUTPUT_START);
+    }
+}
+
+fn announce_end(shell: &Shell, status: i32) {
+    if shell.terminal.marks {
+        emit(&terminal::command_end(status));
+    }
+}
+
+/// The working directory for the title, with `~` for home.
+fn title_dir(shell: &Shell) -> String {
+    let cwd = shell.cwd.to_string_lossy().into_owned();
+    let Some(home) = shell.var("HOME").filter(|home| !home.is_empty()) else {
+        return cwd;
+    };
+    match cwd.strip_prefix(home.as_str()) {
+        Some("") => "~".to_owned(),
+        Some(rest) if rest.starts_with('/') => format!("~{rest}"),
+        _ => cwd,
+    }
+}
+
 /// `$COLUMNS` and `$LINES` from the terminal's current size.
 fn update_size(shell: &mut Shell) {
     if let Ok((columns, lines)) = crossterm::terminal::size() {
@@ -183,9 +237,11 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
     }
     shell.fire(&HookEvent::Preexec { line });
     let cwd = shell.cwd.to_string_lossy().into_owned();
+    announce_command(shell, line);
     let started = Instant::now();
     let status = run_line(shell, line);
     let duration = started.elapsed();
+    announce_end(shell, status);
     shell.last_duration = Some(duration);
     shell.fire(&HookEvent::Postexec {
         line,
@@ -431,6 +487,11 @@ fn interactive(shell: &mut Shell) -> i32 {
     if engine.config.transient {
         editor = editor.with_transient_prompt(Box::new(engine.transient()));
     }
+    let integration = Integration::from_config(&shell.config, shell.var("TERM").as_deref());
+    shell.terminal = integration;
+    if integration.marks {
+        editor = editor.with_semantic_markers(Some(reedline::Osc133Markers::boxed()));
+    }
     let mut first_prompt = true;
     let mut applied: Option<EditorInputs> = None;
     let mut accept_next = false;
@@ -467,6 +528,7 @@ fn interactive(shell: &mut Shell) -> i32 {
         if !resumed {
             shell.fire(&HookEvent::Precmd);
         }
+        announce_prompt(shell);
         let cwd = shell.cwd.to_string_lossy().into_owned();
         editor = editor
             .with_cwd(Some(cwd))
