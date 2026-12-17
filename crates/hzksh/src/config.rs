@@ -107,6 +107,112 @@ impl Config {
     }
 }
 
+/// Keys config.toml may hold: the ones the default config documents (in
+/// comments), per section; `""` is the top level.
+fn documented_keys() -> HashMap<String, Vec<String>> {
+    let mut keys: HashMap<String, Vec<String>> = HashMap::new();
+    let mut section = String::new();
+    for line in DEFAULT_CONFIG.lines() {
+        let line = line.trim_start_matches('#').trim();
+        if let Some(name) = line
+            .strip_prefix('[')
+            .and_then(|rest| rest.split(']').next())
+        {
+            section = name.to_owned();
+            keys.entry(section.clone()).or_default();
+            continue;
+        }
+        let Some((key, _)) = line.split_once('=') else {
+            continue;
+        };
+        let key = key.trim();
+        let plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || "_-".contains(c);
+        if !key.is_empty() && key.chars().all(plain) {
+            keys.entry(section.clone())
+                .or_default()
+                .push(key.to_owned());
+        }
+    }
+    // Read but no longer documented: the name `design` replaced.
+    keys.entry("prompt".to_owned())
+        .or_default()
+        .push("style".to_owned());
+    keys
+}
+
+impl Config {
+    /// Keys and sections this config has but hzksh does not read, each with
+    /// the near name meant, if any. `plugins` are the names of the built-in
+    /// and user plugins. Options inside `[plugins.<name>]` and
+    /// `[colors.segments]` belong to the plugins and are not checked.
+    pub fn unknown_keys(&self, plugins: &[&str]) -> Vec<String> {
+        let known = documented_keys();
+        let mut found = Vec::new();
+        let hint =
+            |word: &str, candidates: Vec<&str>| match hzksh_api::fuzzy::closest(word, candidates) {
+                Some(near) => format!(", did you mean `{near}`?"),
+                None => String::new(),
+            };
+        let sections: Vec<&str> = known
+            .keys()
+            .map(String::as_str)
+            .filter(|s| !s.contains('.'))
+            .collect();
+        for (key, value) in &self.table {
+            let Some(table) = value.as_table() else {
+                let top = known
+                    .get("")
+                    .map(|keys| keys.iter().map(String::as_str).collect())
+                    .unwrap_or_default();
+                if !known.get("").is_some_and(|keys| keys.contains(key)) {
+                    found.push(format!("unknown key `{key}`{}", hint(key, top)));
+                }
+                continue;
+            };
+            let Some(keys) = known.get(key.as_str()) else {
+                found.push(format!(
+                    "unknown section `[{key}]`{}",
+                    hint(key, sections.clone())
+                ));
+                continue;
+            };
+            let allowed: Vec<&str> = match key.as_str() {
+                // The default config also names plugins by option table.
+                "plugins" => plugins
+                    .iter()
+                    .copied()
+                    .chain(keys.iter().map(String::as_str))
+                    .chain(known.keys().filter_map(|s| s.strip_prefix("plugins.")))
+                    .collect(),
+                "icons" => hzksh_api::icons::ICONS
+                    .iter()
+                    .map(|icon| icon.name)
+                    .chain(["mode"])
+                    .collect(),
+                _ => keys.iter().map(String::as_str).collect(),
+            };
+            for (name, inner) in table {
+                let nested = inner.is_table() && key != "plugins";
+                if nested && known.contains_key(&format!("{key}.{name}")) {
+                    continue;
+                }
+                if !allowed.contains(&name.as_str()) {
+                    let what = match key.as_str() {
+                        "plugins" => "plugin",
+                        _ => "key",
+                    };
+                    found.push(format!(
+                        "unknown {what} `{key}.{name}`{}",
+                        hint(name, allowed.clone())
+                    ));
+                }
+            }
+        }
+        found.sort();
+        found
+    }
+}
+
 pub fn config_dir(vars: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
     if let Some(dir) = vars("XDG_CONFIG_HOME").filter(|d| !d.is_empty()) {
         return Some(PathBuf::from(dir).join("hzksh"));
@@ -116,6 +222,67 @@ pub fn config_dir(vars: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn unknown_keys_are_named_with_the_near_one() {
+        let text = "colour = 1\n[prompt]\ndesing = \"lean\"\nstyle = \"lean\"\n\
+                    [promt]\nx = 1\n[colors]\ntheme = \"dark\"\n[colors.segments]\nnode = 1\n\
+                    [plugins]\ngti = false\nfzf = false\n[plugins.duration]\nanything = 1\n\
+                    [icons]\nmode = \"nerd\"\ngit_stagd = \"+\"\n[terminal]\ntitle = false\n";
+        let config = Config::parse(text).unwrap();
+        assert_eq!(
+            config.unknown_keys(&["git", "fzf", "duration"]),
+            [
+                "unknown key `colour`",
+                "unknown key `icons.git_stagd`, did you mean `git_staged`?",
+                "unknown key `prompt.desing`, did you mean `design`?",
+                "unknown plugin `plugins.gti`, did you mean `git`?",
+                "unknown section `[promt]`, did you mean `prompt`?",
+            ]
+        );
+    }
+
+    #[test]
+    fn every_key_the_shell_reads_is_known() {
+        let known = documented_keys();
+        let read = [
+            ("", "icons"),
+            ("prompt", "design"),
+            ("prompt", "blocks"),
+            ("prompt", "separator"),
+            ("prompt", "head"),
+            ("prompt", "tail"),
+            ("prompt", "lines"),
+            ("prompt", "line1_prefix"),
+            ("prompt", "line2_prefix"),
+            ("prompt", "fill"),
+            ("prompt", "brackets"),
+            ("prompt", "joiner"),
+            ("prompt", "right_side"),
+            ("prompt", "add_newline"),
+            ("prompt", "transient"),
+            ("prompt", "left"),
+            ("prompt", "right"),
+            ("prompt", "char_ok"),
+            ("prompt", "char_err"),
+            ("prompt", "char_vi_normal"),
+            ("prompt", "char_vi_visual"),
+            ("prompt", "style"),
+            ("editor", "mode"),
+            ("colors", "theme"),
+            ("colors", "prompt_bg"),
+            ("terminal", "integration"),
+            ("terminal", "title"),
+            ("build", "source"),
+            ("update", "check"),
+            ("ui", "motion"),
+            ("icons", "mode"),
+        ];
+        for (section, key) in read {
+            let keys = known.get(section).unwrap();
+            assert!(keys.iter().any(|k| k == key), "{section}.{key}");
+        }
+    }
     use super::*;
 
     #[test]

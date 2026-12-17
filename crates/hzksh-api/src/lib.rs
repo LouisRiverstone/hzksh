@@ -10,6 +10,7 @@
 mod complete;
 mod config;
 mod error;
+pub mod fuzzy;
 mod hook;
 pub mod icons;
 mod key;
