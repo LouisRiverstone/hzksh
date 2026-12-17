@@ -79,6 +79,10 @@
 # [colors.segments]           # one color for a whole segment
 # node = "#8cc265"
 
+[terminal]
+# integration = true          # tell the terminal the directory and where each command starts and ends
+# title = true                # window title: the directory, and the command while it runs
+
 [plugins]                     # built-in plugins, all on by default
 # git = true                    # git aliases (gst, gco, gcm...)
 # common-aliases = true         # l, la, ll, rm -i, cp -i, mv -i...

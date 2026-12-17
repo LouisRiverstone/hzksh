@@ -233,6 +233,21 @@ time = false
 threshold_ms = 3000
 ```
 
+### Terminal integration
+
+hzksh tells the terminal the current directory, so a new tab or split opens
+there (Windows Terminal under WSL included), and marks where each prompt,
+command and its output start and end, with the exit status. Terminals that
+read these marks can jump from command to command and flag the ones that
+failed. The window title shows the directory, and the command while it runs.
+Both are off on the Linux console; turn them off elsewhere in `[terminal]`:
+
+```toml
+[terminal]
+integration = false   # directory and command marks
+title = false         # window title
+```
+
 ### Colors, icons and fonts
 
 - **Icons**: the prompt and the completion menu use Nerd Font icons. Install

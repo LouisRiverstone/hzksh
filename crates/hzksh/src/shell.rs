@@ -520,6 +520,8 @@ pub struct Shell {
     pub login: bool,
     /// `exit` (or Ctrl+D) already warned about jobs: the next one leaves.
     pub exit_warned: bool,
+    /// What the interactive shell tells the terminal; off in scripts.
+    pub terminal: crate::terminal::Integration,
     /// A `hzksh_*` hook function is running: hooks do not nest.
     running_hook: bool,
     /// `complete` definitions, by command name.
@@ -609,6 +611,10 @@ impl Shell {
             calls: Vec::new(),
             login: false,
             exit_warned: false,
+            terminal: crate::terminal::Integration {
+                marks: false,
+                title: false,
+            },
             running_hook: false,
             completions: HashMap::new(),
             started: std::time::Instant::now(),
