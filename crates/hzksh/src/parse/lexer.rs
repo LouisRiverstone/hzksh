@@ -1005,9 +1005,40 @@ pub fn decode_escapes(text: &str) -> String {
     out
 }
 
+/// How deep `${a:-${b:-...}}` and similar words may nest.
+const MAX_WORD_DEPTH: usize = 64;
+
+thread_local! {
+    static WORD_DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts one level of word nesting while alive.
+struct WordDepth;
+
+impl WordDepth {
+    fn enter() -> Result<WordDepth, ShellError> {
+        let depth = WORD_DEPTH.with(std::cell::Cell::get);
+        if depth >= MAX_WORD_DEPTH {
+            return Err(ShellError::new(
+                "PARSE_TOO_DEEP",
+                format!("word nested more than {MAX_WORD_DEPTH} levels"),
+            ));
+        }
+        WORD_DEPTH.with(|d| d.set(depth + 1));
+        Ok(WordDepth)
+    }
+}
+
+impl Drop for WordDepth {
+    fn drop(&mut self) {
+        WORD_DEPTH.with(|d| d.set(d.get().saturating_sub(1)));
+    }
+}
+
 /// Lexes `text` as the inside of one word (used for `${X:-word}` operands
 /// and arithmetic expressions).
 pub fn lex_word(text: &str, quoted: bool) -> Result<Word, ShellError> {
+    let _depth = WordDepth::enter()?;
     let mut lexer = Lexer {
         chars: text.chars().collect(),
         pos: 0,

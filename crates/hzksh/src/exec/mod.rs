@@ -508,9 +508,35 @@ pub fn assign_to(shell: &mut Shell, assigned: &Assigned) -> Result<(), ShellErro
     }
 }
 
+/// How deep `eval`, `source` and `$(...)` may run inside one another.
+pub const MAX_NESTING: usize = 100;
+
+/// Runs `run` one nesting level deeper; an error instead past
+/// [`MAX_NESTING`], before the stack runs out.
+pub fn nested<T>(
+    shell: &mut Shell,
+    what: &str,
+    run: impl FnOnce(&mut Shell) -> Result<T, ShellError>,
+) -> Result<T, ShellError> {
+    if shell.nesting >= MAX_NESTING {
+        return Err(ShellError::new(
+            "NESTING_TOO_DEEP",
+            format!("{what}: maximum nesting level reached ({MAX_NESTING})"),
+        ));
+    }
+    shell.nesting += 1;
+    let result = run(shell);
+    shell.nesting -= 1;
+    result
+}
+
 /// Runs `source` with stdout captured, like `$(...)`. Variable and directory
 /// changes made inside do not leak out, as in a subshell.
 pub fn capture(shell: &mut Shell, source: &str) -> Result<String, ShellError> {
+    nested(shell, "$(...)", |shell| capture_nested(shell, source))
+}
+
+fn capture_nested(shell: &mut Shell, source: &str) -> Result<String, ShellError> {
     let program = parse_with_aliases(shell, source)?;
     let spawn_error = |error: io::Error| ShellError::new(EXEC_SPAWN_FAILED, error.to_string());
     let (mut reader, writer) = io::pipe().map_err(spawn_error)?;

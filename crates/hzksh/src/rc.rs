@@ -66,6 +66,10 @@ pub fn source_file(shell: &mut Shell, path: &Path) -> Result<i32, ShellError> {
 
 /// Runs a file with `base` as its streams (`source file > out`).
 fn source_with(shell: &mut Shell, path: &Path, base: &Streams) -> Result<i32, ShellError> {
+    crate::exec::nested(shell, "source", |shell| source_nested(shell, path, base))
+}
+
+fn source_nested(shell: &mut Shell, path: &Path, base: &Streams) -> Result<i32, ShellError> {
     let text = std::fs::read_to_string(path).map_err(|error| {
         ShellError::new(SOURCE_NOT_FOUND, format!("{}: {error}", path.display()))
     })?;

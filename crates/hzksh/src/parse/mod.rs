@@ -28,7 +28,12 @@ struct Parser<'a> {
     /// assignments an alias may start with (`alias man='X=1 man'`), so the
     /// name at its end is not expanded again.
     expanded: HashSet<String>,
+    /// Commands being parsed inside one another (`if` in `if`...).
+    depth: usize,
 }
+
+/// How deep commands may nest (`if` inside `while` inside `{ }`...).
+const MAX_COMMAND_DEPTH: usize = 128;
 
 fn unexpected(token: &Token) -> ShellError {
     let shown = match token {
@@ -353,6 +358,19 @@ impl Parser<'_> {
     }
 
     fn command(&mut self) -> Result<Command, ShellError> {
+        if self.depth >= MAX_COMMAND_DEPTH {
+            return Err(ShellError::new(
+                "PARSE_TOO_DEEP",
+                format!("commands nested more than {MAX_COMMAND_DEPTH} levels"),
+            ));
+        }
+        self.depth += 1;
+        let command = self.nested_command();
+        self.depth -= 1;
+        command
+    }
+
+    fn nested_command(&mut self) -> Result<Command, ShellError> {
         if let Some(name) = self.function_name() {
             return self.function_body(name);
         }
@@ -816,6 +834,7 @@ pub fn parse(source: &str, aliases: AliasLookup<'_>) -> Result<Program, ShellErr
         tokens: tokens.into(),
         aliases,
         expanded: HashSet::new(),
+        depth: 0,
     }
     .program()
 }

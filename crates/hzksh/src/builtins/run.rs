@@ -25,7 +25,9 @@ pub fn eval(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     let aliases = &shell.aliases;
     let program = crate::parse::parse(&source, &|n: &str| aliases.get(n).cloned())?;
     io.stdout.flush().map_err(io_error)?;
-    Ok(crate::exec::run_program(shell, &program, &io.streams))
+    crate::exec::nested(shell, "eval", |shell| {
+        Ok(crate::exec::run_program(shell, &program, &io.streams))
+    })
 }
 
 /// `exec > file`: the redirections stay on the shell's own streams.

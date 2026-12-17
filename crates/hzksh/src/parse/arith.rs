@@ -176,7 +176,13 @@ const ASSIGN_OPS: [&str; 11] = [
 struct Parser {
     tokens: Vec<Token>,
     pos: usize,
+    /// Operators and parentheses seen: a cap on the tree's depth, which
+    /// evaluating it recurses through.
+    nodes: usize,
 }
+
+/// Operators plus parentheses one expression may have.
+const MAX_NODES: usize = 1000;
 
 impl Parser {
     fn peek(&self) -> Option<&Token> {
@@ -259,7 +265,19 @@ impl Parser {
         Ok(left)
     }
 
+    /// One more operator or parenthesis; an error past [`MAX_NODES`].
+    fn count(&mut self) -> Result<(), ShellError> {
+        self.nodes += 1;
+        match self.nodes > MAX_NODES {
+            true => Err(error(format!(
+                "bad math expression: more than {MAX_NODES} operators"
+            ))),
+            false => Ok(()),
+        }
+    }
+
     fn unary(&mut self) -> Result<Expr, ShellError> {
+        self.count()?;
         match self.peek_op() {
             Some(op @ ("++" | "--")) => {
                 self.pos += 1;
@@ -431,7 +449,11 @@ fn evaluate_text(text: &str, eval: &mut Eval<'_>) -> Result<i64, ShellError> {
     if tokens.is_empty() {
         return Ok(0);
     }
-    let mut parser = Parser { tokens, pos: 0 };
+    let mut parser = Parser {
+        tokens,
+        pos: 0,
+        nodes: 0,
+    };
     let expr = parser.comma()?;
     if let Some(token) = parser.peek() {
         return Err(error(format!("bad math expression: unexpected {token:?}")));
