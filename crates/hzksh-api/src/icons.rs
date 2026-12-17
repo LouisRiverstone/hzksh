@@ -1,0 +1,82 @@
+//! Named icons. A segment draws the Nerd Font glyph from here (for example
+//! [`GIT_STAGED`]); the shell swaps it for the user's `[icons]` override, or
+//! for the Unicode or ASCII version when the terminal has no Nerd Font.
+
+/// One icon in its three forms. An empty form means "nothing" in that mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Icon {
+    /// Name used in `[icons]` of `config.toml`.
+    pub name: &'static str,
+    /// Nerd Font glyph (one character).
+    pub nerd: &'static str,
+    /// Without a Nerd Font.
+    pub unicode: &'static str,
+    /// ASCII only.
+    pub ascii: &'static str,
+    /// What it marks, for `hzksh icons`.
+    pub about: &'static str,
+}
+
+macro_rules! icons {
+    ($($konst:ident $name:literal $nerd:literal $unicode:literal $ascii:literal $about:literal;)*) => {
+        $(
+            #[doc = $about]
+            pub const $konst: &str = $nerd;
+        )*
+        /// Every named icon.
+        pub const ICONS: &[Icon] = &[$(Icon {
+            name: $name,
+            nerd: $nerd,
+            unicode: $unicode,
+            ascii: $ascii,
+            about: $about,
+        }),*];
+    };
+}
+
+icons! {
+    GIT_BRANCH    "git_branch"    "\u{f126}" ""  ""     "git branch";
+    GIT_BEHIND    "git_behind"    "\u{f433}" "⇣" "v"    "git commits to pull";
+    GIT_AHEAD     "git_ahead"     "\u{f431}" "⇡" "^"    "git commits to push";
+    GIT_STASH     "git_stash"     "\u{f51e}" "*" "*"    "git stashes";
+    GIT_CONFLICT  "git_conflict"  "\u{f421}" "~" "~"    "git files in conflict";
+    GIT_STAGED    "git_staged"    "\u{f457}" "+" "+"    "git files staged";
+    GIT_MODIFIED  "git_modified"  "\u{f459}" "!" "!"    "git files modified, not staged";
+    GIT_UNTRACKED "git_untracked" "\u{f420}" "?" "?"    "git files not tracked";
+    DIR_HOME      "dir_home"      "\u{f015}" ""  ""     "the home directory";
+    DIR_REPO      "dir_repo"      "\u{f401}" ""  ""     "root of a git repository";
+    DIR_ROOT      "dir_root"      "\u{f0a0}" ""  ""     "the / directory";
+    DIR_LOCKED    "dir_locked"    "\u{f023}" "∅" "(ro)" "directory you cannot write to";
+    STATUS_ERROR  "status_error"  "\u{f00d}" "✘" "x"    "exit status of a failed command";
+    DURATION      "duration"      "\u{f252}" ""  ""     "how long the last command took";
+    JOBS          "jobs"          "\u{f013}" "&" "&"    "jobs in the background";
+}
+
+/// The icon called `name`.
+pub fn find(name: &str) -> Option<&'static Icon> {
+    ICONS.iter().find(|icon| icon.name == name)
+}
+
+/// The icon whose Nerd Font glyph is `glyph`.
+pub fn by_glyph(glyph: char) -> Option<&'static Icon> {
+    ICONS.iter().find(|icon| icon.nerd.starts_with(glyph))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_and_glyphs_are_unique_and_single_characters() {
+        for (at, icon) in ICONS.iter().enumerate() {
+            assert_eq!(icon.nerd.chars().count(), 1, "{}", icon.name);
+            for other in &ICONS[at + 1..] {
+                assert_ne!(icon.name, other.name);
+                assert_ne!(icon.nerd, other.nerd, "{} and {}", icon.name, other.name);
+            }
+            assert!(icon.ascii.is_ascii(), "{}", icon.name);
+        }
+        assert_eq!(find("git_staged").map(|i| i.unicode), Some("+"));
+        assert_eq!(by_glyph('\u{f459}').map(|i| i.name), Some("git_modified"));
+    }
+}

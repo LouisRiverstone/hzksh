@@ -11,6 +11,7 @@ mod complete;
 mod config;
 mod error;
 mod hook;
+pub mod icons;
 mod key;
 mod registry;
 mod segment;

@@ -236,6 +236,16 @@ threshold_ms = 3000
   `icons = "unicode"` (no Nerd Font glyphs) or `icons = "ascii"` (also an
   ASCII prompt char, and ASCII symbols in segments: `x1` for a failed status,
   `v1^2` for git behind/ahead) at the top of `config.toml`.
+- **Your own icons**: `hzksh icons` shows every icon by name (git state,
+  directory, status, duration, jobs) in its Nerd Font, Unicode and ASCII
+  forms. To replace one, use an `[icons]` table instead of the `icons` line:
+
+  ```toml
+  [icons]
+  mode = "nerd"
+  git_staged = "+"
+  dir_home = "~"
+  ```
 - **Prompt styles**: `[prompt] style` is `lean` (colored text, two lines),
   `classic` (one background, `[colors] prompt_bg`), `rainbow` (each segment on
   its own color) or `minimal` (one line, left side only). The arrows need a

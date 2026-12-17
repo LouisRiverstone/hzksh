@@ -173,25 +173,29 @@ fn count_changes(repo: &gix::Repository, summary: &mut Summary) -> Result<(), Pl
     Ok(())
 }
 
-/// Text in lean style: ` main ⇣1⇡2 *1 ~1 +1 !2 ?3`.
+/// Text in lean style: `main ⇣1⇡2 *1 ~1 +1 !2 ?3`, with the marks as
+/// named icons (the shell draws them as the user's icon mode allows).
 pub fn describe(summary: &Summary) -> String {
+    use hzksh_api::icons::{
+        GIT_AHEAD, GIT_BEHIND, GIT_CONFLICT, GIT_MODIFIED, GIT_STAGED, GIT_STASH, GIT_UNTRACKED,
+    };
     let mut text = summary.branch.clone();
     let mut push = |count: usize, marker: &str, glue: &str| {
         if count > 0 {
             text.push_str(&format!("{glue}{marker}{count}"));
         }
     };
-    push(summary.behind, "⇣", " ");
+    push(summary.behind, GIT_BEHIND, " ");
     push(
         summary.ahead,
-        "⇡",
+        GIT_AHEAD,
         if summary.behind > 0 { "" } else { " " },
     );
-    push(summary.stash, "*", " ");
-    push(summary.conflicts, "~", " ");
-    push(summary.staged, "+", " ");
-    push(summary.unstaged, "!", " ");
-    push(summary.untracked, "?", " ");
+    push(summary.stash, GIT_STASH, " ");
+    push(summary.conflicts, GIT_CONFLICT, " ");
+    push(summary.staged, GIT_STAGED, " ");
+    push(summary.unstaged, GIT_MODIFIED, " ");
+    push(summary.untracked, GIT_UNTRACKED, " ");
     if let Some(action) = &summary.action {
         text.push(' ');
         text.push_str(action);
@@ -225,7 +229,7 @@ impl Segment for GitSegment {
             color
         };
         Ok(Some(
-            SegmentOut::new(describe(&summary), color).icon("\u{f126}"),
+            SegmentOut::new(describe(&summary), color).icon(hzksh_api::icons::GIT_BRANCH),
         ))
     }
 }
@@ -246,13 +250,16 @@ mod tests {
             untracked: 3,
             ..Summary::default()
         };
-        assert_eq!(describe(&summary), "main ⇣1⇡2 *1 +1 !2 ?3");
+        assert_eq!(
+            describe(&summary),
+            "main \u{f433}1\u{f431}2 \u{f51e}1 \u{f457}1 \u{f459}2 \u{f420}3"
+        );
         let ahead_only = Summary {
             branch: "dev".into(),
             ahead: 4,
             ..Summary::default()
         };
-        assert_eq!(describe(&ahead_only), "dev ⇡4");
+        assert_eq!(describe(&ahead_only), "dev \u{f431}4");
     }
 
     #[test]

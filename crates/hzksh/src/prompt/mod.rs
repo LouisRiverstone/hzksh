@@ -20,7 +20,7 @@ use crate::plugin_host::PluginHost;
 use crate::shell::Shell;
 use dir::{DirColors, DirIndex, render_dir};
 
-use crate::theme::{IconMode, Paint, SegmentColors, Theme};
+use crate::theme::{IconMode, Icons, Paint, SegmentColors, Theme};
 pub use style::Design;
 use style::{Part, Side};
 use unicode_width::UnicodeWidthStr;
@@ -48,6 +48,8 @@ pub struct PromptConfig {
     pub muted: Paint,
     pub dir: DirColors,
     pub icons: IconMode,
+    /// The icons with the user's overrides.
+    pub glyphs: Icons,
     pub segment_colors: SegmentColors,
 }
 
@@ -156,6 +158,7 @@ impl PromptConfig {
                 short: theme.dir_short,
             },
             icons,
+            glyphs: Icons::from_config(config),
             segment_colors: SegmentColors::from_config(config),
         }
     }
@@ -206,10 +209,10 @@ fn paint(name: &str, out: &SegmentOut, stale: bool, look: &Look) -> Part {
     let icon = out
         .icon
         .as_deref()
-        .filter(|icon| look.icons.allows(icon))
+        .and_then(|icon| look.icons.icon(icon))
         .map(|i| format!("{i} "))
         .unwrap_or_default();
-    let plain = format!("{icon}{}", look.icons.text(&out.text));
+    let plain = format!("{icon}{}", look.icons.render(&out.text));
     Part {
         styled: format!("\x1b[{weight}{}m{plain}\x1b[0m", color.sgr()),
         plain,
@@ -221,7 +224,7 @@ fn paint(name: &str, out: &SegmentOut, stale: bool, look: &Look) -> Part {
 /// How segments are drawn: the color of stale ones and the icons allowed.
 struct Look {
     muted: Paint,
-    icons: IconMode,
+    icons: Icons,
     colors: SegmentColors,
 }
 
@@ -358,6 +361,35 @@ impl Job {
 }
 
 impl PromptEngine {
+    /// The directory text with an icon for where it is (home, the root of a
+    /// git repository, `/`) and a lock when it cannot be written to.
+    fn dir_icons(&self, cwd: &Path, home: Option<&Path>, dir: &DirCtx, text: String) -> String {
+        use hzksh_api::icons::{DIR_HOME, DIR_LOCKED, DIR_REPO, DIR_ROOT};
+        let place = match () {
+            _ if Some(cwd) == home => Some(DIR_HOME),
+            _ if cwd == Path::new("/") => Some(DIR_ROOT),
+            _ if dir.has_in_cwd(".git") => Some(DIR_REPO),
+            _ => None,
+        };
+        let color = self.config.dir.normal.sgr();
+        let draw = |glyph: &str| {
+            let drawn = self.config.glyphs.render(glyph);
+            (!drawn.is_empty()).then(|| format!("\x1b[{color}m{drawn}\x1b[0m"))
+        };
+        let mut out = String::new();
+        if let Some(icon) = place.and_then(draw) {
+            out.push_str(&icon);
+            out.push(' ');
+        }
+        out.push_str(&text);
+        let writable = nix::unistd::access(cwd, nix::unistd::AccessFlags::W_OK).is_ok();
+        if let Some(lock) = (!writable).then(|| draw(DIR_LOCKED)).flatten() {
+            out.push(' ');
+            out.push_str(&lock);
+        }
+        out
+    }
+
     pub fn new(config: PromptConfig, cache_file: Option<PathBuf>) -> Self {
         Self {
             config,
@@ -413,6 +445,7 @@ impl PromptEngine {
             for name in names {
                 if name == "dir" {
                     let text = render_dir(&shell.cwd, home.as_deref(), width / 2, &self.config.dir);
+                    let text = self.dir_icons(&shell.cwd, home.as_deref(), &dir, text);
                     slots.push(Slot::Fixed {
                         text,
                         color: self.config.dir.normal,
@@ -612,7 +645,7 @@ impl LeanPrompt {
                 let slots = if right { &s.right } else { &s.left };
                 let look = Look {
                     muted: self.config.muted,
-                    icons: self.config.icons,
+                    icons: self.config.glyphs.clone(),
                     colors: self.config.segment_colors.clone(),
                 };
                 let side = if right { Side::Right } else { Side::Left };
@@ -821,7 +854,7 @@ mod tests {
     fn look() -> Look {
         Look {
             muted: Paint::Fixed(244),
-            icons: IconMode::Nerd,
+            icons: Icons::default(),
             colors: SegmentColors::default(),
         }
     }
@@ -829,16 +862,30 @@ mod tests {
     #[test]
     fn icons_follow_the_icon_mode() {
         let out = SegmentOut::new("main", 76).icon("\u{f126}");
-        let look = |icons| Look { icons, ..look() };
+        let look = |text: &str| Look {
+            icons: Icons::from_config(&crate::config::Config::parse(text).unwrap()),
+            ..look()
+        };
         assert!(
-            paint("git", &out, false, &look(IconMode::Nerd))
+            paint("git", &out, false, &look(""))
                 .plain
                 .contains("\u{f126} main")
         );
         assert_eq!(
-            paint("git", &out, false, &look(IconMode::Unicode)).styled,
+            paint("git", &out, false, &look("icons = \"unicode\"")).styled,
             "\x1b[38;5;76mmain\x1b[0m"
         );
+        // Named icons take their Unicode or ASCII form, or the override.
+        let git = SegmentOut::new("main \u{f431}2 \u{f457}1", 76);
+        let plain = |text: &str| paint("git", &git, false, &look(text)).plain;
+        assert_eq!(plain("icons = \"unicode\""), "main ⇡2 +1");
+        assert_eq!(plain("icons = \"ascii\""), "main ^2 +1");
+        assert_eq!(plain("[icons]\nmode = \"ascii\"\ngit_staged = \"S\""), "main ^2 S1");
+        let jobs = SegmentOut::new("", 70).icon(hzksh_api::icons::JOBS);
+        assert_eq!(paint("jobs", &jobs, false, &look("icons = \"ascii\"")).plain, "& ");
+        // A glyph that is not a named icon is dropped without a Nerd Font.
+        let node = SegmentOut::new("v22", 70).icon("\u{e718}");
+        assert_eq!(paint("node", &node, false, &look("icons = \"unicode\"")).plain, "v22");
         let config = crate::config::Config::parse("icons = \"ascii\"\n").unwrap();
         assert_eq!(PromptConfig::from_config(&config).char_ok, ">");
     }

@@ -22,7 +22,9 @@ impl Segment for Jobs {
             1 => String::new(),
             n => n.to_string(),
         };
-        Ok(Some(SegmentOut::new(text, 70).icon("")))
+        Ok(Some(
+            SegmentOut::new(text, 70).icon(hzksh_seg_common::hzksh_api::icons::JOBS),
+        ))
     }
 }
 

@@ -256,6 +256,17 @@ fn yes_no(title: &str) -> Result<bool, ShellError> {
     }
 }
 
+/// `icons = "<mode>"`, or `mode` inside `[icons]` when the user has that
+/// table (a key and a table of the same name cannot both exist).
+fn set_icon_mode(text: &str, mode: &str) -> String {
+    let has_table = toml::from_str::<toml::Table>(text)
+        .is_ok_and(|table| table.get("icons").is_some_and(toml::Value::is_table));
+    match has_table {
+        true => set_key(text, "icons", "mode", &quoted(mode)),
+        false => set_key(text, "", "icons", &quoted(mode)),
+    }
+}
+
 /// Every step, each one applied to `text` before the next is asked.
 fn wizard(mut text: String, themes: &Path) -> Result<String, ShellError> {
     let step = |title: &str, text: &mut String, choices: Vec<Choice>, show: bool| {
@@ -278,7 +289,7 @@ fn wizard(mut text: String, themes: &Path) -> Result<String, ShellError> {
             }
         }
     };
-    text = set_key(&text, "", "icons", &quoted(icons));
+    text = set_icon_mode(&text, icons);
 
     let designs = DESIGNS
         .iter()
@@ -593,5 +604,16 @@ mod tests {
         assert_eq!(design.line1_prefix, "╭─ ");
         assert!(!config.is_enabled("time"));
         assert!(text.len() > DEFAULT_CONFIG.len() - 10, "comments kept");
+    }
+
+    #[test]
+    fn the_icon_mode_goes_into_an_icons_table() {
+        let user = "[icons]\ngit_staged = \"S\"\n\n[prompt]\n";
+        let out = set_icon_mode(user, "unicode");
+        let table: toml::Table = toml::from_str(&out).unwrap();
+        assert_eq!(table["icons"]["mode"].as_str(), Some("unicode"));
+        assert_eq!(table["icons"]["git_staged"].as_str(), Some("S"));
+        let plain = set_icon_mode("[prompt]\n", "ascii");
+        assert!(plain.starts_with("icons = \"ascii\""), "{plain}");
     }
 }
