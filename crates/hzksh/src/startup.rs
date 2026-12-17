@@ -40,7 +40,7 @@ struct Args {
     set_options: Vec<String>,
 }
 
-const HELP: &str = "usage: hzksh [options] [script [args...]]
+pub(crate) const HELP: &str = "usage: hzksh [options] [script [args...]]
        hzksh <command> [args...]
 
 options:
@@ -189,9 +189,14 @@ pub(crate) fn load_plugins(
     if let Some(error) = config_error {
         report(&error);
     }
-    let loaded = PluginHost::load(plugins, config.plugin_configs(), |name| {
+    let mut loaded = PluginHost::load(plugins, config.plugin_configs(), |name| {
         config.is_enabled(name)
     });
+    loaded.host.registry.set_owner("hzksh");
+    loaded
+        .host
+        .registry
+        .completer("hzksh", crate::cli::complete::Hzksh);
     for failure in &loaded.failures {
         report(failure);
     }

@@ -7,6 +7,7 @@ mod manifest;
 mod plugin;
 
 pub use plugin::TEMPLATE as PLUGIN_TEMPLATE;
+pub mod complete;
 mod configure;
 mod design;
 mod history;

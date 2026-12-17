@@ -174,23 +174,35 @@ pub struct Item {
     /// Inserted as is: `$VAR` must stay a variable.
     pub verbatim: bool,
     pub style: Option<nu_ansi_term::Style>,
-    /// Characters of `display` matching the typed text, from `matched.0`
-    /// (after an icon) for `matched.1` characters.
-    pub matched: Option<(usize, usize)>,
+    /// Positions (in characters) of `display` that match the typed text,
+    /// highlighted in the menu.
+    pub matched: Vec<usize>,
 }
 
-/// Names starting with `prefix`; case-insensitive when nothing matches
-/// exactly.
-fn filter_prefix<'a, T>(items: Vec<T>, prefix: &str, key: impl Fn(&T) -> &str + 'a) -> Vec<T> {
-    let (exact, rest): (Vec<T>, Vec<T>) =
-        items.into_iter().partition(|i| key(i).starts_with(prefix));
-    if !exact.is_empty() {
-        return exact;
-    }
-    let lower = prefix.to_lowercase();
-    rest.into_iter()
-        .filter(|i| key(i).to_lowercase().starts_with(&lower))
+/// The items `typed` matches best, each with the positions it matches: the
+/// ones starting with it; else starting with it in another case; else
+/// holding it; else holding its letters in order (`chk`: `checkout`).
+fn best<T>(items: Vec<T>, typed: &str, key: impl Fn(&T) -> &str) -> Vec<(T, Vec<usize>)> {
+    let ranked: Vec<(T, hzksh_api::fuzzy::Level, Vec<usize>)> = items
+        .into_iter()
+        .filter_map(|item| {
+            let (level, positions) = hzksh_api::fuzzy::rank(key(&item), typed)?;
+            Some((item, level, positions))
+        })
+        .collect();
+    let Some(top) = ranked.iter().map(|(_, level, _)| *level).min() else {
+        return Vec::new();
+    };
+    ranked
+        .into_iter()
+        .filter(|(_, level, _)| *level == top)
+        .map(|(item, _, positions)| (item, positions))
         .collect()
+}
+
+/// `positions` moved right by `by` characters (an icon or `$` in front).
+fn shifted(positions: Vec<usize>, by: usize) -> Vec<usize> {
+    positions.into_iter().map(|p| p + by).collect()
 }
 
 pub fn paths(
@@ -223,9 +235,9 @@ pub fn paths(
         .filter(|(name, is_dir)| (show_hidden || !name.starts_with('.')) && (*is_dir || !dirs_only))
         .collect();
     found.sort();
-    filter_prefix(found, prefix, |(name, _)| name)
+    best(found, prefix, |(name, _)| name)
         .into_iter()
-        .map(|(name, is_dir)| {
+        .map(|((name, is_dir), positions)| {
             let slash = if is_dir { "/" } else { "" };
             let style = look
                 .ls_colors
@@ -243,19 +255,19 @@ pub fn paths(
                 complete: !is_dir,
                 verbatim: false,
                 style,
-                matched: Some((offset, prefix.chars().count())),
+                matched: shifted(positions, offset),
             }
         })
         .collect()
 }
 
-/// `item` with the icon of its kind in front, the typed part (`typed`
-/// characters) still highlighted after it. No icon in this mode: unchanged.
-fn with_icon(mut item: Item, kind: Option<&str>, glyphs: &Icons, typed: usize) -> Item {
+/// `item` with the icon of its kind in front, the matched characters still
+/// highlighted after it. No icon in this mode: unchanged.
+fn with_icon(mut item: Item, kind: Option<&str>, glyphs: &Icons) -> Item {
     let Some(icon) = kind.and_then(|kind| glyphs.icon(kind)) else {
         return item;
     };
-    item.matched = Some((icon.chars().count() + 1, typed));
+    item.matched = shifted(item.matched, icon.chars().count() + 1);
     item.display = format!("{icon} {}", item.display);
     item
 }
@@ -265,12 +277,9 @@ impl ShellCompleter {
         use hzksh_api::icons::{
             KIND_ALIAS, KIND_BUILTIN, KIND_COMMAND, KIND_FUNCTION, KIND_PLUGIN,
         };
-        let typed = prefix.chars().count();
-        let mut found: Vec<Item> = self
-            .commands
-            .matching(prefix)
+        let mut found: Vec<Item> = best(self.commands.matching(""), prefix, |(name, _)| name)
             .into_iter()
-            .map(|(name, own)| {
+            .map(|((name, own), positions)| {
                 let (description, kind) = match (own, state.aliases.get(&name)) {
                     (true, Some(value)) => (Some(value.clone()), KIND_ALIAS),
                     (true, None) if state.builtins.contains(&name) => {
@@ -289,9 +298,9 @@ impl ShellCompleter {
                     complete: true,
                     verbatim: false,
                     style: None,
-                    matched: None,
+                    matched: positions,
                 };
-                with_icon(item, Some(kind), &state.glyphs, typed)
+                with_icon(item, Some(kind), &state.glyphs)
             })
             .collect();
         found.sort_by(|a, b| a.value.cmp(&b.value));
@@ -318,10 +327,9 @@ impl ShellCompleter {
             .guard(completer.owner, || completer.item.complete(&ctx))
             .ok()?;
         let prefix = words.last().map_or("", String::as_str);
-        let typed = prefix.chars().count();
-        let items: Vec<Item> = filter_prefix(found, prefix, |c: &Candidate| &c.value)
+        let items: Vec<Item> = best(found, prefix, |c: &Candidate| &c.value)
             .into_iter()
-            .map(|c| {
+            .map(|(c, positions)| {
                 let item = Item {
                     display: c.value.clone(),
                     value: c.value,
@@ -329,9 +337,9 @@ impl ShellCompleter {
                     complete: true,
                     verbatim: false,
                     style: None,
-                    matched: None,
+                    matched: positions,
                 };
-                with_icon(item, c.icon, glyphs, typed)
+                with_icon(item, c.icon, glyphs)
             })
             .collect();
         (!items.is_empty()).then_some(items)
@@ -359,11 +367,9 @@ impl ShellCompleter {
             return self.commands(word, &state);
         }
         if let Some(name) = word.strip_prefix('$') {
-            let vars: Vec<String> = filter_prefix(state.vars.clone(), name, String::as_str);
-            let typed = word.chars().count();
-            return vars
+            return best(state.vars.clone(), name, String::as_str)
                 .into_iter()
-                .map(|v| {
+                .map(|(v, positions)| {
                     let item = Item {
                         value: format!("${v}"),
                         display: format!("${v}"),
@@ -371,14 +377,10 @@ impl ShellCompleter {
                         complete: true,
                         verbatim: true,
                         style: None,
-                        matched: None,
+                        // `$` is matched too: it was typed.
+                        matched: std::iter::once(0).chain(shifted(positions, 1)).collect(),
                     };
-                    with_icon(
-                        item,
-                        Some(hzksh_api::icons::KIND_VARIABLE),
-                        &state.glyphs,
-                        typed,
-                    )
+                    with_icon(item, Some(hzksh_api::icons::KIND_VARIABLE), &state.glyphs)
                 })
                 .collect();
         }
@@ -401,16 +403,16 @@ impl ShellCompleter {
 
 /// Candidates of a `complete` definition: its words, then paths.
 fn from_spec(spec: &crate::shell::CompleteSpec, word: &str, state: &CompletionState) -> Vec<Item> {
-    let mut items: Vec<Item> = filter_prefix(spec.words.clone(), word, String::as_str)
+    let mut items: Vec<Item> = best(spec.words.clone(), word, String::as_str)
         .into_iter()
-        .map(|value| Item {
+        .map(|(value, positions)| Item {
             display: value.clone(),
             value,
             description: None,
             complete: true,
             verbatim: false,
             style: None,
-            matched: None,
+            matched: positions,
         })
         .collect();
     if spec.dirs || spec.files {
@@ -442,9 +444,7 @@ fn suggestion(item: Item, line: &Line, pos: usize) -> Suggestion {
         extra: None,
         span: Span::new(line.word_start.min(pos), pos),
         append_whitespace: item.complete,
-        match_indices: item
-            .matched
-            .map(|(start, len)| (start..start + len).collect()),
+        match_indices: (!item.matched.is_empty()).then_some(item.matched),
     }
 }
 

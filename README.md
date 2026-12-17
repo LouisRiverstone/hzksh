@@ -438,7 +438,7 @@ fill = "·"
 | `command-not-found` | For a missing command, suggests up to 3 close names (`gti` → `git`), or the package that provides it. |
 | `autopair` | Types `(`, `[`, `{` and quotes in pairs; typing the closer moves past it and `Backspace` deletes an empty pair. Not before a word, after `\`, or for a quote after a letter (`don't`). |
 | `bgnotify` | A desktop notification when a command that ran 30 s or more ends, with its status and duration: Windows notifications under WSL, else `notify-send`. Editors, pagers and `ssh` are left out. Set `threshold`, `ignore` and `method` in `[plugins.bgnotify]`. |
-| `completions` | `Tab` completes files and commands, and the arguments of git, docker, npm/bun/pnpm/yarn (with the `package.json` scripts), cargo (`-p`, `--bin`, `--example`...), make targets, ssh/scp/rsync hosts, kill, systemctl units and kubectl resources. Other commands get their options and subcommands from their man page or `--help` (run only for installed programs), cached in `~/.cache/hzksh/help`. |
+| `completions` | `Tab` completes files and commands, and the arguments of git, docker, npm/bun/pnpm/yarn (with the `package.json` scripts), cargo (`-p`, `--bin`, `--example`...), make targets, ssh/scp/rsync hosts, kill, systemctl units and kubectl resources. Other commands get their options and subcommands from their man page or `--help` (run only for installed programs), cached in `~/.cache/hzksh/help`. `hzksh <Tab>` offers hzksh's own commands, options, themes and designs. When nothing starts with what was typed, Tab offers what holds it (`out` finds `checkout`), then what holds its letters in order (`chk` finds `checkout`), with the matched letters highlighted. |
 
 ## Shell builtins
 
@@ -593,6 +593,8 @@ Icons have names: `hzksh_api::icons` holds each one's Nerd Font glyph
 `[icons]` override. A segment puts the constant in its text or icon, a
 completer marks its candidates with `Candidate::new(x).icon(icons::KIND_BRANCH)`,
 and a command gets the drawn form with `shell.icon(icons::FOLDER)`.
+`hzksh_api::fuzzy` has the matching the shell uses: `rank` (how a candidate
+matches what was typed) and `closest` (the name meant by a typo).
 
 Hooks run on `chpwd`, `ready` (once, after the rc files), `precmd`,
 `preexec`, `postexec` and Enter on an empty line.
