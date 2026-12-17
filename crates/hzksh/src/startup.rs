@@ -34,6 +34,10 @@ struct Args {
     login: bool,
     /// `--noprofile`: a login shell that skips the profile files.
     noprofile: bool,
+    /// `-s`: commands come from stdin even with words after the flags.
+    read_stdin: bool,
+    /// `-e`, `-x`, `-o pipefail`...: options turned on as `set` would.
+    set_options: Vec<String>,
 }
 
 const HELP: &str = "usage: hzksh [options] [script [args...]]
@@ -46,6 +50,9 @@ options:
   --norc                   skip the rc files
   -l, --login              login shell: read /etc/profile and ~/.profile first
   --noprofile              skip the profile files of a login shell
+  -s [ARGS...]             read commands from stdin; ARGS are $1, $2...
+  -e, -u, -x, -f, -C       turn on the `set` option of that letter
+  -o NAME                  turn on the `set` option NAME (pipefail...)
   --version                print the version
   -h, --help               print this help
 
@@ -69,9 +76,11 @@ fn split_flags(raw: &[String]) -> Vec<String> {
         let cluster = word.len() > 2
             && word.starts_with('-')
             && !word.starts_with("--")
-            && word[1..].chars().all(|c| matches!(c, 'c' | 'i' | 'l'));
+            && word[1..]
+                .chars()
+                .all(|c| matches!(c, 'c' | 'i' | 'l' | 's' | 'e' | 'u' | 'x' | 'f' | 'C'));
         if !cluster {
-            let takes_value = word == "-c" || word == "--rcfile";
+            let takes_value = matches!(word.as_str(), "-c" | "--rcfile" | "-o" | "+o");
             out.push(word.clone());
             if !word.starts_with('-') {
                 break;
@@ -105,6 +114,12 @@ fn parse_args(raw: &[String]) -> Result<Args, ShellError> {
     let missing = |flag: &str| ShellError::new("BAD_ARGS", format!("{flag} needs a value"));
     while let Some(arg) = rest.next() {
         match arg.as_str() {
+            word if args.command.is_some() => {
+                // `-c cmd [name [args...]]`: `name` is `$0`.
+                args.arg0 = Some(word.to_owned());
+                args.positional = rest.cloned().collect();
+                break;
+            }
             "-c" => args.command = Some(rest.next().ok_or_else(|| missing("-c"))?.clone()),
             "--rcfile" => {
                 args.rcfile = Some(rest.next().ok_or_else(|| missing("--rcfile"))?.into());
@@ -112,6 +127,11 @@ fn parse_args(raw: &[String]) -> Result<Args, ShellError> {
             "--norc" => args.norc = true,
             "-i" => args.force_interactive = true,
             "-l" | "--login" => args.login = true,
+            "-s" => args.read_stdin = true,
+            "-e" | "-u" | "-x" | "-f" | "-C" => args.set_options.push(arg[1..].to_owned()),
+            "-o" => args
+                .set_options
+                .push(rest.next().ok_or_else(|| missing("-o"))?.clone()),
             "--noprofile" => args.noprofile = true,
             "--version" => {
                 println!("hzksh {}", env!("CARGO_PKG_VERSION"));
@@ -127,10 +147,11 @@ fn parse_args(raw: &[String]) -> Result<Args, ShellError> {
                     format!("unknown option {flag} (see hzksh --help)"),
                 ));
             }
-            word if args.command.is_some() => {
-                // `-c cmd [name [args...]]`: `name` is `$0`.
-                args.arg0 = Some(word.to_owned());
-                args.positional = rest.cloned().collect();
+            word if args.read_stdin => {
+                // `-s a b`: commands come from stdin, the words are `$1`...
+                args.positional = std::iter::once(word.to_owned())
+                    .chain(rest.cloned())
+                    .collect();
                 break;
             }
             script => {
@@ -294,6 +315,15 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
         shell.arg0 = script.display().to_string();
     }
     shell.login = args.login;
+    for name in &args.set_options {
+        if !crate::builtins::set_option(&mut shell.options, name, true) {
+            report(&ShellError::new(
+                "BAD_ARGS",
+                format!("unknown option {name} (see hzksh --help)"),
+            ));
+            return ExitCode::from(2);
+        }
+    }
     if args.login && !args.noprofile {
         run_profile_files(&mut shell, home.as_deref());
     }
@@ -384,6 +414,15 @@ mod tests {
         assert_eq!(args.command.as_deref(), Some("echo hi"));
         assert!(!args.force_interactive);
         assert!(parse(&["hzksh", "-i", "-c", "exit"]).force_interactive);
+        let args = parse(&["hzksh", "-c", "echo $0", "-i"]);
+        assert!(!args.force_interactive);
+        assert_eq!(args.arg0.as_deref(), Some("-i"));
+        let args = parse(&["hzksh", "-ls", "a", "b"]);
+        assert!(args.login && args.read_stdin);
+        assert_eq!(args.positional, ["a", "b"]);
+        let args = parse(&["hzksh", "-ex", "-o", "pipefail", "run.sh"]);
+        assert_eq!(args.set_options, ["e", "x", "pipefail"]);
+        assert_eq!(args.script.as_deref(), Some(std::path::Path::new("run.sh")));
         let args = parse(&["hzksh", "--rcfile", "/tmp/rc", "script.sh", "-c"]);
         assert_eq!(args.rcfile, Some(PathBuf::from("/tmp/rc")));
         assert_eq!(args.script, Some(PathBuf::from("script.sh")));
