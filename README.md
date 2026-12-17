@@ -314,7 +314,14 @@ every plugin, not only the slowest.
 ## Prompt designs
 
 The design is the shape of the prompt; the theme is its colors. Any
-design works with any theme. `hzksh design list` draws every design in your
+design works with any theme.
+
+`hzksh configure` asks step by step: whether your font shows icons, the
+design, separators, ends of the lines, one or two lines, line prefixes,
+what fills the gap, colors, clock, spacing and past prompts. Each option is
+drawn as you would see it. At the end it writes your answers into
+`config.toml` and keeps the old file as `config.toml.bak`; comments and
+your other settings stay. `hzksh design list` draws every design in your
 colors, and `hzksh design show <name>` one of them.
 
 | Design | Shape |
