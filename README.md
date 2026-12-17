@@ -132,7 +132,18 @@ back.
 
 `hzksh doctor` checks the setup and says what to do about each problem: the
 Nerd Font, the terminal's colors, `/etc/shells` and the login shell, errors
-in `config.toml`, and plugins that are slow to load.
+and unknown keys in `config.toml`, and plugins that are slow to load.
+
+To keep the commands you typed in your previous shell, import its history:
+
+```sh
+hzksh history import                     # $HISTFILE and ~/.bash_history
+hzksh history import ~/.other_history    # any history file
+```
+
+Plain files, files of `: <time>:<seconds>;command` lines and files of
+`- cmd:` entries are understood. Times are kept, a command repeated many
+times is kept once at its last run, and running it again adds nothing new.
 
 ## Updating
 
@@ -211,7 +222,15 @@ for the prompt.
 
 ### `~/.config/hzksh/config.toml`
 
-`config.toml` controls the prompt, its colors and the plugins:
+`config.toml` controls the prompt, its colors and the plugins. Saved
+changes apply at the next prompt, without restarting; `[plugins]`, `[editor]`
+and `[build]` apply after `reload`. A key hzksh does not read is reported,
+with the name you probably meant:
+
+```
+hzksh: ~/.config/hzksh/config.toml: unknown key `prompt.desing`, did you mean `design`?
+```
+
 
 ```toml
 [prompt]

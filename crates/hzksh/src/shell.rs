@@ -520,6 +520,8 @@ pub struct Shell {
     pub login: bool,
     /// `exit` (or Ctrl+D) already warned about jobs: the next one leaves.
     pub exit_warned: bool,
+    /// Names of every compiled plugin, on or off: what `[plugins]` may hold.
+    pub plugin_names: Vec<&'static str>,
     /// What the interactive shell tells the terminal; off in scripts.
     pub terminal: crate::terminal::Integration,
     /// A `hzksh_*` hook function is running: hooks do not nest.
@@ -611,6 +613,7 @@ impl Shell {
             calls: Vec::new(),
             login: false,
             exit_warned: false,
+            plugin_names: Vec::new(),
             terminal: crate::terminal::Integration {
                 marks: false,
                 title: false,

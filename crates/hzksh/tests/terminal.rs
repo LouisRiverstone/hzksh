@@ -150,13 +150,16 @@ impl Drop for Term {
 #[test]
 fn ctrl_c_drops_the_line_and_stops_the_command() {
     let mut term = Term::start("ctrlc");
-    term.send("echo $((40+2))");
+    // 4002, not something the prompt's clock can show.
+    term.send("echo $((4000+2))");
     term.settle();
     term.send("\x03");
     term.settle();
     term.send("echo ok$((50+5))\r");
-    term.wait_for("ok55");
-    assert!(!term.seen.contains("42"), "the cancelled line ran");
+    let before = term.wait_for("ok55");
+    term.settle();
+    assert!(!before.contains("4002"), "the cancelled line ran");
+    assert!(!term.seen.contains("4002"), "the cancelled line ran");
     term.send("sleep 30\r");
     term.read(Duration::from_millis(500));
     let started = Instant::now();

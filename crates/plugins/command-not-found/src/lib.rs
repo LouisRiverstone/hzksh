@@ -7,6 +7,7 @@
 use std::path::Path;
 use std::process::Command as Process;
 
+use hzksh_api::fuzzy::distance;
 use hzksh_api::{Command, Io, Plugin, PluginConfig, PluginError, Registry, Shell};
 
 const HANDLER: &str = "command_not_found_handler";
@@ -31,32 +32,6 @@ impl Plugin for CommandNotFound {
 }
 
 struct Suggest(Option<&'static str>);
-
-/// Edits to turn `a` into `b`, a swap of two neighbors counting as one.
-fn distance(a: &str, b: &str) -> usize {
-    let a: Vec<char> = a.chars().collect();
-    let b: Vec<char> = b.chars().collect();
-    let mut rows = vec![vec![0usize; b.len() + 1]; a.len() + 1];
-    for (i, row) in rows.iter_mut().enumerate() {
-        row[0] = i;
-    }
-    for (j, cell) in rows[0].iter_mut().enumerate() {
-        *cell = j;
-    }
-    for i in 1..=a.len() {
-        for j in 1..=b.len() {
-            let cost = usize::from(a[i - 1] != b[j - 1]);
-            let mut best = (rows[i - 1][j] + 1)
-                .min(rows[i][j - 1] + 1)
-                .min(rows[i - 1][j - 1] + cost);
-            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
-                best = best.min(rows[i - 2][j - 2] + 1);
-            }
-            rows[i][j] = best;
-        }
-    }
-    rows[a.len()][b.len()]
-}
 
 fn sorted(word: &str) -> Vec<char> {
     let mut letters: Vec<char> = word.chars().collect();

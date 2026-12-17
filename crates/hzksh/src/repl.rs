@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::io::BufRead;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 use crate::terminal::{self, Integration};
 use hzksh_api::{HookEvent, Key, KeyOutcome, LineBuffer};
@@ -15,6 +15,7 @@ use reedline::{
 };
 
 use crate::ShellError;
+use crate::config::Config;
 use crate::editor::commands::CommandIndex;
 use crate::editor::complete::CompletionState;
 use crate::editor::{self, EditorShared, HOST_PREFIX};
@@ -158,6 +159,72 @@ fn expand_history(shell: &mut Shell, line: &str) -> Option<String> {
 }
 
 const HISTORY_EVENT_NOT_FOUND: &str = "HISTORY_EVENT_NOT_FOUND";
+
+/// config.toml and when it was last read: an edit applies at the next
+/// prompt, without `reload`.
+struct ConfigWatch {
+    file: PathBuf,
+    modified: Option<SystemTime>,
+}
+
+impl ConfigWatch {
+    fn new(shell: &Shell) -> Option<Self> {
+        let file = crate::config::config_dir(&|name| shell.var(name))?.join("config.toml");
+        let modified = modified(&file);
+        Some(Self { file, modified })
+    }
+
+    /// Whether the file changed since the last look.
+    fn changed(&mut self) -> bool {
+        let now = modified(&self.file);
+        if now == self.modified {
+            return false;
+        }
+        self.modified = now;
+        true
+    }
+}
+
+fn modified(file: &Path) -> Option<SystemTime> {
+    file.metadata().and_then(|meta| meta.modified()).ok()
+}
+
+/// Sections whose changes need `reload`: plugins and key bindings are set
+/// up once, when the shell starts.
+const RESTART_SECTIONS: [&str; 3] = ["plugins", "editor", "build"];
+
+/// Applies an edited config.toml: prompt, colors, icons, terminal and
+/// motion change now; an invalid file keeps the current config.
+fn apply_config(shell: &mut Shell, file: &Path, engine: &mut PromptEngine) {
+    let (config, error) = Config::load(file);
+    if let Some(error) = error {
+        error.print();
+        if error.code == crate::config::CONFIG_INVALID {
+            return;
+        }
+    }
+    let pending: Vec<String> = RESTART_SECTIONS
+        .iter()
+        .filter(|section| config.table.get(**section) != shell.config.table.get(**section))
+        .map(|section| format!("[{section}]"))
+        .collect();
+    crate::theme::set_current_icons(&config);
+    let transient = engine.config.transient;
+    engine.config = PromptConfig::from_config(&config);
+    // The editor keeps the transient prompt it was built with.
+    engine.config.transient = transient;
+    shell.terminal = Integration::from_config(&config, shell.var("TERM").as_deref());
+    crate::startup::set_motion(shell, &config);
+    crate::startup::warn_unknown_keys(&config, &shell.plugin_names, file);
+    shell.config = config;
+    if !pending.is_empty() {
+        let message = format!(
+            "config.toml: changes to {} apply after `reload`",
+            pending.join(", ")
+        );
+        ShellError::new("CONFIG_NEEDS_RELOAD", message).print();
+    }
+}
 
 /// Prints `text` to the terminal now, before the editor or a command draws.
 fn emit(text: &str) {
@@ -489,9 +556,11 @@ fn interactive(shell: &mut Shell) -> i32 {
     }
     let integration = Integration::from_config(&shell.config, shell.var("TERM").as_deref());
     shell.terminal = integration;
-    if integration.marks {
+    let mut marks = integration.marks;
+    if marks {
         editor = editor.with_semantic_markers(Some(reedline::Osc133Markers::boxed()));
     }
+    let mut watch = ConfigWatch::new(shell);
     let mut first_prompt = true;
     let mut applied: Option<EditorInputs> = None;
     let mut accept_next = false;
@@ -524,6 +593,19 @@ fn interactive(shell: &mut Shell) -> i32 {
                 false => editor.with_auto_pairs(AutoPairs::new(inputs.pairs.clone())),
             };
             applied = Some(inputs);
+        }
+        if let Some(watch) = watch.as_mut()
+            && watch.changed()
+        {
+            apply_config(shell, &watch.file, &mut engine);
+            if engine.config.transient {
+                editor = editor.with_transient_prompt(Box::new(engine.transient()));
+            }
+            if shell.terminal.marks != marks {
+                marks = shell.terminal.marks;
+                let markers = marks.then(reedline::Osc133Markers::boxed);
+                editor = editor.with_semantic_markers(markers);
+            }
         }
         if !resumed {
             shell.fire(&HookEvent::Precmd);

@@ -64,6 +64,7 @@ commands:
   design list|show NAME    list the prompt designs or preview one
   configure                pick the prompt's look step by step
   icons                    every icon in its forms, to check the font
+  history import [FILE..]  bring in another shell's history (default ~/.bash_history)
   profile [--all]          time plugins, rc and prompt segments
   plugin new|add|remove    manage plugins
   rebuild                  rebuild the binary with the plugins in config.toml
@@ -204,15 +205,31 @@ pub(crate) fn load_plugins(
         shell.abbreviations.insert(name.clone(), value.clone());
     }
     shell.plugins = Arc::new(loaded.host);
-    let motion = if crate::ui::motion_enabled(&config) {
-        "1"
-    } else {
-        "0"
-    };
-    shell.vars.set(hzksh_api::ui::MOTION_VAR, motion);
+    shell.plugin_names = plugins.iter().map(|plugin| plugin.name()).collect();
+    set_motion(shell, &config);
     shell.config = config;
     loaded.timings
 }
+
+/// `[ui] motion` for plugins, through a variable they can read.
+pub(crate) fn set_motion(shell: &mut Shell, config: &Config) {
+    let motion = match crate::ui::motion_enabled(config) {
+        true => "1",
+        false => "0",
+    };
+    shell.vars.set(hzksh_api::ui::MOTION_VAR, motion);
+}
+
+/// Names config.toml keys hzksh does not read (typos, mostly), so a
+/// setting that does nothing does not go unnoticed.
+pub(crate) fn warn_unknown_keys(config: &Config, plugins: &[&str], file: &Path) {
+    for unknown in config.unknown_keys(plugins) {
+        let message = format!("{}: {unknown}", file.display());
+        report(&ShellError::new(CONFIG_UNKNOWN_KEY, message));
+    }
+}
+
+pub(crate) const CONFIG_UNKNOWN_KEY: &str = "CONFIG_UNKNOWN_KEY";
 
 /// A login shell reads `/etc/profile` and `~/.profile`: the system's
 /// `PATH` and environment, in POSIX shell syntax.
@@ -321,6 +338,9 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
     }
     if let Some(config_file) = &config_file {
         let _ = load_plugins(&mut shell, &plugins, config_file);
+        if interactive {
+            warn_unknown_keys(&shell.config, &shell.plugin_names, config_file);
+        }
     }
 
     shell.positional = std::mem::take(&mut args.positional);
