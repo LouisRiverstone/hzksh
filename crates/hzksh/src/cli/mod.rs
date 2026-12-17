@@ -7,6 +7,7 @@ mod manifest;
 mod plugin;
 
 pub use plugin::TEMPLATE as PLUGIN_TEMPLATE;
+mod design;
 mod profile;
 mod rebuild;
 mod theme;
@@ -94,6 +95,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "rebuild" => env().and_then(|env| rebuild::run(&args[2..], &env)),
         "update" => crate::update::run(&args[2..]),
         "theme" => env().and_then(|env| theme::run(&args[2..], &env)),
+        "design" => env().and_then(|env| design::run(&args[2..], &env)),
         "profile" => profile::run(&args[2..], compiled),
         "set-default" => default_shell::run(&args[2..]),
         "doctor" => doctor::run(&args[2..], compiled),
