@@ -251,6 +251,16 @@ fn set_standard_vars(shell: &mut Shell) {
             shell.vars.set(name, &value);
         }
     }
+    let level = shell_level(shell.vars.get("SHLVL"));
+    shell.vars.export("SHLVL", Some(&level.to_string()));
+}
+
+/// `$SHLVL` of this shell: one more than the shell that started it; 1 when
+/// there is none or its value is not a number.
+fn shell_level(parent: Option<&str>) -> u32 {
+    parent
+        .and_then(|value| value.trim().parse::<u32>().ok())
+        .map_or(1, |level| level.saturating_add(1))
 }
 
 fn run_rc_files(shell: &mut Shell, args: &Args, home: Option<&Path>) {
@@ -406,6 +416,13 @@ fn offer_update(shell: &Shell) {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn shell_level_counts_up_from_the_parent() {
+        assert_eq!(super::shell_level(None), 1);
+        assert_eq!(super::shell_level(Some("2")), 3);
+        assert_eq!(super::shell_level(Some("x")), 1);
+    }
     use super::*;
 
     fn parse(list: &[&str]) -> Args {
