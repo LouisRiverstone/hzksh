@@ -307,11 +307,19 @@ fn kind_word(kind: &Kind) -> &'static str {
 pub fn type_of(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let mut all = false;
     let mut terse = false;
+    // `-p`: only a file's path; `-P`: search `PATH` even for builtins.
+    let mut path_only = false;
+    let mut force_path = false;
     let mut names = &args[1..];
     while let Some(flag) = names.first().filter(|a| a.len() > 1 && a.starts_with('-')) {
         all |= flag.contains('a');
         terse |= flag.contains('t');
+        path_only |= flag.contains('p') || flag.contains('P');
+        force_path |= flag.contains('P');
         names = &names[1..];
+    }
+    if path_only {
+        return type_paths(shell, names, all, force_path, io);
     }
     let mut status = 0;
     let color = io.tty && shell.var("NO_COLOR").is_none();
@@ -356,6 +364,40 @@ pub fn type_of(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
                 }
             };
             writeln!(io.stdout, "{line}").map_err(io_error)?;
+        }
+    }
+    Ok(status)
+}
+
+/// `type -p` / `type -P`: the path of each name's file, one per line.
+/// `-p` prints nothing for a name that runs as something else; `-P`
+/// searches `PATH` anyway.
+fn type_paths(
+    shell: &mut Shell,
+    names: &[String],
+    all: bool,
+    force_path: bool,
+    io: &mut StdIo,
+) -> Result<i32, ShellError> {
+    let mut status = 0;
+    for name in names {
+        let first = kinds(shell, name, false).into_iter().next();
+        let shadowed = !force_path && !matches!(first, None | Some(Kind::File(_)));
+        if shadowed {
+            continue;
+        }
+        let paths: Vec<std::path::PathBuf> = match (all, name.contains('/')) {
+            (_, true) | (false, false) => shell.find_executable(name).into_iter().collect(),
+            (true, false) => {
+                let path_var = shell.vars.get("PATH").unwrap_or_default().to_owned();
+                crate::exec::path_hash::search_all(name, &path_var)
+            }
+        };
+        if paths.is_empty() {
+            status = 1;
+        }
+        for path in paths {
+            writeln!(io.stdout, "{}", path.display()).map_err(io_error)?;
         }
     }
     Ok(status)

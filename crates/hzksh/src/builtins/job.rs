@@ -17,11 +17,36 @@ fn spec(args: &[String]) -> Option<&str> {
     args.get(1).map(String::as_str)
 }
 
-pub fn jobs(shell: &mut Shell, _: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+/// `jobs [-lprs]`: `-p` only each job's process group, `-l` adds it to the
+/// listing, `-r` / `-s` only running / stopped jobs.
+pub fn jobs(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    let flags: String = args[1..]
+        .iter()
+        .filter_map(|arg| arg.strip_prefix('-'))
+        .collect();
+    if let Some(other) = flags.chars().find(|flag| !"lprs".contains(*flag)) {
+        return Err(usage_error(&format!("jobs: -{other}: invalid option")));
+    }
     shell.jobs.poll();
     let color = io.tty && shell.var("NO_COLOR").is_none();
-    for job in &shell.jobs.jobs {
-        writeln!(io.stdout, "{}", format_job(job, color)).map_err(io_error)?;
+    let wanted = |job: &jobs::Job| match (flags.contains('r'), flags.contains('s')) {
+        (true, false) => !job.is_stopped() && !job.is_done(),
+        (false, true) => job.is_stopped(),
+        _ => true,
+    };
+    for job in shell.jobs.jobs.iter().filter(|job| wanted(job)) {
+        let line = match (flags.contains('p'), flags.contains('l')) {
+            (true, _) => job.pgid.to_string(),
+            (false, true) => {
+                let shown = format_job(job, color);
+                match shown.split_once("  ") {
+                    Some((id, rest)) => format!("{id}  {}  {rest}", job.pgid),
+                    None => shown,
+                }
+            }
+            (false, false) => format_job(job, color),
+        };
+        writeln!(io.stdout, "{line}").map_err(io_error)?;
     }
     Ok(0)
 }
@@ -213,20 +238,25 @@ fn list_signals(args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
 /// jobs and processes. A stopped job also gets CONT so it can act on it.
 pub fn kill(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let mut rest = &args[1..];
-    let mut signal = Signal::SIGTERM;
+    // `None`: signal 0, which only checks that the process exists.
+    let mut signal = Some(Signal::SIGTERM);
+    let parse = |name: &str| match name {
+        "0" => Ok(None),
+        _ => parse_signal(name).map(Some),
+    };
     match rest.first().map(String::as_str) {
         Some("-l" | "-L") => return list_signals(&rest[1..], io),
         Some("-s" | "-n") => {
             let name = rest
                 .get(1)
                 .ok_or_else(|| usage_error("kill: -s needs a signal"))?;
-            signal = parse_signal(name)?;
+            signal = parse(name)?;
             rest = &rest[2..];
         }
         Some("--") => rest = &rest[1..],
         // `-9`, `-KILL`, `-SIGKILL`. A negative pid needs `--` first.
         Some(flag) if flag.len() > 1 && flag.starts_with('-') => {
-            signal = parse_signal(&flag[1..])?;
+            signal = parse(&flag[1..])?;
             rest = &rest[1..];
         }
         _ => {}
@@ -244,7 +274,7 @@ pub fn kill(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
                 Some(index) => {
                     let job = &mut shell.jobs.jobs[index];
                     let sent = killpg(job.pgid, signal);
-                    if job.is_stopped() && signal != Signal::SIGSTOP {
+                    if signal.is_some() && job.is_stopped() && signal != Some(Signal::SIGSTOP) {
                         let _ = jobs::continue_job(job);
                     }
                     sent.map_err(|errno| errno.desc().to_owned())
@@ -268,22 +298,58 @@ pub fn kill(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
 
 /// `disown [%n...]` / `disown -a`: forgets jobs, so they are no longer
 /// listed, waited for or reported.
+/// `disown [-ahr] [%job...]`: forgets jobs, so the shell neither lists
+/// nor hangs them up. `-h` keeps them listed and only spares them the
+/// hangup; `-a` takes every job, `-r` only the running ones.
 pub fn disown(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
-    if args.get(1).is_some_and(|flag| flag == "-a") {
-        shell.jobs.jobs.clear();
-        return Ok(0);
+    let (mut keep, mut all, mut running) = (false, false, false);
+    let mut operands = &args[1..];
+    while let Some(flags) = operands
+        .first()
+        .and_then(|a| a.strip_prefix('-'))
+        .filter(|f| !f.is_empty())
+    {
+        for flag in flags.chars() {
+            match flag {
+                'h' => keep = true,
+                'a' => all = true,
+                'r' => running = true,
+                other => return Err(usage_error(&format!("disown: -{other}: invalid option"))),
+            }
+        }
+        operands = &operands[1..];
     }
-    if args.len() == 1 {
-        let index = shell.jobs.find(None)?;
-        shell.jobs.jobs.remove(index);
-        return Ok(0);
+    shell.jobs.poll();
+    let mut picked: Vec<usize> = Vec::new();
+    match (operands.is_empty(), all || running) {
+        (true, true) => picked.extend(0..shell.jobs.jobs.len()),
+        (true, false) => picked.push(shell.jobs.find(None)?),
+        (false, _) => {
+            for operand in operands {
+                let index = job_index(shell, operand).ok_or_else(|| {
+                    ShellError::new(JOB_NOT_CHILD, format!("disown: {operand}: no such job"))
+                })?;
+                picked.push(index);
+            }
+        }
     }
-    for operand in &args[1..] {
-        let index = job_index(shell, operand).ok_or_else(|| {
-            ShellError::new(JOB_NOT_CHILD, format!("disown: {operand}: no such job"))
-        })?;
-        shell.jobs.jobs.remove(index);
+    if running {
+        picked.retain(|index| {
+            let job = &shell.jobs.jobs[*index];
+            !job.is_done() && !job.is_stopped()
+        });
     }
+    picked.sort_unstable();
+    picked.dedup();
+    for index in picked.into_iter().rev() {
+        match keep {
+            true => shell.jobs.jobs[index].nohup = true,
+            false => {
+                shell.jobs.jobs.remove(index);
+            }
+        }
+    }
+    jobs::publish(&shell.jobs);
     Ok(0)
 }
 

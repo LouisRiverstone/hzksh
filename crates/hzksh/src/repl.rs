@@ -96,6 +96,7 @@ fn completion_state(shell: &Shell) -> CompletionState {
 
 /// Prints finished background jobs before a prompt.
 pub fn notify_jobs(shell: &mut Shell) {
+    crate::exec::jobs::publish(&shell.jobs);
     shell.jobs.poll();
     for line in shell.jobs.take_finished() {
         eprintln!("{line}");

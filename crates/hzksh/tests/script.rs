@@ -645,3 +645,46 @@ fn coproc_talks_through_two_pipes() {
     );
     assert_eq!((out.as_str(), status), ("HELLO 0\n<x>\n", 0));
 }
+
+#[test]
+fn kill_zero_type_paths_command_p_and_builtin() {
+    let (out, _) = hzksh(
+        "kill -0 $$ && echo alive; kill -0 999999 2>/dev/null || echo gone; \
+         type -p echo; echo \"p=$?\"; type -P sh | grep -c /sh; \
+         cd() { echo function; }; builtin cd / && pwd; \
+         PATH=/nowhere command -p sh -c 'echo standard'; \
+         enable -n echo; type -t echo; enable echo; type -t echo; \
+         exec -a renamed sh -c 'echo $0'",
+    );
+    assert_eq!(
+        out,
+        "alive\ngone\np=0\n1\n/\nstandard\nfile\nbuiltin\nrenamed\n"
+    );
+}
+
+#[test]
+fn read_from_a_descriptor_and_mapfile_ranges() {
+    let dir = std::env::temp_dir().join(format!("hzksh-mapfile-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("lines");
+    std::fs::write(&file, "l1\nl2\nl3\nl4\nl5\n").unwrap();
+    let (out, _) = hzksh(&format!(
+        "exec 3<{f}; read -u 3 a; read -u 3 b; echo \"$a $b\"; \
+         mapfile -t -s 1 -n 2 arr <{f}; echo \"${{arr[@]}}\"; \
+         mapfile -t -O 2 arr < <(echo x); echo \"${{arr[@]}}\"; \
+         cb() {{ echo \"cb $1 $2\"; }}; mapfile -t -C cb -c 2 m <{f}; \
+         exec 4<{f}; mapfile -t -u 4 -n 1 z; echo $z; read -u 9 q 2>/dev/null; echo $?",
+        f = file.display()
+    ));
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(out, "l1 l2\nl2 l3\nl2 l3 x\ncb 1 l2\ncb 3 l4\nl1\n1\n");
+}
+
+#[test]
+fn jobs_and_disown_options() {
+    let (out, _) = hzksh(
+        "sleep 5 & sleep 5 & p=$!; jobs -p | grep -c .; disown -h %2; jobs | grep -c sleep; \
+         disown -r; jobs | grep -c sleep; kill $p 2>/dev/null; true",
+    );
+    assert_eq!(out, "2\n2\n0\n");
+}

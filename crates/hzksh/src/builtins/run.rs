@@ -57,7 +57,38 @@ fn redirect_shell(shell: &mut Shell, io: &mut StdIo) -> Result<i32, ShellError> 
 /// `exec command args...` replaces the shell with `command`; `exec` with
 /// only redirections applies them to the shell itself.
 pub fn exec(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
-    let Some(name) = args.get(1) else {
+    // `exec -a name cmd`: the program sees `name` as its `argv[0]`; `-c`
+    // starts it with an empty environment.
+    let mut rest = &args[1..];
+    let mut argv0: Option<&str> = None;
+    let mut clean_env = false;
+    while let Some(flag) = rest
+        .first()
+        .filter(|arg| arg.starts_with('-') && arg.len() > 1)
+    {
+        match flag.as_str() {
+            "-a" => {
+                let name = rest
+                    .get(1)
+                    .ok_or_else(|| ShellError::new("BUILTIN_USAGE", "exec: -a: needs a name"))?;
+                argv0 = Some(name);
+                rest = &rest[2..];
+            }
+            "-c" => {
+                clean_env = true;
+                rest = &rest[1..];
+            }
+            "--" => {
+                rest = &rest[1..];
+                break;
+            }
+            other => {
+                let message = format!("exec: {other}: unknown option");
+                return Err(ShellError::new("BUILTIN_USAGE", message));
+            }
+        }
+    }
+    let Some(name) = rest.first() else {
         return redirect_shell(shell, io);
     };
     let Some(path) = shell.find_executable(name) else {
@@ -77,11 +108,15 @@ pub fn exec(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     let [stdin, stdout, stderr] = streams.0;
     let mut process = Process::new(path);
     crate::exec::redirect::pass_fds(&mut process, child_fds);
+    let environment: Vec<_> = match clean_env {
+        true => Vec::new(),
+        false => shell.vars.exported().collect(),
+    };
     process
-        .arg0(name)
-        .args(&args[2..])
+        .arg0(argv0.unwrap_or(name))
+        .args(&rest[1..])
         .env_clear()
-        .envs(shell.vars.exported())
+        .envs(environment)
         .current_dir(&shell.cwd)
         .stdin(stdin.into_stdio())
         .stdout(stdout.into_stdio())
@@ -111,6 +146,83 @@ fn short(name: &str, kind: &Kind) -> String {
         Kind::File(path) => path.display().to_string(),
         Kind::Keyword | Kind::Function | Kind::Builtin | Kind::Plugin(_) => name.to_owned(),
     }
+}
+
+/// `builtin` with no command: nothing to run (`builtin name args` is
+/// handled by the executor).
+pub fn builtin(_: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+    match args.get(1) {
+        Some(name) => Err(ShellError::new(
+            CMD_NOT_FOUND,
+            format!("builtin: {name}: not a shell builtin"),
+        )),
+        None => Ok(0),
+    }
+}
+
+/// `enable` lists the builtins; `enable -n name` turns one off (a file or
+/// function of that name runs instead), `enable name` back on.
+pub fn enable(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    let disable = args.get(1).is_some_and(|flag| flag == "-n");
+    let names = &args[1 + usize::from(disable)..];
+    if names.is_empty() {
+        let mut lines: Vec<String> = match disable {
+            true => shell
+                .disabled_builtins
+                .keys()
+                .map(|n| format!("enable -n {n}"))
+                .collect(),
+            false => shell
+                .builtins
+                .keys()
+                .map(|n| format!("enable {n}"))
+                .collect(),
+        };
+        lines.sort();
+        for line in lines {
+            writeln!(io.stdout, "{line}").map_err(io_error)?;
+        }
+        return Ok(0);
+    }
+    let mut status = 0;
+    for name in names {
+        let moved = match disable {
+            true => shell
+                .builtins
+                .remove_entry(name.as_str())
+                .map(|(key, value)| shell.disabled_builtins.insert(key, value)),
+            false => shell
+                .disabled_builtins
+                .remove_entry(name.as_str())
+                .map(|(key, value)| shell.builtins.insert(key, value)),
+        };
+        let known = moved.is_some()
+            || match disable {
+                true => shell.disabled_builtins.contains_key(name.as_str()),
+                false => shell.builtins.contains_key(name.as_str()),
+            };
+        if !known {
+            let line = crate::error::line(&format!("enable: {name}: not a shell builtin"), false);
+            io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
+            status = 1;
+        }
+    }
+    Ok(status)
+}
+
+/// `suspend`: stops the shell until a `SIGCONT` (from the shell that
+/// started it). A login shell refuses unless `-f`.
+pub fn suspend(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+    let force = args.get(1).is_some_and(|flag| flag == "-f");
+    if shell.login && !force {
+        return Err(ShellError::new(
+            "BUILTIN_USAGE",
+            "suspend: cannot suspend a login shell (use -f)",
+        ));
+    }
+    nix::sys::signal::kill(nix::unistd::getpid(), nix::sys::signal::Signal::SIGSTOP)
+        .map_err(|errno| ShellError::new("BUILTIN_USAGE", format!("suspend: {}", errno.desc())))?;
+    Ok(0)
 }
 
 /// `command -v name...` prints what runs for each name; `command -V`

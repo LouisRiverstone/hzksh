@@ -446,6 +446,8 @@ pub struct Shell {
     pub vars: Vars,
     pub aliases: HashMap<String, String>,
     pub builtins: HashMap<&'static str, Builtin>,
+    /// Builtins turned off with `enable -n`.
+    pub disabled_builtins: HashMap<&'static str, Builtin>,
     pub cwd: PathBuf,
     pub last_status: i32,
     pub path_cache: PathCache,
@@ -510,6 +512,8 @@ pub struct Shell {
     /// Functions being run, innermost last, each with the line it was
     /// called from (`FUNCNAME`, `caller`).
     pub calls: Vec<(String, usize)>,
+    /// Started as a login shell (`-l`, or `argv[0]` starting with `-`).
+    pub login: bool,
     /// `complete` definitions, by command name.
     pub completions: HashMap<String, CompleteSpec>,
     /// When the shell started (`$SECONDS`, `printf '%(...)T' -2`).
@@ -557,6 +561,7 @@ impl Shell {
             vars,
             aliases: HashMap::new(),
             builtins: HashMap::new(),
+            disabled_builtins: HashMap::new(),
             cwd,
             last_status: 0,
             path_cache: PathCache::default(),
@@ -592,6 +597,7 @@ impl Shell {
             proc_sub_pids: Vec::new(),
             fds: Default::default(),
             calls: Vec::new(),
+            login: false,
             completions: HashMap::new(),
             started: std::time::Instant::now(),
             random: std::cell::Cell::new(random_seed()),

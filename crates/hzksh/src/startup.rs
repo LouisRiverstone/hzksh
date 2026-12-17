@@ -292,6 +292,7 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
     if let Some(script) = &args.script {
         shell.arg0 = script.display().to_string();
     }
+    shell.login = args.login;
     if args.login && !args.noprofile {
         run_profile_files(&mut shell, home.as_deref());
     }
