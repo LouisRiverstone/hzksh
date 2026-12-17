@@ -3,7 +3,7 @@
 //! repainted in place when they finish (async git status).
 
 pub mod dir;
-mod style;
+pub mod style;
 pub mod versions;
 
 use std::borrow::Cow;
@@ -21,7 +21,7 @@ use crate::shell::Shell;
 use dir::{DirColors, DirIndex, render_dir};
 
 use crate::theme::{IconMode, Paint, SegmentColors, Theme};
-pub use style::Style;
+pub use style::Design;
 use style::{Part, Side};
 use unicode_width::UnicodeWidthStr;
 use versions::DiskVersionCache;
@@ -31,8 +31,8 @@ const BUDGET: Duration = Duration::from_millis(20);
 
 #[derive(Debug, Clone)]
 pub struct PromptConfig {
-    pub style: Style,
-    /// Background of the `classic` style.
+    pub design: Design,
+    /// Background of `solid` blocks.
     pub background: Paint,
     pub add_newline: bool,
     pub transient: bool,
@@ -88,13 +88,8 @@ impl PromptConfig {
             true => plain,
             false => nerd,
         };
-        let style = Style::parse(
-            prompt
-                .and_then(|t| t.get("style"))
-                .and_then(toml::Value::as_str),
-        );
         Self {
-            style,
+            design: Design::from_table(prompt),
             background: theme.prompt_bg,
             add_newline: flag("add_newline", true),
             transient: flag("transient", true),
@@ -471,6 +466,7 @@ impl PromptEngine {
             shared: Arc::clone(&self.shared),
             config: self.config.clone(),
             typed: Arc::clone(&self.typed),
+            width,
         }
     }
 
@@ -550,6 +546,37 @@ impl PromptEngine {
     }
 }
 
+/// Everything left of the prompt char. Two lines: the segments, then
+/// `line2_prefix`; with `fill` the right side joins the first line here,
+/// with the gap filled. One line: the segments, then the char.
+pub fn layout(design: &Design, muted: Paint, left: &str, right: &str, width: usize) -> String {
+    let prefix = |text: &str| match text.is_empty() {
+        true => String::new(),
+        false => muted.wrap(text),
+    };
+    let first = format!("{}{left}", prefix(&design.line1_prefix));
+    if design.lines == 1 {
+        return match strip_width(&first) {
+            0 => first,
+            _ => format!("{first} "),
+        };
+    }
+    let second = prefix(&design.line2_prefix);
+    if design.fill.is_empty() {
+        return format!("{first}\n{second}");
+    }
+    let used = strip_width(&first) + strip_width(right);
+    let gap = width.saturating_sub(used + 2);
+    let fill_width = design.fill.width().max(1);
+    let filler = design.fill.repeat(gap / fill_width);
+    let pad = " ".repeat(gap % fill_width);
+    format!("{first} {}{pad} {right}\n{second}", muted.wrap(&filler))
+}
+
+fn strip_width(text: &str) -> usize {
+    style::strip_ansi(text).width()
+}
+
 /// The prompt char: its color follows the last status, its symbol the vi
 /// mode (insert and emacs use `char_ok` / `char_err`).
 fn indicator(shared: &Shared, config: &PromptConfig, mode: &PromptEditMode) -> String {
@@ -566,11 +593,13 @@ fn indicator(shared: &Shared, config: &PromptConfig, mode: &PromptEditMode) -> S
     format!("{} ", color.wrap(symbol))
 }
 
-/// The full two-line prompt.
+/// The full prompt, laid out by the design.
 pub struct LeanPrompt {
     shared: Shared,
     config: PromptConfig,
     typed: TypedCommands,
+    /// Terminal columns, for `fill`.
+    width: usize,
 }
 
 impl LeanPrompt {
@@ -588,7 +617,7 @@ impl LeanPrompt {
                 };
                 let side = if right { Side::Right } else { Side::Left };
                 style::draw(
-                    self.config.style,
+                    &self.config.design,
                     &parts(slots, &look, &typed),
                     side,
                     self.config.icons,
@@ -602,19 +631,25 @@ impl LeanPrompt {
 
 impl Prompt for LeanPrompt {
     fn render_prompt_left(&self) -> Cow<'_, str> {
-        let line = self.line(false);
-        match self.config.style {
-            // One line: the prompt char follows the segments.
-            Style::Minimal if line.is_empty() => Cow::Owned(line),
-            Style::Minimal => Cow::Owned(format!("{line} ")),
-            _ => Cow::Owned(format!("{line}\n")),
-        }
+        let right = match self.config.design.right_side {
+            true => self.line(true),
+            false => String::new(),
+        };
+        Cow::Owned(layout(
+            &self.config.design,
+            self.config.muted,
+            &self.line(false),
+            &right,
+            self.width,
+        ))
     }
 
     fn render_prompt_right(&self) -> Cow<'_, str> {
-        match self.config.style {
-            Style::Minimal => Cow::Borrowed(""),
-            _ => Cow::Owned(self.line(true)),
+        let design = &self.config.design;
+        // With a fill the right side is already part of the first line.
+        match design.right_side && !(design.lines == 2 && !design.fill.is_empty()) {
+            true => Cow::Owned(self.line(true)),
+            false => Cow::Borrowed(""),
         }
     }
 
@@ -774,7 +809,7 @@ mod tests {
 
     fn join(slots: &[Slot], look: &Look, typed: &[String]) -> String {
         style::draw(
-            Style::Lean,
+            &Design::default(),
             &parts(slots, look, typed),
             Side::Left,
             IconMode::Nerd,

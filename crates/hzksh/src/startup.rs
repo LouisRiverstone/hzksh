@@ -61,6 +61,7 @@ commands:
   set-default              make hzksh your login shell (adds it to /etc/shells)
   doctor                   check font, colors, login shell, config and plugins
   theme list|show NAME     list the themes or preview one
+  design list|show NAME    list the prompt designs or preview one
   profile [--all]          time plugins, rc and prompt segments
   plugin new|add|remove    manage plugins
   rebuild                  rebuild the binary with the plugins in config.toml

@@ -311,6 +311,40 @@ A segment over the prompt's 20 ms budget is marked: the prompt draws
 without it and fills it in when it is ready. `hzksh profile --all` lists
 every plugin, not only the slowest.
 
+## Prompt designs
+
+The design is the shape of the prompt; the theme is its colors. Any
+design works with any theme. `hzksh design list` draws every design in your
+colors, and `hzksh design show <name>` one of them.
+
+| Design | Shape |
+|---|---|
+| `lean` | Colored text, no background, two lines (the default). |
+| `classic` | One background for the whole line, thin separators. |
+| `rainbow` | Each segment on a background of its own color, arrow separators. |
+| `minimal` | One line, left side only. |
+| `powerline` | Like `rainbow`, with rounded outer ends. |
+| `pills` | Each segment in its own rounded capsule. |
+| `slanted` | Diagonal cuts between segments. |
+| `flames` | Flame-shaped separators. |
+| `frame` | `╭─` and `╰─` join the two lines; a line fills the gap to the right side. |
+| `brackets` | `[dir] [git]`. |
+| `arrows` | `❮` before the segments, wide gaps. |
+
+Pick one with `[prompt] design = "pills"`, then change any part of it:
+
+```toml
+[prompt]
+design = "rainbow"
+separator = "round"   # arrow, round, slant, flame, pixel, none
+head = "round"        # outer ends
+tail = "arrow"        # inner ends
+lines = 2
+line1_prefix = "╭─ "
+line2_prefix = "╰─"
+fill = "·"
+```
+
 ## Built-in plugins
 
 | Plugin | What it adds |

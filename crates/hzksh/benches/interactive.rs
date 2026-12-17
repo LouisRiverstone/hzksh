@@ -16,7 +16,7 @@ use hzksh::editor::commands::CommandIndex;
 use hzksh::editor::complete::{CompletionState, ShellCompleter, split};
 use hzksh::editor::highlight::ShellHighlighter;
 use hzksh::plugin_host::PluginHost;
-use hzksh::prompt::{PromptConfig, PromptEngine, Style};
+use hzksh::prompt::{Design, PromptConfig, PromptEngine};
 use hzksh::shell::{Shell, Vars};
 use reedline::Prompt;
 use reedline::{Completer, Highlighter};
@@ -47,15 +47,15 @@ fn prompt(c: &mut Criterion) {
     c.bench_function("prompt render (repo with git + rust)", |b| {
         b.iter(|| black_box(engine.render(&shell, 120)));
     });
-    for style in [Style::Lean, Style::Rainbow] {
+    for name in ["lean", "rainbow"] {
         let mut config = PromptConfig::from_config(&shell.config);
-        config.style = style;
+        config.design = Design::preset(name).unwrap_or_default();
         let mut engine = PromptEngine::new(
             config,
             Some(std::env::temp_dir().join("hzksh-bench-versions")),
         );
         engine.render(&shell, 120);
-        c.bench_function(&format!("prompt render + draw ({style:?})"), |b| {
+        c.bench_function(&format!("prompt render + draw ({name})"), |b| {
             b.iter(|| {
                 let prompt = engine.render(&shell, 120);
                 black_box((
