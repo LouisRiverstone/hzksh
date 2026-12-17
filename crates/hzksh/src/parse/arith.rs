@@ -1,4 +1,6 @@
-//! Integer arithmetic of `$(( ))` and `(( ))`, with C precedence.
+//! Arithmetic of `$(( ))` and `(( ))`, with C precedence. Integers, as in
+//! every shell, unless a number has a decimal point: then the operation is
+//! done in floating point (`$((1.5 + 1))` is `2.5`, `$((7 / 2))` stays 3).
 //!
 //! The text reaching [`evaluate`] is already expanded (`$x`, `$(cmd)`), so
 //! only bare variable names are left to resolve here.
@@ -11,16 +13,62 @@ pub const ARITH_ERROR: &str = "ARITH_ERROR";
 pub trait ArithVars {
     /// `&mut`: reading `a[i]` evaluates the subscript.
     fn get(&mut self, name: &str) -> Option<String>;
-    fn set(&mut self, name: &str, value: i64);
+    fn set(&mut self, name: &str, value: &str);
+}
+
+/// A number in an expression.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Value {
+    Int(i64),
+    Float(f64),
+}
+
+impl Value {
+    /// The integer, a decimal cut toward zero.
+    #[allow(clippy::cast_possible_truncation)]
+    pub fn as_int(self) -> i64 {
+        match self {
+            Value::Int(value) => value,
+            Value::Float(value) => value as i64,
+        }
+    }
+
+    #[allow(clippy::cast_precision_loss)]
+    fn as_float(self) -> f64 {
+        match self {
+            Value::Int(value) => value as f64,
+            Value::Float(value) => value,
+        }
+    }
+
+    /// True unless zero, as a condition.
+    pub fn truthy(self) -> bool {
+        match self {
+            Value::Int(value) => value != 0,
+            Value::Float(value) => value != 0.0,
+        }
+    }
+}
+
+impl std::fmt::Display for Value {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Value::Int(value) => write!(f, "{value}"),
+            Value::Float(value) if value.is_finite() && value.fract() == 0.0 => {
+                write!(f, "{value:.1}")
+            }
+            Value::Float(value) => write!(f, "{value}"),
+        }
+    }
 }
 
 fn error(message: impl Into<String>) -> ShellError {
     ShellError::new(ARITH_ERROR, message)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 enum Token {
-    Num(i64),
+    Num(Value),
     Name(String),
     Op(&'static str),
 }
@@ -59,9 +107,23 @@ fn in_base(digits: &str, base: u32) -> Option<i64> {
     Some(value)
 }
 
-/// A number literal: decimal, `0x1f` (hex), `017` (octal) or `base#digits`
-/// (`2#101`, `16#ff`, `10#08`).
-fn number(text: &str) -> Result<i64, ShellError> {
+/// A number literal: decimal, `0x1f` (hex), `017` (octal), `base#digits`
+/// (`2#101`, `16#ff`, `10#08`) or with a decimal point (`1.5`, `.5`, `2.`).
+fn number(text: &str) -> Result<Value, ShellError> {
+    let bad = || error(format!("bad number: {text}"));
+    if text.contains('.') {
+        let decimal = text.chars().all(|c| c.is_ascii_digit() || c == '.')
+            && text.chars().filter(|c| *c == '.').count() == 1
+            && text.len() > 1;
+        return match decimal {
+            true => text.parse().map(Value::Float).map_err(|_| bad()),
+            false => Err(bad()),
+        };
+    }
+    integer(text).map(Value::Int)
+}
+
+fn integer(text: &str) -> Result<i64, ShellError> {
     let bad = || error(format!("bad number: {text}"));
     if let Some((base, digits)) = text.split_once('#') {
         let base = base
@@ -102,9 +164,11 @@ fn tokenize(expr: &str) -> Result<Vec<Token>, ShellError> {
     let mut tokens = Vec::new();
     let mut rest = expr.trim_start();
     while let Some(c) = rest.chars().next() {
-        let len = if c.is_ascii_digit() {
+        let starts_number =
+            c.is_ascii_digit() || (c == '.' && rest[1..].starts_with(|c: char| c.is_ascii_digit()));
+        let len = if starts_number {
             let len = rest
-                .find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '#' | '@' | '_')))
+                .find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '#' | '@' | '_' | '.')))
                 .unwrap_or(rest.len());
             tokens.push(Token::Num(number(&rest[..len])?));
             len
@@ -136,7 +200,7 @@ fn tokenize(expr: &str) -> Result<Vec<Token>, ShellError> {
 
 #[derive(Debug)]
 enum Expr {
-    Num(i64),
+    Num(Value),
     Var(String),
     Unary(&'static str, Box<Expr>),
     Binary(&'static str, Box<Expr>, Box<Expr>),
@@ -344,11 +408,11 @@ struct Eval<'a> {
 }
 
 impl Eval<'_> {
-    fn read(&mut self, name: &str) -> Result<i64, ShellError> {
+    fn read(&mut self, name: &str) -> Result<Value, ShellError> {
         let text = self.vars.get(name).unwrap_or_default();
         let text = text.trim();
         if text.is_empty() {
-            return Ok(0);
+            return Ok(Value::Int(0));
         }
         if let Ok(value) = number(text) {
             return Ok(value);
@@ -362,25 +426,27 @@ impl Eval<'_> {
         value
     }
 
-    fn eval(&mut self, expr: &Expr) -> Result<i64, ShellError> {
+    fn eval(&mut self, expr: &Expr) -> Result<Value, ShellError> {
         match expr {
             Expr::Num(value) => Ok(*value),
             Expr::Var(name) => self.read(name),
             Expr::Unary(op, inner) => {
                 let value = self.eval(inner)?;
-                Ok(match *op {
-                    "-" => value.wrapping_neg(),
-                    "!" => i64::from(value == 0),
-                    "~" => !value,
-                    _ => value,
+                Ok(match (*op, value) {
+                    ("-", Value::Int(int)) => Value::Int(int.wrapping_neg()),
+                    ("-", Value::Float(float)) => Value::Float(-float),
+                    ("!", value) => Value::Int(i64::from(!value.truthy())),
+                    ("~", Value::Int(int)) => Value::Int(!int),
+                    ("~", Value::Float(_)) => return Err(needs_integers("~")),
+                    (_, value) => value,
                 })
             }
-            Expr::Binary("&&", left, right) => {
-                Ok(i64::from(self.eval(left)? != 0 && self.eval(right)? != 0))
-            }
-            Expr::Binary("||", left, right) => {
-                Ok(i64::from(self.eval(left)? != 0 || self.eval(right)? != 0))
-            }
+            Expr::Binary("&&", left, right) => Ok(Value::Int(i64::from(
+                self.eval(left)?.truthy() && self.eval(right)?.truthy(),
+            ))),
+            Expr::Binary("||", left, right) => Ok(Value::Int(i64::from(
+                self.eval(left)?.truthy() || self.eval(right)?.truthy(),
+            ))),
             Expr::Binary(op, left, right) => {
                 let left = self.eval(left)?;
                 let right = self.eval(right)?;
@@ -392,7 +458,7 @@ impl Eval<'_> {
                     Some(base) => apply(base, self.read(name)?, value)?,
                     None => value,
                 };
-                self.vars.set(name, result);
+                self.vars.set(name, &result.to_string());
                 Ok(result)
             }
             Expr::Step {
@@ -401,19 +467,30 @@ impl Eval<'_> {
                 postfix,
             } => {
                 let old = self.read(name)?;
-                let new = old.wrapping_add(*delta);
-                self.vars.set(name, new);
+                let new = apply("+", old, Value::Int(*delta))?;
+                self.vars.set(name, &new.to_string());
                 Ok(if *postfix { old } else { new })
             }
-            Expr::Ternary(condition, then, otherwise) => match self.eval(condition)? {
-                0 => self.eval(otherwise),
-                _ => self.eval(then),
+            Expr::Ternary(condition, then, otherwise) => match self.eval(condition)?.truthy() {
+                false => self.eval(otherwise),
+                true => self.eval(then),
             },
         }
     }
 }
 
-fn apply(op: &str, left: i64, right: i64) -> Result<i64, ShellError> {
+fn needs_integers(op: &str) -> ShellError {
+    error(format!("`{op}' needs integers, not decimal numbers"))
+}
+
+fn apply(op: &str, left: Value, right: Value) -> Result<Value, ShellError> {
+    match (left, right) {
+        (Value::Int(left), Value::Int(right)) => apply_int(op, left, right).map(Value::Int),
+        _ => apply_float(op, left.as_float(), right.as_float()),
+    }
+}
+
+fn apply_int(op: &str, left: i64, right: i64) -> Result<i64, ShellError> {
     let divisor = || match right {
         0 => Err(error("division by zero")),
         _ => Ok(right),
@@ -444,10 +521,35 @@ fn apply(op: &str, left: i64, right: i64) -> Result<i64, ShellError> {
     })
 }
 
-fn evaluate_text(text: &str, eval: &mut Eval<'_>) -> Result<i64, ShellError> {
+fn apply_float(op: &str, left: f64, right: f64) -> Result<Value, ShellError> {
+    let truth = |value: bool| Ok(Value::Int(i64::from(value)));
+    let divisor = || match right == 0.0 {
+        true => Err(error("division by zero")),
+        false => Ok(right),
+    };
+    Ok(Value::Float(match op {
+        "," => right,
+        "+" => left + right,
+        "-" => left - right,
+        "*" => left * right,
+        "/" => left / divisor()?,
+        "%" => left % divisor()?,
+        "**" => left.powf(right),
+        "==" => return truth(left == right),
+        "!=" => return truth(left != right),
+        "<" => return truth(left < right),
+        "<=" => return truth(left <= right),
+        ">" => return truth(left > right),
+        ">=" => return truth(left >= right),
+        "<<" | ">>" | "&" | "|" | "^" => return Err(needs_integers(op)),
+        _ => return Err(error(format!("bad math expression: `{op}'"))),
+    }))
+}
+
+fn evaluate_text(text: &str, eval: &mut Eval<'_>) -> Result<Value, ShellError> {
     let tokens = tokenize(text)?;
     if tokens.is_empty() {
-        return Ok(0);
+        return Ok(Value::Int(0));
     }
     let mut parser = Parser {
         tokens,
@@ -462,7 +564,7 @@ fn evaluate_text(text: &str, eval: &mut Eval<'_>) -> Result<i64, ShellError> {
 }
 
 /// Evaluates an (already expanded) expression. Empty text is 0.
-pub fn evaluate(text: &str, vars: &mut dyn ArithVars) -> Result<i64, ShellError> {
+pub fn evaluate(text: &str, vars: &mut dyn ArithVars) -> Result<Value, ShellError> {
     evaluate_text(text, &mut Eval { vars, depth: 0 })
 }
 
@@ -479,13 +581,37 @@ mod tests {
         fn get(&mut self, name: &str) -> Option<String> {
             self.0.get(name).cloned()
         }
-        fn set(&mut self, name: &str, value: i64) {
-            self.0.insert(name.into(), value.to_string());
+        fn set(&mut self, name: &str, value: &str) {
+            self.0.insert(name.into(), value.to_owned());
         }
     }
 
     fn eval(text: &str, vars: &mut Vars) -> i64 {
-        evaluate(text, vars).unwrap()
+        match evaluate(text, vars).unwrap() {
+            Value::Int(value) => value,
+            Value::Float(value) => panic!("{text} gave the decimal {value}"),
+        }
+    }
+
+    fn decimal(text: &str) -> String {
+        evaluate(text, &mut Vars::default()).unwrap().to_string()
+    }
+
+    #[test]
+    fn a_decimal_point_makes_it_floating_point() {
+        assert_eq!(decimal("1.5 + 1"), "2.5");
+        assert_eq!(decimal("7 / 2"), "3", "integers stay integers");
+        assert_eq!(decimal("7 / 2."), "3.5");
+        assert_eq!(decimal(".5 * 4"), "2.0");
+        assert_eq!(decimal("2 ** 0.5 > 1.41"), "1");
+        assert_eq!(decimal("-1.25"), "-1.25");
+        let mut vars = Vars::default();
+        evaluate("x = 0.5, x += 1", &mut vars).unwrap();
+        assert_eq!(vars.0["x"], "1.5");
+        assert_eq!(evaluate("x * 2", &mut vars).unwrap(), Value::Float(3.0));
+        assert!(evaluate("1.5 & 1", &mut vars).is_err());
+        assert!(evaluate("1.2.3", &mut vars).is_err());
+        assert!(evaluate("1.0 / 0", &mut vars).is_err());
     }
 
     #[test]
@@ -523,7 +649,7 @@ mod tests {
     #[test]
     fn variables_and_assignment() {
         let mut vars = Vars::default();
-        vars.set("i", 5);
+        vars.set("i", "5");
         assert_eq!(eval("i * 2", &mut vars), 10);
         assert_eq!(eval("unset_var + 1", &mut vars), 1);
         assert_eq!(eval("i += 3", &mut vars), 8);

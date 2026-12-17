@@ -6,7 +6,7 @@
 //! else (`IFS=:`) asks for splitting: unquoted variables and `$(...)` are
 //! then split on its characters.
 
-use super::arith::{ArithVars, evaluate};
+use super::arith::{ArithVars, Value, evaluate};
 use super::ast::{Part, ReplaceMode, VarOp, Word};
 use super::lexer::lex_word;
 use super::pattern::Pattern;
@@ -153,9 +153,9 @@ impl ArithVars for ArithEnv<'_> {
         lookup(name, self.0).ok().flatten()
     }
 
-    fn set(&mut self, name: &str, value: i64) {
+    fn set(&mut self, name: &str, value: &str) {
         // shortcut: a bad subscript drops the assignment silently.
-        let _ = store(name, &value.to_string(), self.0);
+        let _ = store(name, value, self.0);
     }
 }
 
@@ -165,8 +165,14 @@ fn arithmetic(raw: &str, env: &mut dyn ExpandEnv) -> Result<String, ShellError> 
     evaluate(&expanded, &mut ArithEnv(env)).map(|value| value.to_string())
 }
 
-/// Evaluates the text of `(( expr ))`.
+/// Evaluates `raw` as a number: an index, an offset, `let`. A decimal is
+/// cut toward zero.
 pub fn arithmetic_status(raw: &str, env: &mut dyn ExpandEnv) -> Result<i64, ShellError> {
+    arithmetic_value(raw, env).map(Value::as_int)
+}
+
+/// Evaluates the text of `(( expr ))`.
+pub fn arithmetic_value(raw: &str, env: &mut dyn ExpandEnv) -> Result<Value, ShellError> {
     let expanded = expand_joined(&lex_word(raw, true)?, env)?;
     evaluate(&expanded, &mut ArithEnv(env))
 }

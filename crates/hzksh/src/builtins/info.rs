@@ -38,6 +38,11 @@ const HELP: &[(&str, &str, &str)] = &[
         "Ends the shell with status n (the last status by default).",
     ),
     (
+        "logout",
+        "logout [n]",
+        "Ends a login shell, like exit; elsewhere it is an error.",
+    ),
+    (
         "export",
         "export [-n] [name[=value]...]",
         "Puts variables in the environment of the commands run; -n takes them out. Without names, lists them.",
@@ -259,6 +264,11 @@ const HELP: &[(&str, &str, &str)] = &[
         "complete",
         "complete [-W words] [-d] [-f] name... / complete -r name... / complete -p",
         "Sets what Tab offers after a command: a list of words, directories, files. -r removes it, -p lists the definitions.",
+    ),
+    (
+        "compgen",
+        "compgen [-abcdefkv] [-A action] [-W words] [-P prefix] [-S suffix] [word]",
+        "Prints the candidates of each kind that start with word: commands, builtins, aliases, functions, keywords, variables, files, directories or the given words.",
     ),
     (
         "times",
