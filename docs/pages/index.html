@@ -31,6 +31,10 @@ packages add hzksh there; for a binary in <code>~/.local/bin</code>,
 <code>set-default</code> adds it (asking for your password through
 <code>sudo</code>) and then runs <code>chsh</code>. As a login shell hzksh reads
 <code>/etc/profile</code> and <code>~/.profile</code> first.
+<code>hzksh --safe</code> starts without plugins, rc files or
+<code>config.toml</code>, to fix a setup that breaks the shell; after an
+internal error at the terminal, hzksh reopens itself that way (and as
+<code>/bin/sh</code> if safe mode fails too), so the terminal never closes.
 <code>hzksh doctor</code> checks the font, the terminal, <code>/etc/shells</code>,
 the login shell and <code>config.toml</code>, and says how to fix each
 problem.</p>
