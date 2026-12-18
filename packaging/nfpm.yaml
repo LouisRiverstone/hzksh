@@ -1,6 +1,7 @@
-# .deb, .rpm and Arch packages of a release build. The release workflow
-# fills these in with envsubst:
-# VERSION (0.1.0), ARCH (amd64 | arm64), BINARY (path of the built hzksh),
+# .deb, .rpm, Arch and Alpine (.apk) packages of a release build. The
+# release workflow fills these in with envsubst:
+# VERSION (0.1.0), ARCH (amd64 | arm64), BINARY (path of the built hzksh:
+# the glibc build for deb, rpm and Arch, the static musl one for apk),
 # MANPAGE (path of the gzipped hzksh.1).
 name: hzksh
 arch: ${ARCH}

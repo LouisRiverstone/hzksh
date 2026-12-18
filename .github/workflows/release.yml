@@ -3,8 +3,9 @@ name: release
 # aarch64, and publishes a GitHub release with:
 #   - hzksh-X.Y.Z-<target>.tar.gz  (glibc 2.28+, static musl and macOS
 #     builds), each with the hzksh.1 manual page
-#   - .deb, .rpm and Arch packages (glibc build; register /etc/shells,
-#     install the manual page)
+#   - .deb, .rpm and Arch packages (glibc build) and Alpine .apk packages
+#     (static musl build); they register /etc/shells and install the
+#     manual page
 #   - PKGBUILD for an hzksh-bin Arch package, and install.sh
 #   - SHA256SUMS
 # Run by hand without a tag, it builds and packages the branch's version
@@ -159,6 +160,18 @@ jobs:
               nfpm package -f nfpm.yaml -p archlinux -t "dist/hzksh-${VERSION}-1-${target}.pkg.tar.zst")
             rm -rf "hzksh-$VERSION-$target-unknown-linux-gnu"
           done
+          # Alpine is musl-based: its package carries the static build.
+          for target in x86_64 aarch64; do
+            tar -xzf "hzksh-$VERSION-$target-unknown-linux-musl.tar.gz"
+            export BINARY="dist/hzksh-$VERSION-$target-unknown-linux-musl/hzksh"
+            export MANPAGE="dist/hzksh-$VERSION-$target-unknown-linux-musl/hzksh.1.gz"
+            gzip -9n -c "hzksh-$VERSION-$target-unknown-linux-musl/hzksh.1" > "../$MANPAGE"
+            export ARCH=amd64
+            [ "$target" = aarch64 ] && ARCH=arm64
+            envsubst '$VERSION $ARCH $BINARY $MANPAGE' < ../packaging/nfpm.yaml > ../nfpm.yaml
+            (cd .. && nfpm package -f nfpm.yaml -p apk -t "dist/hzksh-${VERSION}-r1.${target}.apk")
+            rm -rf "hzksh-$VERSION-$target-unknown-linux-musl"
+          done
           cp ../packaging/arch/hzksh.install ../install.sh .
           sha() { sha256sum "$1" | cut -d' ' -f1; }
           sed -e "s/@VERSION@/$VERSION/" \
@@ -173,6 +186,30 @@ jobs:
           grep -x /usr/bin/hzksh /etc/shells
           test -f /usr/share/man/man1/hzksh.1.gz
           hzksh -c 'echo "hzksh runs: $((6 * 7))"'
+      - name: Check install.sh on each distro
+        run: |
+          # --from installs the files just built, as a user would from the
+          # release: the distro package, listed in /etc/shells, and the manual.
+          for image in alpine:3.21 debian:12 fedora:41 archlinux:latest; do
+            echo "::group::$image"
+            docker run --rm -v "$PWD/dist:/dist:ro" -e HZKSH_NO_PROMPT=1 -e IMAGE="$image" "$image" sh -c '
+              set -e
+              sh /dist/install.sh --from /dist
+              grep -x /usr/bin/hzksh /etc/shells
+              # The Arch image never extracts manual pages (NoExtract).
+              case "$IMAGE" in
+                archlinux*) ;;
+                *) test -f /usr/share/man/man1/hzksh.1.gz ;;
+              esac
+              /usr/bin/hzksh -c "echo hzksh runs: \$((6 * 7))"
+              # Alpine has no chsh until set-default installs shadow.
+              if [ "$IMAGE" = alpine:3.21 ]; then
+                /usr/bin/hzksh set-default
+                getent passwd root | cut -d: -f7 | grep -x /usr/bin/hzksh
+              fi
+            '
+            echo "::endgroup::"
+          done
       - name: Release
         if: inputs.tag != '' || github.ref_type == 'tag'
         env:

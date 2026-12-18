@@ -3,10 +3,19 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/LouisRiverstone/hzksh/main/install.sh | sh
 #
-# On Debian/Ubuntu, Fedora/RHEL/openSUSE and Arch it installs the distro
-# package (which also lists hzksh in /etc/shells); anywhere else (macOS
-# included), or with --binary, the binary goes to ~/.local/bin and its
-# manual page to ~/.local/share/man/man1.
+# On Alpine there is no curl by default; wget works the same:
+#
+#   wget -qO- https://raw.githubusercontent.com/LouisRiverstone/hzksh/main/install.sh | sh
+#
+# On Debian/Ubuntu, Fedora/RHEL/openSUSE, Arch and Alpine it installs the
+# distro package (which also lists hzksh in /etc/shells); anywhere else
+# (macOS included), or with --binary, the binary goes to ~/.local/bin and
+# its manual page to ~/.local/share/man/man1.
+#
+# Options:
+#   --binary           install the static binary even where a package exists
+#   --from DIR         install from release files already in DIR (offline):
+#                      SHA256SUMS and the package or archive for this system
 #
 # Environment:
 #   HZKSH_VERSION      version to install (default: the latest release)
@@ -16,18 +25,26 @@ set -eu
 
 REPO="LouisRiverstone/hzksh"
 mode=auto
-for arg in "$@"; do
-    case "$arg" in
+from=""
+while [ $# -gt 0 ]; do
+    case "$1" in
         --binary) mode=binary ;;
+        --from)
+            [ $# -ge 2 ] || { echo "install.sh: --from needs a directory" >&2; exit 2; }
+            from="$2"
+            shift
+            ;;
+        --from=*) from="${1#--from=}" ;;
         -h | --help)
-            sed -n '2,17p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'
+            sed -n '2,23p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *)
-            echo "install.sh: unknown option: $arg" >&2
+            echo "install.sh: unknown option: $1" >&2
             exit 2
             ;;
     esac
+    shift
 done
 
 say() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -58,26 +75,51 @@ if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     use_gh=true
 fi
 
+# fetch URL FILE, where FILE "-" is stdout: curl, or the wget that busybox
+# (Alpine) ships.
+fetch() {
+    if command -v curl >/dev/null 2>&1; then
+        if [ "$2" = - ]; then curl -fsSL "$1"; else curl -fsSL -o "$2" "$1"; fi
+        return
+    fi
+    command -v wget >/dev/null 2>&1 || fail "curl or wget is required"
+    wget -q -O "$2" "$1"
+}
+
 latest_tag() {
     if $use_gh; then
         gh release view -R "$REPO" --json tagName -q .tagName
         return
     fi
-    need curl
-    curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" |
+    fetch "https://api.github.com/repos/$REPO/releases/latest" - |
         sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1
 }
 
 download() { # asset, destination directory
+    if [ -n "$from" ]; then
+        [ -f "$from/$1" ] || fail "$1 is not in $from"
+        cp "$from/$1" "$2/$1"
+        return
+    fi
     if $use_gh; then
         gh release download "$tag" -R "$REPO" -p "$1" -D "$2" --clobber
         return
     fi
-    curl -fsSL -o "$2/$1" "https://github.com/$REPO/releases/download/$tag/$1"
+    fetch "https://github.com/$REPO/releases/download/$tag/$1" "$2/$1"
+}
+
+# The version of the release files in --from: SHA256SUMS lists them all.
+from_version() {
+    [ -f "$from/SHA256SUMS" ] || fail "SHA256SUMS is not in $from"
+    sed -n 's/.* hzksh-\([0-9][0-9.]*\)-x86_64-unknown-linux-gnu\.tar\.gz$/\1/p' \
+        "$from/SHA256SUMS" | head -n 1
 }
 
 if [ -n "${HZKSH_VERSION:-}" ]; then
     tag="v${HZKSH_VERSION#v}"
+elif [ -n "$from" ]; then
+    tag="v$(from_version)"
+    [ "$tag" != v ] || fail "no hzksh release files listed in $from/SHA256SUMS"
 else
     tag="$(latest_tag)" || true
     [ -n "$tag" ] || fail "could not find the latest release of $REPO"
@@ -86,7 +128,12 @@ version="${tag#v}"
 
 sudo=""
 if [ "$(id -u)" -ne 0 ]; then
-    command -v sudo >/dev/null 2>&1 && sudo="sudo"
+    # Alpine and the BSD-minded set up doas instead of sudo.
+    if command -v sudo >/dev/null 2>&1; then
+        sudo="sudo"
+    elif command -v doas >/dev/null 2>&1; then
+        sudo="doas"
+    fi
 fi
 
 family=""
@@ -98,6 +145,7 @@ if [ "$mode" = auto ] && [ -r /etc/os-release ]; then
             debian | ubuntu) family=deb ;;
             fedora | rhel | centos | suse | opensuse) family=rpm ;;
             arch) family=arch ;;
+            alpine) family=apk ;;
             *) continue ;;
         esac
         break
@@ -107,12 +155,13 @@ fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-# macOS has shasum instead of sha256sum.
+# macOS has shasum instead of sha256sum; busybox's sha256sum has no
+# --quiet, so the "OK" lines go to /dev/null instead.
 sha256_check() {
     if command -v sha256sum >/dev/null 2>&1; then
-        sha256sum -c --quiet -
+        sha256sum -c - >/dev/null
     else
-        shasum -a 256 -c --quiet -
+        shasum -a 256 -c - >/dev/null
     fi
 }
 
@@ -156,6 +205,15 @@ case "$family" in
         verify "$asset"
         say "Installing with pacman"
         $sudo pacman -U --noconfirm "$tmp/$asset"
+        ;;
+    apk)
+        asset="hzksh-${version}-r1.${arch}.apk"
+        say "Downloading $asset"
+        download "$asset" "$tmp"
+        verify "$asset"
+        say "Installing with apk"
+        # The package carries no apk signature; its SHA256 was checked above.
+        $sudo apk add --allow-untrusted "$tmp/$asset"
         ;;
     *)
         target="${arch}-unknown-linux-musl"
