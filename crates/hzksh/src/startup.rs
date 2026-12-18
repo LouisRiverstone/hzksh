@@ -2,9 +2,11 @@
 
 use std::io::IsTerminal;
 use std::os::unix::process::CommandExt;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use hzksh_api::{HookEvent, Plugin};
@@ -38,7 +40,16 @@ struct Args {
     read_stdin: bool,
     /// `-e`, `-x`, `-o pipefail`...: options turned on as `set` would.
     set_options: Vec<String>,
+    /// `--safe`: no plugins, rc files or config.toml, to fix a broken setup.
+    safe: bool,
 }
+
+/// Set in the shell that an internal error reopened in safe mode, so a
+/// second error falls back to `/bin/sh` instead of looping.
+const RECOVERED: &str = "HZKSH_RECOVERED";
+
+/// Whether this process runs the interactive shell, for [`recover`].
+static INTERACTIVE: AtomicBool = AtomicBool::new(false);
 
 pub(crate) const HELP: &str = "usage: hzksh [options] [script [args...]]
        hzksh <command> [args...]
@@ -50,6 +61,7 @@ options:
   --norc                   skip the rc files
   -l, --login              login shell: read /etc/profile and ~/.profile first
   --noprofile              skip the profile files of a login shell
+  --safe                   no plugins, rc files or config.toml, to fix a broken setup
   -s [ARGS...]             read commands from stdin; ARGS are $1, $2...
   -e, -u, -x, -f, -C       turn on the `set` option of that letter
   -o NAME                  turn on the `set` option NAME (pipefail...)
@@ -137,6 +149,10 @@ fn parse_args(raw: &[String]) -> Result<Args, ShellError> {
                 .set_options
                 .push(rest.next().ok_or_else(|| missing("-o"))?.clone()),
             "--noprofile" => args.noprofile = true,
+            "--safe" => {
+                args.safe = true;
+                args.norc = true;
+            }
             "--version" => {
                 println!("hzksh {}", env!("CARGO_PKG_VERSION"));
                 return Err(ShellError::new("EXIT", ""));
@@ -307,7 +323,63 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
     if let Some(code) = crate::cli::dispatch(&raw, &plugins) {
         return code;
     }
-    let mut args = match parse_args(&raw) {
+    match catch_unwind(AssertUnwindSafe(|| run_shell(&raw, &plugins))) {
+        Ok(code) => code,
+        Err(_) => recover(&raw),
+    }
+}
+
+/// After an internal error (a panic, whose message is already on stderr).
+/// A script or `-c` ends with status 70. An interactive shell may be the
+/// login shell, and closing it would close the terminal: it reopens in safe
+/// mode, and when safe mode fails too, as `/bin/sh`.
+fn recover(raw: &[String]) -> ExitCode {
+    if !INTERACTIVE.load(Ordering::Relaxed) {
+        return ExitCode::from(70);
+    }
+    let _ = crossterm::terminal::disable_raw_mode();
+    let error = match std::env::var_os(RECOVERED).is_some() {
+        true => {
+            eprintln!("hzksh: internal error in safe mode too; opening /bin/sh");
+            std::process::Command::new("/bin/sh").arg("-i").exec()
+        }
+        false => {
+            eprintln!("hzksh: internal error; reopening in safe mode");
+            let login = raw.first().is_some_and(|name| name.starts_with('-'))
+                || raw.iter().any(|arg| arg == "-l" || arg == "--login");
+            let mut command = match builtins::current_binary() {
+                Ok(binary) => std::process::Command::new(binary),
+                Err(error) => return failed_to_reopen(&error.to_string()),
+            };
+            if login {
+                command.arg("-l");
+            }
+            command.arg("--safe").env(RECOVERED, "1").exec()
+        }
+    };
+    failed_to_reopen(&error.to_string())
+}
+
+fn failed_to_reopen(error: &str) -> ExitCode {
+    eprintln!("hzksh: could not reopen: {error}");
+    ExitCode::from(70)
+}
+
+/// What safe mode leaves out, said when it starts.
+fn safe_notice(recovered: bool) -> String {
+    let mut text = String::new();
+    if recovered {
+        text.push_str("hzksh: the error above is a bug; please report it with that message\n");
+    }
+    text.push_str(
+        "hzksh: safe mode: no plugins, rc files or config.toml. \
+         Fix the problem, then open hzksh again.\n",
+    );
+    text
+}
+
+fn run_shell(raw: &[String], plugins: &[Box<dyn Plugin>]) -> ExitCode {
+    let mut args = match parse_args(raw) {
         Ok(args) => args,
         Err(error) if error.code == "EXIT" => return ExitCode::SUCCESS,
         Err(error) => {
@@ -328,6 +400,11 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
     let config_file = config_dir(&|name| shell.var(name)).map(|dir| dir.join("config.toml"));
     let interactive =
         args.command.is_none() && args.script.is_none() && std::io::stdin().is_terminal();
+    INTERACTIVE.store(interactive, Ordering::Relaxed);
+    let recovered = shell.vars.unset(RECOVERED).is_some();
+    if args.safe && interactive {
+        eprint!("{}", safe_notice(recovered));
+    }
 
     if interactive
         && !args.norc
@@ -341,8 +418,8 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
             Err(error) => report(&error),
         }
     }
-    if let Some(config_file) = &config_file {
-        let _ = load_plugins(&mut shell, &plugins, config_file);
+    if let Some(config_file) = config_file.as_ref().filter(|_| !args.safe) {
+        let _ = load_plugins(&mut shell, plugins, config_file);
         if interactive {
             warn_unknown_keys(&shell.config, &shell.plugin_names, config_file);
         }
@@ -398,12 +475,28 @@ pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
     if !args.norc && interactive {
         run_rc_files(&mut shell, &args, home.as_deref());
     }
-    if interactive && update::enabled(&shell.config) {
+    if interactive && !args.safe && update::enabled(&shell.config) {
         offer_update(&shell);
     }
+    panic_for_tests(recovered);
     let status = repl::run(&mut shell, interactive);
     status_code(finish(&mut shell, status))
 }
+
+/// Debug builds only: `HZKSH_TEST_PANIC=1` fails once (safe mode then
+/// works), `=always` fails in safe mode too, to test [`recover`].
+#[cfg(debug_assertions)]
+#[allow(clippy::panic)]
+fn panic_for_tests(recovered: bool) {
+    match std::env::var("HZKSH_TEST_PANIC").as_deref() {
+        Ok("always") => panic!("HZKSH_TEST_PANIC"),
+        Ok(_) if !recovered => panic!("HZKSH_TEST_PANIC"),
+        _ => {}
+    }
+}
+
+#[cfg(not(debug_assertions))]
+fn panic_for_tests(_recovered: bool) {}
 
 /// Runs the `EXIT` trap. An `exit` inside it sets the final status.
 fn finish(shell: &mut Shell, status: i32) -> i32 {
@@ -459,7 +552,10 @@ mod tests {
     fn arguments() {
         let args = parse(&["hzksh", "--norc", "-c", "echo hi"]);
         assert!(args.norc);
+        assert!(!args.safe);
         assert_eq!(args.command.as_deref(), Some("echo hi"));
+        let args = parse(&["hzksh", "--safe"]);
+        assert!(args.safe && args.norc);
         assert!(!args.force_interactive);
         assert!(parse(&["hzksh", "-i", "-c", "exit"]).force_interactive);
         let args = parse(&["hzksh", "-c", "echo $0", "-i"]);
