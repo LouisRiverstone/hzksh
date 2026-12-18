@@ -31,6 +31,14 @@ fn winsize(cols: u16) -> Winsize {
 
 impl Term {
     fn start(name: &str) -> Term {
+        let mut term = Term::start_with(name, &[]);
+        term.wait_for("❯");
+        term.settle();
+        term
+    }
+
+    /// Starts hzksh with `env` added, without waiting for anything.
+    fn start_with(name: &str, env: &[(&str, &str)]) -> Term {
         let home = std::env::temp_dir().join(format!("hzksh-term-{name}-{}", std::process::id()));
         std::fs::create_dir_all(home.join(".config/hzksh")).unwrap();
         // No update check, no blank lines: less to wait for and to read.
@@ -39,7 +47,7 @@ impl Term {
             "[update]\ncheck = false\n[prompt]\nadd_newline = false\ntransient = false\n",
         )
         .unwrap();
-        std::fs::write(home.join(".hzkshrc"), "").unwrap();
+        std::fs::write(home.join(".hzkshrc"), "RC_RAN=yes\n").unwrap();
         let pty = openpty(&winsize(80), None).unwrap();
         let slave: OwnedFd = pty.slave;
         let fd = |f: &OwnedFd| Stdio::from(f.try_clone().unwrap());
@@ -49,6 +57,7 @@ impl Term {
             .env("HOME", &home)
             .env("PATH", "/usr/bin:/bin")
             .env("TERM", "xterm-256color")
+            .envs(env.iter().copied())
             .stdin(fd(&slave))
             .stdout(fd(&slave))
             .stderr(fd(&slave));
@@ -68,15 +77,12 @@ impl Term {
         }
         let child = command.spawn().unwrap();
         drop(slave);
-        let mut term = Term {
+        Term {
             master: std::fs::File::from(pty.master),
             child,
             home,
             seen: String::new(),
-        };
-        term.wait_for("❯");
-        term.settle();
-        term
+        }
     }
 
     /// Lets the editor get back to reading keys: it discards what was typed
@@ -232,4 +238,25 @@ fn a_leading_space_keeps_a_line_out_of_history() {
     let listed = term.wait_for("end6");
     assert!(listed.contains("echo shown"), "{listed:?}");
     assert!(!listed.contains("echo hidden"), "{listed:?}");
+}
+
+#[test]
+fn an_internal_error_reopens_in_safe_mode() {
+    // Debug builds fail on purpose with HZKSH_TEST_PANIC set.
+    let mut term = Term::start_with("panic", &[("HZKSH_TEST_PANIC", "1")]);
+    let before = term.wait_for("❯");
+    assert!(before.contains("reopening in safe mode"), "{before:?}");
+    assert!(before.contains("safe mode: no plugins"), "{before:?}");
+    term.settle();
+    term.send("echo rc=${RC_RAN:-no} mark=${HZKSH_RECOVERED:-unset}$((1+1))\r");
+    term.wait_for("rc=no mark=unset2");
+}
+
+#[test]
+fn a_second_internal_error_falls_back_to_sh() {
+    let mut term = Term::start_with("panic-sh", &[("HZKSH_TEST_PANIC", "always")]);
+    term.wait_for("opening /bin/sh");
+    term.settle();
+    term.send("echo fallback$((6*7))\r");
+    term.wait_for("fallback42");
 }

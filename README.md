@@ -160,6 +160,15 @@ environment from `/etc/profile.d` are there. `--noprofile` skips them.
 You can also try it without changing anything: run `hzksh`, then `exit` to go
 back.
 
+A login shell that closes on start would close the terminal with it, so
+hzksh does not let that happen:
+
+- `hzksh --safe` starts without plugins, rc files or `config.toml`. Use it
+  to fix a setup that breaks the shell, then open hzksh again.
+- If hzksh itself hits an internal error (a bug) at the terminal, it prints
+  the message and reopens in safe mode. If safe mode fails too, it opens
+  `/bin/sh` instead. Scripts and `-c` commands end with status 70.
+
 `hzksh doctor` checks the setup and says what to do about each problem: the
 Nerd Font, the terminal's colors, `/etc/shells` and the login shell, errors
 and unknown keys in `config.toml`, and plugins that are slow to load.

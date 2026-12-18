@@ -36,6 +36,10 @@ packages add hzksh there; for a binary in <code>~/.local/bin</code>,
 <code>sudo</code> or <code>doas</code>) and then runs <code>chsh</code>; on Alpine
 it first installs <code>chsh</code> (package <code>shadow</code>) when missing. As a login shell hzksh reads
 <code>/etc/profile</code> and <code>~/.profile</code> first.
+<code>hzksh --safe</code> starts without plugins, rc files or
+<code>config.toml</code>, to fix a setup that breaks the shell; after an
+internal error at the terminal, hzksh reopens itself that way (and as
+<code>/bin/sh</code> if safe mode fails too), so the terminal never closes.
 <code>hzksh uninstall</code> gives back the previous login shell, then removes
 a binary install (a package gets its remove command shown) and, if you say
 yes, your configuration and history.

@@ -127,7 +127,16 @@ mod tests {
             assert!(commands.iter().any(|c| c == name), "{name} in {commands:?}");
         }
         let options = complete(&["hzksh", "-"]);
-        for name in ["-c", "-l", "--login", "--norc", "--version", "-h", "--help"] {
+        for name in [
+            "-c",
+            "-l",
+            "--login",
+            "--norc",
+            "--safe",
+            "--version",
+            "-h",
+            "--help",
+        ] {
             assert!(options.iter().any(|o| o == name), "{name} in {options:?}");
         }
     }
