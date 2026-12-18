@@ -55,18 +55,30 @@ the manual page: `man hzksh`.
 curl -fsSL https://raw.githubusercontent.com/LouisRiverstone/hzksh/main/install.sh | sh
 ```
 
+On Alpine, which has `wget` but no `curl` by default:
+
+```sh
+wget -qO- https://raw.githubusercontent.com/LouisRiverstone/hzksh/main/install.sh | sh
+```
+
 The script reads `/etc/os-release` to pick an install method:
 
 - On Debian and Ubuntu it installs the `.deb` with apt.
 - On Fedora, RHEL and openSUSE it installs the `.rpm` with dnf, zypper or rpm.
 - On Arch it installs the pacman package.
+- On Alpine it installs the `.apk` with apk.
 - On macOS and any other system it puts the binary in `~/.local/bin` and
   the manual page in `~/.local/share/man/man1`.
 
-It checks the SHA256 of every download. Two options change what it does:
+It checks the SHA256 of every download, runs in a plain POSIX `sh` (busybox
+included), downloads with `curl` or `wget`, and asks for root through `sudo`
+or `doas`. These options change what it does:
 
 - `sh install.sh --binary` always installs the static binary.
 - `HZKSH_VERSION=0.8.0` installs a specific version.
+- `sh install.sh --from DIR` installs without downloading, from release
+  files already in `DIR`: `SHA256SUMS` and the package or archive for your
+  system. It works offline, for example on a machine without internet.
 
 ### Debian / Ubuntu
 
@@ -92,9 +104,22 @@ Each release also has a `PKGBUILD` for an `hzksh-bin` package. To use it,
 download `PKGBUILD` and `hzksh.install` into a folder and run
 `makepkg -si` there.
 
-The deb, rpm and Arch packages install `/usr/bin/hzksh` and its manual page,
-and add it to `/etc/shells`. They need glibc 2.28 or newer: Debian 10, Ubuntu 20.04,
-RHEL 8 or later.
+### Alpine Linux
+
+```sh
+wget https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh-0.8.0-r1.x86_64.apk
+doas apk add --allow-untrusted hzksh-0.8.0-r1.x86_64.apk
+```
+
+The `.apk` carries the static musl build, so it has no dependencies. It is
+not signed with an apk key, hence `--allow-untrusted`; check it against
+`SHA256SUMS` from the same release, as the install script does. Alpine has
+no `chsh` until the `shadow` package is installed: `hzksh set-default`
+installs it with apk when it is missing.
+
+The deb, rpm, Arch and Alpine packages install `/usr/bin/hzksh` and its
+manual page, and add it to `/etc/shells`. The deb, rpm and Arch ones need
+glibc 2.28 or newer: Debian 10, Ubuntu 20.04, RHEL 8 or later.
 
 ### Static binary
 
@@ -123,7 +148,8 @@ hzksh set-default
 
 `chsh` only accepts shells listed in `/etc/shells`. The distro packages add
 hzksh there; for a binary in `~/.local/bin`, `set-default` adds it (asking
-for your password through `sudo`) and then runs `chsh`. The install script
+for your password through `sudo`, or `doas` where there is no sudo) and
+then runs `chsh`. The install script
 offers to do this at the end. `hzksh update` replaces the binary in the same
 place, so the entry stays valid.
 

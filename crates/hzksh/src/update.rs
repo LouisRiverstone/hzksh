@@ -144,19 +144,23 @@ fn output(program: &str, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+/// Downloads `url` into `target` ("-" is stdout) with `curl`, or with the
+/// `wget` of systems without curl (Alpine's busybox).
+fn fetch(url: &str, target: &str, seconds: &str) -> Option<String> {
+    output("curl", &["-fsSL", "--max-time", seconds, "-o", target, url])
+        .or_else(|| output("wget", &["-q", "-T", seconds, "-O", target, url]))
+}
+
 /// Latest release version. `gh` first (it also reaches a private
-/// repository), then the public API with `curl`.
+/// repository), then the public API with `curl` or `wget`.
 pub fn latest_release() -> Result<String, ShellError> {
     let api = format!("repos/{REPO}/releases/latest");
     let json = output("gh", &["api", &api])
-        .or_else(|| {
-            let url = format!("https://api.github.com/{api}");
-            output("curl", &["-fsSL", "--max-time", "10", &url])
-        })
+        .or_else(|| fetch(&format!("https://api.github.com/{api}"), "-", "10"))
         .ok_or_else(|| {
             ShellError::new(
                 UPDATE_CHECK_FAILED,
-                "no release found, or GitHub unreachable (needs gh or curl)",
+                "no release found, or GitHub unreachable (needs gh, curl or wget)",
             )
         })?;
     let tag = tag_from_json(&json)
@@ -232,13 +236,12 @@ pub fn install(version: &str) -> Result<(), ShellError> {
             "--clobber",
         ],
     );
-    let via_curl = || {
+    let via_url = || {
         let url = format!("https://github.com/{REPO}/releases/download/{tag}/install.sh");
-        let target = script.display().to_string();
-        output("curl", &["-fsSL", "--max-time", "30", "-o", &target, &url])
+        fetch(&url, &script.display().to_string(), "30")
     };
     let downloaded = steps.run(&format!("downloading hzksh {version}"), |_| {
-        match via_gh.is_some() || via_curl().is_some() {
+        match via_gh.is_some() || via_url().is_some() {
             true => Ok(()),
             false => Err(failed(format!("could not download install.sh of {tag}"))),
         }

@@ -37,7 +37,36 @@ fn found(program: &str) -> bool {
         .is_ok_and(|status| status.success())
 }
 
-/// Adds `binary` to `/etc/shells`, through `sudo` unless already root.
+/// The program that runs a command as root: none when already root, then
+/// `sudo`, then the `doas` that Alpine sets up instead.
+fn elevator() -> Result<Option<&'static str>, ShellError> {
+    if nix::unistd::geteuid().is_root() {
+        return Ok(None);
+    }
+    ["sudo", "doas"]
+        .into_iter()
+        .find(|program| found(program))
+        .map(Some)
+        .ok_or_else(|| failed("sudo and doas are missing; run hzksh set-default as root"))
+}
+
+/// Runs `words` as root; `what` names the step in the error.
+fn run_as_root(words: &[&str], what: &str) -> Result<(), ShellError> {
+    let mut words = words.to_vec();
+    if let Some(program) = elevator()? {
+        words.insert(0, program);
+    }
+    let status = Command::new(words[0])
+        .args(&words[1..])
+        .status()
+        .map_err(|error| failed(format!("{}: {error}", words[0])))?;
+    match status.success() {
+        true => Ok(()),
+        false => Err(failed(format!("could not {what}"))),
+    }
+}
+
+/// Adds `binary` to `/etc/shells`, as root.
 fn add_to_shells(binary: &Path) -> Result<(), ShellError> {
     let path = binary.display().to_string();
     let append = [
@@ -47,26 +76,28 @@ fn add_to_shells(binary: &Path) -> Result<(), ShellError> {
         "sh",
         &path,
     ];
-    let mut words: Vec<&str> = match found("add-shell") {
+    let words: Vec<&str> = match found("add-shell") {
         true => vec!["add-shell", &path],
         false => append.to_vec(),
     };
-    if !nix::unistd::geteuid().is_root() {
-        if !found("sudo") {
-            return Err(failed(format!(
-                "{path} is not in {SHELLS} and sudo is missing; add it there as root"
-            )));
-        }
-        words.insert(0, "sudo");
+    run_as_root(&words, &format!("add {path} to {SHELLS}"))
+}
+
+/// Alpine has no `chsh` until the `shadow` package is installed; elsewhere
+/// it ships with the base system.
+fn ensure_chsh(color: bool) -> Result<(), ShellError> {
+    if found("chsh") {
+        return Ok(());
     }
-    let status = Command::new(words[0])
-        .args(&words[1..])
-        .status()
-        .map_err(|error| failed(format!("{}: {error}", words[0])))?;
-    match status.success() {
-        true => Ok(()),
-        false => Err(failed(format!("could not add {path} to {SHELLS}"))),
+    if !found("apk") {
+        return Err(failed(
+            "chsh is missing; install the package that provides it (shadow or util-linux)",
+        ));
     }
+    eprintln!("chsh is missing; installing it with apk (package shadow)");
+    run_as_root(&["apk", "add", "shadow"], "install shadow with apk")?;
+    eprintln!("{}", done_line("installed chsh", true, color));
+    Ok(())
 }
 
 /// `hzksh set-default`: lists the running binary in `/etc/shells` when it
@@ -93,6 +124,7 @@ pub fn run(args: &[String]) -> Result<(), ShellError> {
         );
         return Ok(());
     }
+    ensure_chsh(color)?;
     let path = binary.display().to_string();
     let status = Command::new("chsh")
         .args(["-s", &path])

@@ -22,14 +22,19 @@ binary.</p>
 
 <h2>Install</h2>
 <pre><code>curl -fsSL https://github.com/LouisRiverstone/hzksh/releases/latest/download/install.sh | sh</code></pre>
-<p>The script installs the <code>.deb</code>, <code>.rpm</code> or Arch package
-for your system, or a static binary in <code>~/.local/bin</code>. To make hzksh
-your login shell:</p>
+<p>On Alpine, which has no <code>curl</code> by default:</p>
+<pre><code>wget -qO- https://github.com/LouisRiverstone/hzksh/releases/latest/download/install.sh | sh</code></pre>
+<p>The script installs the <code>.deb</code>, <code>.rpm</code>, Arch or Alpine
+(<code>.apk</code>) package for your system, or a static binary in
+<code>~/.local/bin</code>. <code>sh install.sh --from DIR</code> installs from
+release files already downloaded into <code>DIR</code>, without internet. To make
+hzksh your login shell:</p>
 <pre><code>hzksh set-default</code></pre>
 <p><code>chsh</code> only accepts shells listed in <code>/etc/shells</code>. The
 packages add hzksh there; for a binary in <code>~/.local/bin</code>,
 <code>set-default</code> adds it (asking for your password through
-<code>sudo</code>) and then runs <code>chsh</code>. As a login shell hzksh reads
+<code>sudo</code> or <code>doas</code>) and then runs <code>chsh</code>; on Alpine
+it first installs <code>chsh</code> (package <code>shadow</code>) when missing. As a login shell hzksh reads
 <code>/etc/profile</code> and <code>~/.profile</code> first.
 <code>hzksh doctor</code> checks the font, the terminal, <code>/etc/shells</code>,
 the login shell and <code>config.toml</code>, and says how to fix each
