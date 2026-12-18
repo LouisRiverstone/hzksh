@@ -40,6 +40,9 @@ it first installs <code>chsh</code> (package <code>shadow</code>) when missing. 
 <code>config.toml</code>, to fix a setup that breaks the shell; after an
 internal error at the terminal, hzksh reopens itself that way (and as
 <code>/bin/sh</code> if safe mode fails too), so the terminal never closes.
+<code>hzksh uninstall</code> gives back the previous login shell, then removes
+a binary install (a package gets its remove command shown) and, if you say
+yes, your configuration and history.
 <code>hzksh doctor</code> checks the font, the terminal, <code>/etc/shells</code>,
 the login shell and <code>config.toml</code>, and says how to fix each
 problem.</p>

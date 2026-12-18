@@ -216,6 +216,26 @@ or `✓` and `✗` without one). To keep the messages but
 drop the motion, set `[ui] motion = false`. Nothing moves when the output is
 not a terminal or `NO_COLOR` is set.
 
+## Uninstalling
+
+```sh
+hzksh uninstall
+```
+
+It first gives back your login shell, so new terminals keep opening: the
+shell `hzksh set-default` replaced, or bash (then sh) when it recorded none.
+You can type another one when asked. Then:
+
+- For a binary in `~/.local/bin`, it takes hzksh out of `/etc/shells` and
+  deletes the binary and its manual page.
+- For a distro package, it shows the package manager's command to run, such
+  as `sudo apt remove hzksh` or `doas apk del hzksh`.
+- It lists your own files (`~/.hzkshrc`, `~/.config/hzksh`, the history in
+  `~/.local/share/hzksh`, caches) and deletes them only if you say yes.
+
+`--yes` skips the questions and keeps your files; add `--purge` to delete
+them too.
+
 ## Configuration
 
 The first interactive run creates two files, both commented with every
