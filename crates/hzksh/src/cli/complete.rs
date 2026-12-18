@@ -84,6 +84,7 @@ impl Completer for Hzksh {
             (2, "theme" | "design", _) => plain(&["list", "show"]),
             (2, "profile", _) => plain(&["--all"]),
             (2, "history", _) => plain(&["import"]),
+            (2, "uninstall", _) => plain(&["--yes", "--purge"]),
             (3, "theme", "show") => themes(),
             (3, "design", "show") => plain(&crate::prompt::style::DESIGNS),
             // Anything else is a path (plugin directories, history files).
@@ -115,7 +116,14 @@ mod tests {
     #[test]
     fn commands_and_options_come_from_the_help() {
         let commands = complete(&["hzksh", ""]);
-        for name in ["update", "configure", "doctor", "history", "set-default"] {
+        for name in [
+            "update",
+            "configure",
+            "doctor",
+            "history",
+            "set-default",
+            "uninstall",
+        ] {
             assert!(commands.iter().any(|c| c == name), "{name} in {commands:?}");
         }
         let options = complete(&["hzksh", "-"]);
@@ -128,6 +136,7 @@ mod tests {
     fn arguments_of_each_command() {
         assert_eq!(complete(&["hzksh", "theme", ""]), ["list", "show"]);
         assert_eq!(complete(&["hzksh", "history", ""]), ["import"]);
+        assert_eq!(complete(&["hzksh", "uninstall", ""]), ["--yes", "--purge"]);
         assert!(complete(&["hzksh", "design", "show", ""]).contains(&"powerline".to_owned()));
         assert!(complete(&["hzksh", "theme", "show", ""]).contains(&"dracula".to_owned()));
         assert!(complete(&["hzksh", "history", "import", ""]).is_empty());

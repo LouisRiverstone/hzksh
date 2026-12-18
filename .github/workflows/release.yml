@@ -206,6 +206,12 @@ jobs:
               if [ "$IMAGE" = alpine:3.21 ]; then
                 /usr/bin/hzksh set-default
                 getent passwd root | cut -d: -f7 | grep -x /usr/bin/hzksh
+                # uninstall gives back the shell set-default replaced.
+                /usr/bin/hzksh uninstall --yes 2>&1 | tee /tmp/uninstall
+                getent passwd root | cut -d: -f7 | grep -vx /usr/bin/hzksh
+                grep -q "apk del hzksh" /tmp/uninstall
+                apk del hzksh
+                if grep -qx /usr/bin/hzksh /etc/shells; then exit 1; fi
               fi
             '
             echo "::endgroup::"

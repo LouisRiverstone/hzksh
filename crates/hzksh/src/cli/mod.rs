@@ -15,6 +15,7 @@ mod icons;
 mod profile;
 mod rebuild;
 mod theme;
+mod uninstall;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -93,7 +94,7 @@ fn env() -> Result<Env, ShellError> {
 /// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
 /// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
-    const COMMANDS: [&str; 11] = [
+    const COMMANDS: [&str; 12] = [
         "plugin",
         "rebuild",
         "update",
@@ -103,6 +104,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "icons",
         "profile",
         "set-default",
+        "uninstall",
         "doctor",
         "history",
     ];
@@ -124,6 +126,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "icons" => env().and_then(|env| icons::run(&args[2..], &env)),
         "profile" => profile::run(&args[2..], compiled),
         "set-default" => default_shell::run(&args[2..]),
+        "uninstall" => uninstall::run(&args[2..]),
         "doctor" => doctor::run(&args[2..], compiled),
         "history" => history::run(&args[2..]),
         _ => return None,

@@ -30,7 +30,7 @@ pub fn login_shell() -> Option<PathBuf> {
     Some(user.shell)
 }
 
-fn found(program: &str) -> bool {
+pub(crate) fn found(program: &str) -> bool {
     Command::new("sh")
         .args(["-c", &format!("command -v {program} >/dev/null")])
         .status()
@@ -39,7 +39,7 @@ fn found(program: &str) -> bool {
 
 /// The program that runs a command as root: none when already root, then
 /// `sudo`, then the `doas` that Alpine sets up instead.
-fn elevator() -> Result<Option<&'static str>, ShellError> {
+pub(crate) fn elevator() -> Result<Option<&'static str>, ShellError> {
     if nix::unistd::geteuid().is_root() {
         return Ok(None);
     }
@@ -83,6 +83,61 @@ fn add_to_shells(binary: &Path) -> Result<(), ShellError> {
     run_as_root(&words, &format!("add {path} to {SHELLS}"))
 }
 
+/// Takes `binary` out of `/etc/shells`, as root.
+pub(crate) fn remove_from_shells(binary: &Path) -> Result<(), ShellError> {
+    let path = binary.display().to_string();
+    let delete = [
+        "sh",
+        "-c",
+        "sed -i \"\\|^$1\\$|d\" /etc/shells",
+        "sh",
+        &path,
+    ];
+    let words: Vec<&str> = match found("remove-shell") {
+        true => vec!["remove-shell", &path],
+        false => delete.to_vec(),
+    };
+    run_as_root(&words, &format!("remove {path} from {SHELLS}"))
+}
+
+/// Where set-default keeps the login shell it replaced, for uninstall.
+fn previous_shell_file() -> Option<PathBuf> {
+    let update = crate::update::state_file(&|name| std::env::var(name).ok())?;
+    Some(update.parent()?.join("previous-shell"))
+}
+
+/// The login shell set-default replaced, if it recorded one.
+pub(crate) fn previous_shell() -> Option<PathBuf> {
+    let text = std::fs::read_to_string(previous_shell_file()?).ok()?;
+    Some(PathBuf::from(text.trim())).filter(|path| path.is_absolute())
+}
+
+fn record_previous_shell(shell: &Path) {
+    let Some(file) = previous_shell_file() else {
+        return;
+    };
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(file, format!("{}\n", shell.display()));
+}
+
+/// Makes `shell` the login shell with `chsh`.
+pub(crate) fn change_login_shell(shell: &Path, color: bool) -> Result<(), ShellError> {
+    ensure_chsh(color)?;
+    let path = shell.display().to_string();
+    let status = Command::new("chsh")
+        .args(["-s", &path])
+        .status()
+        .map_err(|error| failed(format!("chsh: {error}")))?;
+    if !status.success() {
+        return Err(failed("chsh did not change the login shell"));
+    }
+    let line = format!("login shell is now {path}; it applies to new logins and terminals");
+    eprintln!("{}", done_line(&line, true, color));
+    Ok(())
+}
+
 /// Alpine has no `chsh` until the `shadow` package is installed; elsewhere
 /// it ships with the base system.
 fn ensure_chsh(color: bool) -> Result<(), ShellError> {
@@ -117,24 +172,19 @@ pub fn run(args: &[String]) -> Result<(), ShellError> {
         add_to_shells(&binary)?;
         eprintln!("{}", done_line(&format!("added to {SHELLS}"), true, color));
     }
-    if login_shell().as_deref() == Some(binary.as_path()) {
+    let current = login_shell();
+    if current.as_deref() == Some(binary.as_path()) {
         eprintln!(
             "{}",
             done_line("hzksh is already your login shell", true, color)
         );
         return Ok(());
     }
-    ensure_chsh(color)?;
-    let path = binary.display().to_string();
-    let status = Command::new("chsh")
-        .args(["-s", &path])
-        .status()
-        .map_err(|error| failed(format!("chsh: {error}")))?;
-    if !status.success() {
-        return Err(failed("chsh did not change the login shell"));
+    change_login_shell(&binary, color)?;
+    // `hzksh uninstall` goes back to it.
+    if let Some(previous) = current.filter(|shell| shell.file_name() != binary.file_name()) {
+        record_previous_shell(&previous);
     }
-    let line = format!("login shell is now {path}; it applies to new logins and terminals");
-    eprintln!("{}", done_line(&line, true, color));
     Ok(())
 }
 
