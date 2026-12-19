@@ -75,6 +75,8 @@
 # comment = 244
 # suggestion = 242            # autosuggestion, completion descriptions
 # prompt_bg = 236             # background of the classic style
+# accent = 39                # selected completion, typed part of candidates (default: dir_anchor)
+# selection = 236            # background of the selected completion (default: prompt_bg)
 #
 # [colors.segments]           # one color for a whole segment
 # node = "#8cc265"

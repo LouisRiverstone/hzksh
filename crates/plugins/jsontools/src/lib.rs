@@ -8,6 +8,7 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+use hzksh_api::ui::{Colors, Role};
 use hzksh_api::{Command, Io, Plugin, PluginConfig, PluginError, Registry, Shell};
 use serde_json::Value;
 
@@ -37,29 +38,6 @@ enum Tool {
 
 /// Colors from the terminal's own 16, so they follow its palette: keys
 /// blue, strings green, numbers yellow, `true`/`false`/`null` magenta.
-struct Colors {
-    key: &'static str,
-    string: &'static str,
-    number: &'static str,
-    literal: &'static str,
-    reset: &'static str,
-}
-
-const COLORED: Colors = Colors {
-    key: "\x1b[34m",
-    string: "\x1b[32m",
-    number: "\x1b[33m",
-    literal: "\x1b[35m",
-    reset: "\x1b[0m",
-};
-const PLAIN: Colors = Colors {
-    key: "",
-    string: "",
-    number: "",
-    literal: "",
-    reset: "",
-};
-
 fn quoted(text: &str) -> String {
     Value::String(text.to_owned()).to_string()
 }
@@ -67,10 +45,10 @@ fn quoted(text: &str) -> String {
 fn write_value(out: &mut String, value: &Value, depth: usize, c: &Colors) {
     let pad = |level: usize| "  ".repeat(level);
     match value {
-        Value::Null => out.push_str(&format!("{}null{}", c.literal, c.reset)),
-        Value::Bool(b) => out.push_str(&format!("{}{b}{}", c.literal, c.reset)),
-        Value::Number(n) => out.push_str(&format!("{}{n}{}", c.number, c.reset)),
-        Value::String(s) => out.push_str(&format!("{}{}{}", c.string, quoted(s), c.reset)),
+        Value::Null => out.push_str(&c.paint(Role::Keyword, "null")),
+        Value::Bool(b) => out.push_str(&c.paint(Role::Keyword, &b.to_string())),
+        Value::Number(n) => out.push_str(&c.paint(Role::Variable, &n.to_string())),
+        Value::String(s) => out.push_str(&c.paint(Role::String, &quoted(s))),
         Value::Array(items) if items.is_empty() => out.push_str("[]"),
         Value::Object(map) if map.is_empty() => out.push_str("{}"),
         Value::Array(items) => {
@@ -86,11 +64,9 @@ fn write_value(out: &mut String, value: &Value, depth: usize, c: &Colors) {
             out.push_str("{\n");
             for (i, (key, item)) in map.iter().enumerate() {
                 out.push_str(&format!(
-                    "{}{}{}{}: ",
+                    "{}{}: ",
                     pad(depth + 1),
-                    c.key,
-                    quoted(key),
-                    c.reset
+                    c.paint(Role::Option, &quoted(key))
                 ));
                 write_value(out, item, depth + 1, c);
                 out.push_str(if i + 1 < map.len() { ",\n" } else { "\n" });
@@ -100,13 +76,14 @@ fn write_value(out: &mut String, value: &Value, depth: usize, c: &Colors) {
     }
 }
 
-/// `input` indented by two spaces, keys in their original order.
-pub fn pretty(input: &str, color: bool) -> Result<String, PluginError> {
+/// `input` indented by two spaces, keys in their original order, in the
+/// theme's colors.
+pub fn pretty(input: &str, colors: &Colors) -> Result<String, PluginError> {
     let value: Value = serde_json::from_str(input).map_err(|error| {
         PluginError::new(JSON_INVALID, format!("pp_json: invalid JSON: {error}"))
     })?;
     let mut out = String::new();
-    write_value(&mut out, &value, 0, if color { &COLORED } else { &PLAIN });
+    write_value(&mut out, &value, 0, colors);
     out.push('\n');
     Ok(out)
 }
@@ -155,11 +132,16 @@ pub fn url_decode(text: &str) -> String {
 }
 
 impl Command for Tool {
-    fn run(&self, _: &[String], io: &mut Io<'_>, _: &mut dyn Shell) -> Result<i32, PluginError> {
+    fn run(
+        &self,
+        _: &[String],
+        io: &mut Io<'_>,
+        shell: &mut dyn Shell,
+    ) -> Result<i32, PluginError> {
         let mut input = String::new();
         io.stdin.read_to_string(&mut input)?;
         let (text, status) = match self {
-            Tool::Pretty => (pretty(&input, io.color)?, 0),
+            Tool::Pretty => (pretty(&input, &Colors::new(shell, io.color))?, 0),
             Tool::Check => match serde_json::from_str::<Value>(&input) {
                 Ok(_) => ("true\n".to_owned(), 0),
                 Err(_) => ("false\n".to_owned(), 1),
@@ -180,15 +162,15 @@ mod tests {
     fn pretty_keeps_order_and_colors_on_request() {
         let input = r#"{"z":1,"a":[true,null,"x\"y"],"e":{},"l":[]}"#;
         assert_eq!(
-            pretty(input, false).unwrap(),
+            pretty(input, &Colors::default()).unwrap(),
             "{\n  \"z\": 1,\n  \"a\": [\n    true,\n    null,\n    \"x\\\"y\"\n  ],\n  \"e\": {},\n  \"l\": []\n}\n"
         );
-        let colored = pretty(r#"{"k":"v"}"#, true).unwrap();
+        let colored = pretty(r#"{"k":"v"}"#, &Colors::fallback()).unwrap();
         assert_eq!(
             colored,
-            "{\n  \x1b[34m\"k\"\x1b[0m: \x1b[32m\"v\"\x1b[0m\n}\n"
+            "{\n  \x1b[38;5;110m\"k\"\x1b[0m: \x1b[38;5;178m\"v\"\x1b[0m\n}\n"
         );
-        let error = pretty("{oops", false).unwrap_err();
+        let error = pretty("{oops", &Colors::default()).unwrap_err();
         assert_eq!(error.code, JSON_INVALID);
         assert!(error.message.starts_with("pp_json: invalid JSON"));
     }

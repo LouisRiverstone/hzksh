@@ -69,7 +69,7 @@ impl KeyAction for CopyLine {
         ui::confirm(
             &mut stderr,
             "copied the command line",
-            color,
+            &ui::Colors::new(shell, color),
             ui::motion(shell, color),
         )?;
         Ok(KeyOutcome::Redraw)
@@ -164,7 +164,8 @@ fn copy(shell: &dyn Shell, text: &str) -> Result<(), PluginError> {
 
 fn confirmed(io: &mut Io<'_>, shell: &dyn Shell, text: &str) -> Result<i32, PluginError> {
     let motion = ui::motion(shell, io.color);
-    ui::confirm(io.stdout, text, io.color, motion).map_err(PluginError::from)?;
+    let colors = ui::Colors::new(shell, io.color);
+    ui::confirm(io.stdout, text, &colors, motion).map_err(PluginError::from)?;
     Ok(0)
 }
 

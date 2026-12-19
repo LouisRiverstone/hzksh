@@ -213,6 +213,32 @@ fn add_shell_keys(keys: &mut Keybindings, bindings: &[(Key, String)], keep_esc: 
     }
 }
 
+/// The completion menu in the theme's colors: candidates in the terminal's
+/// text color, the typed part in the accent, the selected one on the
+/// selection background behind the `❯` marker, descriptions muted.
+pub fn completion_menu(theme: &crate::theme::Theme) -> ReedlineMenu {
+    use nu_ansi_term::Style;
+    let accent = theme.accent.to_nu();
+    let selected = Style::new().fg(accent).on(theme.selection.to_nu());
+    // The `❯` that stands for the prompt while the menu is open.
+    let marker = format!("{} ", theme.accent.wrap("❯"));
+    ReedlineMenu::EngineCompleter(Box::new(
+        ColumnarMenu::default()
+            .with_name(COMPLETION_MENU)
+            .with_marker(&marker)
+            .with_text_style(Style::new())
+            .with_selected_text_style(selected)
+            .with_match_text_style(Style::new().fg(accent))
+            .with_selected_match_text_style(selected.bold())
+            .with_description_text_style(theme.suggestion.to_nu().normal()),
+    ))
+}
+
+/// The autosuggestion, in the theme's suggestion color.
+pub fn hinter(theme: &crate::theme::Theme) -> Box<dyn reedline::Hinter> {
+    Box::new(CwdAwareHinter::default().with_style(theme.suggestion.to_nu().normal()))
+}
+
 pub fn build(
     shared: &EditorShared,
     history_file: Option<PathBuf>,
@@ -220,12 +246,11 @@ pub fn build(
     style: EditStyle,
 ) -> Result<Reedline, ShellError> {
     let session = Reedline::create_history_session_id();
-    let suggestion = shared
+    let theme = shared
         .theme
         .read()
-        .map(|t| t.suggestion)
-        .unwrap_or(crate::theme::Theme::DARK.suggestion)
-        .to_nu();
+        .map(|theme| *theme)
+        .unwrap_or(crate::theme::Theme::DARK);
     let mut editor = Reedline::create()
         .with_highlighter(Box::new(ShellHighlighter {
             commands: shared.commands.clone(),
@@ -234,21 +259,14 @@ pub fn build(
             theme: Arc::clone(&shared.theme),
             completion: Arc::clone(&shared.completion),
         }))
-        .with_hinter(Box::new(
-            CwdAwareHinter::default().with_style(suggestion.normal()),
-        ))
+        .with_hinter(hinter(&theme))
         .with_validator(Box::new(ShellValidator))
         .with_completer(Box::new(ShellCompleter {
             commands: shared.commands.clone(),
             state: Arc::clone(&shared.completion),
             plugins: Arc::clone(&shared.plugins),
         }))
-        .with_menu(ReedlineMenu::EngineCompleter(Box::new(
-            ColumnarMenu::default()
-                .with_name(COMPLETION_MENU)
-                .with_marker("❯ ")
-                .with_description_text_style(suggestion.normal()),
-        )))
+        .with_menu(completion_menu(&theme))
         .with_quick_completions(true)
         .with_partial_completions(true)
         .with_edit_mode(edit_mode(style, bindings))

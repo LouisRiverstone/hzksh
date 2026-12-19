@@ -138,8 +138,10 @@ pub fn first_run_message(created: &[PathBuf], home: &Path, color: bool) -> Strin
     if created.is_empty() {
         return String::new();
     }
+    let theme = crate::theme::current_theme();
+    let muted_sgr = format!("\x1b[{}m", theme.muted.sgr());
     let (muted, bold, reset) = match color {
-        true => ("\x1b[38;5;244m", "\x1b[1m", "\x1b[0m"),
+        true => (muted_sgr.as_str(), "\x1b[1m", "\x1b[0m"),
         false => ("", "", ""),
     };
     let shown: Vec<String> = created

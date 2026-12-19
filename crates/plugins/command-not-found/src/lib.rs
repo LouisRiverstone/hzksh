@@ -8,6 +8,7 @@ use std::path::Path;
 use std::process::Command as Process;
 
 use hzksh_api::fuzzy::distance;
+use hzksh_api::ui::{Colors, Role};
 use hzksh_api::{Command, Io, Plugin, PluginConfig, PluginError, Registry, Shell};
 
 const HANDLER: &str = "command_not_found_handler";
@@ -81,17 +82,23 @@ fn install_line(helper_output: &str) -> Option<String> {
 }
 
 /// The lines shown for `name`, given the suggestions and the helper.
-pub fn message(name: &str, suggestions: &[String], install: Option<String>, color: bool) -> String {
-    let (red, muted, bold, reset) = match color {
-        true => ("\x1b[1;31m", "\x1b[38;5;244m", "\x1b[1m", "\x1b[0m"),
-        false => ("", "", "", ""),
-    };
-    let mut out = format!("{red}hzksh:{reset} command not found: {bold}{name}{reset}\n");
+pub fn message(
+    name: &str,
+    suggestions: &[String],
+    install: Option<String>,
+    colors: &Colors,
+) -> String {
+    let mut out = format!(
+        "{} command not found: {}\n",
+        colors.strong(Some(Role::Error), "hzksh:"),
+        colors.strong(None, name)
+    );
     if let Some(hint) = did_you_mean(suggestions) {
-        out.push_str(&format!("  {muted}{hint}{reset}\n"));
+        out.push_str(&format!("  {}\n", colors.paint(Role::Muted, &hint)));
     }
     if let Some(install) = install {
-        out.push_str(&format!("  {muted}install with{reset} {install}\n"));
+        let label = colors.paint(Role::Muted, "install with");
+        out.push_str(&format!("  {label} {install}\n"));
     }
     out
 }
@@ -117,7 +124,7 @@ impl Command for Suggest {
                 .and_then(|out| install_line(&String::from_utf8_lossy(&out.stderr))),
             _ => None,
         };
-        let text = message(name, &suggestions, install, io.color);
+        let text = message(name, &suggestions, install, &Colors::new(shell, io.color));
         io.stderr
             .write_all(text.as_bytes())
             .map_err(PluginError::from)?;
@@ -148,21 +155,21 @@ mod tests {
     #[test]
     fn message_lines() {
         assert_eq!(
-            message("gti", &names(&["git", "gt"]), None, false),
+            message("gti", &names(&["git", "gt"]), None, &Colors::default()),
             "hzksh: command not found: gti\n  did you mean git or gt?\n"
         );
         assert_eq!(
-            message("x", &names(&["a", "b", "c"]), None, false),
+            message("x", &names(&["a", "b", "c"]), None, &Colors::default()),
             "hzksh: command not found: x\n  did you mean a, b or c?\n"
         );
         let helper =
             "\nCommand 'htop' not found, but can be installed with:\n\nsudo apt install htop\n";
         assert_eq!(
-            message("htop", &[], install_line(helper), false),
+            message("htop", &[], install_line(helper), &Colors::default()),
             "hzksh: command not found: htop\n  install with sudo apt install htop\n"
         );
         assert_eq!(
-            message("zz", &[], None, false),
+            message("zz", &[], None, &Colors::default()),
             "hzksh: command not found: zz\n"
         );
     }

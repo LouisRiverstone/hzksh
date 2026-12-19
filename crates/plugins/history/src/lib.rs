@@ -5,6 +5,7 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+use hzksh_api::ui::{Colors, Role};
 use hzksh_api::{Command, Io, Plugin, PluginConfig, PluginError, Registry, Shell};
 
 /// More entries than any history holds: "all of it".
@@ -54,12 +55,10 @@ impl Command for PrintHistory {
 }
 
 fn print(limit: usize, io: &mut Io<'_>, shell: &mut dyn Shell) -> Result<i32, PluginError> {
+    let colors = Colors::new(shell, io.color);
     for (number, entry) in shell.history_numbered(limit).iter().rev() {
         let number = format!("{number:>5}");
-        let number = match io.color {
-            true => format!("\x1b[38;5;244m{number}\x1b[0m"),
-            false => number,
-        };
+        let number = colors.paint(Role::Muted, &number);
         writeln!(io.stdout, "{number}  {entry}").map_err(PluginError::from)?;
     }
     Ok(0)
