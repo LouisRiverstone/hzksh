@@ -38,16 +38,39 @@ pub(crate) fn scan(path_var: &str) -> HashSet<String> {
         let Ok(entries) = std::fs::read_dir(dir) else {
             continue;
         };
+        let windows = is_windows_drive(dir);
         // Every non-directory entry counts, the
         // executable bit is checked only when the command runs.
         for entry in entries.flatten() {
             let is_dir = entry.file_type().is_ok_and(|t| t.is_dir());
-            if !is_dir {
-                names.insert(entry.file_name().to_string_lossy().into_owned());
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !is_dir && (!windows || has_windows_program_extension(&name)) {
+                names.insert(name);
             }
         }
     }
     names
+}
+
+/// A Windows drive mounted under WSL (`/mnt/c/...`): every file there has
+/// the executable bit, so libraries, images and data would be offered as
+/// commands.
+fn is_windows_drive(dir: &str) -> bool {
+    let Some(rest) = dir.strip_prefix("/mnt/") else {
+        return false;
+    };
+    let drive = rest.split('/').next().unwrap_or_default();
+    drive.len() == 1 && drive.chars().all(|c| c.is_ascii_alphabetic())
+}
+
+/// Files Windows can run from a terminal.
+fn has_windows_program_extension(name: &str) -> bool {
+    let Some((_, extension)) = name.rsplit_once('.') else {
+        return false;
+    };
+    ["exe", "com", "bat", "cmd"]
+        .iter()
+        .any(|known| extension.eq_ignore_ascii_case(known))
 }
 
 impl CommandIndex {
@@ -137,5 +160,23 @@ impl CommandIndex {
         Self {
             inner: Arc::new(RwLock::new(index)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn windows_drives_offer_only_programs() {
+        assert!(is_windows_drive("/mnt/c/Windows/System32"));
+        assert!(is_windows_drive("/mnt/d"));
+        assert!(!is_windows_drive("/mnt/data/bin"));
+        assert!(!is_windows_drive("/usr/bin"));
+        assert!(has_windows_program_extension("notepad.exe"));
+        assert!(has_windows_program_extension("SETUP.CMD"));
+        assert!(!has_windows_program_extension("hvsocket.dll"));
+        assert!(!has_windows_program_extension("@AppHelpToast.png"));
+        assert!(!has_windows_program_extension("5E37410B-D6F1-471D-AE27"));
     }
 }
