@@ -220,8 +220,15 @@
 # [update]
 # check = true
 
-# Spinners on long commands (`hzksh update`, `hzksh rebuild`) and the short
-# emphasis when something is copied. Off: the same messages, without motion.
-# Nothing moves when the output is not a terminal or NO_COLOR is set.
+# Spinners on long commands (`hzksh update`, `hzksh rebuild`), the short
+# emphasis when something is copied and the prompt effects below. Off: the
+# same messages and prompt, without motion. Nothing moves when the output is
+# not a terminal or NO_COLOR is set.
 # [ui]
 # motion = true
+#
+# [ui.effects]                # each prompt effect on its own; motion = false turns all off
+# intro = true                # the first prompt of a session appears from left to right
+# long_command = true         # after a long command its duration (and exit code) shows bold for a moment
+# error_shake = true          # the prompt char shakes once when a command fails
+# segment_fade = true         # a late segment (git status) fades in from muted instead of switching at once

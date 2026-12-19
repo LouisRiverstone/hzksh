@@ -3,6 +3,7 @@
 //! repainted in place when they finish (async git status).
 
 pub mod dir;
+pub mod effects;
 pub mod style;
 pub mod versions;
 
@@ -51,6 +52,7 @@ pub struct PromptConfig {
     /// The icons with the user's overrides.
     pub glyphs: Icons,
     pub segment_colors: SegmentColors,
+    pub effects: effects::Effects,
 }
 
 fn list(table: Option<&toml::Table>, key: &str, default: &[&str]) -> Vec<String> {
@@ -160,6 +162,7 @@ impl PromptConfig {
             icons,
             glyphs: Icons::from_config(config),
             segment_colors: SegmentColors::from_config(config),
+            effects: effects::Effects::from_config(config),
         }
     }
 }
@@ -182,6 +185,8 @@ enum Slot {
         placeholder: bool,
         /// Shown only while one of these commands is typed; empty: always.
         on_command: &'static [&'static str],
+        /// Steps left of its fade in from muted; 0: its own color.
+        fade: u8,
     },
 }
 
@@ -198,14 +203,30 @@ struct State {
     pending: usize,
     /// The prompt was drawn: later results must request a repaint.
     drawn: bool,
+    /// Effects on the drawn prompt: the share of each line shown (intro),
+    /// the prompt char shifted (shake), duration and status in bold.
+    reveal: Option<f32>,
+    shake: bool,
+    pulse: bool,
 }
 
-fn paint(name: &str, out: &SegmentOut, stale: bool, look: &Look) -> Part {
-    let color = match stale {
-        true => look.muted,
-        false => look.colors.paint(name, out.color),
+/// Segments the long-command pulse makes bold.
+const PULSED: [&str; 2] = ["duration", "status"];
+
+/// A segment in its color: muted while `stale`, `fade` steps of its fade in
+/// away from it.
+fn paint(name: &str, out: &SegmentOut, stale: bool, fade: u8, look: &Look) -> Part {
+    let own = look.colors.paint(name, out.color);
+    let color = match (stale, fade) {
+        (true, _) => look.muted,
+        (false, 0) => own,
+        (false, steps) => {
+            let left = f32::from(steps) / f32::from(effects::FADE_STEPS + 1);
+            effects::blend(look.muted, own, 1.0 - left)
+        }
     };
-    let weight = if out.bold { "1;" } else { "" };
+    let bold = out.bold || (look.pulse && PULSED.contains(&name));
+    let weight = if bold { "1;" } else { "" };
     let icon = out
         .icon
         .as_deref()
@@ -217,7 +238,7 @@ fn paint(name: &str, out: &SegmentOut, stale: bool, look: &Look) -> Part {
         styled: format!("\x1b[{weight}{}m{plain}\x1b[0m", color.sgr()),
         plain,
         color,
-        bold: out.bold,
+        bold,
     }
 }
 
@@ -226,6 +247,8 @@ struct Look {
     muted: Paint,
     icons: Icons,
     colors: SegmentColors,
+    /// The long-command pulse is on.
+    pulse: bool,
 }
 
 /// Room for `part`, drawn as spaces: the skeleton of a segment still
@@ -258,10 +281,11 @@ fn parts(slots: &[Slot], look: &Look, typed: &[String]) -> Vec<Part> {
                 stale,
                 placeholder,
                 on_command,
+                fade,
             } if on_command.is_empty()
                 || typed.iter().any(|c| on_command.contains(&c.as_str())) =>
             {
-                let part = paint(name, out, *stale, look);
+                let part = paint(name, out, *stale, *fade, look);
                 match *placeholder && *stale {
                     true => Some(blank(&part)),
                     false => Some(part),
@@ -274,6 +298,53 @@ fn parts(slots: &[Slot], look: &Look, typed: &[String]) -> Vec<Part> {
 }
 
 type Shared = Arc<(Mutex<State>, Condvar)>;
+
+/// Plays `frames` on the prompt of `generation` in a thread, repainting
+/// after each; a newer prompt ends it.
+fn animate(
+    shared: &Shared,
+    repaint: Option<RepaintSignal>,
+    generation: u64,
+    frames: Vec<effects::Frame>,
+) {
+    let shared = Arc::clone(shared);
+    std::thread::spawn(move || {
+        for (wait, change) in frames {
+            std::thread::sleep(wait);
+            let Ok(mut state) = shared.0.lock() else {
+                return;
+            };
+            if state.generation != generation {
+                return;
+            }
+            apply(&mut state, change);
+            let drawn = state.drawn;
+            drop(state);
+            if let (true, Some(signal)) = (drawn, &repaint) {
+                signal.request_repaint();
+            }
+        }
+    });
+}
+
+fn apply(state: &mut State, change: effects::Change) {
+    use effects::Change;
+    match change {
+        Change::Reveal(share) => state.reveal = share,
+        Change::Shake(shifted) => state.shake = shifted,
+        Change::Pulse(on) => state.pulse = on,
+        Change::Fade { left, index } => {
+            let slots = if left {
+                &mut state.left
+            } else {
+                &mut state.right
+            };
+            if let Some(Slot::Segment { fade, .. }) = slots.get_mut(index) {
+                *fade = fade.saturating_sub(1);
+            }
+        }
+    }
+}
 
 /// Each segment's last value, per directory and anywhere.
 #[derive(Debug, Default)]
@@ -312,6 +383,11 @@ pub struct PromptEngine {
     last_values: Arc<Mutex<LastValues>>,
     repaint: Option<RepaintSignal>,
     typed: TypedCommands,
+    /// The session's first prompt is drawn: the intro ran.
+    started: bool,
+    /// A command ran since the last prompt (not a key action): its status
+    /// and duration are new.
+    pub command_ran: bool,
 }
 
 /// Everything a segment thread needs, owned.
@@ -400,6 +476,8 @@ impl PromptEngine {
             last_values: Arc::default(),
             repaint: None,
             typed: TypedCommands::default(),
+            started: false,
+            command_ran: false,
         }
     }
 
@@ -471,12 +549,20 @@ impl PromptEngine {
                     stale: true,
                     placeholder,
                     on_command: segment.item.show_on_command(),
+                    fade: 0,
                 });
             }
             slots
         };
         let left = layout(&self.config.left, true);
         let right = layout(&self.config.right, false);
+        let effects = self.config.effects;
+        let intro = effects.intro && !std::mem::replace(&mut self.started, true);
+        let ran = std::mem::take(&mut self.command_ran);
+        let shake = effects.error_shake && ran && effects::is_failure(shell.last_status);
+        let pulse = effects.long_command
+            && ran
+            && shell.last_duration.is_some_and(|d| d >= effects.long_after);
 
         {
             let (lock, _) = &*self.shared;
@@ -488,6 +574,9 @@ impl PromptEngine {
                     ok: shell.last_status == 0,
                     pending: jobs.len(),
                     drawn: false,
+                    reveal: intro.then_some(0.0),
+                    shake: false,
+                    pulse,
                 };
             }
         }
@@ -495,6 +584,14 @@ impl PromptEngine {
             self.spawn(generation, is_left, index, job, shell.cwd.clone());
         }
         self.wait();
+        let runs = [
+            (intro, effects::intro_frames as fn() -> Vec<effects::Frame>),
+            (shake, effects::shake_frames),
+            (pulse, effects::pulse_frames),
+        ];
+        for (_, frames) in runs.iter().filter(|(on, _)| *on) {
+            animate(&self.shared, self.repaint.clone(), generation, frames());
+        }
         LeanPrompt {
             shared: Arc::clone(&self.shared),
             config: self.config.clone(),
@@ -507,6 +604,7 @@ impl PromptEngine {
         let shared = Arc::clone(&self.shared);
         let last_values = Arc::clone(&self.last_values);
         let repaint = self.repaint.clone();
+        let fades = self.config.effects.segment_fade;
         std::thread::spawn(move || {
             let out = job.render();
             let name = job.segment.item.name().to_owned();
@@ -520,6 +618,8 @@ impl PromptEngine {
             if state.generation != generation {
                 return;
             }
+            // Drawn muted already: it fades to its color.
+            let fade = fades && state.drawn;
             let slots = if is_left {
                 &mut state.left
             } else {
@@ -529,9 +629,14 @@ impl PromptEngine {
                 out: value,
                 stale,
                 placeholder,
+                fade: steps,
                 ..
             }) = slots.get_mut(index)
             {
+                *steps = match fade && value.is_some() && out.is_some() {
+                    true => effects::FADE_STEPS,
+                    false => 0,
+                };
                 *value = out;
                 *stale = false;
                 *placeholder = false;
@@ -543,6 +648,15 @@ impl PromptEngine {
                 signal.request_repaint();
             }
             ready.notify_all();
+            drop(state);
+            if fade {
+                animate(
+                    &shared,
+                    repaint,
+                    generation,
+                    effects::fade_frames(is_left, index),
+                );
+            }
         });
     }
 
@@ -612,8 +726,17 @@ fn strip_width(text: &str) -> usize {
 
 /// The prompt char: its color follows the last status, its symbol the vi
 /// mode (insert and emacs use `char_ok` / `char_err`).
-fn indicator(shared: &Shared, config: &PromptConfig, mode: &PromptEditMode) -> String {
-    let ok = shared.0.lock().map(|s| s.ok).unwrap_or(true);
+fn indicator(
+    shared: &Shared,
+    config: &PromptConfig,
+    mode: &PromptEditMode,
+    moving: bool,
+) -> String {
+    let (ok, revealing, shake) = shared
+        .0
+        .lock()
+        .map(|s| (s.ok, s.reveal.is_some(), s.shake))
+        .unwrap_or((true, false, false));
     let (symbol, color) = match ok {
         true => (&config.char_ok, config.ok),
         false => (&config.char_err, config.error),
@@ -623,7 +746,13 @@ fn indicator(shared: &Shared, config: &PromptConfig, mode: &PromptEditMode) -> S
         PromptEditMode::Vi(PromptViMode::Visual) => &config.char_vi_visual,
         _ => symbol,
     };
-    format!("{} ", color.wrap(symbol))
+    // The intro shows the char last; the shake moves it one column right,
+    // into its trailing space, so nothing after it moves.
+    match (moving && revealing, moving && shake) {
+        (true, _) => " ".repeat(UnicodeWidthStr::width(symbol.as_str()) + 1),
+        (false, true) => format!(" {}", color.wrap(symbol)),
+        (false, false) => format!("{} ", color.wrap(symbol)),
+    }
 }
 
 /// The full prompt, laid out by the design.
@@ -636,6 +765,11 @@ pub struct LeanPrompt {
 }
 
 impl LeanPrompt {
+    /// The intro's share of each line, while it runs.
+    fn reveal(&self) -> Option<f32> {
+        self.shared.0.lock().ok().and_then(|s| s.reveal)
+    }
+
     fn line(&self, right: bool) -> String {
         let typed = self.typed.read().map(|t| t.clone()).unwrap_or_default();
         self.shared
@@ -647,6 +781,7 @@ impl LeanPrompt {
                     muted: self.config.muted,
                     icons: self.config.glyphs.clone(),
                     colors: self.config.segment_colors.clone(),
+                    pulse: s.pulse,
                 };
                 let side = if right { Side::Right } else { Side::Left };
                 style::draw(
@@ -668,16 +803,24 @@ impl Prompt for LeanPrompt {
             true => self.line(true),
             false => String::new(),
         };
-        Cow::Owned(layout(
+        let full = layout(
             &self.config.design,
             self.config.muted,
             &self.line(false),
             &right,
             self.width,
-        ))
+        );
+        match self.reveal() {
+            Some(share) => Cow::Owned(effects::reveal(&full, share)),
+            None => Cow::Owned(full),
+        }
     }
 
     fn render_prompt_right(&self) -> Cow<'_, str> {
+        // The right side shows once the intro has uncovered the left.
+        if self.reveal().is_some() {
+            return Cow::Borrowed("");
+        }
         let design = &self.config.design;
         // With a fill the right side is already part of the first line.
         match design.right_side && !(design.lines == 2 && !design.fill.is_empty()) {
@@ -687,7 +830,7 @@ impl Prompt for LeanPrompt {
     }
 
     fn render_prompt_indicator(&self, mode: PromptEditMode) -> Cow<'_, str> {
-        Cow::Owned(indicator(&self.shared, &self.config, &mode))
+        Cow::Owned(indicator(&self.shared, &self.config, &mode, true))
     }
 
     fn render_prompt_multiline_indicator(&self) -> Cow<'_, str> {
@@ -719,6 +862,7 @@ impl Prompt for TransientPrompt {
             &self.shared,
             &self.config,
             &PromptEditMode::Default,
+            false,
         ))
     }
 
@@ -813,7 +957,7 @@ mod tests {
     fn prompt_char_follows_the_vi_mode() {
         let config = PromptConfig::from_config(&crate::config::Config::default());
         let shared: Shared = Arc::default();
-        let char_for = |mode: PromptEditMode| indicator(&shared, &config, &mode);
+        let char_for = |mode: PromptEditMode| indicator(&shared, &config, &mode, true);
         assert!(char_for(PromptEditMode::Emacs).contains('❯'));
         assert!(char_for(PromptEditMode::Vi(PromptViMode::Insert)).contains('❯'));
         assert!(char_for(PromptEditMode::Vi(PromptViMode::Normal)).contains('❮'));
@@ -856,6 +1000,7 @@ mod tests {
             muted: Paint::Fixed(244),
             icons: Icons::default(),
             colors: SegmentColors::default(),
+            pulse: false,
         }
     }
 
@@ -867,17 +1012,17 @@ mod tests {
             ..look()
         };
         assert!(
-            paint("git", &out, false, &look(""))
+            paint("git", &out, false, 0, &look(""))
                 .plain
                 .contains("\u{f126} main")
         );
         assert_eq!(
-            paint("git", &out, false, &look("icons = \"unicode\"")).styled,
+            paint("git", &out, false, 0, &look("icons = \"unicode\"")).styled,
             "\x1b[38;5;76mmain\x1b[0m"
         );
         // Named icons take their Unicode or ASCII form, or the override.
         let git = SegmentOut::new("main \u{f431}2 \u{f457}1", 76);
-        let plain = |text: &str| paint("git", &git, false, &look(text)).plain;
+        let plain = |text: &str| paint("git", &git, false, 0, &look(text)).plain;
         assert_eq!(plain("icons = \"unicode\""), "main ⇡2 +1");
         assert_eq!(plain("icons = \"ascii\""), "main ^2 +1");
         assert_eq!(
@@ -886,13 +1031,13 @@ mod tests {
         );
         let jobs = SegmentOut::new("", 70).icon(hzksh_api::icons::JOBS);
         assert_eq!(
-            paint("jobs", &jobs, false, &look("icons = \"ascii\"")).plain,
+            paint("jobs", &jobs, false, 0, &look("icons = \"ascii\"")).plain,
             "& "
         );
         // A glyph that is not a named icon is dropped without a Nerd Font.
         let node = SegmentOut::new("v22", 70).icon("\u{e718}");
         assert_eq!(
-            paint("node", &node, false, &look("icons = \"unicode\"")).plain,
+            paint("node", &node, false, 0, &look("icons = \"unicode\"")).plain,
             "v22"
         );
         let config = crate::config::Config::parse("icons = \"ascii\"\n").unwrap();
@@ -907,6 +1052,7 @@ mod tests {
             stale,
             placeholder: false,
             on_command: &[],
+            fade: 0,
         };
         let slots = vec![
             fixed("dir"),
@@ -940,6 +1086,7 @@ mod tests {
             stale,
             placeholder,
             on_command: &[],
+            fade: 0,
         };
         let drawn = join(
             &[fixed("dir"), slot(true, true), fixed("12:00")],
@@ -960,6 +1107,7 @@ mod tests {
                 stale: false,
                 placeholder: false,
                 on_command: &["kubectl", "helm"],
+                fade: 0,
             },
             fixed("12:00"),
         ];
@@ -969,5 +1117,90 @@ mod tests {
             join(&slots, &look(), &["cat".into(), "helm".into()]),
             "\x1b[38;5;134mprod\x1b[0m 12:00"
         );
+    }
+
+    #[test]
+    fn pulse_bolds_duration_and_status_only() {
+        let pulsing = Look {
+            pulse: true,
+            ..look()
+        };
+        let out = SegmentOut::new("12s", 101);
+        assert!(
+            paint("duration", &out, false, 0, &pulsing)
+                .styled
+                .starts_with("\x1b[1;")
+        );
+        assert!(paint("status", &out, false, 0, &pulsing).bold);
+        assert!(!paint("git", &out, false, 0, &pulsing).bold);
+        assert!(!paint("duration", &out, false, 0, &look()).bold);
+    }
+
+    #[test]
+    fn a_fading_segment_starts_near_muted() {
+        let out = SegmentOut::new("main", 76);
+        let own = paint("git", &out, false, 0, &look()).color;
+        let first = paint("git", &out, false, effects::FADE_STEPS, &look()).color;
+        let last = paint("git", &out, false, 1, &look()).color;
+        assert_eq!(own, Paint::Fixed(76));
+        assert!(first != own && last != own && first != last);
+        assert_eq!(
+            paint("git", &out, true, 2, &look()).color,
+            Paint::Fixed(244)
+        );
+    }
+
+    #[test]
+    fn intro_hides_and_shake_shifts_the_prompt_char() {
+        let shared: Shared = Arc::default();
+        let config = PromptConfig::from_config(&crate::config::Config::default());
+        let mode = PromptEditMode::Default;
+        if let Ok(mut state) = shared.0.lock() {
+            state.ok = true;
+        }
+        let at_rest = indicator(&shared, &config, &mode, true);
+        assert!(at_rest.ends_with("❯\x1b[0m "));
+        if let Ok(mut state) = shared.0.lock() {
+            apply(&mut state, effects::Change::Shake(true));
+        }
+        let shaken = indicator(&shared, &config, &mode, true);
+        assert!(shaken.starts_with(' ') && shaken.ends_with("❯\x1b[0m"));
+        assert_eq!(
+            indicator(&shared, &config, &mode, false),
+            at_rest,
+            "transient stays"
+        );
+        if let Ok(mut state) = shared.0.lock() {
+            apply(&mut state, effects::Change::Shake(false));
+            apply(&mut state, effects::Change::Reveal(Some(0.4)));
+        }
+        assert_eq!(
+            indicator(&shared, &config, &mode, true),
+            "  ",
+            "hidden, same width"
+        );
+    }
+
+    #[test]
+    fn fade_steps_count_down() {
+        let mut state = State {
+            left: vec![Slot::Segment {
+                name: "git",
+                out: Some(SegmentOut::new("main", 76)),
+                stale: false,
+                placeholder: false,
+                on_command: &[],
+                fade: 2,
+            }],
+            ..State::default()
+        };
+        let step = effects::Change::Fade {
+            left: true,
+            index: 0,
+        };
+        apply(&mut state, step);
+        apply(&mut state, step);
+        apply(&mut state, step);
+        assert!(matches!(state.left[0], Slot::Segment { fade: 0, .. }));
     }
 }

@@ -216,6 +216,21 @@ or `✓` and `✗` without one). To keep the messages but
 drop the motion, set `[ui] motion = false`. Nothing moves when the output is
 not a terminal or `NO_COLOR` is set.
 
+The prompt has four short effects, each played once and never in the way of
+typing:
+
+- `intro`: the first prompt of a session appears from left to right.
+- `long_command`: after a command that took longer than the duration
+  segment's threshold, its duration (and the exit code, if it failed) shows
+  in bold for a moment.
+- `error_shake`: the prompt char shakes once when a command fails (not on
+  Ctrl+C).
+- `segment_fade`: a segment that arrives late, such as the git status,
+  fades in from its muted value instead of switching at once.
+
+Turn any of them off in `[ui.effects]`, for example `error_shake = false`;
+`[ui] motion = false` turns them all off.
+
 ## Uninstalling
 
 ```sh
