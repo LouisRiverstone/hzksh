@@ -648,7 +648,10 @@ fn interactive(shell: &mut Shell) -> i32 {
             return shell.last_status;
         };
         match editor.read_line(prompt) {
-            Ok(Signal::Success(line)) => execute(shell, &mut editor, &line),
+            Ok(Signal::Success(line)) => {
+                execute(shell, &mut editor, &line);
+                engine.command_ran = true;
+            }
             Ok(Signal::HostCommand(command)) => {
                 resumed = true;
                 accept_next = matches!(
