@@ -10,6 +10,8 @@ use std::sync::Arc;
 pub use file::{BASES, BUILTIN, ThemeFile, user_themes};
 pub use palette::{Palette, xterm_rgb};
 
+use hzksh_api::ui::{Colors, Role};
+
 use crate::config::Config;
 
 /// A foreground color: one of the 256 terminal colors or a truecolor.
@@ -381,6 +383,11 @@ pub struct Theme {
     pub suggestion: Paint,
     /// Background of the `classic` prompt style.
     pub prompt_bg: Paint,
+    /// The one highlight: the selected completion and its marker, the
+    /// typed part of each candidate. Defaults to `dir_anchor`.
+    pub accent: Paint,
+    /// Background of the selected completion. Defaults to `prompt_bg`.
+    pub selection: Paint,
 }
 
 impl Theme {
@@ -401,6 +408,8 @@ impl Theme {
         comment: Paint::Fixed(244),
         suggestion: Paint::Fixed(242),
         prompt_bg: Paint::Fixed(236),
+        accent: Paint::Fixed(39),
+        selection: Paint::Fixed(236),
     };
 
     /// Darker colors that read on a light background.
@@ -421,6 +430,8 @@ impl Theme {
         comment: Paint::Fixed(245),
         suggestion: Paint::Fixed(248),
         prompt_bg: Paint::Fixed(254),
+        accent: Paint::Fixed(19),
+        selection: Paint::Fixed(254),
     };
 
     /// The roles a palette gives: green for success, red for errors, and
@@ -444,6 +455,8 @@ impl Theme {
             comment: palette.muted,
             suggestion: palette.muted,
             prompt_bg: Theme::DARK.prompt_bg,
+            accent: named("cyan", &["blue"]),
+            selection: Theme::DARK.selection,
         }
     }
 
@@ -471,12 +484,18 @@ impl Theme {
                 .and_then(Paint::parse)
                 .unwrap_or(default)
         };
+        let dir_anchor = pick("dir_anchor", base.dir_anchor);
+        let prompt_bg = pick("prompt_bg", base.prompt_bg);
         Theme {
+            // Unless set, the accent is the directory's and the selection
+            // the classic prompt's background: one less color to pick.
+            accent: pick("accent", dir_anchor),
+            selection: pick("selection", prompt_bg),
             ok: pick("ok", base.ok),
             error: pick("error", base.error),
             muted: pick("muted", base.muted),
             dir: pick("dir", base.dir),
-            dir_anchor: pick("dir_anchor", base.dir_anchor),
+            dir_anchor,
             dir_short: pick("dir_short", base.dir_short),
             command: pick("command", base.command),
             unknown_command: pick("unknown_command", base.unknown_command),
@@ -487,9 +506,62 @@ impl Theme {
             operator: pick("operator", base.operator),
             comment: pick("comment", base.comment),
             suggestion: pick("suggestion", base.suggestion),
-            prompt_bg: pick("prompt_bg", base.prompt_bg),
+            prompt_bg,
         }
     }
+}
+
+impl Theme {
+    /// The color of a role plugins and messages use.
+    pub fn role(&self, role: Role) -> Paint {
+        match role {
+            Role::Ok => self.ok,
+            Role::Error => self.error,
+            Role::Muted => self.muted,
+            Role::Accent => self.accent,
+            Role::Command => self.command,
+            Role::Keyword => self.keyword,
+            Role::Option => self.option,
+            Role::String => self.string,
+            Role::Variable => self.variable,
+            Role::Selection => self.selection,
+        }
+    }
+
+    /// SGR parameters of `role`: a background for `Selection`.
+    pub fn role_sgr(&self, role: Role) -> String {
+        match role {
+            Role::Selection => self.role(role).bg_sgr(),
+            _ => self.role(role).sgr(),
+        }
+    }
+
+    /// The theme's colors when `color`, plain text otherwise.
+    pub fn colors(&self, color: bool) -> Colors {
+        match color {
+            true => Colors::from_roles(|role| self.role_sgr(role)),
+            false => Colors::default(),
+        }
+    }
+}
+
+/// The theme of the loaded config, for output written away from the
+/// editor (error lines, `jobs`, `type`).
+static CURRENT_THEME: std::sync::RwLock<Option<Theme>> = std::sync::RwLock::new(None);
+
+pub fn set_current_theme(theme: Theme) {
+    if let Ok(mut current) = CURRENT_THEME.write() {
+        *current = Some(theme);
+    }
+}
+
+/// The loaded theme; the dark one before any config is loaded.
+pub fn current_theme() -> Theme {
+    CURRENT_THEME
+        .read()
+        .ok()
+        .and_then(|current| *current)
+        .unwrap_or(Theme::DARK)
 }
 
 /// The colors segments are drawn with: their own, remapped to the theme's
@@ -575,6 +647,28 @@ mod tests {
         assert_eq!(theme.command, Paint::Rgb(0, 255, 0));
         assert_eq!(theme.keyword, Theme::LIGHT.keyword);
         assert_eq!(Theme::from_config(&Config::default()), Theme::DARK);
+    }
+
+    #[test]
+    fn accent_and_selection_follow_until_set() {
+        let follow = Config::parse("[colors]\ndir_anchor = 33\nprompt_bg = 235\n").unwrap();
+        let theme = Theme::from_config(&follow);
+        assert_eq!(
+            (theme.accent, theme.selection),
+            (Paint::Fixed(33), Paint::Fixed(235))
+        );
+        let own =
+            Config::parse("[colors]\ndir_anchor = 33\naccent = 170\nselection = 237\n").unwrap();
+        let theme = Theme::from_config(&own);
+        assert_eq!(
+            (theme.accent, theme.selection),
+            (Paint::Fixed(170), Paint::Fixed(237))
+        );
+        assert_eq!(theme.role_sgr(Role::Selection), "48;5;237");
+        assert_eq!(theme.role_sgr(Role::Accent), "38;5;170");
+        let colors = theme.colors(true);
+        assert_eq!(colors.paint(Role::Accent, "x"), "\x1b[38;5;170mx\x1b[0m");
+        assert!(!theme.colors(false).enabled());
     }
 
     #[test]

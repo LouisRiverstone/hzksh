@@ -5,6 +5,8 @@ use std::io::Write;
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 
+use hzksh_api::ui::Role;
+
 use super::io_error;
 use crate::ShellError;
 use crate::exec::redirect::StdIo;
@@ -372,10 +374,11 @@ pub fn type_of(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
     }
     let mut status = 0;
     let color = io.tty && shell.var("NO_COLOR").is_none();
-    // The kind of name, in its highlight color when `color`.
-    let paint = |code: &str, text: String| match color {
-        true => format!("\x1b[{code}m{text}\x1b[0m"),
-        false => text,
+    // The kind of name, in the theme's highlight color when `color`.
+    let colors = crate::theme::current_theme().colors(color);
+    let paint = |role: Option<Role>, text: String| match role {
+        Some(role) => colors.paint(role, &text),
+        None => colors.strong(None, &text),
     };
     for name in names {
         let found = kinds(shell, name, all);
@@ -384,8 +387,8 @@ pub fn type_of(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
             if !terse {
                 let line = format!(
                     "{} {}",
-                    paint("1", name.clone()),
-                    paint("31", "not found".into())
+                    paint(None, name.clone()),
+                    paint(Some(Role::Error), "not found".into())
                 );
                 writeln!(io.stdout, "{line}").map_err(io_error)?;
             }
@@ -396,20 +399,35 @@ pub fn type_of(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
                 writeln!(io.stdout, "{}", kind_word(kind)).map_err(io_error)?;
                 continue;
             }
-            let shown = paint("1", name.clone());
+            let shown = paint(None, name.clone());
             let line = match kind {
                 Kind::Alias(value) => {
-                    format!("{shown} is an alias for {}", paint("36", value.clone()))
+                    format!(
+                        "{shown} is an alias for {}",
+                        paint(Some(Role::String), value.clone())
+                    )
                 }
-                Kind::Keyword => format!("{shown} is a {}", paint("35", "reserved word".into())),
-                Kind::Function => format!("{shown} is a {}", paint("34", "shell function".into())),
-                Kind::Builtin => format!("{shown} is a {}", paint("32", "shell builtin".into())),
+                Kind::Keyword => format!(
+                    "{shown} is a {}",
+                    paint(Some(Role::Keyword), "reserved word".into())
+                ),
+                Kind::Function => format!(
+                    "{shown} is a {}",
+                    paint(Some(Role::Command), "shell function".into())
+                ),
+                Kind::Builtin => format!(
+                    "{shown} is a {}",
+                    paint(Some(Role::Command), "shell builtin".into())
+                ),
                 Kind::Plugin(owner) => {
-                    let owner = paint("33", (*owner).to_owned());
+                    let owner = paint(Some(Role::Accent), (*owner).to_owned());
                     format!("{shown} is a command from plugin {owner}")
                 }
                 Kind::File(path) => {
-                    format!("{shown} is {}", paint("32", path.display().to_string()))
+                    format!(
+                        "{shown} is {}",
+                        paint(Some(Role::Command), path.display().to_string())
+                    )
                 }
             };
             writeln!(io.stdout, "{line}").map_err(io_error)?;

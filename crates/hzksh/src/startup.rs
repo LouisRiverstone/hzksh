@@ -228,13 +228,19 @@ pub(crate) fn load_plugins(
     }
     shell.plugins = Arc::new(loaded.host);
     shell.plugin_names = plugins.iter().map(|plugin| plugin.name()).collect();
-    set_motion(shell, &config);
+    publish_ui(shell, &config);
     shell.config = config;
     loaded.timings
 }
 
-/// `[ui] motion` for plugins, through a variable they can read.
-pub(crate) fn set_motion(shell: &mut Shell, config: &Config) {
+/// `[ui] motion` and the theme's colors for plugins, through variables
+/// they can read.
+pub(crate) fn publish_ui(shell: &mut Shell, config: &Config) {
+    let theme = crate::theme::Theme::from_config(config);
+    for role in hzksh_api::ui::Role::ALL {
+        shell.vars.set(role.var(), &theme.role_sgr(role));
+    }
+    crate::theme::set_current_theme(theme);
     let motion = match crate::ui::motion_enabled(config) {
         true => "1",
         false => "0",

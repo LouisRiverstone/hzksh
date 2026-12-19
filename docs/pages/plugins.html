@@ -47,8 +47,11 @@ from <code>[plugins.&lt;name&gt;]</code>:</p>
   do IO: it gets a prebuilt listing of the directory and its parents
   (<code>DirCtx</code>). <code>render</code> runs in a thread under a time budget.
   Cache slow lookups with <code>ctx.versions</code>.</li>
-  <li><strong>Color output only on a terminal.</strong> Check <code>io.color</code>
-  in commands.</li>
+  <li><strong>Color output only on a terminal, in the user's theme.</strong>
+  <code>ui::Colors::new(shell, io.color)</code> paints text with the theme's
+  roles (<code>colors.paint(Role::Muted, "hint")</code>) and leaves it plain
+  when <code>io.color</code> is false. The shell keeps each role in a
+  variable, such as <code>HZKSH_COLOR_ACCENT=38;5;39</code>.</li>
   <li><strong>Icons by name.</strong> <code>hzksh_api::icons</code> holds each
   icon's Nerd Font glyph (<code>icons::GIT_STAGED</code>); the shell draws it in
   the user's mode (Nerd Font, Unicode or ASCII) or as their <code>[icons]</code>

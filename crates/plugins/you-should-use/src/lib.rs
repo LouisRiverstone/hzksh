@@ -13,6 +13,7 @@ use std::collections::HashSet;
 use std::io::{IsTerminal, Write};
 use std::sync::Mutex;
 
+use hzksh_api::ui::{Colors, Role};
 use hzksh_api::{Hook, HookEvent, Plugin, PluginConfig, PluginError, Registry, Shell};
 
 pub struct YouShouldUse;
@@ -66,14 +67,14 @@ pub fn shortcut<'a>(line: &str, shortcuts: &'a [(String, String)]) -> Option<&'a
         .max_by_key(|(name, value)| value.trim().len() - name.len().min(value.trim().len()))
 }
 
-/// `tip: gst for git status`, muted on a terminal.
-pub fn tip(name: &str, value: &str, color: bool) -> String {
-    match color {
-        true => format!(
-            "\x1b[38;5;244mtip:\x1b[0m \x1b[1m{name}\x1b[0m \x1b[38;5;244mfor {value}\x1b[0m"
-        ),
-        false => format!("tip: {name} for {value}"),
-    }
+/// `tip: gst for git status`, muted except the shortcut, in the accent.
+pub fn tip(name: &str, value: &str, colors: &Colors) -> String {
+    format!(
+        "{} {} {}",
+        colors.paint(Role::Muted, "tip:"),
+        colors.paint(Role::Accent, name),
+        colors.paint(Role::Muted, &format!("for {value}"))
+    )
 }
 
 impl Hook for Tips {
@@ -100,12 +101,13 @@ impl Hook for Tips {
             true => shell.icon(hzksh_api::icons::MSG_HINT),
             false => String::new(),
         };
+        let colors = Colors::new(shell, color);
         let icon = if icon.is_empty() {
             icon
         } else {
-            format!("\x1b[38;5;244m{icon}\x1b[0m ")
+            format!("{} ", colors.paint(Role::Muted, &icon))
         };
-        writeln!(stderr, "{icon}{}", tip(name, value.trim(), color))?;
+        writeln!(stderr, "{icon}{}", tip(name, value.trim(), &colors))?;
         Ok(())
     }
 }
@@ -137,6 +139,9 @@ mod tests {
         assert_eq!(pick("ls -lh /tmp"), Some("ll"));
         assert_eq!(pick("gst"), None, "already using it");
         assert_eq!(pick("ls --color=auto"), None, "self alias");
-        assert_eq!(tip("gst", "git status", false), "tip: gst for git status");
+        assert_eq!(
+            tip("gst", "git status", &Colors::default()),
+            "tip: gst for git status"
+        );
     }
 }

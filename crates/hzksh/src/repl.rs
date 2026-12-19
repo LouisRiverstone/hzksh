@@ -214,7 +214,7 @@ fn apply_config(shell: &mut Shell, file: &Path, engine: &mut PromptEngine) {
     // The editor keeps the transient prompt it was built with.
     engine.config.transient = transient;
     shell.terminal = Integration::from_config(&config, shell.var("TERM").as_deref());
-    crate::startup::set_motion(shell, &config);
+    crate::startup::publish_ui(shell, &config);
     crate::startup::warn_unknown_keys(&config, &shell.plugin_names, file);
     shell.config = config;
     if !pending.is_empty() {
@@ -566,6 +566,7 @@ fn interactive(shell: &mut Shell) -> i32 {
     let mut accept_next = false;
     let mut resumed = false;
     let mut last_prompt: Option<(PathBuf, i32, LeanPrompt)> = None;
+    let mut menu_theme: Option<Theme> = None;
     loop {
         notify_jobs(shell);
         update_size(shell);
@@ -576,8 +577,16 @@ fn interactive(shell: &mut Shell) -> i32 {
         if let Ok(mut completion) = shared.completion.write() {
             *completion = completion_state(shell);
         }
-        if let Ok(mut theme) = shared.theme.write() {
-            *theme = Theme::from_config(&shell.config);
+        let theme = Theme::from_config(&shell.config);
+        if let Ok(mut shared_theme) = shared.theme.write() {
+            *shared_theme = theme;
+        }
+        // The menu and the hint keep the colors they were made with.
+        if menu_theme != Some(theme) {
+            editor = editor
+                .with_menu(editor::completion_menu(&theme))
+                .with_hinter(editor::hinter(&theme));
+            menu_theme = Some(theme);
         }
         let inputs = EditorInputs {
             abbreviations: shell.abbreviations.clone(),

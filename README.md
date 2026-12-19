@@ -365,8 +365,12 @@ title = false         # window title
 - **Colors**: every color can be
   changed by name: the prompt (`ok`, `error`, `muted`, `dir`...) and the
   syntax highlighting (`command`, `unknown_command`, `keyword`, `option`,
-  `string`, `variable`, `operator`, `comment`, `suggestion`). Values are
-  256-color numbers or truecolor `"#rrggbb"`.
+  `string`, `variable`, `operator`, `comment`, `suggestion`). `accent` (the
+  selected completion and the typed part of each candidate, `dir_anchor` by
+  default) and `selection` (its background, `prompt_bg` by default) color
+  the completion menu. Values are 256-color numbers or truecolor
+  `"#rrggbb"`. Plugins and messages (errors, `jobs`, `type`, tips, `man`
+  pages, `pp_json`) use the same colors.
 - **Files**: when `LS_COLORS` is not set, hzksh sets a default one, and `ls`
   runs with `--color=auto`. Path completions use the same colors.
 - **Ligatures**: highlighting never puts a color change inside `&&`, `||`,

@@ -119,7 +119,19 @@ pub fn sample(config: &Config) -> String {
                 .collect()
         })
         .unwrap_or_default();
-    let mut out = format!("{line}\n{} {command}\n{failed}\n", theme.ok.wrap("❯"));
+    let selected = format!(
+        "\x1b[{};{}m❯ checkout\x1b[0m",
+        theme.accent.sgr(),
+        theme.selection.bg_sgr()
+    );
+    let menu = format!(
+        "{selected}  cherry-pick  {}",
+        theme.suggestion.wrap("switch branches")
+    );
+    let mut out = format!(
+        "{line}\n{} {command}\n{failed}\n{menu}\n",
+        theme.ok.wrap("❯")
+    );
     if !swatches.is_empty() {
         out.push_str(&format!("{}\n", swatches.trim_end()));
     }
@@ -161,6 +173,10 @@ mod tests {
             "dirty git in dracula yellow"
         );
         assert!(text.contains("\x1b[0m pink"));
+        assert!(
+            text.contains("38;2;139;233;253;48;2;68;71;90m❯ checkout"),
+            "selected completion: dracula cyan on its prompt background"
+        );
         let plain = sample(&load("dark", &dir).unwrap());
         assert!(plain.contains("38;5;178mmain"));
         assert!(load("nope", &dir).is_err());

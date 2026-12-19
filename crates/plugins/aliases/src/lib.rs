@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 
+use hzksh_api::ui::{Colors, Role};
 use hzksh_api::{Command, Io, Plugin, PluginConfig, PluginError, Registry, Shell};
 
 pub struct Aliases;
@@ -74,21 +75,15 @@ impl Command for List {
             .max()
             .unwrap_or(0);
         let write_error = |e: std::io::Error| PluginError::new("ALS_WRITE", e.to_string());
+        let colors = Colors::new(shell, io.color);
         for (index, (group, aliases)) in groups.iter().enumerate() {
             if index > 0 {
                 writeln!(io.stdout).map_err(write_error)?;
             }
-            match io.color {
-                true => writeln!(io.stdout, "\x1b[1m{group}\x1b[0m"),
-                false => writeln!(io.stdout, "{group}"),
-            }
-            .map_err(write_error)?;
+            writeln!(io.stdout, "{}", colors.strong(None, group)).map_err(write_error)?;
             for (name, value) in aliases {
-                match io.color {
-                    true => writeln!(io.stdout, "  \x1b[32m{name:width$}\x1b[0m  {value}"),
-                    false => writeln!(io.stdout, "  {name:width$}  {value}"),
-                }
-                .map_err(write_error)?;
+                let name = colors.paint(Role::Command, &format!("{name:width$}"));
+                writeln!(io.stdout, "  {name}  {value}").map_err(write_error)?;
             }
         }
         Ok(0)

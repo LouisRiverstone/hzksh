@@ -27,9 +27,6 @@ impl fmt::Display for ShellError {
 
 impl std::error::Error for ShellError {}
 
-/// Red `hzksh:` prefix in colored error lines.
-const PREFIX_COLOR: &str = "\x1b[1;31m";
-
 /// `message` without the ` (os error 2)` the system adds to IO errors.
 pub fn tidy(message: &str) -> String {
     let mut out = String::with_capacity(message.len());
@@ -66,7 +63,9 @@ pub fn line(message: &str, color: bool) -> String {
     match color {
         true => {
             let icon = crate::theme::icon_prefix(hzksh_api::icons::MSG_ERROR);
-            format!("{PREFIX_COLOR}{icon}hzksh:\x1b[0m {message}\n")
+            let colors = crate::theme::current_theme().colors(true);
+            let prefix = colors.strong(Some(hzksh_api::ui::Role::Error), &format!("{icon}hzksh:"));
+            format!("{prefix} {message}\n")
         }
         false => format!("hzksh: {message}\n"),
     }
@@ -106,7 +105,7 @@ mod tests {
         let icon = crate::theme::icon_prefix(hzksh_api::icons::MSG_ERROR);
         assert_eq!(
             error.render(true),
-            format!("\x1b[1;31m{icon}hzksh:\x1b[0m cd: nope: no such directory")
+            format!("\x1b[1;38;5;196m{icon}hzksh:\x1b[0m cd: nope: no such directory")
         );
         assert_eq!(line("x", false), "hzksh: x\n");
     }
