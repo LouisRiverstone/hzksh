@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/hzksh", "crates/hzksh-api", "crates/hzksh-docs", "crates/plugins/*"]
 
 [workspace.package]
-version = "0.8.0"
+version = "0.8.1"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/LouisRiverstone/hzksh"

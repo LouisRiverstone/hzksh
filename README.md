@@ -75,7 +75,7 @@ included), downloads with `curl` or `wget`, and asks for root through `sudo`
 or `doas`. These options change what it does:
 
 - `sh install.sh --binary` always installs the static binary.
-- `HZKSH_VERSION=0.8.0` installs a specific version.
+- `HZKSH_VERSION=0.8.1` installs a specific version.
 - `sh install.sh --from DIR` installs without downloading, from release
   files already in `DIR`: `SHA256SUMS` and the package or archive for your
   system. It works offline, for example on a machine without internet.
@@ -83,21 +83,21 @@ or `doas`. These options change what it does:
 ### Debian / Ubuntu
 
 ```sh
-curl -fsSLO https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh_0.8.0-1_amd64.deb
-sudo apt install ./hzksh_0.8.0-1_amd64.deb
+curl -fsSLO https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh_0.8.1-1_amd64.deb
+sudo apt install ./hzksh_0.8.1-1_amd64.deb
 ```
 
 ### Fedora / RHEL
 
 ```sh
-sudo dnf install https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh-0.8.0-1.x86_64.rpm
+sudo dnf install https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh-0.8.1-1.x86_64.rpm
 ```
 
 ### Arch Linux
 
 ```sh
-curl -fsSLO https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh-0.8.0-1-x86_64.pkg.tar.zst
-sudo pacman -U hzksh-0.8.0-1-x86_64.pkg.tar.zst
+curl -fsSLO https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh-0.8.1-1-x86_64.pkg.tar.zst
+sudo pacman -U hzksh-0.8.1-1-x86_64.pkg.tar.zst
 ```
 
 Each release also has a `PKGBUILD` for an `hzksh-bin` package. To use it,
@@ -107,8 +107,8 @@ download `PKGBUILD` and `hzksh.install` into a folder and run
 ### Alpine Linux
 
 ```sh
-wget https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh-0.8.0-r1.x86_64.apk
-doas apk add --allow-untrusted hzksh-0.8.0-r1.x86_64.apk
+wget https://github.com/LouisRiverstone/hzksh/releases/latest/download/hzksh-0.8.1-r1.x86_64.apk
+doas apk add --allow-untrusted hzksh-0.8.1-r1.x86_64.apk
 ```
 
 The `.apk` carries the static musl build, so it has no dependencies. It is
