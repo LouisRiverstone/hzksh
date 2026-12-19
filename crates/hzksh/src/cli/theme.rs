@@ -165,8 +165,8 @@ mod tests {
         let dracula = load("dracula", &dir).unwrap();
         let text = sample(&dracula);
         assert!(
-            text.contains("38;2;80;250;123mgit"),
-            "commands in dracula green"
+            text.contains("38;2;139;233;253mgit"),
+            "commands in dracula's accent (cyan)"
         );
         assert!(
             text.contains("38;2;241;250;140mmain"),

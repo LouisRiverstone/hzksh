@@ -65,7 +65,7 @@
 # dir = 31
 # dir_anchor = 39
 # dir_short = 103
-# command = 76                # highlight while typing
+# command = 39                # a command that exists (the accent by default)
 # unknown_command = 196
 # keyword = 170               # if, for, while...
 # option = 110

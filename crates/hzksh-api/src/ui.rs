@@ -73,10 +73,10 @@ impl Role {
     /// outside the shell, in tests).
     fn fallback(self) -> &'static str {
         match self {
-            Role::Ok | Role::Command => "38;5;76",
+            Role::Ok => "38;5;76",
             Role::Error => "38;5;196",
             Role::Muted => "38;5;244",
-            Role::Accent => "38;5;39",
+            Role::Accent | Role::Command => "38;5;39",
             Role::Keyword => "38;5;170",
             Role::Option => "38;5;110",
             Role::String => "38;5;178",
