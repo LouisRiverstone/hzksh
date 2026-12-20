@@ -780,7 +780,26 @@ fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellErr
     if args.len() == 1 && shell.cwd.join(name).is_dir() {
         return Ok(Target::AutoCd);
     }
+    // A path names one file: say what is wrong with it, not "not found".
+    if name.contains('/') {
+        let path = shell.cwd.join(name);
+        let why = match path.metadata() {
+            Ok(meta) if meta.is_dir() => "is a directory",
+            Ok(_) => "permission denied (not executable; run it with `sh` or `chmod +x` it)",
+            Err(_) => "no such file or directory",
+        };
+        let code = match path.exists() {
+            true => EXEC_SPAWN_FAILED,
+            false => CMD_NOT_FOUND,
+        };
+        return Err(ShellError::new(code, format!("{name}: {why}")));
+    }
     let not_found = ShellError::new(CMD_NOT_FOUND, format!("command not found: {name}"));
+    // In a script the error names the file and line; suggestions are for
+    // the person at the prompt.
+    if crate::error::in_script() {
+        return Err(not_found);
+    }
     let handler = plugin_command(shell, NOT_FOUND_HANDLER).ok_or(not_found)?;
     args.insert(0, NOT_FOUND_HANDLER.to_owned());
     Ok(handler)

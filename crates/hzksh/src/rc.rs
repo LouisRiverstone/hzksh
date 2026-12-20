@@ -19,21 +19,41 @@ pub const DEFAULT_RC: &str = include_str!("../assets/hzkshrc.default");
 /// `|`, blocks) are collected first. A broken command is reported with its
 /// line number and the rest still runs.
 pub fn run_script(shell: &mut Shell, name: &str, text: &str, base: &Streams) -> i32 {
+    let outer = crate::error::set_location(None);
+    let status = run_lines(shell, name, text, base);
+    crate::error::set_location(outer);
+    status
+}
+
+fn run_lines(shell: &mut Shell, name: &str, text: &str, base: &Streams) -> i32 {
     let mut pending = String::new();
     let mut start_line = 1;
+    // The word an open block needs to close: a line without it cannot
+    // complete the command, so it is not parsed again (parsing the whole
+    // block at each of its lines made long functions quadratic).
+    let mut closer: Option<String> = None;
     for (index, line) in text.lines().enumerate() {
         if pending.is_empty() {
             start_line = index + 1;
         }
         pending.push_str(line);
         pending.push('\n');
+        if closer.as_ref().is_some_and(|word| !has_word(line, word)) {
+            continue;
+        }
         let aliases = &shell.aliases;
         let parsed = parse(&pending, &|n: &str| aliases.get(n).cloned());
+        closer = None;
         let program = match parsed {
             Ok(program) => program,
-            Err(error) if error.code == PARSE_INCOMPLETE => continue,
+            Err(error) if error.code == PARSE_INCOMPLETE => {
+                closer = crate::parse::missing_closer(&error).map(str::to_owned);
+                continue;
+            }
             Err(error) => {
-                eprintln!("hzksh: {name}:{start_line}: {}", error.message);
+                crate::error::set_location(Some((name.to_owned(), start_line)));
+                ShellError::new(error.code, error.message).print();
+                crate::error::set_location(None);
                 shell.last_status = 1;
                 pending.clear();
                 continue;
@@ -41,7 +61,9 @@ pub fn run_script(shell: &mut Shell, name: &str, text: &str, base: &Streams) -> 
         };
         pending.clear();
         shell.lineno = start_line;
+        crate::error::set_location(Some((name.to_owned(), start_line)));
         run_program(shell, &program, base);
+        crate::error::set_location(None);
         if shell.exit_requested.is_some() || crate::exec::jobs::interrupted() {
             return shell.last_status;
         }
@@ -53,10 +75,29 @@ pub fn run_script(shell: &mut Shell, name: &str, text: &str, base: &Streams) -> 
         }
     }
     if !pending.is_empty() {
-        eprintln!("hzksh: {name}:{start_line}: unexpected end of file");
+        let aliases = &shell.aliases;
+        let why = match parse(&pending, &|n: &str| aliases.get(n).cloned()) {
+            Err(error) => format!("{}, the file ended first", error.message),
+            Ok(_) => "unexpected end of file".to_owned(),
+        };
+        crate::error::set_location(Some((name.to_owned(), start_line)));
+        ShellError::new(PARSE_INCOMPLETE, why).print();
+        crate::error::set_location(None);
         shell.last_status = 1;
     }
     shell.last_status
+}
+
+/// Whether `word` appears in `line` as a word of its own (`fi`, `fi;`,
+/// `done <file`), as a closing keyword must; not inside `file` or `${x}`.
+fn has_word(line: &str, word: &str) -> bool {
+    let before = |c: char| c.is_whitespace() || ";&|()".contains(c);
+    let after = |c: char| c.is_whitespace() || ";&|)<>".contains(c);
+    line.match_indices(word).any(|(at, _)| {
+        let open = line[..at].chars().next_back().is_none_or(before);
+        let close = line[at + word.len()..].chars().next().is_none_or(after);
+        open && close
+    })
 }
 
 /// Runs a file in the current shell.
@@ -74,10 +115,22 @@ fn source_nested(shell: &mut Shell, path: &Path, base: &Streams) -> Result<i32, 
         ShellError::new(SOURCE_NOT_FOUND, format!("{}: {error}", path.display()))
     })?;
     let name = path.display().to_string();
+    // Errors name the file as short as it reads: from here, or from `~`.
+    let home = shell.var("HOME").map(std::path::PathBuf::from);
+    let shown = match path.strip_prefix(&shell.cwd) {
+        Ok(relative) if path.is_absolute() => relative.display().to_string(),
+        _ => match home
+            .as_deref()
+            .and_then(|home| path.strip_prefix(home).ok())
+        {
+            Some(rest) => format!("~/{}", rest.display()),
+            None => name.clone(),
+        },
+    };
     // `$HZKSH_SOURCE`: the file being run, while it runs.
     let outer = shell.var("HZKSH_SOURCE");
     shell.vars.set("HZKSH_SOURCE", &name);
-    let status = run_script(shell, &name, &text, base);
+    let status = run_script(shell, &shown, &text, base);
     crate::builtins::trap::run_return(shell, base);
     match outer {
         Some(outer) => shell.vars.set("HZKSH_SOURCE", &outer),
@@ -185,6 +238,33 @@ pub fn create_user_files(home: &Path, config_file: &Path) -> Result<Vec<PathBuf>
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn closers_are_found_only_as_words() {
+        use super::has_word;
+        assert!(has_word("fi", "fi"));
+        assert!(has_word("  fi; echo", "fi"));
+        assert!(has_word("done <list", "done"));
+        assert!(has_word("x; }", "}"));
+        assert!(has_word("}&", "}"));
+        assert!(!has_word("echo file", "fi"));
+        assert!(!has_word("echo ${x}", "}"));
+        assert!(!has_word("undone", "done"));
+    }
+
+    #[test]
+    fn long_functions_and_blocks_still_run() {
+        let mut shell = Shell::new(crate::shell::Vars::default(), std::env::temp_dir());
+        crate::builtins::install(&mut shell);
+        let mut script = String::from("f() {\n");
+        for n in 0..50 {
+            script.push_str(&format!("  x{n}=\"${{HOME}} file\"\n"));
+        }
+        script.push_str("  if true; then\n    y=done\n  fi\n}\nf\n");
+        run_script(&mut shell, "test", &script, &Streams::inherit());
+        assert_eq!(shell.var("y").as_deref(), Some("done"));
+        assert_eq!(shell.var("x49").map(|v| v.ends_with(" file")), Some(true));
+    }
+
     use super::*;
     use crate::shell::Vars;
 

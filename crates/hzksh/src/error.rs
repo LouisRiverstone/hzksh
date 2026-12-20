@@ -57,9 +57,31 @@ pub fn stderr_color() -> bool {
     std::io::stderr().is_terminal() && no_color_unset()
 }
 
-/// `hzksh: message`, with a newline.
+thread_local! {
+    /// The script file and line of the command running, while one runs.
+    static LOCATION: std::cell::RefCell<Option<(String, usize)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Sets where the running command is (`file`, line), or `None` outside
+/// scripts; returns the previous place, to restore it.
+pub fn set_location(location: Option<(String, usize)>) -> Option<(String, usize)> {
+    LOCATION.with(|cell| cell.replace(location))
+}
+
+/// A script is running: its errors name the file and line.
+pub fn in_script() -> bool {
+    LOCATION.with(|cell| cell.borrow().is_some())
+}
+
+/// `hzksh: message`, with a newline; inside a script, `hzksh: file:line:
+/// message`.
 pub fn line(message: &str, color: bool) -> String {
     let message = tidy(message);
+    let message = LOCATION.with(|cell| match &*cell.borrow() {
+        Some((file, line)) => format!("{file}:{line}: {message}"),
+        None => message,
+    });
     match color {
         true => {
             let icon = crate::theme::icon_prefix(hzksh_api::icons::MSG_ERROR);

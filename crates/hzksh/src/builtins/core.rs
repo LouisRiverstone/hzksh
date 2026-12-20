@@ -55,6 +55,11 @@ pub fn cd(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, She
         logical = flag == "-L";
         args = &args[1..];
     }
+    if args.len() > 2 {
+        return Err(usage(
+            "cd: too many arguments (quote a directory with spaces)",
+        ));
+    }
     if let Some(found) = args.get(1).and_then(|dir| in_cdpath(shell, dir)) {
         shell.change_dir(&found, logical)?;
         writeln!(io.stdout, "{}", shell.cwd.display()).map_err(io_error)?;
@@ -229,6 +234,12 @@ pub fn export(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
             Some((name, value)) => (name, Some(value)),
             None => (arg.as_str(), None),
         };
+        if !crate::parse::is_valid_name(name) {
+            let line = crate::error::line(&format!("export: {}", invalid_name(name)), false);
+            io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
+            status = 1;
+            continue;
+        }
         let assigned = value.map_or(Ok(()), |value| crate::exec::assign(shell, name, value));
         if let Err(error) = assigned {
             let line = crate::error::line(&format!("export: {}", error.message), false);
@@ -240,6 +251,11 @@ pub fn export(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
     }
     shell.path_cache.clear();
     Ok(status)
+}
+
+/// Why `name` cannot name a variable.
+fn invalid_name(name: &str) -> String {
+    format!("`{name}`: not a valid name (letters, digits and _, not starting with a digit)")
 }
 
 /// `unset name...`, `unset -f function...`
@@ -259,6 +275,12 @@ pub fn unset(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
             continue;
         }
         let (base, index) = crate::parse::expand::split_subscript(name);
+        if !crate::parse::is_valid_name(base) {
+            let line = crate::error::line(&format!("unset: {}", invalid_name(base)), false);
+            io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
+            status = 1;
+            continue;
+        }
         if shell.vars.is_readonly(base) {
             let line = crate::error::line(&format!("unset: {base}: readonly variable"), false);
             io.stderr.write_all(line.as_bytes()).map_err(io_error)?;

@@ -69,6 +69,27 @@ fn incomplete(after: &str) -> ShellError {
     ShellError::new(PARSE_INCOMPLETE, format!("input ended after {after}"))
 }
 
+/// The closing word an incomplete input waits for (`fi` in "missing
+/// `fi`..."), when that is why it is incomplete.
+pub fn missing_closer(error: &ShellError) -> Option<&str> {
+    let rest = error.message.strip_prefix("missing `")?;
+    rest.split('`').next().filter(|word| !word.is_empty())
+}
+
+/// The input ended before the keyword `word` that closes a block.
+fn missing(word: &str) -> ShellError {
+    let what = match word {
+        "fi" => " to close the `if`",
+        "then" => " after the `if` condition",
+        "done" => " to close the loop",
+        "do" => " after the loop's condition",
+        "esac" => " to close the `case`",
+        "}" => " to close the `{`",
+        _ => "",
+    };
+    ShellError::new(PARSE_INCOMPLETE, format!("missing `{word}`{what}"))
+}
+
 /// Words that close a block: never a command name.
 const CLOSERS: [&str; 8] = ["then", "elif", "else", "fi", "do", "done", "esac", "}"];
 
@@ -81,7 +102,7 @@ pub const KEYWORDS: [&str; 20] = [
 /// `)` stands for the closing parenthesis of a subshell in a closer list.
 const RPAREN: &str = ")";
 
-fn is_valid_name(name: &str) -> bool {
+pub(crate) fn is_valid_name(name: &str) -> bool {
     let mut chars = name.chars();
     chars
         .next()
@@ -270,7 +291,7 @@ impl Parser<'_> {
         match self.tokens.pop_front() {
             Some(Token::Word(found)) if unquoted_text(&found) == Some(word) => Ok(()),
             Some(token) => Err(unexpected(&token)),
-            None => Err(incomplete(word)),
+            None => Err(missing(word)),
         }
     }
 
@@ -506,7 +527,7 @@ impl Parser<'_> {
             let body = self.list(&["elif", "else", "fi"])?;
             branches.push((condition, body));
             let Some(Token::Word(word)) = self.tokens.pop_front() else {
-                return Err(incomplete("fi"));
+                return Err(missing("fi"));
             };
             match unquoted_text(&word) {
                 Some("elif") => continue,
@@ -645,7 +666,7 @@ impl Parser<'_> {
                 end: CaseEnd::Break,
             });
             if self.peek().is_none() {
-                return Err(incomplete("esac"));
+                return Err(missing("esac"));
             }
         }
     }
@@ -659,13 +680,13 @@ impl Parser<'_> {
             match self.tokens.pop_front() {
                 Some(Token::Word(word)) => patterns.push(word),
                 Some(token) => return Err(unexpected(&token)),
-                None => return Err(incomplete("case")),
+                None => return Err(missing("esac")),
             }
             match self.tokens.pop_front() {
                 Some(Token::Op(Op::Pipe)) => continue,
                 Some(Token::Op(Op::RParen)) => return Ok(patterns),
                 Some(token) => return Err(unexpected(&token)),
-                None => return Err(incomplete("case")),
+                None => return Err(missing("esac")),
             }
         }
     }
