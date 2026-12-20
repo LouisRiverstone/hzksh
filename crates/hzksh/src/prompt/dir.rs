@@ -9,6 +9,10 @@ use std::time::SystemTime;
 
 use hzksh_api::DirCtx;
 
+/// Directories whose listing is kept; past it, only the current path's
+/// levels stay, so a long session through many directories stays small.
+const MAX_CACHED_DIRS: usize = 128;
+
 #[derive(Debug, Default)]
 pub struct DirIndex {
     cache: HashMap<PathBuf, (SystemTime, HashSet<OsString>)>,
@@ -39,6 +43,10 @@ impl DirIndex {
             if Some(dir) == home {
                 break;
             }
+        }
+        if self.cache.len() > MAX_CACHED_DIRS {
+            self.cache
+                .retain(|dir, _| levels.iter().any(|(level, _)| level == dir));
         }
         DirCtx { levels }
     }
@@ -148,6 +156,25 @@ mod tests {
             plain(&render_dir(cwd, Some(home), 20, &COLORS)),
             "~/p/c/s/c/core"
         );
+    }
+
+    #[test]
+    fn the_index_forgets_old_directories() {
+        let base = std::env::temp_dir().join(format!("hzksh-dirs-{}", std::process::id()));
+        let mut index = DirIndex::default();
+        for n in 0..MAX_CACHED_DIRS + 10 {
+            let dir = base.join(n.to_string());
+            std::fs::create_dir_all(&dir).unwrap();
+            index.build(&dir, Some(&base));
+            assert!(
+                index.cache.len() <= MAX_CACHED_DIRS + 2,
+                "{}",
+                index.cache.len()
+            );
+        }
+        let last = base.join((MAX_CACHED_DIRS + 9).to_string());
+        assert!(index.cache.contains_key(&last));
+        std::fs::remove_dir_all(base).unwrap();
     }
 
     #[test]
