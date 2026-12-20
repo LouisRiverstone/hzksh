@@ -215,7 +215,7 @@ fn apply_config(shell: &mut Shell, file: &Path, engine: &mut PromptEngine) {
     engine.config.transient = transient;
     shell.terminal = Integration::from_config(&config, shell.var("TERM").as_deref());
     crate::startup::publish_ui(shell, &config);
-    crate::startup::warn_unknown_keys(&config, &shell.plugin_names, file);
+    crate::startup::warn_config_problems(shell, &config, file);
     shell.config = config;
     if !pending.is_empty() {
         let message = format!(

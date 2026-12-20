@@ -214,19 +214,39 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
     let mut checks = vec![config_check(file.as_deref())];
     let (config, _) = file.as_deref().map(Config::load).unwrap_or_default();
     let names: Vec<&str> = compiled.iter().map(|plugin| plugin.name()).collect();
-    for unknown in config.unknown_keys(&names) {
-        checks.push(Check::new(
-            Level::Warn,
-            unknown,
-            "hzksh does not read it: fix the name or remove the line",
-        ));
-    }
     checks.push(font_check(IconMode::from_config(&config)));
     checks.push(color_check(&vars));
     let binary = crate::builtins::current_binary().ok();
     checks.extend(shell_checks(binary.as_deref(), &vars));
     if let Some(file) = &file {
         let plugins = crate::startup::load_plugins(&mut shell, compiled, file);
+        let segments: Vec<&str> = shell
+            .plugins
+            .registry
+            .segments
+            .iter()
+            .map(|segment| segment.item.name())
+            .collect();
+        let problems = config.problems(&names, &segments);
+        if !problems.is_empty() && matches!(checks[0].level, Level::Ok) {
+            let count = match problems.len() {
+                1 => "1 problem".to_owned(),
+                n => format!("{n} problems"),
+            };
+            checks[0] = Check::new(
+                Level::Warn,
+                format!("{} loads, with {count}", file.display()),
+                "",
+            );
+        }
+        let found = problems.into_iter().map(|problem| {
+            let title = match problem.line {
+                Some(line) => format!("line {line}: {}", problem.message),
+                None => problem.message,
+            };
+            Check::new(Level::Warn, title, "")
+        });
+        checks.splice(1..1, found);
         checks.push(plugin_check(&plugins));
     }
 
