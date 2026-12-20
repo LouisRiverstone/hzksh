@@ -37,22 +37,31 @@ pub fn alias(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
         }
         match shell.aliases.get(arg) {
             Some(value) => writeln!(io.stdout, "{arg}={}", quote(value)).map_err(io_error)?,
-            None => status = 1,
+            None => {
+                let line = crate::error::line(&format!("alias: {arg}: not found"), false);
+                io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
+                status = 1;
+            }
         }
     }
     Ok(status)
 }
 
-pub fn unalias(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+pub fn unalias(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     if args.get(1).is_some_and(|a| a == "-a") {
         shell.aliases.clear();
         return Ok(0);
     }
-    let missing = args[1..]
-        .iter()
-        .filter(|name| shell.aliases.remove(name.as_str()).is_none())
-        .count();
-    Ok(i32::from(missing > 0))
+    let mut status = 0;
+    for name in &args[1..] {
+        if shell.aliases.remove(name.as_str()).is_some() {
+            continue;
+        }
+        let line = crate::error::line(&format!("unalias: {name}: not found"), false);
+        io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
+        status = 1;
+    }
+    Ok(status)
 }
 
 /// `abbr`, `abbr name expansion...`, `abbr -e name` (erase).

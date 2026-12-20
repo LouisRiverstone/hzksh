@@ -764,3 +764,96 @@ fn decimal_arithmetic() {
     let (out, _) = hzksh("echo $((1.5 + 1)) $((7 / 2)) $((7 / 2.)); (( 0.5 )) && echo yes");
     assert_eq!(out, "2.5 3 3.5\nyes\n");
 }
+
+/// Runs a script file in a fresh `hzksh`; returns stderr and the status.
+fn run_file(name: &str, text: &str) -> (String, i32) {
+    let dir = std::env::temp_dir().join(format!("hzksh-errfile-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("s.sh"), text).unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc", "s.sh"])
+        .current_dir(&dir)
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    (stderr, output.status.code().unwrap_or(-1))
+}
+
+/// stderr of `hzksh -c source`.
+fn stderr_of(source: &str) -> (String, i32) {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc", "-c", source])
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    (stderr, output.status.code().unwrap_or(-1))
+}
+
+#[test]
+fn script_errors_name_the_file_and_line() {
+    let (err, status) = run_file(
+        "lines",
+        "echo one\n\nnosuchcmd_hz\ncd /nope_hz\nif true; then\n echo x\n",
+    );
+    assert_eq!(
+        err,
+        "hzksh: s.sh:3: command not found: nosuchcmd_hz\n\
+         hzksh: s.sh:4: cd: /nope_hz: No such file or directory\n\
+         hzksh: s.sh:5: missing `fi` to close the `if`, the file ended first\n"
+    );
+    assert_eq!(status, 1);
+    // Outside a script, no place.
+    assert_eq!(
+        stderr_of("nosuchcmd_hz").0,
+        "hzksh: command not found: nosuchcmd_hz\n"
+    );
+}
+
+#[test]
+fn builtins_say_what_is_wrong() {
+    let cases = [
+        (
+            "export 1a=b",
+            "hzksh: export: `1a`: not a valid name (letters, digits and _, not starting with a digit)\n",
+            1,
+        ),
+        (
+            "unset 1x",
+            "hzksh: unset: `1x`: not a valid name (letters, digits and _, not starting with a digit)\n",
+            1,
+        ),
+        ("alias nope_hz", "hzksh: alias: nope_hz: not found\n", 1),
+        ("unalias nope_hz", "hzksh: unalias: nope_hz: not found\n", 1),
+        (
+            "cd a b",
+            "hzksh: cd: too many arguments (quote a directory with spaces)\n",
+            1,
+        ),
+        (
+            "/etc/passwd",
+            "hzksh: /etc/passwd: permission denied (not executable; run it with `sh` or `chmod +x` it)\n",
+            126,
+        ),
+        (
+            "./nope_hz.sh",
+            "hzksh: ./nope_hz.sh: no such file or directory\n",
+            127,
+        ),
+        (
+            "while true; do",
+            "hzksh: missing `done` to close the loop\n",
+            1,
+        ),
+        (
+            "case x in",
+            "hzksh: missing `esac` to close the `case`\n",
+            1,
+        ),
+    ];
+    for (source, message, status) in cases {
+        assert_eq!(stderr_of(source), (message.to_owned(), status), "{source}");
+    }
+}
