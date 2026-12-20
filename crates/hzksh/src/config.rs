@@ -17,6 +17,8 @@ pub struct Config {
     pub theme_file: Option<crate::theme::ThemeFile>,
     enabled: HashMap<String, bool>,
     plugin_configs: HashMap<String, PluginConfig>,
+    /// The file's text, to name the line of each problem.
+    pub(crate) source: String,
 }
 
 impl Config {
@@ -43,15 +45,12 @@ impl Config {
                         .plugin_configs
                         .insert(name.clone(), PluginConfig::new(options.clone()));
                 }
-                _ => {
-                    return Err(ShellError::new(
-                        CONFIG_INVALID,
-                        format!("plugins.{name} must be true/false or a table"),
-                    ));
-                }
+                // Reported by `problems`; the rest of the file still loads.
+                _ => {}
             }
         }
         config.table = table;
+        config.source = text.to_owned();
         Ok(config)
     }
 
@@ -68,10 +67,15 @@ impl Config {
                 (config, error)
             }
             Err(error) => {
-                let message = format!("{}: {}", path.display(), error.message);
+                let home = std::env::var_os("HOME").map(PathBuf::from);
+                let shown = crate::config_check::tilde(path, home.as_deref());
+                let detail = match text.parse::<toml::Table>() {
+                    Err(syntax) => crate::config_check::explain_syntax(&text, &syntax),
+                    Ok(_) => format!(": {}", error.message),
+                };
                 (
                     Config::default(),
-                    Some(ShellError::new(error.code, message)),
+                    Some(ShellError::new(error.code, format!("{shown}{detail}"))),
                 )
             }
         }
@@ -165,6 +169,18 @@ impl Config {
     /// and user plugins. Options inside `[plugins.<name>]` and
     /// `[colors.segments]` belong to the plugins and are not checked.
     pub fn unknown_keys(&self, plugins: &[&str]) -> Vec<String> {
+        let mut found: Vec<String> = self
+            .unknown(plugins)
+            .into_iter()
+            .map(|(_, _, message)| message)
+            .collect();
+        found.sort();
+        found
+    }
+
+    /// [`Config::unknown_keys`] with where each one is: `(section, key,
+    /// message)`; an empty key is the section itself.
+    pub(crate) fn unknown(&self, plugins: &[&str]) -> Vec<(String, String, String)> {
         let known = documented_keys();
         let mut found = Vec::new();
         let hint =
@@ -188,14 +204,19 @@ impl Config {
                         near if near.is_empty() => belongs_in(&known, key),
                         near => near,
                     };
-                    found.push(format!("unknown key `{key}`{near}"));
+                    found.push((
+                        String::new(),
+                        key.clone(),
+                        format!("unknown key `{key}`{near}"),
+                    ));
                 }
                 continue;
             };
             let Some(keys) = known.get(key.as_str()) else {
-                found.push(format!(
-                    "unknown section `[{key}]`{}",
-                    hint(key, sections.clone())
+                found.push((
+                    key.clone(),
+                    String::new(),
+                    format!("unknown section `[{key}]`{}", hint(key, sections.clone())),
                 ));
                 continue;
             };
@@ -224,14 +245,18 @@ impl Config {
                         "plugins" => "plugin",
                         _ => "key",
                     };
-                    found.push(format!(
-                        "unknown {what} `{key}.{name}`{}",
-                        hint(name, allowed.clone())
+                    let near = match hint(name, allowed.clone()) {
+                        near if near.is_empty() && what == "key" => belongs_in(&known, name),
+                        near => near,
+                    };
+                    found.push((
+                        key.clone(),
+                        name.clone(),
+                        format!("unknown {what} `{key}.{name}`{near}"),
                     ));
                 }
             }
         }
-        found.sort();
         found
     }
 }
@@ -255,6 +280,15 @@ mod tests {
                 "unknown key `git_staged`, it goes inside `[icons]`",
                 "unknown key `mode`, it goes inside `[editor]` or `[icons]`",
             ]
+        );
+    }
+
+    #[test]
+    fn a_key_in_the_wrong_section_names_the_right_one() {
+        let config = Config::parse("[update]\nmotion = false\n").unwrap();
+        assert_eq!(
+            config.unknown_keys(&[]),
+            ["unknown key `update.motion`, it goes inside `[ui]`"]
         );
     }
 
@@ -345,6 +379,27 @@ mod tests {
         let error = Config::parse("[prompt\n").unwrap_err();
         assert_eq!(error.code, CONFIG_INVALID);
         assert!(error.message.contains("line 1"), "{}", error.message);
-        assert!(Config::parse("[plugins]\ngit = 1\n").is_err());
+        // A plugin set to something else is one problem, not a lost file.
+        let config = Config::parse("[plugins]\ngit = 1\nz = false\n").unwrap();
+        assert!(config.is_enabled("git"));
+        assert!(!config.is_enabled("z"));
+    }
+
+    #[test]
+    fn a_broken_file_names_its_line_and_the_fix() {
+        let dir = std::env::temp_dir().join(format!("hzksh-cfg-syntax-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("config.toml");
+        std::fs::write(&file, "[colors]\ntheme = tokyo-night\"\n").unwrap();
+        let (_, error) = Config::load(&file);
+        let message = error.unwrap().message;
+        assert!(
+            message.ends_with(
+                "config.toml:2: text needs quotes: theme = \"tokyo-night\"\n  \
+                 the file was not loaded: the defaults are in use until it is fixed"
+            ),
+            "{message}"
+        );
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

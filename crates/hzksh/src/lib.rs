@@ -6,6 +6,7 @@ pub mod builtins;
 mod bundle;
 mod cli;
 pub mod config;
+pub mod config_check;
 pub mod editor;
 pub mod error;
 pub mod exec;

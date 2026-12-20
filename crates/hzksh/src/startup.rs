@@ -248,12 +248,22 @@ pub(crate) fn publish_ui(shell: &mut Shell, config: &Config) {
     shell.vars.set(hzksh_api::ui::MOTION_VAR, motion);
 }
 
-/// Names config.toml keys hzksh does not read (typos, mostly), so a
-/// setting that does nothing does not go unnoticed.
-pub(crate) fn warn_unknown_keys(config: &Config, plugins: &[&str], file: &Path) {
-    for unknown in config.unknown_keys(plugins) {
-        let message = format!("{}: {unknown}", file.display());
-        report(&ShellError::new(CONFIG_UNKNOWN_KEY, message));
+/// Shows what in config.toml does nothing or is ignored: unknown keys
+/// (typos, mostly), values hzksh cannot use and prompt segments that do not
+/// exist, each with its line, so a setting is never silently dropped.
+pub(crate) fn warn_config_problems(shell: &Shell, config: &Config, file: &Path) {
+    let segments: Vec<&str> = shell
+        .plugins
+        .registry
+        .segments
+        .iter()
+        .map(|segment| segment.item.name())
+        .collect();
+    let problems = config.problems(&shell.plugin_names, &segments);
+    let home = shell.var("HOME").map(PathBuf::from);
+    let shown = crate::config_check::tilde(file, home.as_deref());
+    if let Some(text) = crate::config_check::describe(&shown, &problems) {
+        report(&ShellError::new(CONFIG_UNKNOWN_KEY, text));
     }
 }
 
@@ -428,7 +438,7 @@ fn run_shell(raw: &[String], plugins: &[Box<dyn Plugin>]) -> ExitCode {
     if let Some(config_file) = config_file.as_ref().filter(|_| !args.safe) {
         let _ = load_plugins(&mut shell, plugins, config_file);
         if interactive {
-            warn_unknown_keys(&shell.config, &shell.plugin_names, config_file);
+            warn_config_problems(&shell, &shell.config, config_file);
         }
     }
 
