@@ -353,8 +353,15 @@ struct LastValues {
     by_name: HashMap<String, SegmentOut>,
 }
 
+/// Segment values kept per directory; past it, only the current
+/// directory's stay.
+const MAX_LAST_VALUES: usize = 1024;
+
 impl LastValues {
     fn insert(&mut self, name: String, dir: PathBuf, out: SegmentOut) {
+        if self.by_dir.len() >= MAX_LAST_VALUES {
+            self.by_dir.retain(|(_, kept), _| *kept == dir);
+        }
         self.by_name.insert(name.clone(), out.clone());
         self.by_dir.insert((name, dir), out);
     }
@@ -1045,6 +1052,20 @@ pub fn cache_file(home: Option<&Path>) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn last_values_stay_bounded() {
+        let mut values = LastValues::default();
+        let out = SegmentOut::new("v", 1);
+        for n in 0..MAX_LAST_VALUES * 3 {
+            values.insert("git".into(), PathBuf::from(format!("/d/{n}")), out.clone());
+            assert!(values.by_dir.len() <= MAX_LAST_VALUES);
+        }
+        let last = PathBuf::from(format!("/d/{}", MAX_LAST_VALUES * 3 - 1));
+        assert_eq!(values.lookup("git", &last), (Some(out.clone()), false));
+        // Another directory still gets a placeholder of the right width.
+        assert_eq!(values.lookup("git", Path::new("/new")), (Some(out), true));
+    }
 
     mod deferred {
         use std::sync::atomic::AtomicUsize;
