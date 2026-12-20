@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use hzksh_api::PromptCtx;
-use hzksh_lang_common::{binary, first_version, run_version};
+use hzksh_lang_common::{binary, first_version, run_version_with};
 
 /// The `rustc` of the toolchain that applies here: `RUSTUP_TOOLCHAIN`, a
 /// `rust-toolchain(.toml)` file, then rustup's default. The proxy in
@@ -77,7 +77,11 @@ fn rust_version(ctx: &PromptCtx<'_>) -> Option<String> {
         .filter(|path| path.exists())
         .or_else(|| binary(ctx, "rustc"))?;
     ctx.versions.get_or_compute("rust", &rustc, &|| {
-        run_version(&rustc, &["--version"]).and_then(|out| first_version(&out))
+        // Through rustup's proxy, a toolchain the project pins but that is
+        // not installed would be downloaded (over 1 GB) just to draw the
+        // prompt.
+        run_version_with(&rustc, &["--version"], &[("RUSTUP_AUTO_INSTALL", "0")])
+            .and_then(|out| first_version(&out))
     })
 }
 

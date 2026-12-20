@@ -6,8 +6,14 @@ use std::process::{Command, Stdio};
 /// Runs `binary args` and returns its trimmed stdout (or stderr, which some
 /// tools use for `--version`).
 pub fn run_version(binary: &Path, args: &[&str]) -> Option<String> {
+    run_version_with(binary, args, &[])
+}
+
+/// [`run_version`] with `env` added to the tool's environment.
+pub fn run_version_with(binary: &Path, args: &[&str], env: &[(&str, &str)]) -> Option<String> {
     let output = Command::new(binary)
         .args(args)
+        .envs(env.iter().copied())
         .stdin(Stdio::null())
         .output()
         .ok()?;
