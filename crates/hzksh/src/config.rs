@@ -140,6 +140,25 @@ fn documented_keys() -> HashMap<String, Vec<String>> {
     keys
 }
 
+/// For a key written outside any section: the sections that have it, such
+/// as `mode` when the `[icons]` line above it is still commented out.
+fn belongs_in(known: &HashMap<String, Vec<String>>, key: &str) -> String {
+    let mut sections: Vec<String> = known
+        .iter()
+        .filter(|(section, keys)| !section.is_empty() && keys.iter().any(|k| k == key))
+        .map(|(section, _)| format!("`[{section}]`"))
+        .collect();
+    let icon = key == "mode" || hzksh_api::icons::ICONS.iter().any(|icon| icon.name == key);
+    if icon && !sections.iter().any(|s| s == "`[icons]`") {
+        sections.push("`[icons]`".to_owned());
+    }
+    sections.sort();
+    match sections.is_empty() {
+        true => String::new(),
+        false => format!(", it goes inside {}", sections.join(" or ")),
+    }
+}
+
 impl Config {
     /// Keys and sections this config has but hzksh does not read, each with
     /// the near name meant, if any. `plugins` are the names of the built-in
@@ -165,7 +184,11 @@ impl Config {
                     .map(|keys| keys.iter().map(String::as_str).collect())
                     .unwrap_or_default();
                 if !known.get("").is_some_and(|keys| keys.contains(key)) {
-                    found.push(format!("unknown key `{key}`{}", hint(key, top)));
+                    let near = match hint(key, top) {
+                        near if near.is_empty() => belongs_in(&known, key),
+                        near => near,
+                    };
+                    found.push(format!("unknown key `{key}`{near}"));
                 }
                 continue;
             };
@@ -222,6 +245,18 @@ pub fn config_dir(vars: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_key_outside_its_section_names_the_section() {
+        let config = Config::parse("mode = \"nerd\"\ngit_staged = \"+\"\n").unwrap();
+        assert_eq!(
+            config.unknown_keys(&[]),
+            [
+                "unknown key `git_staged`, it goes inside `[icons]`",
+                "unknown key `mode`, it goes inside `[editor]` or `[icons]`",
+            ]
+        );
+    }
 
     #[test]
     fn unknown_keys_are_named_with_the_near_one() {
