@@ -383,7 +383,8 @@ title = false         # window title
   `string`, `variable`, `operator`, `comment`, `suggestion`). `accent` (the
   selected completion and the typed part of each candidate, `dir_anchor` by
   default) and `selection` (its background, `prompt_bg` by default) color
-  the completion menu. Values are 256-color numbers or truecolor
+  the completion menu, and a command that exists is painted in it unless
+  `command` is set. Values are 256-color numbers or truecolor
   `"#rrggbb"`. Plugins and messages (errors, `jobs`, `type`, tips, `man`
   pages, `pp_json`) use the same colors.
 - **Files**: when `LS_COLORS` is not set, hzksh sets a default one, and `ls`

@@ -398,7 +398,7 @@ impl Theme {
         dir: Paint::Fixed(31),
         dir_anchor: Paint::Fixed(39),
         dir_short: Paint::Fixed(103),
-        command: Paint::Fixed(76),
+        command: Paint::Fixed(39),
         unknown_command: Paint::Fixed(196),
         keyword: Paint::Fixed(170),
         option: Paint::Fixed(110),
@@ -420,7 +420,7 @@ impl Theme {
         dir: Paint::Fixed(25),
         dir_anchor: Paint::Fixed(19),
         dir_short: Paint::Fixed(60),
-        command: Paint::Fixed(28),
+        command: Paint::Fixed(19),
         unknown_command: Paint::Fixed(160),
         keyword: Paint::Fixed(90),
         option: Paint::Fixed(25),
@@ -445,7 +445,7 @@ impl Theme {
             dir: named("blue", &["cyan"]),
             dir_anchor: named("cyan", &["blue"]),
             dir_short: palette.muted,
-            command: named("green", &[]),
+            command: named("cyan", &["blue"]),
             unknown_command: named("red", &[]),
             keyword: named("purple", &["pink", "blue"]),
             option: named("cyan", &["blue"]),
@@ -486,10 +486,12 @@ impl Theme {
         };
         let dir_anchor = pick("dir_anchor", base.dir_anchor);
         let prompt_bg = pick("prompt_bg", base.prompt_bg);
+        // Unless set, the accent is the directory's and the selection
+        // the classic prompt's background: one less color to pick. A
+        // command that exists is painted in the accent too.
+        let accent = pick("accent", dir_anchor);
         Theme {
-            // Unless set, the accent is the directory's and the selection
-            // the classic prompt's background: one less color to pick.
-            accent: pick("accent", dir_anchor),
+            accent,
             selection: pick("selection", prompt_bg),
             ok: pick("ok", base.ok),
             error: pick("error", base.error),
@@ -497,7 +499,7 @@ impl Theme {
             dir: pick("dir", base.dir),
             dir_anchor,
             dir_short: pick("dir_short", base.dir_short),
-            command: pick("command", base.command),
+            command: pick("command", accent),
             unknown_command: pick("unknown_command", base.unknown_command),
             keyword: pick("keyword", base.keyword),
             option: pick("option", base.option),
