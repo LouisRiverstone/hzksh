@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use hzksh_api::{
     Plugin, PluginConfig, PluginError, PromptCtx, Registry, Segment, SegmentOut, Side,
 };
-pub use tools::{first_version, package_version, run_version};
+pub use tools::{first_version, package_version, run_version, run_version_with};
 
 /// A language segment as data: when it applies and how to read the version.
 pub struct Lang {

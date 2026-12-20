@@ -174,7 +174,13 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
     out.push(String::new());
     segments.sort_by_key(|segment| std::cmp::Reverse(segment.elapsed));
     let (applying, idle): (Vec<_>, Vec<_>) = segments.into_iter().partition(|s| s.applies);
-    let slowest = applying.first().map_or(Duration::ZERO, |s| s.elapsed);
+    // A segment shown only for some commands does not slow every prompt.
+    let slowest = applying
+        .iter()
+        .filter(|s| s.on_command.is_empty())
+        .map(|s| s.elapsed)
+        .max()
+        .unwrap_or(Duration::ZERO);
     out.push(painter.heading("prompt", indexing + slowest));
     out.push(painter.paint(
         "2",
@@ -185,6 +191,12 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
     ));
     out.push(painter.row(2, "directory index", indexing, None));
     for segment in &applying {
+        if let Some(command) = segment.on_command.first() {
+            let line = painter.row(2, segment.name, segment.elapsed, None);
+            let note = format!("only while {command}… is typed");
+            out.push(format!("{line}  {}", painter.paint("2", &note)));
+            continue;
+        }
         let slow = (segment.elapsed > SEGMENT_BUDGET).then_some("over the budget: drawn late");
         out.push(painter.row(2, segment.name, segment.elapsed, slow));
     }

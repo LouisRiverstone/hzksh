@@ -383,11 +383,37 @@ pub struct PromptEngine {
     last_values: Arc<Mutex<LastValues>>,
     repaint: Option<RepaintSignal>,
     typed: TypedCommands,
+    /// Segments shown only for some commands, not computed until one of
+    /// their commands is typed.
+    deferred: DeferredJobs,
     /// The session's first prompt is drawn: the intro ran.
     started: bool,
     /// A command ran since the last prompt (not a key action): its status
     /// and duration are new.
     pub command_ran: bool,
+}
+
+/// A segment shown only while one of its commands is typed: computing it
+/// at every prompt (often reading a cloud tool's config) is wasted work.
+struct Deferred {
+    generation: u64,
+    is_left: bool,
+    index: usize,
+    job: Job,
+    cwd: PathBuf,
+    on_command: &'static [&'static str],
+}
+
+type DeferredJobs = Arc<Mutex<Vec<Deferred>>>;
+
+/// Runs segment jobs on their own threads and puts the results in the
+/// prompt state.
+#[derive(Clone)]
+struct Spawner {
+    shared: Shared,
+    last_values: Arc<Mutex<LastValues>>,
+    repaint: Option<RepaintSignal>,
+    fades: bool,
 }
 
 /// Everything a segment thread needs, owned.
@@ -476,6 +502,7 @@ impl PromptEngine {
             last_values: Arc::default(),
             repaint: None,
             typed: TypedCommands::default(),
+            deferred: DeferredJobs::default(),
             started: false,
             command_ran: false,
         }
@@ -517,7 +544,7 @@ impl PromptEngine {
             jobs: shell.jobs.jobs.len(),
         };
 
-        let mut jobs: Vec<(bool, usize, Job)> = Vec::new();
+        let mut jobs: Vec<(bool, usize, Job, &'static [&'static str])> = Vec::new();
         let mut layout = |names: &[String], is_left: bool| -> Vec<Slot> {
             let mut slots = Vec::new();
             for name in names {
@@ -534,7 +561,9 @@ impl PromptEngine {
                     continue;
                 };
                 let job = make_job(segment);
-                if !job.applies() {
+                let on_command = segment.item.show_on_command();
+                // A deferred segment checks whether it applies when it runs.
+                if on_command.is_empty() && !job.applies() {
                     continue;
                 }
                 let (stale, placeholder) = self
@@ -542,13 +571,13 @@ impl PromptEngine {
                     .lock()
                     .map(|values| values.lookup(name, &shell.cwd))
                     .unwrap_or_default();
-                jobs.push((is_left, slots.len(), job));
+                jobs.push((is_left, slots.len(), job, on_command));
                 slots.push(Slot::Segment {
                     name: segment.item.name(),
                     out: stale,
                     stale: true,
                     placeholder,
-                    on_command: segment.item.show_on_command(),
+                    on_command,
                     fade: 0,
                 });
             }
@@ -564,6 +593,22 @@ impl PromptEngine {
             && ran
             && shell.last_duration.is_some_and(|d| d >= effects.long_after);
 
+        let (now, later): (Vec<_>, Vec<_>) = jobs
+            .into_iter()
+            .partition(|(_, _, _, on_command)| on_command.is_empty());
+        if let Ok(mut deferred) = self.deferred.lock() {
+            *deferred = later
+                .into_iter()
+                .map(|(is_left, index, job, on_command)| Deferred {
+                    generation,
+                    is_left,
+                    index,
+                    job,
+                    cwd: shell.cwd.clone(),
+                    on_command,
+                })
+                .collect();
+        }
         {
             let (lock, _) = &*self.shared;
             if let Ok(mut state) = lock.lock() {
@@ -572,7 +617,7 @@ impl PromptEngine {
                     left,
                     right,
                     ok: shell.last_status == 0,
-                    pending: jobs.len(),
+                    pending: now.len(),
                     drawn: false,
                     reveal: intro.then_some(0.0),
                     shake: false,
@@ -580,8 +625,9 @@ impl PromptEngine {
                 };
             }
         }
-        for (is_left, index, job) in jobs {
-            self.spawn(generation, is_left, index, job, shell.cwd.clone());
+        let spawner = self.spawner();
+        for (is_left, index, job, _) in now {
+            spawner.spawn(generation, is_left, index, job, shell.cwd.clone());
         }
         self.wait();
         let runs = [
@@ -596,17 +642,66 @@ impl PromptEngine {
             shared: Arc::clone(&self.shared),
             config: self.config.clone(),
             typed: Arc::clone(&self.typed),
+            deferred: Arc::clone(&self.deferred),
+            spawner: self.spawner(),
             width,
         }
     }
 
+    fn spawner(&self) -> Spawner {
+        Spawner {
+            shared: Arc::clone(&self.shared),
+            last_values: Arc::clone(&self.last_values),
+            repaint: self.repaint.clone(),
+            fades: self.config.effects.segment_fade,
+        }
+    }
+
+    /// Blocks until all segments are in or the budget is spent.
+    fn wait(&self) {
+        let deadline = Instant::now() + BUDGET;
+        let (lock, ready) = &*self.shared;
+        let Ok(mut state) = lock.lock() else {
+            return;
+        };
+        while state.pending > 0 {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                break;
+            }
+            let Ok((next, _)) = ready.wait_timeout(state, left) else {
+                return;
+            };
+            state = next;
+        }
+        state.drawn = true;
+    }
+
+    /// Shares the list the highlighter fills with the commands being typed.
+    pub fn set_typed_commands(&mut self, typed: TypedCommands) {
+        self.typed = typed;
+    }
+
+    pub fn transient(&self) -> TransientPrompt {
+        TransientPrompt {
+            shared: Arc::clone(&self.shared),
+            config: self.config.clone(),
+        }
+    }
+}
+
+impl Spawner {
     fn spawn(&self, generation: u64, is_left: bool, index: usize, job: Job, cwd: PathBuf) {
         let shared = Arc::clone(&self.shared);
         let last_values = Arc::clone(&self.last_values);
         let repaint = self.repaint.clone();
-        let fades = self.config.effects.segment_fade;
+        let fades = self.fades;
         std::thread::spawn(move || {
-            let out = job.render();
+            let deferred = !job.segment.item.show_on_command().is_empty();
+            let out = match deferred && !job.applies() {
+                true => None,
+                false => job.render(),
+            };
             let name = job.segment.item.name().to_owned();
             if let (Some(out), Ok(mut values)) = (&out, last_values.lock()) {
                 values.insert(name, cwd, out.clone());
@@ -658,38 +753,6 @@ impl PromptEngine {
                 );
             }
         });
-    }
-
-    /// Blocks until all segments are in or the budget is spent.
-    fn wait(&self) {
-        let deadline = Instant::now() + BUDGET;
-        let (lock, ready) = &*self.shared;
-        let Ok(mut state) = lock.lock() else {
-            return;
-        };
-        while state.pending > 0 {
-            let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                break;
-            }
-            let Ok((next, _)) = ready.wait_timeout(state, left) else {
-                return;
-            };
-            state = next;
-        }
-        state.drawn = true;
-    }
-
-    /// Shares the list the highlighter fills with the commands being typed.
-    pub fn set_typed_commands(&mut self, typed: TypedCommands) {
-        self.typed = typed;
-    }
-
-    pub fn transient(&self) -> TransientPrompt {
-        TransientPrompt {
-            shared: Arc::clone(&self.shared),
-            config: self.config.clone(),
-        }
     }
 }
 
@@ -760,6 +823,8 @@ pub struct LeanPrompt {
     shared: Shared,
     config: PromptConfig,
     typed: TypedCommands,
+    deferred: DeferredJobs,
+    spawner: Spawner,
     /// Terminal columns, for `fill`.
     width: usize,
 }
@@ -770,8 +835,33 @@ impl LeanPrompt {
         self.shared.0.lock().ok().and_then(|s| s.reveal)
     }
 
+    /// Starts the deferred segments whose command is now typed; each one
+    /// repaints the prompt when it is ready.
+    fn start_typed(&self, typed: &[String]) {
+        if typed.is_empty() {
+            return;
+        }
+        let Ok(mut deferred) = self.deferred.lock() else {
+            return;
+        };
+        let (wanted, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut *deferred)
+            .into_iter()
+            .partition(|d| typed.iter().any(|c| d.on_command.contains(&c.as_str())));
+        *deferred = rest;
+        drop(deferred);
+        for d in wanted {
+            match self.spawner.shared.0.lock() {
+                Ok(mut state) if state.generation == d.generation => state.pending += 1,
+                _ => continue,
+            }
+            self.spawner
+                .spawn(d.generation, d.is_left, d.index, d.job, d.cwd);
+        }
+    }
+
     fn line(&self, right: bool) -> String {
         let typed = self.typed.read().map(|t| t.clone()).unwrap_or_default();
+        self.start_typed(&typed);
         self.shared
             .0
             .lock()
@@ -881,6 +971,8 @@ pub struct SegmentTiming {
     pub elapsed: Duration,
     /// `false` when it does not apply in this directory (only `applies` ran).
     pub applies: bool,
+    /// Runs only while one of these commands is typed; empty: every prompt.
+    pub on_command: &'static [&'static str],
 }
 
 /// Runs every segment of the layout one after the other in `shell.cwd`,
@@ -931,6 +1023,7 @@ pub fn profile_segments(shell: &Shell, config: &PromptConfig) -> (Duration, Vec<
                 name: segment.item.name(),
                 elapsed: started.elapsed(),
                 applies,
+                on_command: segment.item.show_on_command(),
             }
         })
         .collect();
@@ -952,6 +1045,84 @@ pub fn cache_file(home: Option<&Path>) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    mod deferred {
+        use std::sync::atomic::AtomicUsize;
+
+        use hzksh_api::{
+            Plugin, PluginConfig, PluginError, PromptCtx, Registry, Segment, SegmentOut, Side,
+        };
+
+        use super::*;
+
+        static RENDERS: AtomicUsize = AtomicUsize::new(0);
+
+        struct Cloud;
+        impl Segment for Cloud {
+            fn name(&self) -> &'static str {
+                "cloud"
+            }
+            fn side(&self) -> Side {
+                Side::Right
+            }
+            fn applies(&self, _: &PromptCtx<'_>) -> bool {
+                true
+            }
+            fn render(&self, _: &PromptCtx<'_>) -> Result<Option<SegmentOut>, PluginError> {
+                RENDERS.fetch_add(1, Ordering::SeqCst);
+                Ok(Some(SegmentOut::new("prod-sub", 32)))
+            }
+            fn show_on_command(&self) -> &'static [&'static str] {
+                &["az"]
+            }
+        }
+
+        struct CloudPlugin;
+        impl Plugin for CloudPlugin {
+            fn name(&self) -> &'static str {
+                "cloud"
+            }
+            fn init(&self, registry: &mut Registry, _: &PluginConfig) -> Result<(), PluginError> {
+                registry.segment(Cloud);
+                Ok(())
+            }
+        }
+
+        #[test]
+        fn a_command_segment_runs_only_once_its_command_is_typed() {
+            let plugins: Vec<Box<dyn Plugin>> = vec![Box::new(CloudPlugin)];
+            let loaded = crate::plugin_host::PluginHost::load(&plugins, &HashMap::new(), |_| true);
+            let mut shell = Shell::new(crate::shell::Vars::default(), std::env::temp_dir());
+            shell.plugins = Arc::new(loaded.host);
+            let mut config = PromptConfig::from_config(&crate::config::Config::default());
+            config.left = vec![];
+            config.right = vec!["cloud".into()];
+            let mut engine = PromptEngine::new(config, None);
+            let typed = TypedCommands::default();
+            engine.set_typed_commands(Arc::clone(&typed));
+
+            for _ in 0..3 {
+                let prompt = engine.render(&shell, 80);
+                assert!(!prompt.line(true).contains("prod-sub"));
+            }
+            std::thread::sleep(Duration::from_millis(50));
+            assert_eq!(
+                RENDERS.load(Ordering::SeqCst),
+                0,
+                "rendered with no command typed"
+            );
+
+            let prompt = engine.render(&shell, 80);
+            *typed.write().unwrap() = vec!["az".into()];
+            prompt.line(true);
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while !prompt.line(true).contains("prod-sub") {
+                assert!(Instant::now() < deadline, "the typed segment never showed");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            assert_eq!(RENDERS.load(Ordering::SeqCst), 1);
+        }
+    }
 
     #[test]
     fn prompt_char_follows_the_vi_mode() {
