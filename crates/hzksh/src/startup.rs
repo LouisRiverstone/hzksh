@@ -544,6 +544,20 @@ fn run_shell(raw: &[String], plugins: &[Box<dyn Plugin>]) -> ExitCode {
     if !args.norc && interactive {
         run_rc_files(&mut shell, &args, home.as_deref());
     }
+    if interactive {
+        // After the rc files, which may change PATH.
+        let rc = match args.norc {
+            true => None,
+            false => args
+                .rcfile
+                .clone()
+                .or_else(|| home.as_ref().map(|h| h.join(".hzkshrc"))),
+        };
+        let risks = crate::safety::risks(&shell, rc.as_deref());
+        if let Some(text) = crate::safety::describe(&risks) {
+            report(&ShellError::new(crate::safety::UNSAFE_FILES, text));
+        }
+    }
     if interactive && !args.safe {
         restore_last_dir(&mut shell, home.as_deref());
     }

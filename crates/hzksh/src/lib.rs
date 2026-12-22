@@ -18,6 +18,7 @@ pub mod project;
 pub mod prompt;
 pub mod rc;
 pub mod repl;
+pub mod safety;
 pub mod shell;
 mod startup;
 pub mod terminal;
