@@ -6,6 +6,7 @@ mod cond;
 pub mod expand;
 pub mod lexer;
 pub mod pattern;
+pub mod print;
 
 use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;

@@ -47,9 +47,10 @@ const SHOPT_BAD_OPTION: &str = "SHOPT_BAD_OPTION";
 
 /// Names `shopt` knows. `extglob` and `globstar` are always on: they are
 /// accepted so scripts that turn them on keep working.
-const SHOPT: [&str; 6] = [
+const SHOPT: [&str; 7] = [
     "dotglob",
     "extglob",
+    "failglob",
     "globstar",
     "nocaseglob",
     "nocasematch",
@@ -63,6 +64,7 @@ fn shopt_flag<'a>(options: &'a mut Options, name: &str) -> Option<&'a mut bool> 
         "nocaseglob" => Some(&mut options.nocaseglob),
         "nocasematch" => Some(&mut options.nocasematch),
         "nullglob" => Some(&mut options.nullglob),
+        "failglob" => Some(&mut options.failglob),
         _ => None,
     }
 }

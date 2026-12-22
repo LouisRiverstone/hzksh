@@ -54,6 +54,9 @@ pub enum VarOp {
     /// `${X^}` / `${X^^}` (upper case), `${X,}` / `${X,,}` (lower case):
     /// the first character or all of them.
     Case { upper: bool, all: bool },
+    /// `${v~}` / `${v~~}`: swaps upper and lower case (the first letter, or
+    /// all of them).
+    ToggleCase { all: bool },
     /// `${!X}`: the value of the variable whose name is X's value.
     Indirect,
     /// `${!prefix*}` / `${!prefix@}`: names of the variables that start

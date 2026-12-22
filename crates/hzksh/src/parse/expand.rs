@@ -23,6 +23,9 @@ pub struct GlobSettings {
     pub options: super::pattern::GlobOptions,
     /// A glob without matches expands to nothing instead of an error.
     pub nullglob: bool,
+    /// A glob without matches is an error; off, it stays as written (the
+    /// default in scripts, so `for f in *.txt` in an empty directory runs).
+    pub failglob: bool,
     /// `set -f`: words are never globbed.
     pub noglob: bool,
 }
@@ -281,10 +284,24 @@ fn tilde(text: &str, is_first: bool, env: &dyn ExpandEnv) -> Option<String> {
         _ => ("HOME", rest),
     };
     if !(rest.is_empty() || rest.starts_with('/')) {
-        return None;
+        return user_home(rest);
     }
     let base = env.var(name)?;
     Some(format!("{base}{rest}"))
+}
+
+/// `~name/rest`: the home directory of user `name`; `None` (the text stays
+/// as written) when there is no such user.
+fn user_home(text: &str) -> Option<String> {
+    let (user, rest) = text.split_at(text.find('/').unwrap_or(text.len()));
+    let valid = user
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'));
+    if !valid {
+        return None;
+    }
+    let found = nix::unistd::User::from_name(user).ok()??;
+    Some(format!("{}{rest}", found.dir.display()))
 }
 
 /// A pattern operand (`${X#pattern}`) as a glob. Quoted parts match
@@ -401,6 +418,82 @@ fn change_case(value: &str, upper: bool, all: bool) -> String {
     format!("{}{}", convert(&first.to_string()), chars.as_str())
 }
 
+fn toggle_case(value: &str, all: bool) -> String {
+    let toggle = |c: char| -> String {
+        match c.is_uppercase() {
+            true => c.to_lowercase().collect(),
+            false => c.to_uppercase().collect(),
+        }
+    };
+    let mut chars = value.chars();
+    let Some(first) = chars.next() else {
+        return String::new();
+    };
+    match all {
+        true => value.chars().map(toggle).collect(),
+        false => format!("{}{}", toggle(first), chars.as_str()),
+    }
+}
+
+/// `${v@P}`: `value` with the prompt escapes replaced (`\u` user, `\h`
+/// host, `\w` directory with `~`, `\W` its last part, `\$` `#` for root,
+/// `\t` time...). `\[` and `\]` only mark invisible text: dropped.
+fn prompt_escapes(value: &str, env: &mut dyn ExpandEnv) -> String {
+    let var = |name: &str| env.var(name).unwrap_or_default();
+    let host = var("HOSTNAME");
+    let pwd = var("PWD");
+    let home = var("HOME");
+    let tilde = match pwd.strip_prefix(&home) {
+        Some(rest) if !home.is_empty() && (rest.is_empty() || rest.starts_with('/')) => {
+            format!("~{rest}")
+        }
+        _ => pwd.clone(),
+    };
+    let now =
+        |format: &str| jiff::fmt::strtime::format(format, &jiff::Zoned::now()).unwrap_or_default();
+    let mut out = String::new();
+    let mut chars = value.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        let Some(code) = chars.next() else {
+            out.push('\\');
+            break;
+        };
+        match code {
+            'u' => out.push_str(&var("USER")),
+            'h' => out.push_str(host.split('.').next().unwrap_or_default()),
+            'H' => out.push_str(&host),
+            'w' => out.push_str(&tilde),
+            'W' => match tilde.as_str() {
+                "/" | "~" => out.push_str(&tilde),
+                _ => out.push_str(tilde.rsplit('/').next().unwrap_or_default()),
+            },
+            '$' => out.push(if var("EUID") == "0" { '#' } else { '$' }),
+            's' => out.push_str("hzksh"),
+            'v' | 'V' => out.push_str(env!("CARGO_PKG_VERSION")),
+            'n' => out.push('\n'),
+            'r' => out.push('\r'),
+            'a' => out.push('\x07'),
+            'e' => out.push('\x1b'),
+            't' => out.push_str(&now("%H:%M:%S")),
+            'T' => out.push_str(&now("%I:%M:%S")),
+            '@' => out.push_str(&now("%I:%M %p")),
+            'A' => out.push_str(&now("%H:%M")),
+            'd' => out.push_str(&now("%a %b %d")),
+            '[' | ']' => {}
+            '\\' => out.push('\\'),
+            other => {
+                out.push('\\');
+                out.push(other);
+            }
+        }
+    }
+    out
+}
+
 /// The operators applied to each element of a list (`${a[@]#x}`).
 fn transform(
     value: &str,
@@ -424,6 +517,8 @@ fn transform(
             replace(value, &pattern, &with, *mode)
         }
         VarOp::Case { upper, all } => change_case(value, *upper, *all),
+        VarOp::ToggleCase { all } => toggle_case(value, *all),
+        VarOp::Transform('P') => prompt_escapes(value, env),
         VarOp::Transform('Q') => quote_for_input(value),
         VarOp::Transform('E') => super::lexer::decode_escapes(value),
         VarOp::Transform('U') => value.to_uppercase(),
@@ -618,6 +713,7 @@ fn var_value(
         VarOp::Transform(_) => Ok(value.unwrap_or_default()),
         // Handled by `transform`.
         VarOp::TrimPrefix { .. }
+        | VarOp::ToggleCase { .. }
         | VarOp::TrimSuffix { .. }
         | VarOp::Replace { .. }
         | VarOp::Case { .. } => Ok(value.unwrap_or_default()),
@@ -759,6 +855,10 @@ fn glob_field(
     // also the process's.
     let matches = super::pattern::glob(&field.pattern, Path::new("."), settings.options);
     if matches.is_empty() && settings.nullglob {
+        return Ok(());
+    }
+    if matches.is_empty() && !settings.failglob {
+        out.push(field.text);
         return Ok(());
     }
     if matches.is_empty() {
@@ -1112,6 +1212,8 @@ mod tests {
             expand("~ ~/src a~ '~' ~other", &mut env).unwrap(),
             ["/home/u", "/home/u/src", "a~", "~", "~other"]
         );
+        // Another user's home, from the system's user database.
+        assert_eq!(expand("~root/x", &mut env).unwrap(), ["/root/x"]);
         env.set_var("PWD", "/now");
         env.set_var("OLDPWD", "/before");
         assert_eq!(
@@ -1133,7 +1235,7 @@ mod tests {
     }
 
     #[test]
-    fn globs_match_sorted_and_fail_without_match() {
+    fn globs_match_sorted_and_keep_or_fail_without_match() {
         let dir = std::env::temp_dir().join(format!("hzksh-glob-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         for name in ["b.rs", "a.rs", ".hidden.rs", "c.txt"] {
@@ -1152,8 +1254,25 @@ mod tests {
         let quoted = expand(&format!("'{base}/*.rs'"), &mut env).unwrap();
         assert_eq!(quoted, [format!("{base}/*.rs")]);
 
-        let missing = expand(&format!("{base}/*.go"), &mut env).unwrap_err();
-        assert_eq!(missing.code, NO_MATCH);
+        // No match: the word as written, or an error with `failglob`.
+        let missing = expand(&format!("{base}/*.go"), &mut env).unwrap();
+        assert_eq!(missing, [format!("{base}/*.go")]);
+        let settings = GlobSettings {
+            failglob: true,
+            ..GlobSettings::default()
+        };
+        let mut field = Vec::new();
+        let failed = glob_field(
+            Field {
+                text: format!("{base}/*.go"),
+                pattern: format!("{base}/*.go"),
+                has_glob: true,
+            },
+            &mut field,
+            settings,
+        )
+        .unwrap_err();
+        assert_eq!(failed.code, NO_MATCH);
 
         std::fs::remove_dir_all(&dir).unwrap();
     }

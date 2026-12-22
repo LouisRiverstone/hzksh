@@ -348,7 +348,7 @@ pub fn mapfile(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
 
 /// `-u fd` of `read` and `mapfile`: a copy of the descriptor the shell
 /// knows as `text` (`exec 3<file`, a coproc, or 0 to 2).
-fn input_from_fd(
+pub(crate) fn input_from_fd(
     shell: &Shell,
     io: &StdIo,
     text: &str,
