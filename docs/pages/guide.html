@@ -7,6 +7,17 @@ make &amp;&amp; ./run || echo failed
 cd src; ls
 NAME=x env | grep NAME          # variables for one command</code></pre>
 
+<h3>Typos and <code>fix</code></h3>
+<p>A mistyped command asks before running the right one:
+<code>gti status</code> → <em>run git status? [Y/n]</em>. Enter runs it.
+<code>[plugins.command-not-found] correct = false</code> only suggests.</p>
+<p><code>fix</code> runs the last failed command again, corrected: a mistyped
+command, a missing <code>sudo</code> for package managers and
+<code>systemctl</code>, <code>git push</code> on a branch without upstream,
+<code>git checkout</code> of a branch that does not exist. It asks first
+(<code>-y</code> does not, <code>-p</code> only prints), and the history keeps
+the command it ran.</p>
+
 <h3>Redirections</h3>
 <table>
 <tr><td><code>&gt; file</code>, <code>&gt;&gt; file</code></td><td>Write or append stdout.</td></tr>
