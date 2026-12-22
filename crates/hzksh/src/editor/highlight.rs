@@ -312,14 +312,17 @@ pub fn opens_pair(buffer: &str, cursor: usize, (open, close): (char, char)) -> b
     })
 }
 
-/// The byte offsets of the bracket at `cursor` (or just before it) and of
-/// its partner, skipping brackets inside quotes. `None` when the cursor is
-/// not on a bracket or it has no partner.
+const PAIRS: [(char, char); 3] = [('(', ')'), ('[', ']'), ('{', '}')];
+
+/// The byte offsets of the bracket or quote at `cursor` (or just before
+/// it) and of its partner. Brackets inside quotes are skipped. `None` when
+/// the cursor is on neither or it has no partner (a quote still open).
 pub fn matching_pair(line: &str, cursor: usize) -> Option<[usize; 2]> {
-    const PAIRS: [(char, char); 3] = [('(', ')'), ('[', ']'), ('{', '}')];
-    // Brackets outside quotes, with their offsets.
+    // Brackets outside quotes, and the opening and closing offsets of each
+    // closed quote.
     let mut brackets = Vec::new();
-    let mut quote: Option<char> = None;
+    let mut quotes: Vec<[usize; 2]> = Vec::new();
+    let mut quote: Option<(char, usize)> = None;
     let mut escaped = false;
     for (at, c) in line.char_indices() {
         if escaped {
@@ -327,20 +330,43 @@ pub fn matching_pair(line: &str, cursor: usize) -> Option<[usize; 2]> {
             continue;
         }
         match (quote, c) {
-            (Some('\''), '\'') => quote = None,
-            (Some('\''), _) => {}
+            (Some(('\'', from)), '\'') => {
+                quotes.push([from, at]);
+                quote = None;
+            }
+            (Some(('\'', _)), _) => {}
             (_, '\\') => escaped = true,
-            (Some('"'), '"') => quote = None,
+            (Some(('"', from)), '"') => {
+                quotes.push([from, at]);
+                quote = None;
+            }
             (Some(_), _) => {}
-            (None, '\'' | '"') => quote = Some(c),
+            (None, '\'' | '"') => quote = Some((c, at)),
             (None, _) if PAIRS.iter().any(|(o, cl)| c == *o || c == *cl) => brackets.push((at, c)),
             (None, _) => {}
         }
     }
-    let here = brackets
-        .iter()
-        .position(|(at, _)| *at == cursor)
-        .or_else(|| brackets.iter().position(|(at, _)| at + 1 == cursor))?;
+    let quote_at = |spot: usize| {
+        quotes.iter().find_map(|&[open, close]| match spot {
+            _ if spot == open => Some([open, close]),
+            _ if spot == close => Some([close, open]),
+            _ => None,
+        })
+    };
+    // On the character first, then just before it; a bracket wins over a
+    // quote at the same spot.
+    let spots = [Some(cursor), cursor.checked_sub(1)];
+    spots.into_iter().flatten().find_map(|spot| {
+        brackets
+            .iter()
+            .position(|(at, _)| *at == spot)
+            .and_then(|here| bracket_partner(&brackets, here))
+            .or_else(|| quote_at(spot))
+    })
+}
+
+/// The bracket at `here` and the one that closes (or opens) it.
+fn bracket_partner(brackets: &[(usize, char)], here: usize) -> Option<[usize; 2]> {
     let (at, c) = brackets[here];
     let (open, close) = *PAIRS.iter().find(|(o, cl)| c == *o || c == *cl)?;
     let mut depth = 0usize;
@@ -398,8 +424,9 @@ impl Highlighter for ShellHighlighter {
         if let Ok(mut typed) = self.typed.write() {
             *typed = commands;
         }
-        // The bracket at the cursor and the one that closes (or opens) it
-        // are underlined, so a long `$( ... )` shows where it ends.
+        // The bracket or quote at the cursor and the one that closes (or
+        // opens) it are underlined, so a long `$( ... )` or string shows
+        // where it ends.
         let pair = matching_pair(line, cursor);
         let mut offset = 0;
         for (role, text) in painter.runs {
@@ -492,6 +519,23 @@ mod tests {
         assert_eq!(matching_pair("x[1]", 1), Some([1, 3]));
         assert_eq!(matching_pair("echo (", 5), None);
         assert_eq!(matching_pair("echo hi", 2), None);
+    }
+
+    #[test]
+    fn quotes_find_their_partner() {
+        use super::matching_pair;
+        let line = r#"echo "a 'b' \" c" 'd"e'"#;
+        // From either side of a double-quoted string; the escaped `"` and
+        // the single quotes inside do not count.
+        assert_eq!(matching_pair(line, 5), Some([5, 16]));
+        assert_eq!(matching_pair(line, 17), Some([16, 5]));
+        // A single-quoted string with a `"` inside.
+        assert_eq!(matching_pair(line, 18), Some([18, 22]));
+        // A quote left open has no partner.
+        assert_eq!(matching_pair("echo \"abc", 5), None);
+        // The character at the cursor wins over the one before it.
+        assert_eq!(matching_pair("(\"a\")", 1), Some([1, 3]));
+        assert_eq!(matching_pair("(\"a\")", 5), Some([4, 0]));
     }
 
     #[test]
