@@ -221,6 +221,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
     ),
     ("dirs", "dirs [-c|-v|-p]", "Lists the directory stack."),
     (
+        "take",
+        "take DIR | URL.git | URL.tar.gz",
+        "Creates the directory and changes to it; clones a repository or downloads and extracts an archive into it first.",
+    ),
+    (
         "declare",
         "declare [-aAilnrux] [-p] [-g] [name[=value]...]",
         "Sets variable attributes: array, associative, integer, lower/upper case, reference (-n), read-only, exported. -p prints them.",

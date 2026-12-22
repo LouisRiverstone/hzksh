@@ -155,3 +155,83 @@ pub fn popd(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     print_stack(shell, io, false, false)?;
     Ok(0)
 }
+
+const TAKE_USAGE: &str = "TAKE_USAGE";
+
+/// Archive endings `take` downloads and extracts.
+const ARCHIVES: [&str; 6] = [".tar.gz", ".tgz", ".tar.xz", ".tar.bz2", ".tar", ".zip"];
+
+/// `take dir` creates the directory (and its parents) and changes to it;
+/// `take URL.git` clones the repository there; `take URL.tar.gz` (or
+/// `.tgz`, `.tar.xz`, `.zip`...) downloads and extracts it, entering the
+/// single folder most archives hold.
+pub fn take(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    let [_, target] = args else {
+        return Err(ShellError::new(
+            TAKE_USAGE,
+            "usage: take DIR | URL.git | URL.tar.gz",
+        ));
+    };
+    let quote = super::quote;
+    let is_url = target.contains("://") || target.starts_with("git@");
+    let file = target
+        .trim_end_matches('/')
+        .rsplit(['/', ':'])
+        .next()
+        .unwrap_or(target);
+    if is_url && (target.ends_with(".git") || target.starts_with("git@")) {
+        let dir = file.trim_end_matches(".git");
+        let status = crate::exec::run_line(
+            shell,
+            &format!("git clone {} {}", quote(target), quote(dir)),
+        );
+        if status != 0 {
+            return Ok(status);
+        }
+        shell.change_dir(Path::new(dir), true)?;
+        return Ok(0);
+    }
+    if let Some(ending) = ARCHIVES
+        .iter()
+        .find(|ending| is_url && file.ends_with(**ending))
+    {
+        let dir = file.trim_end_matches(ending);
+        let saved = std::env::temp_dir().join(format!("hzksh-take-{}{ending}", std::process::id()));
+        let extract = match *ending {
+            ".zip" => "unzip -q",
+            _ => "tar -xf",
+        };
+        let into = match *ending {
+            ".zip" => "-d",
+            _ => "-C",
+        };
+        let saved_text = quote(&saved.display().to_string());
+        let script = format!(
+            "mkdir -p {dir} && {{ curl -fsSL {url} -o {saved_text} 2>/dev/null || wget -qO {saved_text} {url}; }} && {extract} {saved_text} {into} {dir}",
+            dir = quote(dir),
+            url = quote(target),
+        );
+        let status = crate::exec::run_line(shell, &script);
+        let _ = std::fs::remove_file(&saved);
+        if status != 0 {
+            writeln!(io.stderr, "take: {target}: download or extraction failed")
+                .map_err(io_error)?;
+            return Ok(status);
+        }
+        shell.change_dir(Path::new(dir), true)?;
+        let entries: Vec<PathBuf> = std::fs::read_dir(&shell.cwd)
+            .map(|read| read.flatten().map(|entry| entry.path()).collect())
+            .unwrap_or_default();
+        if let [only] = entries.as_slice()
+            && only.is_dir()
+        {
+            let only = only.clone();
+            shell.change_dir(&only, true)?;
+        }
+        return Ok(0);
+    }
+    std::fs::create_dir_all(shell.cwd.join(target))
+        .map_err(|error| ShellError::new(TAKE_USAGE, format!("take: {target}: {error}")))?;
+    shell.change_dir(Path::new(target), true)?;
+    Ok(0)
+}

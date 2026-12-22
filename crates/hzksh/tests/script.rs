@@ -857,3 +857,15 @@ fn builtins_say_what_is_wrong() {
         assert_eq!(stderr_of(source), (message.to_owned(), status), "{source}");
     }
 }
+
+#[test]
+fn dots_dash_and_take_change_directory() {
+    assert_eq!(hzksh("cd /usr/share/doc; ...; pwd").0, "/usr\n");
+    assert_eq!(hzksh("cd /usr; cd /; - >/dev/null; pwd").0, "/usr\n");
+    let dir = std::env::temp_dir().join(format!("hzksh-take-{}", std::process::id()));
+    let script = format!("take {}/a/b; pwd", dir.display());
+    assert_eq!(hzksh(&script).0, format!("{}/a/b\n", dir.display()));
+    std::fs::remove_dir_all(&dir).unwrap();
+    let (out, status) = hzksh("shopt -u autocd; cd /; usr 2>/dev/null; echo $?; pwd");
+    assert_eq!((out.as_str(), status), ("127\n/\n", 0));
+}

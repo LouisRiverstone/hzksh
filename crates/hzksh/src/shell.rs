@@ -358,8 +358,10 @@ pub enum Flow {
 }
 
 /// Options changed with `set`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Options {
+    /// `shopt autocd`: a directory typed as a command changes to it (on).
+    pub autocd: bool,
     /// `-e`: a failing command ends the shell.
     pub errexit: bool,
     /// `-u`: expanding an unset variable is an error.
@@ -380,6 +382,24 @@ pub struct Options {
     pub nocaseglob: bool,
     /// `shopt nocasematch`: `case`, `[[ == ]]` and `=~` ignore case.
     pub nocasematch: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options {
+            autocd: true,
+            errexit: false,
+            nounset: false,
+            xtrace: false,
+            pipefail: false,
+            noclobber: false,
+            noglob: false,
+            nullglob: false,
+            dotglob: false,
+            nocaseglob: false,
+            nocasematch: false,
+        }
+    }
 }
 
 impl Options {

@@ -306,8 +306,12 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
     let cwd = shell.cwd.to_string_lossy().into_owned();
     announce_command(shell, line);
     let started = Instant::now();
+    let before = shell.cwd.clone();
     let status = run_line(shell, line);
     let duration = started.elapsed();
+    if shell.cwd != before {
+        after_cd(shell);
+    }
     announce_end(shell, status);
     shell.last_duration = Some(duration);
     shell.fire(&HookEvent::Postexec {
@@ -323,6 +327,47 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
         item.cwd = Some(cwd.clone());
         item
     });
+}
+
+/// `[cd]` options read after a command changed the directory.
+fn cd_option<T>(shell: &Shell, key: &str, read: impl Fn(&toml::Value) -> Option<T>) -> Option<T> {
+    shell
+        .config
+        .section("cd")
+        .and_then(|table| table.get(key))
+        .and_then(read)
+}
+
+/// After a command changed directory at the prompt: `[cd] restore` keeps
+/// it for the next shell, `[cd] list` shows what is there.
+fn after_cd(shell: &mut Shell) {
+    if cd_option(shell, "restore", toml::Value::as_bool).unwrap_or(false)
+        && let Some(file) = last_dir_file(shell)
+    {
+        let _ = std::fs::write(file, shell.cwd.to_string_lossy().as_bytes());
+    }
+    if !cd_option(shell, "list", toml::Value::as_bool).unwrap_or(false) {
+        return;
+    }
+    let lines = cd_option(shell, "list_lines", toml::Value::as_integer)
+        .filter(|lines| *lines > 0)
+        .unwrap_or(10);
+    // In a pipe `ls` only colors and fills columns when told to.
+    let flags = match cfg!(target_os = "macos") {
+        true => "CLICOLOR_FORCE=1 command ls -C -G",
+        false => "command ls -C --color=always",
+    };
+    run_line(
+        shell,
+        &format!("COLUMNS=$COLUMNS {flags} | head -n {lines}"),
+    );
+}
+
+/// Where `[cd] restore` keeps the last directory, next to the history.
+pub fn last_dir_file(shell: &Shell) -> Option<std::path::PathBuf> {
+    let home = shell.var("HOME");
+    let history = crate::editor::history_path(home.as_deref())?;
+    Some(history.with_file_name("last-dir"))
 }
 
 fn set_buffer(editor: &mut Reedline, buffer: &LineBuffer) {

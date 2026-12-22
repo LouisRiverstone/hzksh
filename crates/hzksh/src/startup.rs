@@ -318,6 +318,29 @@ fn shell_level(parent: Option<&str>) -> u32 {
         .map_or(1, |level| level.saturating_add(1))
 }
 
+/// `[cd] restore = true`: a shell opened in the home directory goes back
+/// to the directory the last one was in.
+fn restore_last_dir(shell: &mut Shell, home: Option<&Path>) {
+    let on = shell
+        .config
+        .section("cd")
+        .and_then(|table| table.get("restore"))
+        .and_then(toml::Value::as_bool)
+        .unwrap_or(false);
+    let at_home = home.is_some_and(|home| shell.cwd == home);
+    if !on || !at_home {
+        return;
+    }
+    let Some(saved) = crate::repl::last_dir_file(shell)
+        .and_then(|file| std::fs::read_to_string(file).ok())
+        .map(PathBuf::from)
+        .filter(|dir| dir.is_dir())
+    else {
+        return;
+    };
+    let _ = shell.change_dir(&saved, true);
+}
+
 fn run_rc_files(shell: &mut Shell, args: &Args, home: Option<&Path>) {
     let etc = Path::new("/etc/hzkshrc");
     if etc.exists() {
@@ -491,6 +514,9 @@ fn run_shell(raw: &[String], plugins: &[Box<dyn Plugin>]) -> ExitCode {
     }
     if !args.norc && interactive {
         run_rc_files(&mut shell, &args, home.as_deref());
+    }
+    if interactive && !args.safe {
+        restore_last_dir(&mut shell, home.as_deref());
     }
     if interactive && !args.safe && update::enabled(&shell.config) {
         offer_update(&shell);
