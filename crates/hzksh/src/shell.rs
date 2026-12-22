@@ -496,6 +496,10 @@ pub struct Shell {
     pub last_background: Option<i32>,
     pub plugins: Arc<PluginHost>,
     pub abbreviations: HashMap<String, String>,
+    /// The `.hzksh.toml` of the project the shell is in.
+    pub projects: crate::project::Projects,
+    /// Functions read from the config directory on their first call.
+    pub autoload: crate::autoload::Functions,
     /// Abbreviations that expand anywhere in the line (`abbr -g`).
     pub global_abbreviations: std::collections::HashSet<String>,
     /// The plugin that defined each of the plugins' abbreviations.
@@ -620,6 +624,8 @@ impl Shell {
         Self {
             vars,
             aliases: HashMap::new(),
+            projects: crate::project::Projects::default(),
+            autoload: crate::autoload::Functions::default(),
             global_abbreviations: std::collections::HashSet::new(),
             abbr_owners: HashMap::new(),
             alias_owners: HashMap::new(),

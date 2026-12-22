@@ -213,7 +213,15 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
     let file = config_dir(&vars).map(|dir| dir.join("config.toml"));
     let mut checks = vec![config_check(file.as_deref())];
     let (config, _) = file.as_deref().map(Config::load).unwrap_or_default();
-    let names: Vec<&str> = compiled.iter().map(|plugin| plugin.name()).collect();
+    let scripts = file
+        .as_deref()
+        .map(crate::autoload::script_plugin_names)
+        .unwrap_or_default();
+    let names: Vec<&str> = compiled
+        .iter()
+        .map(|plugin| plugin.name())
+        .chain(scripts.iter().map(String::as_str))
+        .collect();
     checks.push(font_check(IconMode::from_config(&config)));
     checks.push(color_check(&vars));
     let binary = crate::builtins::current_binary().ok();
