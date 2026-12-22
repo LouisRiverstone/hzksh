@@ -89,6 +89,11 @@ errors and unknown commands, blue and cyan for the directory, purple for
 keywords, yellow for strings, orange for variables. Your
 <code>[colors]</code> and <code>[colors.segments]</code> in
 <code>config.toml</code> override the theme.</p>
+<p><code>hzksh theme check [name]</code> measures each color against the
+theme's <code>background</code> and names the ones that are hard to read: text
+needs a contrast of 4.5:1, hints such as suggestions and comments 3:1.
+<code>--background '#rrggbb'</code> checks against your terminal's own
+background.</p>
 
 <h3>Icons and fonts</h3>
 <p>The prompt and the completion menu use
@@ -139,3 +144,40 @@ are cached per binary.</p>
 "live"]</code> changes the list, and <code>alert = []</code> turns it off. The
 <code>wifi</code> segment shows the network name before the signal;
 <code>[plugins.wifi] ssid = false</code> leaves only the signal.</p>
+
+<h3>Segments of your own</h3>
+<p>A segment can be the first line a command prints, with no Rust to write.
+Give it a name under <code>[segments.custom]</code> and put that name in
+<code>[prompt] left</code> or <code>right</code>. The command may be a function
+from your <code>.hzkshrc</code>.</p>
+<pre><code>[prompt]
+right = ["status", "duration", "weather", "time"]
+
+[segments.custom.weather]
+command = "curl -s 'wttr.in?format=%t'"
+cache = 600                 # seconds the last answer is reused
+when_file = ["Cargo.toml"]  # only where one of these is, here or above
+when_var = ["WORK"]         # only while one of these is set
+on_command = ["curl"]       # only while typing one of these
+color = 6                   # 0-255; "#rrggbb" in [colors.segments]
+icon = "*"</code></pre>
+<p>A command that takes longer than 2 seconds or prints nothing leaves
+its segment out. <code>histcmd</code> is a ready segment: the number the next
+command gets in the history.</p>
+
+<h2>Accessibility and languages</h2>
+<ul>
+  <li><code>[ui] screen_reader = true</code> draws the prompt on one line, left
+  to right, in ASCII, with no motion and no transient prompt. It turns on by
+  itself when the desktop sets <code>ACCESSIBILITY_ENABLED=1</code>.</li>
+  <li>With <code>NO_COLOR</code> set nothing is said by color alone: a failed
+  command shows its exit code and <code>!❯</code>, git counts keep their
+  symbols and a command that does not exist is bold and underlined.</li>
+  <li><code>[ui] motion = false</code> turns every effect off.</li>
+  <li>Errors, warnings, tips, questions, the first-run message and
+  <code>hzksh doctor</code> follow the system language (<code>LC_ALL</code>,
+  <code>LC_MESSAGES</code>, <code>LANG</code>): Portuguese (Brazil), Spanish,
+  French, German, Italian, Japanese and simplified Chinese.
+  <code>[ui] language</code> picks one, and <code>"en"</code> keeps English.
+  Command names, options, config keys and exit codes never change.</li>
+</ul>

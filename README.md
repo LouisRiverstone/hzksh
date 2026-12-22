@@ -436,6 +436,23 @@ variables and files. When a segment needs to run a tool, such as
 | `todo`, `taskwarrior`, `timewarrior` | Open todo.txt tasks, pending Taskwarrior tasks, the Timewarrior interval being tracked. |
 | `per_directory_history` | `local` while `Ctrl+G` limits history to the current directory. |
 
+### Segments of your own
+
+A segment can be the first line a command prints. Name it under
+`[segments.custom]` and put the name in `[prompt] left` or `right`; the
+command may be a function from `~/.hzkshrc`:
+
+```toml
+[segments.custom.weather]
+command = "curl -s 'wttr.in?format=%t'"
+cache = 600                 # seconds the last answer is reused
+when_file = ["Cargo.toml"]  # only where one of these is, here or above
+on_command = ["curl"]       # only while typing one of these
+```
+
+A command that takes longer than 2 seconds or prints nothing leaves its
+segment out. `histcmd` shows the number the next command gets in the history.
+
 ### Finding what is slow
 
 `hzksh profile` loads your config and rc files and runs each segment of the
