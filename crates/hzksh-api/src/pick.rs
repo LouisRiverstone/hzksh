@@ -52,6 +52,8 @@ pub struct Pick {
 /// One command of the history with what is known about its run.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HistoryEntry {
+    /// Its number, as `history` shows it.
+    pub number: Option<i64>,
     /// The command line.
     pub command: String,
     /// The directory it ran in.

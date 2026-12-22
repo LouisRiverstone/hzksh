@@ -277,6 +277,7 @@ pub fn build(
     history_file: Option<PathBuf>,
     bindings: &[(Key, String)],
     style: EditStyle,
+    share: bool,
 ) -> Result<Reedline, ShellError> {
     let session = Reedline::create_history_session_id();
     let theme = shared
@@ -318,9 +319,11 @@ pub fn build(
         .use_bracketed_paste(true);
     if let Some(file) = history_file {
         keep_private(&file);
-        let history =
-            SqliteBackedHistory::with_file(file, session, Some(reedline::HistoryTimestamp::now()))
-                .map_err(|error| ShellError::new("HISTORY_UNAVAILABLE", error.to_string()))?;
+        // With the session's start time, Up shows this tab's commands and
+        // those from before it opened; without it, every tab's at once.
+        let opened = (!share).then(reedline::HistoryTimestamp::now);
+        let history = SqliteBackedHistory::with_file(file, session, opened)
+            .map_err(|error| ShellError::new("HISTORY_UNAVAILABLE", error.to_string()))?;
         editor = editor.with_history(Box::new(history));
     }
     Ok(editor)
