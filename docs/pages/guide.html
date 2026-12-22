@@ -106,6 +106,13 @@ name runs, and <code>declare -f name</code> prints a function's definition.</p>
   <li><kbd>Alt+E</kbd> opens the line in <code>$VISUAL</code> or
   <code>$EDITOR</code> (<code>vi</code> when neither is set); the edited text
   comes back to the prompt.</li>
+  <li><kbd>Alt+.</kbd> types the last argument of the previous command; press
+  it again to swap in the one from the command before. <kbd>Ctrl+Z</kbd>
+  undoes and <kbd>Alt+_</kbd> redoes; with the line empty, <kbd>Ctrl+Z</kbd>
+  brings back the job you stopped. <kbd>Alt+Enter</kbd> starts a new line
+  without running the command.</li>
+  <li>With the cursor on a bracket, it and the one that closes (or opens) it
+  are underlined, quotes skipped.</li>
   <li>Brackets and quotes are typed in pairs (the <code>autopair</code>
   plugin): <code>(</code> also types <code>)</code> after the cursor, typing
   <code>)</code> over it moves past it, and <kbd>Backspace</kbd> in an empty
