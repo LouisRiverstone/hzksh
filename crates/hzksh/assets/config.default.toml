@@ -34,8 +34,11 @@
 # left  = ["context", "dir", "git"]
 # right = ["status", "duration", "jobs", "node", "ts", "bun", "rust", "go",
 #          "php", "python", "java", "dotnet", "ruby", "lua", "perl",
-#          "scala", "haskell", "flutter", "laravel", "aws", "kube",
+#          "scala", "haskell", "flutter", "laravel", "deno", "zig",
+#          "elixir", "erlang", "swift", "kotlin", "julia", "crystal", "nim",
+#          "ocaml", "r", "cmake", "helm", "aws", "kube",
 #          "gcloud", "azure", "aws_eb", "google_app_cred", "terraform",
+#          "pulumi", "docker_context", "openstack", "sdkman", "vagrant",
 #          "nix_shell", "toolbox", "direnv", "vpn_ip", "proxy", "vim_shell",
 #          "mc", "ranger", "nnn", "lf", "yazi", "xplr", "chezmoi", "todo",
 #          "timewarrior", "per_directory_history", "time"]
@@ -64,6 +67,11 @@
 # color = 6                   # 0-255; "#rrggbb" in [colors.segments]
 # icon = "*"
 # bold = false
+
+[history]
+# share = false               # true: each tab sees the other tabs' commands at once
+# ignore = ["vault write"]    # regular expressions; these lines are not kept
+                              # (tokens, passwords and keys never are)
 
 [editor]
 # mode = "emacs"              # or "vi": Esc for normal mode, i/a to insert
@@ -106,7 +114,7 @@
 # integration = true          # tell the terminal the directory and where each command starts and ends
 # title = true                # window title: the directory, and the command while it runs
 
-[plugins]                     # built-in plugins, all on by default
+[plugins]                     # built-in plugins, on by default unless noted
 # git = true                    # git aliases (gst, gco, gcm...)
 # common-aliases = true         # l, la, ll, rm -i, cp -i, mv -i...
 # tool-aliases = true          # k, kgp, dps, dcup, ni, nr, scs, agi...
@@ -126,12 +134,19 @@
 # z = true                      # `z foo` jumps to a frecent dir matching foo
 # extract = true                # `extract [-r] file.tar.gz`
 # clipboard = true              # copypath, copyfile
+# encode64 = true               # encode64/e64, decode64/d64
+# urltools = true               # urlencode, urldecode
+# gitignore = true              # `gi rust,node > .gitignore`, `gi list`
+# git_auto_fetch = false        # off by default: git fetch in the background
+# tmux = false                  # off by default: open or attach a tmux session
 # fzf = true                    # Ctrl+R, Ctrl+T, Alt+C
 # nvm = true                    # nvm use/ls/current native, rest via nvm.sh
 # completions = true            # Tab for git, docker, npm/bun/pnpm/yarn
 # node = true                   # each language is its own plugin: ts, bun, rust,
 #                               # go, php, python, java, dotnet, ruby, lua, perl,
-#                               # scala, haskell, flutter, laravel, package
+#                               # scala, haskell, flutter, laravel, deno, zig,
+#                               # elixir, erlang, swift, kotlin, julia, crystal,
+#                               # nim, ocaml, r, cmake, helm, package
 # aws = true                    # profile + region, while typing aws/terraform/...
 # kube = true                   # context/namespace, while typing kubectl/helm/...
 # gcloud = true                 # project, while typing gcloud/gsutil
@@ -159,8 +174,18 @@
 # per_directory_history = true  # Ctrl+G: Up/Down walk this directory's history
 
 # Options of a plugin go in its own table:
+# [plugins.command-not-found]
+# correct = true              # a clear typo asks to run the right command
+
 # [plugins.duration]
 # threshold_ms = 3000
+#
+# [plugins.git_auto_fetch]
+# interval = 10               # minutes between fetches of a repository
+#
+# [plugins.tmux]
+# session = "main"
+# exit_with_tmux = true       # false: back to the prompt when tmux ends
 #
 # [plugins.time]
 # format = "%H:%M:%S"
@@ -250,6 +275,8 @@
 # motion = true
 # language = "auto"           # messages: auto (LC_ALL, LC_MESSAGES, LANG), en,
 #                             # pt_BR, es, fr, de, it, ja or zh_CN
+# screen_reader = false       # one-line prompt, no icons, no motion; unset, on
+#                             # when the desktop sets ACCESSIBILITY_ENABLED=1
 #
 # [ui.effects]                # each prompt effect on its own; motion = false turns all off
 # intro = true                # the first prompt of a session appears from left to right

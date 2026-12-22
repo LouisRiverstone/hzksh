@@ -1,9 +1,16 @@
 //! `command-not-found`: for an unknown command, suggests the closest names
 //! the shell knows (`gti` → `git`), and when there is none, the package that
-//! provides it through the distribution's helper (Debian/Ubuntu).
+//! provides it through the distribution's helper (Debian/Ubuntu). At the
+//! prompt, a clear typo asks to run the right command instead:
+//!
+//! ```toml
+//! [plugins.command-not-found]
+//! correct = true      # false: only suggest
+//! ```
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+use std::io::{BufRead, IsTerminal};
 use std::path::Path;
 use std::process::Command as Process;
 
@@ -25,14 +32,46 @@ impl Plugin for CommandNotFound {
     fn name(&self) -> &'static str {
         "command-not-found"
     }
-    fn init(&self, registry: &mut Registry, _: &PluginConfig) -> Result<(), PluginError> {
+    fn init(&self, registry: &mut Registry, config: &PluginConfig) -> Result<(), PluginError> {
         let helper = HELPERS.iter().copied().find(|h| Path::new(h).exists());
-        registry.command(HANDLER, Suggest(helper));
+        registry.command(
+            HANDLER,
+            Suggest {
+                helper,
+                correct: config.bool("correct", true),
+            },
+        );
         Ok(())
     }
 }
 
-struct Suggest(Option<&'static str>);
+struct Suggest {
+    helper: Option<&'static str>,
+    correct: bool,
+}
+
+/// `word` quoted for the shell when it needs it.
+fn quote(word: &str) -> String {
+    let plain = !word.is_empty()
+        && word
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_./=:,+@%".contains(c));
+    match plain {
+        true => word.to_owned(),
+        false => format!("'{}'", word.replace('\'', "'\\''")),
+    }
+}
+
+/// The one suggestion clearly nearer than the others, if there is one.
+pub fn clear_choice(typed: &str, names: &[String]) -> Option<String> {
+    let found = closest(typed, names);
+    let first = found.first()?;
+    let rank = |name: &str| (distance(typed, name), sorted(name) != sorted(typed));
+    match found.get(1) {
+        Some(second) if rank(second) == rank(first) => None,
+        _ => Some(first.clone()),
+    }
+}
 
 fn sorted(word: &str) -> Vec<char> {
     let mut letters: Vec<char> = word.chars().collect();
@@ -115,9 +154,34 @@ impl Command for Suggest {
         let Some(name) = args.get(1) else {
             return Ok(127);
         };
-        let suggestions = closest(name, &shell.command_names());
+        let names = shell.command_names();
+        let interactive = std::io::stdin().is_terminal() && std::io::stderr().is_terminal();
+        if let Some(near) = clear_choice(name, &names).filter(|_| self.correct && interactive) {
+            let line: Vec<String> = std::iter::once(near)
+                .chain(args[2..].iter().map(|arg| quote(arg)))
+                .collect();
+            let line = line.join(" ");
+            let colors = Colors::new(shell, io.color);
+            let question = format!(
+                "{} {}: run {}? [Y/n] ",
+                colors.strong(Some(Role::Error), "hzksh:"),
+                name,
+                colors.strong(None, &line)
+            );
+            io.stderr
+                .write_all(question.as_bytes())
+                .map_err(PluginError::from)?;
+            let _ = io.stderr.flush();
+            let mut answer = String::new();
+            let _ = std::io::stdin().lock().read_line(&mut answer);
+            if matches!(answer.trim().to_lowercase().as_str(), "" | "y" | "yes") {
+                return Ok(shell.run(&line));
+            }
+            return Ok(127);
+        }
+        let suggestions = closest(name, &names);
         // The helper takes a moment: only asked when no known name is close.
-        let install = match (suggestions.is_empty(), self.0) {
+        let install = match (suggestions.is_empty(), self.helper) {
             (true, Some(helper)) => Process::new(helper)
                 .arg("--")
                 .arg(name)
@@ -137,6 +201,15 @@ impl Command for Suggest {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_clear_typo_is_offered() {
+        let all = names(&["git", "gt", "gitk"]);
+        assert_eq!(clear_choice("gti", &all).as_deref(), Some("git"));
+        assert_eq!(clear_choice("gx", &names(&["gi", "go"])), None);
+        assert_eq!(quote("it's"), "'it'\\''s'");
+        assert_eq!(quote("a/b.txt"), "a/b.txt");
+    }
 
     fn names(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| (*s).to_owned()).collect()

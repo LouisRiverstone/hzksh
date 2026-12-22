@@ -171,7 +171,12 @@ hzksh does not let that happen:
 
 `hzksh doctor` checks the setup and says what to do about each problem: the
 Nerd Font, the terminal's colors, `/etc/shells` and the login shell, errors
-and unknown keys in `config.toml`, and plugins that are slow to load.
+and unknown keys in `config.toml`, plugins that are slow to load, and
+anything another user could use to run commands as you: a `~/.hzkshrc`,
+`config.toml`, script plugin or function file others can change, and `.` or
+a directory anyone can write to in `PATH`. An interactive shell shows those
+when it opens too. Windows drives under WSL are skipped: their permissions
+are made up.
 
 To keep the commands you typed in your previous shell, import its history:
 
@@ -376,7 +381,10 @@ title = false         # window title
   in `~/.config/hzksh/themes/<name>.toml`: a `[palette]` of named colors
   (`red`, `green`, `blue`... plus `foreground` and `muted`), and every color
   the prompt uses is drawn with the closest one. A user theme with the name of
-  a built-in one replaces it.
+  a built-in one replaces it. `hzksh theme check [name]` measures each color
+  against the theme's `background` (WCAG: 4.5:1 for text, 3:1 for hints such
+  as suggestions and comments) and names the ones that are hard to read;
+  `--background '#rrggbb'` checks against your terminal's.
 - **Colors**: every color can be
   changed by name: the prompt (`ok`, `error`, `muted`, `dir`...) and the
   syntax highlighting (`command`, `unknown_command`, `keyword`, `option`,
@@ -391,7 +399,14 @@ title = false         # window title
   runs with `--color=auto`. Path completions use the same colors.
 - **Ligatures**: highlighting never puts a color change inside `&&`, `||`,
   `!=` or `==`, so ligature fonts draw them joined.
-- **`NO_COLOR`**: when set, builtins and error messages print without colors.
+- **`NO_COLOR`**: when set, builtins, error messages, the prompt and the
+  command line print without colors. What color said is still there: a
+  failed command's exit code in the prompt, `!❯` after it, git counts with
+  their symbols, and a command that does not exist bold and underlined.
+- **Screen readers**: `[ui] screen_reader = true` (on by itself when the
+  desktop sets `ACCESSIBILITY_ENABLED=1`) draws the prompt on one line, left
+  to right with the right side's segments at the end, in ASCII, with no
+  motion and no transient prompt.
 
 ### Languages
 
@@ -430,12 +445,13 @@ variables and files. When a segment needs to run a tool, such as
 | `duration` | How long the last command took, past a threshold. |
 | `jobs` | The number of background jobs. |
 | `time` | The clock. |
-| `node`, `ts`, `bun`, `rust`, `go`, `php`, `python`, `java`, `dotnet`, `ruby`, `lua`, `perl`, `scala`, `haskell`, `flutter`, `laravel` | The language version, only inside a project of that language. Versions pinned by nvm, nodenv, goenv, phpenv, jenv, rbenv, rvm, luaenv, perlbrew, plenv, scalaenv, asdf, fvm, `global.json`, `stack.yaml` or `build.sbt` are honored. |
+| `node`, `ts`, `bun`, `rust`, `go`, `php`, `python`, `java`, `dotnet`, `ruby`, `lua`, `perl`, `scala`, `haskell`, `flutter`, `laravel`, `deno`, `zig`, `elixir`, `erlang`, `swift`, `kotlin`, `julia`, `crystal`, `nim`, `ocaml`, `r`, `cmake`, `helm` | The language version, only inside a project of that language. Versions pinned by nvm, nodenv, goenv, phpenv, jenv, rbenv, rvm, luaenv, perlbrew, plenv, scalaenv, asdf, fvm, `global.json`, `stack.yaml` or `build.sbt` are honored. |
 | `package` | `name@version` of the nearest `package.json`. Off by default. |
 | `aws` | The profile and region, while you type `aws`, `terraform`, `cdk`, `pulumi` and similar. |
 | `kube` | The context and namespace, while you type `kubectl`, `helm`, `k9s`, `flux` and similar, also through an alias such as `k`. Contexts matching `[plugins.kube] alert` (default `["prod"]`) are red. |
 | `gcloud` | The project id and its display name (fetched once in the background, then cached), while you type `gcloud` or `gsutil`. |
 | `azure`, `aws_eb`, `google_app_cred`, `terraform`, `nix_shell`, `toolbox`, `direnv` | Cloud and infrastructure context: the Azure subscription, the Elastic Beanstalk environment, the Google service account, the Terraform workspace and version, and whether a nix shell, toolbox container or direnv is active. |
+| `pulumi`, `docker_context`, `openstack`, `sdkman`, `vagrant` | The selected Pulumi stack, the Docker context or host when it is not the local default, the OpenStack cloud and project, the candidates a `.sdkmanrc` pins, and the Vagrant machines created for a `Vagrantfile`. Read from files and variables, without running the tools. |
 | `os_icon`, `cpu_arch`, `battery`, `load`, `ram`, `swap`, `disk_usage` | System state. Off by default: add them to `[prompt] right`. |
 | `ip`, `public_ip`, `vpn_ip`, `proxy`, `wifi`, `nordvpn` | Network: the IP of an interface, the public IP (fetched in the background), VPN, proxy, and the Wi-Fi network name and signal. Only `vpn_ip` and `proxy` are on by default. |
 | `vim_shell`, `mc`, `ranger`, `nnn`, `lf`, `yazi`, `xplr`, `chezmoi` | Shown when the shell runs inside one of these programs. |
@@ -526,6 +542,11 @@ fill = "·"
 | `copybuffer` | `Ctrl+O` copies the line being typed without running it. |
 | `bat` | When `bat` (or `batcat` on Debian and Ubuntu) is installed, `cat` runs it for syntax highlighting, line numbers and git marks. Into pipes and files the output stays plain. |
 | `jsontools` | `pp_json` prints JSON from stdin indented and colored (`curl -s url \| pp_json`); also `is_json`, `urlencode_json` and `urldecode_json`. |
+| `encode64` | `encode64 text` (`e64`) and `decode64 text` (`d64`), from the arguments or stdin. |
+| `urltools` | `urlencode text` and `urldecode text`, from the arguments or stdin. |
+| `gitignore` | `gi rust,node > .gitignore` writes rules from templates built into the shell, without the network; `gi list` names them. |
+| `git_auto_fetch` | Off by default. Inside a repository, runs `git fetch --all` in the background when the last fetch is older than `interval` minutes (10), so ahead/behind stay current. Never asks for a password. `git-auto-fetch` turns it off or on for one repository. |
+| `tmux` | Off by default. When the shell opens outside tmux, attaches to the `session` (`main`), creating it; the shell ends with tmux unless `exit_with_tmux = false`. Skipped in editors' terminals. |
 | `you-should-use` | When you type a command that has a shorter alias or abbreviation, shows it once: `tip: gst for git status`. |
 | `tool-aliases` | Short aliases for `kubectl` (`k`, `kgp`, `kctx`, `kns`), `docker` (`dps`, `dex`, `dcup`, `dcdn`), `npm` (`ni`, `nr`, `nrd`), `systemctl` (`scs`, `scr`, `jfu`) and the distro's package manager (`agi` for apt, `dnfi` for dnf, `pacin` for pacman). Each group can be turned off. |
 | `aliases` | `als` lists every alias grouped by the plugin that defined it; `als text` shows only the ones that match. |

@@ -11,6 +11,7 @@ blue = "#81a1c1"
 purple = "#b48ead"
 foreground = "#d8dee9"
 muted = "#616e88"
+background = "#2e3440"
 
 [colors]
 prompt_bg = "#3b4252"        # background of the classic prompt style

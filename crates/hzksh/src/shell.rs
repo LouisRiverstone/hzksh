@@ -496,6 +496,8 @@ pub struct Shell {
     pub last_background: Option<i32>,
     pub plugins: Arc<PluginHost>,
     pub abbreviations: HashMap<String, String>,
+    /// What keeps a line out of the history (`[history] ignore` included).
+    pub secrets: crate::secrets::Secrets,
     /// The `.hzksh.toml` of the project the shell is in.
     pub projects: crate::project::Projects,
     /// Functions read from the config directory on their first call.
@@ -508,6 +510,12 @@ pub struct Shell {
     pub config: Config,
     /// How long the last command line took (for the prompt).
     pub last_duration: Option<std::time::Duration>,
+    /// The last line typed at the prompt that failed, with its status
+    /// (for `fix`).
+    pub last_failed: Option<(String, i32)>,
+    /// What the history keeps instead of the line just typed (`fix` keeps
+    /// the command it ran).
+    pub history_rewrite: Option<String>,
     /// Supplies history to plugins once the line editor exists.
     pub history: Option<HistoryReader>,
     /// The editor's history session: the commands typed in this shell.
@@ -624,10 +632,13 @@ impl Shell {
         Self {
             vars,
             aliases: HashMap::new(),
+            last_failed: None,
+            history_rewrite: None,
             projects: crate::project::Projects::default(),
             autoload: crate::autoload::Functions::default(),
             global_abbreviations: std::collections::HashSet::new(),
             abbr_owners: HashMap::new(),
+            secrets: crate::secrets::Secrets::default(),
             alias_owners: HashMap::new(),
             builtins: HashMap::new(),
             disabled_builtins: HashMap::new(),

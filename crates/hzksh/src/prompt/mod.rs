@@ -58,6 +58,8 @@ pub struct PromptConfig {
     pub custom: Vec<Arc<custom::Custom>>,
     /// The mark in front of each continuation line (`$PS2` wins).
     pub continuation: String,
+    /// `NO_COLOR` is set: text and symbols only.
+    pub plain: bool,
 }
 
 fn list(table: Option<&toml::Table>, key: &str, default: &[&str]) -> Vec<String> {
@@ -126,6 +128,19 @@ impl PromptConfig {
                     "haskell",
                     "flutter",
                     "laravel",
+                    "deno",
+                    "zig",
+                    "elixir",
+                    "erlang",
+                    "swift",
+                    "kotlin",
+                    "julia",
+                    "crystal",
+                    "nim",
+                    "ocaml",
+                    "r",
+                    "cmake",
+                    "helm",
                     "aws",
                     "kube",
                     "gcloud",
@@ -133,6 +148,11 @@ impl PromptConfig {
                     "aws_eb",
                     "google_app_cred",
                     "terraform",
+                    "pulumi",
+                    "docker_context",
+                    "openstack",
+                    "sdkman",
+                    "vagrant",
                     "nix_shell",
                     "toolbox",
                     "direnv",
@@ -170,8 +190,46 @@ impl PromptConfig {
             effects: effects::Effects::from_config(config),
             custom: custom::from_config(config),
             continuation: text("continuation", char_default("∙", ".")),
+            plain: false,
+        }
+        .for_screen_reader(crate::ui::screen_reader(config))
+    }
+
+    /// One line read left to right: the right side's segments after the
+    /// left's, nothing redrawn on the right, no transient prompt.
+    fn for_screen_reader(mut self, on: bool) -> Self {
+        if !on {
+            return self;
+        }
+        let right = std::mem::take(&mut self.right);
+        self.left.extend(right);
+        self.design.lines = 1;
+        self.design.right_side = false;
+        self.design.fill.clear();
+        self.transient = false;
+        self
+    }
+}
+
+/// `text` without its color and style sequences (`ESC [ ... m`); other
+/// escapes (marks for the terminal) stay.
+pub fn strip_sgr(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("\x1b[") {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + 2..];
+        let end = after.find(|c: char| !(c.is_ascii_digit() || c == ';' || c == ':'));
+        match end {
+            Some(end) if after[end..].starts_with('m') => rest = &after[end + 1..],
+            _ => {
+                out.push_str("\x1b[");
+                rest = after;
+            }
         }
     }
+    out.push_str(rest);
+    out
 }
 
 /// One slot of a rendered line.
@@ -679,6 +737,7 @@ impl PromptEngine {
         if let Some(mark) = shell.var("PS2").filter(|mark| !mark.is_empty()) {
             config.continuation = mark.trim_end().to_owned();
         }
+        config.plain = shell.var("NO_COLOR").is_some_and(|value| !value.is_empty());
         LeanPrompt {
             shared: Arc::clone(&self.shared),
             config,
@@ -864,8 +923,14 @@ fn indicator(
         .lock()
         .map(|s| (s.ok, s.reveal.is_some(), s.shake))
         .unwrap_or((true, false, false));
+    let failed_plain;
     let (symbol, color) = match ok {
         true => (&config.char_ok, config.ok),
+        // Without color a failure needs its own mark.
+        false if config.plain && config.char_err == config.char_ok => {
+            failed_plain = format!("!{}", config.char_err);
+            (&failed_plain, config.error)
+        }
         false => (&config.char_err, config.error),
     };
     let symbol = match mode {
@@ -875,10 +940,14 @@ fn indicator(
     };
     // The intro shows the char last; the shake moves it one column right,
     // into its trailing space, so nothing after it moves.
-    match (moving && revealing, moving && shake) {
+    let drawn = match (moving && revealing, moving && shake) {
         (true, _) => " ".repeat(UnicodeWidthStr::width(symbol.as_str()) + 1),
         (false, true) => format!(" {}", color.wrap(symbol)),
         (false, false) => format!("{} ", color.wrap(symbol)),
+    };
+    match config.plain {
+        true => strip_sgr(&drawn),
+        false => drawn,
     }
 }
 
@@ -964,6 +1033,10 @@ impl Prompt for LeanPrompt {
             &right,
             self.width,
         );
+        let full = match self.config.plain {
+            true => strip_sgr(&full),
+            false => full,
+        };
         match self.reveal() {
             Some(share) => Cow::Owned(effects::reveal(&full, share)),
             None => Cow::Owned(full),
@@ -978,6 +1051,7 @@ impl Prompt for LeanPrompt {
         let design = &self.config.design;
         // With a fill the right side is already part of the first line.
         match design.right_side && !(design.lines == 2 && !design.fill.is_empty()) {
+            true if self.config.plain => Cow::Owned(strip_sgr(&self.line(true))),
             true => Cow::Owned(self.line(true)),
             false => Cow::Borrowed(""),
         }
@@ -988,10 +1062,11 @@ impl Prompt for LeanPrompt {
     }
 
     fn render_prompt_multiline_indicator(&self) -> Cow<'_, str> {
-        Cow::Owned(format!(
-            "{} ",
-            self.config.muted.wrap(&self.config.continuation)
-        ))
+        let mark = match self.config.plain {
+            true => self.config.continuation.clone(),
+            false => self.config.muted.wrap(&self.config.continuation),
+        };
+        Cow::Owned(format!("{mark} "))
     }
 
     fn render_prompt_history_search_indicator(&self, _: PromptHistorySearch) -> Cow<'_, str> {
@@ -1111,6 +1186,27 @@ pub fn cache_file(home: Option<&Path>) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn colors_go_and_terminal_marks_stay() {
+        let text = "\x1b[38;5;76m❯\x1b[0m \x1b]133;A\x07\x1b[1;38;2;1;2;3mdir\x1b[0m";
+        assert_eq!(strip_sgr(text), "❯ \x1b]133;A\x07dir");
+        assert_eq!(strip_sgr("a\x1b[2Kb"), "a\x1b[2Kb");
+    }
+
+    #[test]
+    fn a_screen_reader_gets_one_line_without_icons() {
+        let config = crate::config::Config::parse("[ui]\nscreen_reader = true\n").unwrap();
+        let prompt = PromptConfig::from_config(&config);
+        assert_eq!(prompt.design.lines, 1);
+        assert!(prompt.right.is_empty() && !prompt.design.right_side && !prompt.transient);
+        assert!(prompt.left.iter().any(|name| name == "status"));
+        assert_eq!(prompt.icons, IconMode::Ascii);
+        assert!(!crate::ui::motion_enabled(&config));
+        let off = crate::config::Config::parse("[ui]\nscreen_reader = false\n").unwrap();
+        assert_eq!(PromptConfig::from_config(&off).design.lines, 2);
+    }
+
     use super::*;
 
     #[test]

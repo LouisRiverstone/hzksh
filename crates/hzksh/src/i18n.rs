@@ -300,7 +300,10 @@ mod tests {
             pt.translate("s.sh:1: missing `fi` to close the `if`, the file ended first"),
             "s.sh:1: falta `fi` para fechar o `if`, o arquivo terminou antes"
         );
-        assert_eq!(pt.translate("your login shell is /bin/bash"), "seu shell de login é /bin/bash");
+        assert_eq!(
+            pt.translate("your login shell is /bin/bash"),
+            "seu shell de login é /bin/bash"
+        );
         let ja = Catalog::parse("ja", LANGUAGES[5].1).unwrap();
         assert_eq!(
             ja.translate("missing `fi` to close the `if`"),

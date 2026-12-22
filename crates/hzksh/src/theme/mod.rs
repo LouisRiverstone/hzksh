@@ -89,6 +89,9 @@ pub enum IconMode {
 impl IconMode {
     /// `icons = "unicode"`, or `mode` inside an `[icons]` table.
     pub fn from_config(config: &Config) -> Self {
+        if crate::ui::screen_reader(config) {
+            return IconMode::Ascii;
+        }
         let value = config.table.get("icons");
         let mode = match value {
             Some(toml::Value::Table(table)) => table.get("mode").and_then(toml::Value::as_str),

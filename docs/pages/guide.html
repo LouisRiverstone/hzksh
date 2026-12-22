@@ -7,6 +7,17 @@ make &amp;&amp; ./run || echo failed
 cd src; ls
 NAME=x env | grep NAME          # variables for one command</code></pre>
 
+<h3>Typos and <code>fix</code></h3>
+<p>A mistyped command asks before running the right one:
+<code>gti status</code> → <em>run git status? [Y/n]</em>. Enter runs it.
+<code>[plugins.command-not-found] correct = false</code> only suggests.</p>
+<p><code>fix</code> runs the last failed command again, corrected: a mistyped
+command, a missing <code>sudo</code> for package managers and
+<code>systemctl</code>, <code>git push</code> on a branch without upstream,
+<code>git checkout</code> of a branch that does not exist. It asks first
+(<code>-y</code> does not, <code>-p</code> only prints), and the history keeps
+the command it ran.</p>
+
 <h3>Redirections</h3>
 <table>
 <tr><td><code>&gt; file</code>, <code>&gt;&gt; file</code></td><td>Write or append stdout.</td></tr>
@@ -177,9 +188,19 @@ with each command's directory, exit status and duration.</p>
   current directory. The prompt shows <code>local</code> while the directory
   history is on.</li>
   <li><code>history [n]</code> prints the last <var>n</var> commands, each with
-  its number. <code>history -d N</code> deletes entry <var>N</var> (the other
-  numbers stay), <code>history -c</code> deletes all of it.</li>
+  its number, when it started, how long it took and its exit code when it
+  failed. <code>-t '%H:%M'</code> changes how the time is written
+  (<code>-t ''</code> leaves it out). <code>history -d N</code> deletes entry
+  <var>N</var> (the other numbers stay), <code>history -c</code> deletes all of
+  it.</li>
 </ul>
+<p>A line with a secret is not kept: <code>TOKEN=</code>, <code>PASSWORD=</code>
+and the like, AWS and GitHub keys, <code>Authorization:</code> headers and
+<code>--password</code>. <code>[history] ignore</code> adds your own regular
+expressions; a line starting with a space is never kept either.</p>
+<p>Each tab sees its own commands and the ones from before it opened, until it
+closes. <code>[history] share = true</code> shows every tab's commands in the
+others at once.</p>
 <p>A <code>!</code> outside quotes reuses earlier commands. The expanded line
 is printed before it runs, and it is what history keeps:</p>
 <pre><code>sudo !!       # the last command again, with sudo
