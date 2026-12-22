@@ -79,8 +79,8 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
     ),
     (
         "abbr",
-        "abbr [name[=expansion]...]",
-        "Defines or lists abbreviations, expanded in the line when Space or Enter is pressed.",
+        "abbr [-g] [name=expansion] | abbr -e name...",
+        "Defines or lists abbreviations, expanded in the line when Space or Enter is pressed. -g expands anywhere in the line; a % marks where the cursor goes.",
     ),
     (
         "bind",

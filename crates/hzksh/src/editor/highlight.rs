@@ -437,11 +437,45 @@ impl Highlighter for ShellHighlighter {
         styled
     }
 
-    /// Abbreviations expand only in command position. reedline
-    /// passes the byte offset where the word starts.
+    /// Abbreviations expand in command position (also after `sudo` and
+    /// the like); global ones anywhere. reedline passes the byte offset
+    /// where the word starts.
     fn should_expand_abbr(&self, line: &str, word_start: usize, _: AbbrExpandContext) -> bool {
-        let before = line.get(..word_start).unwrap_or(line).trim_end();
-        before.is_empty() || before.ends_with(is_operator)
+        let word = line
+            .get(word_start..)
+            .and_then(|rest| rest.split_whitespace().next())
+            .unwrap_or("");
+        let global = match self.completion.read() {
+            Ok(state) => match state.abbreviations.get(word) {
+                Some(global) => *global,
+                None => return false,
+            },
+            Err(_) => false,
+        };
+        global || in_command_position(line.get(..word_start).unwrap_or(line))
+    }
+}
+
+/// Words that run the command after them: an abbreviation still expands
+/// there (`sudo gco`).
+const COMMAND_PREFIXES: [&str; 9] = [
+    "sudo", "doas", "command", "builtin", "exec", "time", "nice", "nohup", "env",
+];
+
+/// Whether a word after `before` starts a command.
+fn in_command_position(before: &str) -> bool {
+    let mut before = before.trim_end();
+    loop {
+        if before.is_empty() || before.ends_with(is_operator) {
+            return true;
+        }
+        let (rest, last) = before
+            .rsplit_once(char::is_whitespace)
+            .unwrap_or(("", before));
+        if !COMMAND_PREFIXES.contains(&last) {
+            return false;
+        }
+        before = rest.trim_end();
     }
 }
 
@@ -608,10 +642,24 @@ mod tests {
             theme: Default::default(),
             completion: Default::default(),
         };
+        if let Ok(mut state) = highlighter.completion.write() {
+            state.abbreviations.insert("gco".into(), false);
+            state.abbreviations.insert("L".into(), true);
+        }
         let context = AbbrExpandContext::WordAbbreviation;
         assert!(highlighter.should_expand_abbr("gco ", 0, context));
         assert!(highlighter.should_expand_abbr("ls | gco ", 5, context));
         assert!(highlighter.should_expand_abbr("a && gco ", 5, context));
+        assert!(highlighter.should_expand_abbr("sudo gco ", 5, context));
+        assert!(!highlighter.should_expand_abbr("a; sudo -E gco ", 11, context));
         assert!(!highlighter.should_expand_abbr("echo gco ", 5, context));
+        assert!(
+            highlighter.should_expand_abbr("cat x L ", 6, context),
+            "global"
+        );
+        assert!(
+            !highlighter.should_expand_abbr("gone ", 0, context),
+            "erased"
+        );
     }
 }

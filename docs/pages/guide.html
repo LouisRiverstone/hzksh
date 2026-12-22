@@ -147,8 +147,17 @@ name runs, and <code>declare -f name</code> prints a function's definition.</p>
 bind alt-v --edit 'code -w'     # open the line in another editor
 bind -e ctrl-g                  # remove
 abbr gco 'git checkout'         # "gco " becomes "git checkout "
+abbr gcm='git commit -m "%"'    # the cursor lands where the % was
+abbr -g L='| less'              # global: "cat log L " anywhere in the line
 abbr -e gco
-bind; abbr                      # list</code></pre>
+bind; abbr                      # list (plugin ones say which plugin)</code></pre>
+<p>An abbreviation expands where a command starts: at the beginning, after
+<code>|</code>, <code>&amp;&amp;</code>, <code>;</code>, and after
+<code>sudo</code>, <code>doas</code>, <code>command</code>,
+<code>time</code>, <code>nice</code>, <code>nohup</code> or
+<code>env</code>. A global one expands anywhere. A <code>%</code> not
+followed by a letter marks the cursor, so <code>printf %s</code> and
+<code>date +%F</code> stay as they are.</p>
 <p>Key names are modifiers (<code>ctrl</code>, <code>alt</code>,
 <code>shift</code>) joined by <code>-</code> to a key: a letter,
 <code>space</code>, <code>minus</code>, <code>left</code>…<code>down</code>,

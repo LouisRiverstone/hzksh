@@ -225,6 +225,7 @@ pub(crate) fn load_plugins(
     for abbr in &loaded.host.registry.abbreviations {
         let (name, value) = &abbr.item;
         shell.abbreviations.insert(name.clone(), value.clone());
+        shell.abbr_owners.insert(name.clone(), abbr.owner);
     }
     shell.plugins = Arc::new(loaded.host);
     shell.plugin_names = plugins.iter().map(|plugin| plugin.name()).collect();
