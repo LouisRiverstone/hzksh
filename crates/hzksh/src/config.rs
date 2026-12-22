@@ -10,6 +10,10 @@ use crate::ShellError;
 pub const CONFIG_INVALID: &str = "CONFIG_INVALID";
 pub const DEFAULT_CONFIG: &str = include_str!("../assets/config.default.toml");
 
+/// Plugins that change what happens outside the prompt (network, the
+/// terminal session): they run only when `[plugins]` turns them on.
+pub const OFF_BY_DEFAULT: [&str; 2] = ["git_auto_fetch", "tmux"];
+
 #[derive(Debug, Default)]
 pub struct Config {
     pub table: toml::Table,
@@ -98,7 +102,10 @@ impl Config {
     }
 
     pub fn is_enabled(&self, plugin: &str) -> bool {
-        self.enabled.get(plugin).copied().unwrap_or(true)
+        self.enabled
+            .get(plugin)
+            .copied()
+            .unwrap_or(!OFF_BY_DEFAULT.contains(&plugin))
     }
 
     pub fn plugin_configs(&self) -> &HashMap<String, PluginConfig> {
@@ -375,6 +382,7 @@ mod tests {
         assert!(!config.is_enabled("z"));
         assert!(config.is_enabled("nvm"));
         assert!(config.is_enabled("unlisted"));
+        assert!(!config.is_enabled("tmux"));
         assert!(config.plugin_configs()["nvm"].bool("auto_use_nvmrc", false));
     }
 

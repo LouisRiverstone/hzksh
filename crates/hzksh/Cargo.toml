@@ -36,6 +36,11 @@ hzksh-plugin-autopair = { path = "../plugins/autopair" }
 hzksh-plugin-bat = { path = "../plugins/bat" }
 hzksh-plugin-bgnotify = { path = "../plugins/bgnotify" }
 hzksh-plugin-jsontools = { path = "../plugins/jsontools" }
+hzksh-plugin-encode64 = { path = "../plugins/encode64" }
+hzksh-plugin-urltools = { path = "../plugins/urltools" }
+hzksh-plugin-gitignore = { path = "../plugins/gitignore" }
+hzksh-plugin-git-auto-fetch = { path = "../plugins/git-auto-fetch" }
+hzksh-plugin-tmux = { path = "../plugins/tmux" }
 hzksh-plugin-you-should-use = { path = "../plugins/you-should-use" }
 hzksh-plugin-history-substring-search = { path = "../plugins/history-substring-search" }
 hzksh-plugin-common-aliases = { path = "../plugins/common-aliases" }

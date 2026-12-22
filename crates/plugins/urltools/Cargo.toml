@@ -1,0 +1,13 @@
+[package]
+name = "hzksh-plugin-urltools"
+description = "URL encoding commands for hzksh"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hzksh-api = { path = "../../hzksh-api" }
