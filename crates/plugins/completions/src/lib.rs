@@ -1,11 +1,13 @@
 //! Argument completion: git, docker, the JavaScript package managers (npm,
-//! bun, pnpm, yarn), cargo, make, ssh/scp/rsync hosts, kill, systemctl and
-//! kubectl; any other installed command gets its options and subcommands
-//! from its man page or `--help`. An empty answer lets the shell complete
-//! paths.
+//! bun, pnpm, yarn), cargo, make, ssh/scp/rsync hosts, kill, systemctl,
+//! kubectl, gh, helm, apt/dnf/pacman/apk, rustup and terraform. Any other
+//! command uses the completion script its package installed for bash, or
+//! else the options and subcommands of its man page or `--help`. An empty
+//! answer lets the shell complete paths.
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod bash;
 mod cargo;
 mod docker;
 mod git;
@@ -16,6 +18,7 @@ mod node;
 mod process;
 mod ssh;
 mod systemctl;
+mod tools;
 
 use std::io::Read;
 use std::os::unix::process::CommandExt;
@@ -50,8 +53,35 @@ impl Plugin for Completions {
         registry.completer("killall", process::ByName);
         registry.completer("systemctl", systemctl::Systemctl);
         registry.completer("kubectl", kubectl::Kubectl);
-        registry.completer(ANY_COMMAND, help::Help::default());
+        registry.completer("gh", tools::Cobra("gh"));
+        registry.completer("helm", tools::Cobra("helm"));
+        registry.completer("apt", tools::Apt);
+        registry.completer("apt-get", tools::Apt);
+        registry.completer("dnf", tools::Dnf);
+        registry.completer("pacman", tools::Pacman);
+        registry.completer("apk", tools::Apk);
+        registry.completer("rustup", tools::Rustup);
+        registry.completer("terraform", tools::Terraform);
+        registry.completer(ANY_COMMAND, Installed::default());
         Ok(())
+    }
+}
+
+/// Commands without a completer of their own: their bash completion
+/// script when the package installed one, else their help.
+#[derive(Default)]
+struct Installed {
+    scripts: bash::Scripts,
+    help: help::Help,
+}
+
+impl hzksh_api::Completer for Installed {
+    fn complete(&self, ctx: &hzksh_api::CompletionCtx<'_>) -> Result<Vec<Candidate>, PluginError> {
+        let found = self.scripts.complete(ctx);
+        if !found.is_empty() {
+            return Ok(found);
+        }
+        self.help.complete(ctx)
     }
 }
 
