@@ -105,6 +105,7 @@ impl ExpandEnv for Expander<'_> {
                 nocase: options.nocaseglob,
             },
             nullglob: options.nullglob,
+            failglob: options.failglob,
             noglob: options.noglob,
         }
     }
@@ -189,6 +190,7 @@ fn process_substitution(
     // into the caller's frames.
     match unsafe { nix::unistd::fork() } {
         Ok(nix::unistd::ForkResult::Child) => {
+            shell.subshell += 1;
             drop(ours);
             // Only its own end of the pipe: an inherited end of a pipeline
             // pipe would keep that pipe open after its reader is gone.
@@ -289,6 +291,18 @@ pub const VAR_READONLY: &str = "VAR_READONLY";
 /// Assigns a variable the way `name=value` does: a readonly variable is an
 /// error and an integer one (`declare -i`) gets the value as arithmetic.
 pub fn assign(shell: &mut Shell, name: &str, value: &str) -> Result<(), ShellError> {
+    // `printf -v 'a[1]'`: one element of an array.
+    if let (base, Some(index)) = crate::parse::expand::split_subscript(name) {
+        if shell.vars.is_readonly(base) {
+            return Err(ShellError::new(
+                VAR_READONLY,
+                format!("{base}: readonly variable"),
+            ));
+        }
+        let key = resolve_key(shell, base, index)?;
+        shell.vars.set_element(base, &key, value);
+        return Ok(());
+    }
     if name == "RANDOM" {
         shell.seed_random(value);
     }
@@ -570,7 +584,9 @@ fn capture_nested(shell: &mut Shell, source: &str) -> Result<String, ShellError>
         [Io::Inherit, Io::Fd(writer.into()), Io::Inherit],
         Default::default(),
     );
+    shell.subshell += 1;
     let mut status = run_program(shell, &program, &base);
+    shell.subshell -= 1;
     // `$(exit 3)` ends the substitution with status 3, not the shell.
     if let Some(code) = shell.exit_requested.take() {
         status = code;
@@ -1311,6 +1327,7 @@ fn run_background(shell: &mut Shell, and_or: &AndOr, base: &Streams) -> i32 {
     let child = match fork_result {
         Ok(ForkResult::Parent { child }) => child,
         Ok(ForkResult::Child) => {
+            shell.subshell += 1;
             let _ = setpgid(Pid::from_raw(0), Pid::from_raw(0));
             jobs::reset_signals();
             shell.job_control = None;

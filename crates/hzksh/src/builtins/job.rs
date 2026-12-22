@@ -135,7 +135,9 @@ fn wait_for(shell: &mut Shell, index: usize) -> i32 {
 
 /// `wait -n [%n | pid]...`: waits for the first of the jobs (or of every
 /// job) to end and returns its status; 127 when there is none.
-fn wait_any(shell: &mut Shell, operands: &[String]) -> i32 {
+/// The status of the first job of `operands` (or of any job) to finish, and
+/// the pid of its last process (`$!` of that job).
+fn wait_any(shell: &mut Shell, operands: &[String]) -> (i32, Option<i32>) {
     let ids: Vec<usize> = match operands.is_empty() {
         true => shell.jobs.jobs.iter().map(|job| job.id).collect(),
         false => operands
@@ -153,25 +155,64 @@ fn wait_any(shell: &mut Shell, operands: &[String]) -> i32 {
             };
             alive = true;
             if shell.jobs.jobs[position].is_done() {
-                return shell.jobs.jobs.remove(position).status();
+                let job = shell.jobs.jobs.remove(position);
+                let pid = job.procs.last().map(|(pid, _)| pid.as_raw());
+                return (job.status(), pid);
             }
         }
         if !alive {
-            return STATUS_NOT_CHILD;
+            return (STATUS_NOT_CHILD, None);
         }
         if jobs::interrupted() {
-            return STATUS_INTERRUPTED;
+            return (STATUS_INTERRUPTED, None);
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
 }
 
-/// `wait [-n] [%n | pid]...`: waits for the jobs named, or for every job.
-/// The status is the last one waited for.
+/// `wait [-n] [-p var] [%n | pid]...`: waits for the jobs named, or for
+/// every job. The status is the last one waited for; `-p` stores the pid
+/// of the job `-n` waited for.
 pub fn wait(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
-    if args.get(1).is_some_and(|flag| flag == "-n") {
-        return Ok(wait_any(shell, &args[2..]));
+    let mut any = false;
+    let mut store = None;
+    let mut rest = &args[1..];
+    loop {
+        match rest.first().map(String::as_str) {
+            Some("-n") => any = true,
+            Some("-p") => {
+                let Some(name) = rest.get(1) else {
+                    return Err(ShellError::new(
+                        "BUILTIN_USAGE",
+                        "wait: -p: needs a variable name",
+                    ));
+                };
+                store = Some(name.clone());
+                rest = &rest[1..];
+            }
+            Some("--") => {
+                rest = &rest[1..];
+                break;
+            }
+            _ => break,
+        }
+        rest = &rest[1..];
     }
+    if any {
+        let (status, pid) = wait_any(shell, rest);
+        if let Some(name) = store {
+            match pid {
+                Some(pid) => crate::exec::assign(shell, &name, &pid.to_string())?,
+                None => {
+                    shell.vars.unset(&name);
+                }
+            }
+        }
+        return Ok(status);
+    }
+    let args: Vec<String> = std::iter::once(args[0].clone())
+        .chain(rest.iter().cloned())
+        .collect();
     if args.len() == 1 {
         let ids: Vec<usize> = shell.jobs.jobs.iter().map(|job| job.id).collect();
         for id in ids {

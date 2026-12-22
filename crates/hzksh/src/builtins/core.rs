@@ -508,10 +508,17 @@ pub fn type_of(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
                     "{shown} is a {}",
                     paint(Some(Role::Keyword), "reserved word".into())
                 ),
-                Kind::Function => format!(
-                    "{shown} is a {}",
-                    paint(Some(Role::Command), "shell function".into())
-                ),
+                Kind::Function => {
+                    let body = shell
+                        .functions
+                        .get(name.as_str())
+                        .map(|body| crate::parse::print::function(name, body))
+                        .unwrap_or_default();
+                    format!(
+                        "{shown} is a {}\n{body}",
+                        paint(Some(Role::Command), "shell function".into())
+                    )
+                }
                 Kind::Builtin => format!(
                     "{shown} is a {}",
                     paint(Some(Role::Command), "shell builtin".into())

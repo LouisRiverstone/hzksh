@@ -859,6 +859,81 @@ fn builtins_say_what_is_wrong() {
 }
 
 #[test]
+fn source_reads_its_own_stdin_and_searches_the_path() {
+    assert_eq!(hzksh("echo 'echo in $1' | source /dev/stdin a").0, "in a\n");
+    assert_eq!(hzksh("source /dev/stdin <<< 'echo here'").0, "here\n");
+    let dir = std::env::temp_dir().join(format!("hzksh-sp-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("lib.sh"), "echo from-path\n").unwrap();
+    let script = format!("cd /; PATH={}:$PATH; source lib.sh", dir.display());
+    assert_eq!(hzksh(&script).0, "from-path\n");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn declare_f_prints_a_definition_that_runs_the_same() {
+    let script = "f(){ for i in 1 2; do echo \"<$i>\"; done; }; declare -f f > /dev/null; \
+                  eval \"$(declare -f f | sed 's/^f /hz_copy /')\"; hz_copy";
+    assert_eq!(hzksh(script).0, "<1>\n<2>\n");
+    assert_eq!(hzksh("declare -f nope; echo $?").0, "1\n");
+}
+
+#[test]
+fn expansions_scripts_expect() {
+    assert_eq!(
+        hzksh("a=(1 2); printf -v 'a[1]' %s z; echo ${a[@]}").0,
+        "1 z\n"
+    );
+    assert_eq!(hzksh("x=aBc; echo ${x~} ${x~~}").0, "ABc AbC\n");
+    assert_eq!(hzksh("USER=me; x='\\u!'; echo ${x@P}").0, "me!\n");
+    assert_eq!(hzksh("echo ~root/x").0, "/root/x\n");
+    assert_eq!(
+        hzksh("echo $HZKSH_SUBSHELL $(echo $HZKSH_SUBSHELL) $( (echo $BASH_SUBSHELL) )").0,
+        "0 1 2\n"
+    );
+}
+
+#[test]
+fn wait_p_names_the_job_that_ended() {
+    let script = "sleep 0.3 & a=$!; sleep 0.05 & b=$!; wait -n -p v; [ $v = $b ] && echo b; \
+                  wait -p w -n; [ $w = $a ] && echo a";
+    assert_eq!(hzksh(script).0, "b\na\n");
+}
+
+#[test]
+fn globs_without_matches_stay_as_written_in_scripts() {
+    let empty = std::env::temp_dir().join(format!("hzksh-ng-{}", std::process::id()));
+    std::fs::create_dir_all(&empty).unwrap();
+    let script = format!(
+        "cd {}; for f in *.txt; do echo \"[$f]\"; done; shopt -s nullglob; echo \"<\"*.txt\">\"; \
+         shopt -u nullglob; shopt -s failglob; echo *.txt; echo $?",
+        empty.display()
+    );
+    assert_eq!(hzksh(&script).0, "[*.txt]\n\n1\n");
+    std::fs::remove_dir_all(&empty).unwrap();
+}
+
+#[test]
+fn several_lines_of_c_run_like_a_script() {
+    let (out, status) = hzksh("alias zz='echo Z'\nf(){ zz; }; f\necho $LINENO; exit 3");
+    assert_eq!((out.as_str(), status), ("Z\n3\n", 3));
+}
+
+#[test]
+fn bash_source_and_lineno_name_the_file_and_the_call() {
+    let dir = std::env::temp_dir().join(format!("hzksh-bs-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("s.sh");
+    std::fs::write(
+        &file,
+        "f(){ echo ${BASH_SOURCE[0]##*/} ${BASH_LINENO[0]}; }\n\nf\n",
+    )
+    .unwrap();
+    assert_eq!(hzksh(&format!("source {}", file.display())).0, "s.sh 3\n");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn dots_dash_and_take_change_directory() {
     assert_eq!(hzksh("cd /usr/share/doc; ...; pwd").0, "/usr\n");
     assert_eq!(hzksh("cd /usr; cd /; - >/dev/null; pwd").0, "/usr\n");
