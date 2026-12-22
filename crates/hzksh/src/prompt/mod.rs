@@ -2,6 +2,7 @@
 //! that miss the time budget show their last value dimmed and the prompt is
 //! repainted in place when they finish (async git status).
 
+pub mod custom;
 pub mod dir;
 pub mod effects;
 pub mod style;
@@ -53,6 +54,10 @@ pub struct PromptConfig {
     pub glyphs: Icons,
     pub segment_colors: SegmentColors,
     pub effects: effects::Effects,
+    /// The segments of `[segments.custom]`.
+    pub custom: Vec<Arc<custom::Custom>>,
+    /// The mark in front of each continuation line (`$PS2` wins).
+    pub continuation: String,
 }
 
 fn list(table: Option<&toml::Table>, key: &str, default: &[&str]) -> Vec<String> {
@@ -163,6 +168,8 @@ impl PromptConfig {
             glyphs: Icons::from_config(config),
             segment_colors: SegmentColors::from_config(config),
             effects: effects::Effects::from_config(config),
+            custom: custom::from_config(config),
+            continuation: text("continuation", char_default("∙", ".")),
         }
     }
 }
@@ -525,19 +532,32 @@ impl PromptEngine {
         let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
         let home = shell.var("HOME").map(PathBuf::from);
         let dir = Arc::new(self.dirs.build(&shell.cwd, home.as_deref()));
-        let env: Arc<HashMap<String, String>> = Arc::new(
-            shell
-                .vars
+        let mut env: HashMap<String, String> = shell
+            .vars
+            .iter()
+            .map(|(name, var)| (name.clone(), var.value.clone()))
+            .collect();
+        let shown = |name: &str| {
+            self.config
+                .left
                 .iter()
-                .map(|(name, var)| (name.clone(), var.value.clone()))
-                .collect(),
-        );
+                .chain(&self.config.right)
+                .any(|n| n == name)
+        };
+        if shown("histcmd")
+            && let Some(number) = shell.var("HISTCMD")
+        {
+            env.insert("HISTCMD".to_owned(), number);
+        }
+        let env = Arc::new(env);
+        let own = self.own_segments(shell);
         let segments: HashMap<&str, &Owned<Arc<dyn Segment>>> = shell
             .plugins
             .registry
             .segments
             .iter()
             .filter(|s| !shell.plugins.is_disabled(s.owner))
+            .chain(own.iter())
             .map(|s| (s.item.name(), s))
             .collect();
         let make_job = |segment: &Owned<Arc<dyn Segment>>| Job {
@@ -655,14 +675,41 @@ impl PromptEngine {
         for (_, frames) in runs.iter().filter(|(on, _)| *on) {
             animate(&self.shared, self.repaint.clone(), generation, frames());
         }
+        let mut config = self.config.clone();
+        if let Some(mark) = shell.var("PS2").filter(|mark| !mark.is_empty()) {
+            config.continuation = mark.trim_end().to_owned();
+        }
         LeanPrompt {
             shared: Arc::clone(&self.shared),
-            config: self.config.clone(),
+            config,
             typed: Arc::clone(&self.typed),
             deferred: Arc::clone(&self.deferred),
             spawner: self.spawner(),
             width,
         }
+    }
+
+    /// The segments the shell makes itself, not a plugin: `histcmd` and the
+    /// custom ones, each knowing the shell function its command calls.
+    fn own_segments(&self, shell: &Shell) -> Vec<Owned<Arc<dyn Segment>>> {
+        let mut own: Vec<Owned<Arc<dyn Segment>>> = vec![Owned {
+            owner: custom::OWNER,
+            item: Arc::new(custom::HistNumber),
+        }];
+        for segment in &self.config.custom {
+            let name = segment.first_word();
+            let definition = shell
+                .functions
+                .get(name)
+                .map(|body| crate::parse::print::function(name, body))
+                .unwrap_or_default();
+            segment.set_function(definition);
+            own.push(Owned {
+                owner: custom::OWNER,
+                item: Arc::clone(segment) as Arc<dyn Segment>,
+            });
+        }
+        own
     }
 
     fn spawner(&self) -> Spawner {
@@ -941,7 +988,10 @@ impl Prompt for LeanPrompt {
     }
 
     fn render_prompt_multiline_indicator(&self) -> Cow<'_, str> {
-        Cow::Owned(format!("{} ", self.config.muted.wrap("∙")))
+        Cow::Owned(format!(
+            "{} ",
+            self.config.muted.wrap(&self.config.continuation)
+        ))
     }
 
     fn render_prompt_history_search_indicator(&self, _: PromptHistorySearch) -> Cow<'_, str> {

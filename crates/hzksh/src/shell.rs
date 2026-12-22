@@ -713,6 +713,14 @@ impl Shell {
             "PWD" => Some(self.cwd.to_string_lossy().into_owned()),
             "RANDOM" => Some(self.next_random().to_string()),
             "SECONDS" => Some(self.started.elapsed().as_secs().to_string()),
+            // The number the next command gets in the history.
+            "HISTCMD" if self.vars.get(name).is_none() => {
+                let last = self
+                    .history
+                    .as_ref()
+                    .and_then(|history| history.entries(1, None).first().map(|(n, _)| *n));
+                Some((last.unwrap_or(0) + 1).to_string())
+            }
             "PPID" => Some(self.ppid.to_string()),
             "LINENO" => Some(self.lineno.to_string()),
             "EPOCHSECONDS" => Some(epoch().as_secs().to_string()),
