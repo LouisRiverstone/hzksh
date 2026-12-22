@@ -174,8 +174,14 @@ pub fn edit_mode(style: EditStyle, bindings: &[(Key, String)]) -> Box<dyn EditMo
         EditStyle::Vi => {
             let mut insert = default_vi_insert_keybindings();
             add_shell_keys(&mut insert, bindings, true);
+            // In normal mode the space moves the cursor: it never types.
+            let normal_bindings: Vec<(Key, String)> = bindings
+                .iter()
+                .filter(|(_, command)| !command.ends_with(":abbr:0"))
+                .cloned()
+                .collect();
             let mut normal = default_vi_normal_keybindings();
-            add_shell_keys(&mut normal, bindings, false);
+            add_shell_keys(&mut normal, &normal_bindings, false);
             Box::new(Vi::new(insert, normal, default_vi_visual_keybindings()))
         }
     }
@@ -224,6 +230,14 @@ fn add_shell_keys(keys: &mut Keybindings, bindings: &[(Key, String)], keep_esc: 
         }
         let (modifiers, code) = to_reedline(*key);
         let host = ReedlineEvent::ExecuteHostCommand(host_command.clone());
+        // The space is typed (which expands an abbreviation) before the
+        // shell puts the cursor where the expansion marks it.
+        if host_command.ends_with(":abbr:0") {
+            let typed = ReedlineEvent::Edit(vec![EditCommand::InsertChar(' ')]);
+            let place = ReedlineEvent::Menu(ABBR_CURSOR_MENU.to_owned());
+            keys.add_binding(modifiers, code, ReedlineEvent::Multiple(vec![typed, place]));
+            continue;
+        }
         let event = match menu_event(code, modifiers) {
             Some(menu) => ReedlineEvent::UntilFound(vec![menu, host]),
             None => host,
@@ -286,6 +300,9 @@ pub fn build(
             plugins: Arc::clone(&shared.plugins),
         }))
         .with_menu(completion_menu(&theme))
+        .with_menu(ReedlineMenu::EngineCompleter(Box::new(AbbrCursor::new(
+            Arc::clone(&shared.completion),
+        ))))
         .with_quick_completions(true)
         .with_partial_completions(true)
         .with_edit_mode(edit_mode(style, bindings))
@@ -344,5 +361,126 @@ mod tests {
         let alt_s: Key = "alt-s".parse().unwrap();
         assert!(is_plain_esc(&esc));
         assert!(!is_plain_esc(&alt_s));
+    }
+}
+
+/// The name of [`AbbrCursor`].
+pub const ABBR_CURSOR_MENU: &str = "hzksh_abbr_cursor";
+
+/// A menu that never shows: right after a space expands an abbreviation
+/// with a cursor mark, it puts the cursor on the mark and removes it.
+/// Working as a menu keeps this inside the editor, so keys typed right
+/// after the space are not lost.
+pub struct AbbrCursor {
+    settings: reedline::MenuSettings,
+    state: Arc<RwLock<complete::CompletionState>>,
+    active: bool,
+}
+
+impl AbbrCursor {
+    pub fn new(state: Arc<RwLock<complete::CompletionState>>) -> AbbrCursor {
+        AbbrCursor {
+            settings: reedline::MenuSettings::default().with_name(ABBR_CURSOR_MENU),
+            state,
+            active: false,
+        }
+    }
+}
+
+/// Where the cursor goes after `expansions` filled the text before
+/// `cursor`: the text without the mark and the mark's place.
+pub fn place_cursor(text: &str, cursor: usize, expansions: &[String]) -> Option<(String, usize)> {
+    let before = text.get(..cursor)?;
+    expansions.iter().find_map(|expansion| {
+        let mark = crate::builtins::cursor_mark(expansion)?;
+        let inserted = format!("{expansion} ");
+        if !before.ends_with(&inserted) {
+            return None;
+        }
+        let at = cursor - inserted.len() + mark;
+        let mut changed = text.to_owned();
+        changed.remove(at);
+        Some((changed, at))
+    })
+}
+
+impl reedline::Menu for AbbrCursor {
+    fn settings(&self) -> &reedline::MenuSettings {
+        &self.settings
+    }
+    fn is_active(&self) -> bool {
+        self.active
+    }
+    fn set_active(&mut self, active: bool) {
+        self.active = active;
+    }
+    fn clear_input(&mut self) {}
+    fn menu_event(&mut self, event: reedline::MenuEvent) {
+        self.handle_menu_event(&event);
+    }
+    fn can_quick_complete(&self) -> bool {
+        true
+    }
+    fn can_partially_complete(
+        &mut self,
+        _: bool,
+        _: &mut reedline::Editor,
+        _: &mut dyn reedline::Completer,
+    ) -> bool {
+        false
+    }
+    fn update_values(&mut self, editor: &mut reedline::Editor, _: &mut dyn reedline::Completer) {
+        self.active = false;
+        let Ok(state) = self.state.read() else {
+            return;
+        };
+        let text = editor.get_buffer().to_owned();
+        let cursor = editor.line_buffer().insertion_point();
+        let Some((changed, at)) = place_cursor(&text, cursor, &state.cursor_expansions) else {
+            return;
+        };
+        editor.edit_buffer(
+            |buffer| {
+                buffer.set_buffer(changed);
+                buffer.set_insertion_point(at);
+            },
+            reedline::UndoBehavior::CreateUndoPoint,
+        );
+    }
+    fn reset_position(&mut self) {}
+    fn update_working_details(
+        &mut self,
+        _: &mut reedline::Editor,
+        _: &mut dyn reedline::Completer,
+        _: &reedline::Painter,
+    ) {
+    }
+    fn replace_in_buffer(&self, _: &mut reedline::Editor) {}
+    fn menu_required_lines(&self, _: u16) -> u16 {
+        0
+    }
+    fn menu_string(&self, _: u16, _: bool) -> String {
+        String::new()
+    }
+    fn min_rows(&self) -> u16 {
+        0
+    }
+    fn get_values(&self) -> &[reedline::Suggestion] {
+        &[]
+    }
+}
+
+#[cfg(test)]
+mod abbr_cursor_tests {
+    use super::place_cursor;
+
+    #[test]
+    fn the_mark_goes_and_the_cursor_takes_its_place() {
+        let expansions = vec!["git commit -m \"%\"".to_owned()];
+        let text = "sudo git commit -m \"%\" ";
+        let (changed, at) = place_cursor(text, text.len(), &expansions).unwrap();
+        assert_eq!(changed, "sudo git commit -m \"\" ");
+        assert_eq!(&changed[..at], "sudo git commit -m \"");
+        assert!(place_cursor("echo hi ", 8, &expansions).is_none());
     }
 }

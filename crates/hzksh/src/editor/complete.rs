@@ -30,6 +30,11 @@ pub struct CompletionState {
     pub functions: Vec<String>,
     /// `complete` definitions, by command name.
     pub specs: HashMap<String, crate::shell::CompleteSpec>,
+    /// The abbreviations defined now, `true` for the global ones: the
+    /// editor's own table keeps erased ones.
+    pub abbreviations: HashMap<String, bool>,
+    /// Expansions with a cursor mark (`git commit -m "%"`).
+    pub cursor_expansions: Vec<String>,
 }
 
 /// How path candidates look in the menu.

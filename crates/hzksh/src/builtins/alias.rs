@@ -65,27 +65,82 @@ pub fn unalias(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
 }
 
 /// `abbr`, `abbr name expansion...`, `abbr -e name` (erase).
+/// `abbr` lists them (global ones with `-g`, the plugin that made one as
+/// a comment), `abbr [-g] name=expansion` or `abbr [-g] name expansion...`
+/// defines one, `abbr -e name...` erases. In the expansion, a `%` that is
+/// not part of `%s` or `%F` marks where the cursor goes.
 pub fn abbr(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
-    match args.get(1).map(String::as_str) {
-        None => {
-            list(&shell.abbreviations, "abbr ", io)?;
-            Ok(0)
-        }
-        Some("-e" | "--erase") => {
-            for name in &args[2..] {
-                shell.abbreviations.remove(name);
-            }
-            Ok(0)
-        }
-        Some(name) => {
-            let expansion = args[2..].join(" ");
-            if expansion.is_empty() {
-                return Err(ShellError::new("BUILTIN_USAGE", "abbr: missing expansion"));
-            }
-            shell.abbreviations.insert(name.to_owned(), expansion);
-            Ok(0)
-        }
+    let mut args = &args[1..];
+    let global = args
+        .first()
+        .is_some_and(|flag| matches!(flag.as_str(), "-g" | "--global"));
+    if global {
+        args = &args[1..];
     }
+    let Some(first) = args.first() else {
+        let mut names: Vec<&String> = shell.abbreviations.keys().collect();
+        names.sort_unstable();
+        for name in names {
+            let flag = match shell.global_abbreviations.contains(name) {
+                true => "-g ",
+                false => "",
+            };
+            let value = quote(&shell.abbreviations[name]);
+            let origin = match shell.abbr_owners.get(name) {
+                Some(owner) => format!("  # {owner} plugin"),
+                None => String::new(),
+            };
+            writeln!(io.stdout, "abbr {flag}{name}={value}{origin}").map_err(io_error)?;
+        }
+        return Ok(0);
+    };
+    if matches!(first.as_str(), "-e" | "--erase") {
+        let mut status = 0;
+        for name in &args[1..] {
+            if shell.abbreviations.remove(name).is_none() {
+                let line = crate::error::line(&format!("abbr: {name}: not found"), false);
+                io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
+                status = 1;
+            }
+            shell.global_abbreviations.remove(name);
+            shell.abbr_owners.remove(name);
+        }
+        return Ok(status);
+    }
+    let (name, expansion) = match first.split_once('=') {
+        Some((name, value)) => (
+            name.to_owned(),
+            std::iter::once(value.to_owned())
+                .chain(args[1..].iter().cloned())
+                .collect::<Vec<_>>()
+                .join(" "),
+        ),
+        None => (first.clone(), args[1..].join(" ")),
+    };
+    if name.is_empty() || expansion.is_empty() {
+        return Err(ShellError::new(
+            "BUILTIN_USAGE",
+            "abbr: missing expansion (abbr name=expansion)",
+        ));
+    }
+    match global {
+        true => shell.global_abbreviations.insert(name.clone()),
+        false => shell.global_abbreviations.remove(&name),
+    };
+    shell.abbr_owners.remove(&name);
+    shell.abbreviations.insert(name, expansion);
+    Ok(0)
+}
+
+/// Where in `expansion` the cursor goes: the first `%` not followed by a
+/// letter or digit (so `printf %s` and `date +%F` keep theirs).
+pub fn cursor_mark(expansion: &str) -> Option<usize> {
+    expansion.match_indices('%').map(|(at, _)| at).find(|&at| {
+        !expansion[at + 1..]
+            .chars()
+            .next()
+            .is_some_and(char::is_alphanumeric)
+    })
 }
 
 /// `bind key command`, `bind key --edit command`, `bind -e key`, `bind`.
@@ -126,5 +181,18 @@ pub fn bind(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             shell.user_bindings.push(UserBinding { key, command, edit });
             Ok(0)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cursor_mark;
+
+    #[test]
+    fn cursor_mark_skips_format_specifiers() {
+        assert_eq!(cursor_mark("git commit -m \"%\""), Some(15));
+        assert_eq!(cursor_mark("printf '%s\\n' %"), Some(14));
+        assert_eq!(cursor_mark("date +%F"), None);
+        assert_eq!(cursor_mark("git status"), None);
     }
 }

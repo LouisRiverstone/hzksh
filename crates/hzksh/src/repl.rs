@@ -95,6 +95,17 @@ fn completion_state(shell: &Shell) -> CompletionState {
         glyphs: crate::theme::Icons::from_config(&shell.config),
         functions: shell.functions.keys().cloned().collect(),
         specs: shell.completions.clone(),
+        abbreviations: shell
+            .abbreviations
+            .keys()
+            .map(|name| (name.clone(), shell.global_abbreviations.contains(name)))
+            .collect(),
+        cursor_expansions: shell
+            .abbreviations
+            .values()
+            .filter(|expansion| crate::builtins::cursor_mark(expansion).is_some())
+            .cloned()
+            .collect(),
     }
 }
 
@@ -647,6 +658,15 @@ fn all_bindings(shell: &Shell) -> Vec<(Key, String)> {
                 .ok()
                 .map(|key| (key, format!("{HOST_PREFIX}{kind}:0")))
         });
+    // Only when an abbreviation places the cursor.
+    let marks = shell
+        .abbreviations
+        .values()
+        .any(|expansion| crate::builtins::cursor_mark(expansion).is_some());
+    let space = marks
+        .then(|| "space".parse::<Key>().ok())
+        .flatten()
+        .map(|key| (key, format!("{HOST_PREFIX}abbr:0")));
     let plugin = shell
         .plugins
         .registry
@@ -659,7 +679,7 @@ fn all_bindings(shell: &Shell) -> Vec<(Key, String)> {
         .iter()
         .enumerate()
         .map(|(i, b)| (b.key, format!("{HOST_PREFIX}user:{i}")));
-    edit.chain(plugin).chain(user).collect()
+    edit.chain(space).chain(plugin).chain(user).collect()
 }
 
 /// Settings that, when changed by builtins, need the editor rebuilt.
