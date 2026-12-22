@@ -65,6 +65,14 @@ pub fn run_in_shell(shell: &mut Shell, command: &Command, base: &Streams) -> i32
         Command::Simple(_) => return run_commands(shell, std::slice::from_ref(command), base),
         Command::Function { name, body } => {
             shell.functions.insert(name.clone(), Arc::clone(body));
+            // Its lines count from where the text defining it starts.
+            match crate::error::location() {
+                Some(place) => shell.function_places.insert(
+                    name.clone(),
+                    crate::error::Place::new(&place.file, place.base),
+                ),
+                None => shell.function_places.remove(name),
+            };
             return 0;
         }
         Command::Compound(compound, redirects) => (compound, redirects),
@@ -441,7 +449,15 @@ pub fn call_function(shell: &mut Shell, body: &Command, args: &[String], streams
     let saved = std::mem::replace(&mut shell.positional, args[1..].to_vec());
     shell.local_frames.push(Vec::new());
     shell.calls.push((args[0].clone(), shell.lineno));
+    let defined = shell.function_places.get(&args[0]).cloned();
+    let caller = defined.map(|place| crate::error::set_location(Some(place)));
     let status = run_commands(shell, std::slice::from_ref(body), streams);
+    if let Some(caller) = caller {
+        crate::error::set_location(caller);
+        if let Some(line) = crate::error::location().map(|place| place.line) {
+            shell.lineno = line;
+        }
+    }
     if matches!(shell.flow, Some(Flow::Return(_)) | None) {
         crate::builtins::trap::run_return(shell, streams);
     }

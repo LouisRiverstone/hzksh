@@ -639,6 +639,9 @@ fn must_stop(shell: &Shell) -> bool {
 
 pub fn run_program(shell: &mut Shell, program: &Program, base: &Streams) -> i32 {
     for item in &program.items {
+        if let Some(line) = crate::error::at_offset(item.line) {
+            shell.lineno = line;
+        }
         let (status, checked) = match item.background {
             true => (run_background(shell, &item.and_or, base), false),
             false => run_and_or(shell, &item.and_or, base),

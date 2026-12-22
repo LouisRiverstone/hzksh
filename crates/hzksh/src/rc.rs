@@ -51,7 +51,7 @@ fn run_lines(shell: &mut Shell, name: &str, text: &str, base: &Streams) -> i32 {
                 continue;
             }
             Err(error) => {
-                crate::error::set_location(Some((name.to_owned(), start_line)));
+                crate::error::set_location(Some(crate::error::Place::new(name, start_line)));
                 ShellError::new(error.code, error.message).print();
                 crate::error::set_location(None);
                 shell.last_status = 1;
@@ -61,7 +61,7 @@ fn run_lines(shell: &mut Shell, name: &str, text: &str, base: &Streams) -> i32 {
         };
         pending.clear();
         shell.lineno = start_line;
-        crate::error::set_location(Some((name.to_owned(), start_line)));
+        crate::error::set_location(Some(crate::error::Place::new(name, start_line)));
         run_program(shell, &program, base);
         crate::error::set_location(None);
         if shell.exit_requested.is_some() || crate::exec::jobs::interrupted() {
@@ -80,7 +80,7 @@ fn run_lines(shell: &mut Shell, name: &str, text: &str, base: &Streams) -> i32 {
             Err(error) => format!("{}, the file ended first", error.message),
             Ok(_) => "unexpected end of file".to_owned(),
         };
-        crate::error::set_location(Some((name.to_owned(), start_line)));
+        crate::error::set_location(Some(crate::error::Place::new(name, start_line)));
         ShellError::new(PARSE_INCOMPLETE, why).print();
         crate::error::set_location(None);
         shell.last_status = 1;

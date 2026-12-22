@@ -292,6 +292,8 @@ pub struct ListItem {
     pub and_or: AndOr,
     /// Ended with `&`.
     pub background: bool,
+    /// The line it starts on, from 0 at the first line of the parsed text.
+    pub line: usize,
 }
 
 /// A full input: items separated by `;`, `&` or newlines.

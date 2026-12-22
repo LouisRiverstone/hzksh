@@ -24,6 +24,10 @@ pub type AliasLookup<'a> = &'a dyn Fn(&str) -> Option<String>;
 
 struct Parser<'a> {
     tokens: VecDeque<Token>,
+    /// The line of each token, by how many tokens are left when it is
+    /// first: tokens only leave from the front, so this needs no upkeep
+    /// but for the ones an alias puts there.
+    lines: Vec<usize>,
     aliases: AliasLookup<'a>,
     /// Aliases already expanded in the current command. Kept across the
     /// assignments an alias may start with (`alias man='X=1 man'`), so the
@@ -268,6 +272,7 @@ impl Parser<'_> {
             if self.peek().is_none() || self.at_closer(closers) {
                 return Ok(program);
             }
+            let line = self.line();
             let and_or = self.and_or()?;
             let background = match self.peek() {
                 None => false,
@@ -283,7 +288,11 @@ impl Parser<'_> {
                 Some(_) if self.at_closer(closers) => false,
                 Some(token) => return Err(unexpected(token)),
             };
-            program.items.push(ListItem { and_or, background });
+            program.items.push(ListItem {
+                and_or,
+                background,
+                line,
+            });
         }
     }
 
@@ -819,6 +828,11 @@ impl Parser<'_> {
         }
     }
 
+    /// The line the next token starts on.
+    fn line(&self) -> usize {
+        self.lines.get(self.tokens.len()).copied().unwrap_or(0)
+    }
+
     /// Replaces an alias in command position by its tokens. A name already
     /// expanded in this chain is left alone (`alias ls='ls --color'`).
     fn expand_alias(&mut self) {
@@ -839,9 +853,19 @@ impl Parser<'_> {
             let Ok(tokens) = tokenize(&replacement) else {
                 return;
             };
+            let line = self.line();
+            let count = tokens.len();
             self.tokens.pop_front();
             for token in tokens.into_iter().rev() {
                 self.tokens.push_front(token);
+            }
+            // The alias's tokens are on the line of its name.
+            let left = self.tokens.len();
+            if self.lines.len() <= left {
+                self.lines.resize(left + 1, line);
+            }
+            for slot in self.lines.iter_mut().skip(left + 1 - count).take(count) {
+                *slot = line;
             }
             self.expanded.insert(name);
         }
@@ -851,8 +875,13 @@ impl Parser<'_> {
 /// Parses a full command line. `PARSE_INCOMPLETE` means the user has not
 /// finished typing (open quote, trailing `|`, ...).
 pub fn parse(source: &str, aliases: AliasLookup<'_>) -> Result<Program, ShellError> {
-    let tokens = tokenize(source)?;
+    let (tokens, starts) = lexer::tokenize_with_lines(source)?;
+    let mut lines = vec![0; tokens.len() + 1];
+    for (index, line) in starts.into_iter().enumerate() {
+        lines[tokens.len() - index] = line;
+    }
     Parser {
+        lines,
         tokens: tokens.into(),
         aliases,
         expanded: HashSet::new(),
