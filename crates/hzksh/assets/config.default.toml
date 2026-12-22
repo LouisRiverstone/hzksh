@@ -106,7 +106,7 @@
 # integration = true          # tell the terminal the directory and where each command starts and ends
 # title = true                # window title: the directory, and the command while it runs
 
-[plugins]                     # built-in plugins, all on by default
+[plugins]                     # built-in plugins, on by default unless noted
 # git = true                    # git aliases (gst, gco, gcm...)
 # common-aliases = true         # l, la, ll, rm -i, cp -i, mv -i...
 # tool-aliases = true          # k, kgp, dps, dcup, ni, nr, scs, agi...
@@ -126,6 +126,11 @@
 # z = true                      # `z foo` jumps to a frecent dir matching foo
 # extract = true                # `extract [-r] file.tar.gz`
 # clipboard = true              # copypath, copyfile
+# encode64 = true               # encode64/e64, decode64/d64
+# urltools = true               # urlencode, urldecode
+# gitignore = true              # `gi rust,node > .gitignore`, `gi list`
+# git_auto_fetch = false        # off by default: git fetch in the background
+# tmux = false                  # off by default: open or attach a tmux session
 # fzf = true                    # Ctrl+R, Ctrl+T, Alt+C
 # nvm = true                    # nvm use/ls/current native, rest via nvm.sh
 # completions = true            # Tab for git, docker, npm/bun/pnpm/yarn
@@ -161,6 +166,13 @@
 # Options of a plugin go in its own table:
 # [plugins.duration]
 # threshold_ms = 3000
+#
+# [plugins.git_auto_fetch]
+# interval = 10               # minutes between fetches of a repository
+#
+# [plugins.tmux]
+# session = "main"
+# exit_with_tmux = true       # false: back to the prompt when tmux ends
 #
 # [plugins.time]
 # format = "%H:%M:%S"

@@ -504,6 +504,11 @@ fill = "·"
 | `copybuffer` | `Ctrl+O` copies the line being typed without running it. |
 | `bat` | When `bat` (or `batcat` on Debian and Ubuntu) is installed, `cat` runs it for syntax highlighting, line numbers and git marks. Into pipes and files the output stays plain. |
 | `jsontools` | `pp_json` prints JSON from stdin indented and colored (`curl -s url \| pp_json`); also `is_json`, `urlencode_json` and `urldecode_json`. |
+| `encode64` | `encode64 text` (`e64`) and `decode64 text` (`d64`), from the arguments or stdin. |
+| `urltools` | `urlencode text` and `urldecode text`, from the arguments or stdin. |
+| `gitignore` | `gi rust,node > .gitignore` writes rules from templates built into the shell, without the network; `gi list` names them. |
+| `git_auto_fetch` | Off by default. Inside a repository, runs `git fetch --all` in the background when the last fetch is older than `interval` minutes (10), so ahead/behind stay current. Never asks for a password. `git-auto-fetch` turns it off or on for one repository. |
+| `tmux` | Off by default. When the shell opens outside tmux, attaches to the `session` (`main`), creating it; the shell ends with tmux unless `exit_with_tmux = false`. Skipped in editors' terminals. |
 | `you-should-use` | When you type a command that has a shorter alias or abbreviation, shows it once: `tip: gst for git status`. |
 | `tool-aliases` | Short aliases for `kubectl` (`k`, `kgp`, `kctx`, `kns`), `docker` (`dps`, `dex`, `dcup`, `dcdn`), `npm` (`ni`, `nr`, `nrd`), `systemctl` (`scs`, `scr`, `jfu`) and the distro's package manager (`agi` for apt, `dnfi` for dnf, `pacin` for pacman). Each group can be turned off. |
 | `aliases` | `als` lists every alias grouped by the plugin that defined it; `als text` shows only the ones that match. |

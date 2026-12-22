@@ -1,0 +1,96 @@
+//! The templates `gi` knows, by name, sorted.
+
+pub const TEMPLATES: &[(&str, &str)] = &[
+    (
+        "android",
+        "*.apk\n*.aab\n*.ap_\n.gradle/\nbuild/\nlocal.properties\ncaptures/\n.externalNativeBuild/\n.cxx/\n*.jks\n*.keystore\n",
+    ),
+    (
+        "c",
+        "*.o\n*.obj\n*.a\n*.lib\n*.so\n*.so.*\n*.dylib\n*.dll\n*.exe\n*.out\n*.d\n*.gch\n*.pch\n",
+    ),
+    (
+        "cmake",
+        "CMakeCache.txt\nCMakeFiles/\ncmake_install.cmake\ninstall_manifest.txt\ncompile_commands.json\nCTestTestfile.cmake\n_deps/\nbuild/\n",
+    ),
+    (
+        "cpp",
+        "*.o\n*.obj\n*.a\n*.lib\n*.so\n*.dylib\n*.dll\n*.exe\n*.out\n*.d\n*.gch\n*.pch\n*.ilk\n*.pdb\n",
+    ),
+    (
+        "dotnet",
+        "bin/\nobj/\n*.user\n*.suo\n*.userprefs\n.vs/\nTestResults/\n*.nupkg\nartifacts/\n",
+    ),
+    (
+        "elixir",
+        "/_build/\n/deps/\n/cover/\n/doc/\n*.ez\nerl_crash.dump\n.fetch\n",
+    ),
+    (
+        "emacs",
+        "*~\n\\#*\\#\n.\\#*\n*.elc\nauto-save-list/\n.projectile\n.dir-locals-2.el\n",
+    ),
+    (
+        "flutter",
+        ".dart_tool/\n.flutter-plugins\n.flutter-plugins-dependencies\n.packages\n.pub-cache/\n.pub/\nbuild/\n*.iml\n",
+    ),
+    (
+        "go",
+        "*.exe\n*.test\n*.out\n*.so\n*.dylib\ngo.work\ngo.work.sum\nvendor/\n",
+    ),
+    (
+        "java",
+        "*.class\n*.jar\n*.war\n*.ear\n*.log\nhs_err_pid*\ntarget/\n.gradle/\nbuild/\n",
+    ),
+    ("jetbrains", ".idea/\n*.iml\n*.ipr\n*.iws\nout/\n"),
+    (
+        "kotlin",
+        "*.class\n*.jar\n.gradle/\nbuild/\n.kotlin/\nout/\n",
+    ),
+    (
+        "laravel",
+        "/vendor/\n/node_modules/\n/public/hot\n/public/storage\n/storage/*.key\n.env\n.env.backup\n.phpunit.result.cache\n",
+    ),
+    ("linux", "*~\n.fuse_hidden*\n.directory\n.Trash-*\n.nfs*\n"),
+    (
+        "macos",
+        ".DS_Store\n.AppleDouble\n.LSOverride\n._*\n.Spotlight-V100\n.Trashes\n",
+    ),
+    (
+        "node",
+        "node_modules/\nnpm-debug.log*\nyarn-debug.log*\nyarn-error.log*\npnpm-debug.log*\n.npm/\n.eslintcache\ncoverage/\ndist/\n.env\n.env.local\n",
+    ),
+    (
+        "php",
+        "/vendor/\ncomposer.phar\n.phpunit.result.cache\n.php-cs-fixer.cache\n.env\n",
+    ),
+    (
+        "python",
+        "__pycache__/\n*.py[cod]\n*.egg-info/\n.eggs/\nbuild/\ndist/\n.venv/\nvenv/\n.pytest_cache/\n.mypy_cache/\n.ruff_cache/\n.coverage\nhtmlcov/\n.env\n",
+    ),
+    (
+        "ruby",
+        "*.gem\n.bundle/\nvendor/bundle/\ncoverage/\nlog/\ntmp/\n.byebug_history\n",
+    ),
+    ("rust", "/target/\n**/*.rs.bk\n*.pdb\n"),
+    (
+        "swift",
+        ".build/\n.swiftpm/\nPackages/\nxcuserdata/\nDerivedData/\n*.xcuserstate\n",
+    ),
+    (
+        "terraform",
+        "**/.terraform/*\n*.tfstate\n*.tfstate.*\ncrash.log\ncrash.*.log\n*.tfvars\n*.tfvars.json\noverride.tf\noverride.tf.json\n.terraformrc\nterraform.rc\n",
+    ),
+    (
+        "vim",
+        "[._]*.s[a-v][a-z]\n[._]*.sw[a-p]\n[._]s[a-rt-v][a-z]\n[._]ss[a-gi-z]\n[._]sw[a-p]\nSession.vim\n.netrwhist\n*~\ntags\n",
+    ),
+    (
+        "vscode",
+        ".vscode/*\n!.vscode/settings.json\n!.vscode/tasks.json\n!.vscode/launch.json\n!.vscode/extensions.json\n*.code-workspace\n",
+    ),
+    (
+        "windows",
+        "Thumbs.db\nehthumbs.db\nDesktop.ini\n$RECYCLE.BIN/\n*.lnk\n",
+    ),
+    ("zig", ".zig-cache/\nzig-cache/\nzig-out/\n"),
+];
