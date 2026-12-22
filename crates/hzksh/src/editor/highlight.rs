@@ -24,6 +24,17 @@ enum Role {
     Assignment,
 }
 
+/// Without colors (`NO_COLOR`): a command that does not exist is bold and
+/// underlined, paths underlined, comments italic, the rest plain.
+fn plain_style(role: Role) -> Style {
+    match role {
+        Role::UnknownCommand => Style::new().bold().underline(),
+        Role::Path => Style::new().underline(),
+        Role::Comment => Style::new().italic(),
+        _ => Style::new(),
+    }
+}
+
 fn style(role: Role, theme: &Theme) -> Style {
     match role {
         Role::Plain => Style::new(),
@@ -429,8 +440,12 @@ impl Highlighter for ShellHighlighter {
         // where it ends.
         let pair = matching_pair(line, cursor);
         let mut offset = 0;
+        let plain = self.completion.read().is_ok_and(|state| state.plain);
         for (role, text) in painter.runs {
-            let base = style(role, &theme);
+            let base = match plain {
+                true => plain_style(role),
+                false => style(role, &theme),
+            };
             let end = offset + text.len();
             let inside: Vec<usize> = pair
                 .iter()
@@ -508,6 +523,17 @@ fn in_command_position(before: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn without_color_an_unknown_command_still_stands_out() {
+        assert_eq!(
+            plain_style(Role::UnknownCommand),
+            Style::new().bold().underline()
+        );
+        assert_eq!(plain_style(Role::Command), Style::new());
+        assert_eq!(plain_style(Role::Keyword), Style::new());
+    }
+
     #[test]
     fn brackets_find_their_partner_outside_quotes() {
         use super::matching_pair;

@@ -61,6 +61,7 @@ impl HistoryStore for SqliteHistory {
             .unwrap_or_default()
             .into_iter()
             .map(|item| hzksh_api::HistoryEntry {
+                number: item.id.map(|id| id.0),
                 command: item.command_line,
                 cwd: item.cwd,
                 started: item.start_timestamp.map(|time| time.to_millis()),
@@ -125,6 +126,7 @@ fn completion_state(shell: &Shell) -> CompletionState {
             .filter(|expansion| crate::builtins::cursor_mark(expansion).is_some())
             .cloned()
             .collect(),
+        plain: shell.var("NO_COLOR").is_some_and(|value| !value.is_empty()),
     }
 }
 
@@ -223,6 +225,16 @@ fn modified(file: &Path) -> Option<SystemTime> {
 /// up once, when the shell starts.
 const RESTART_SECTIONS: [&str; 3] = ["plugins", "editor", "build"];
 
+/// `[history] share`: every tab sees the others' commands at once, instead
+/// of only those from before it opened.
+fn history_shared(config: &Config) -> bool {
+    config
+        .section("history")
+        .and_then(|history| history.get("share"))
+        .and_then(toml::Value::as_bool)
+        .unwrap_or(false)
+}
+
 /// Applies an edited config.toml: prompt, colors, icons, terminal and
 /// motion change now; an invalid file keeps the current config.
 fn apply_config(shell: &mut Shell, file: &Path, engine: &mut PromptEngine) {
@@ -233,11 +245,15 @@ fn apply_config(shell: &mut Shell, file: &Path, engine: &mut PromptEngine) {
             return;
         }
     }
-    let pending: Vec<String> = RESTART_SECTIONS
+    let mut pending: Vec<String> = RESTART_SECTIONS
         .iter()
         .filter(|section| config.table.get(**section) != shell.config.table.get(**section))
         .map(|section| format!("[{section}]"))
         .collect();
+    if history_shared(&config) != history_shared(&shell.config) {
+        pending.push("[history] share".to_owned());
+    }
+    crate::secrets::Secrets::apply(shell, &config);
     crate::theme::set_current_icons(&config);
     let transient = engine.config.transient;
     engine.config = PromptConfig::from_config(&config);
@@ -358,6 +374,18 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
         status,
         duration,
     });
+    // A line with a secret leaves the history (it was saved when typed).
+    if shell.secrets.found_in(line) {
+        let id = std::cell::Cell::new(None);
+        let _ = editor.update_last_command_context(&|item| {
+            id.set(item.id);
+            item
+        });
+        if let Some(id) = id.get() {
+            let _ = editor.history_mut().delete(id);
+        }
+        return;
+    }
     // The history keeps what ran: `!!` is stored expanded.
     let _ = editor.update_last_command_context(&|mut item| {
         line.clone_into(&mut item.command_line);
@@ -743,16 +771,19 @@ fn interactive(shell: &mut Shell) -> i32 {
     let home = shell.var("HOME");
     let history = editor::history_path(home.as_deref());
     let style = editor::EditStyle::from_config(&shell.config);
-    let mut editor = match editor::build(&shared, history.clone(), &all_bindings(shell), style) {
-        Ok(editor) => editor,
-        Err(error) => {
-            error.print();
-            let Ok(editor) = editor::build(&shared, None, &all_bindings(shell), style) else {
-                return run_piped(shell);
-            };
-            editor
-        }
-    };
+    let share = history_shared(&shell.config);
+    let mut editor =
+        match editor::build(&shared, history.clone(), &all_bindings(shell), style, share) {
+            Ok(editor) => editor,
+            Err(error) => {
+                error.print();
+                let Ok(editor) = editor::build(&shared, None, &all_bindings(shell), style, share)
+                else {
+                    return run_piped(shell);
+                };
+                editor
+            }
+        };
     if let Some(file) = history.clone() {
         shell.history = Some(history_reader(file));
     }

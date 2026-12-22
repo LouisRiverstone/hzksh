@@ -19,6 +19,7 @@ pub mod prompt;
 pub mod rc;
 pub mod repl;
 pub mod safety;
+pub mod secrets;
 pub mod shell;
 mod startup;
 pub mod terminal;
