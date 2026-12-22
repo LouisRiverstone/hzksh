@@ -53,6 +53,12 @@
 [editor]
 # mode = "emacs"              # or "vi": Esc for normal mode, i/a to insert
 
+[cd]
+# correct = true              # a mistyped `cd` offers the near directory
+# list = false                # list the directory after changing to it
+# list_lines = 10             # at most this many lines of that list
+# restore = false             # a new shell opens in the last directory used
+
 [colors]                      # 0-255 or "#rrggbb"
 # theme = "dark"              # "light", a built-in theme (catppuccin, dracula,
 #                             # gruvbox, nord, one-dark, solarized-dark, ...)

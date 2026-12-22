@@ -312,6 +312,67 @@ pub fn opens_pair(buffer: &str, cursor: usize, (open, close): (char, char)) -> b
     })
 }
 
+/// The byte offsets of the bracket at `cursor` (or just before it) and of
+/// its partner, skipping brackets inside quotes. `None` when the cursor is
+/// not on a bracket or it has no partner.
+pub fn matching_pair(line: &str, cursor: usize) -> Option<[usize; 2]> {
+    const PAIRS: [(char, char); 3] = [('(', ')'), ('[', ']'), ('{', '}')];
+    // Brackets outside quotes, with their offsets.
+    let mut brackets = Vec::new();
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    for (at, c) in line.char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        match (quote, c) {
+            (Some('\''), '\'') => quote = None,
+            (Some('\''), _) => {}
+            (_, '\\') => escaped = true,
+            (Some('"'), '"') => quote = None,
+            (Some(_), _) => {}
+            (None, '\'' | '"') => quote = Some(c),
+            (None, _) if PAIRS.iter().any(|(o, cl)| c == *o || c == *cl) => brackets.push((at, c)),
+            (None, _) => {}
+        }
+    }
+    let here = brackets
+        .iter()
+        .position(|(at, _)| *at == cursor)
+        .or_else(|| brackets.iter().position(|(at, _)| at + 1 == cursor))?;
+    let (at, c) = brackets[here];
+    let (open, close) = *PAIRS.iter().find(|(o, cl)| c == *o || c == *cl)?;
+    let mut depth = 0usize;
+    let partner = match c == open {
+        true => brackets[here + 1..].iter().find(|(_, other)| {
+            if *other == open {
+                depth += 1;
+            }
+            if *other == close {
+                if depth == 0 {
+                    return true;
+                }
+                depth -= 1;
+            }
+            false
+        }),
+        false => brackets[..here].iter().rev().find(|(_, other)| {
+            if *other == close {
+                depth += 1;
+            }
+            if *other == open {
+                if depth == 0 {
+                    return true;
+                }
+                depth -= 1;
+            }
+            false
+        }),
+    }?;
+    Some([at, partner.0])
+}
+
 impl Highlighter for ShellHighlighter {
     /// Skipping over a closer and deleting an empty pair always happen;
     /// opening one depends on what is around the cursor.
@@ -324,7 +385,7 @@ impl Highlighter for ShellHighlighter {
         }
     }
 
-    fn highlight(&self, line: &str, _cursor: usize) -> StyledText {
+    fn highlight(&self, line: &str, cursor: usize) -> StyledText {
         let mut styled = StyledText::new();
         let painter = self.paint(line);
         let theme = self.theme.read().map(|t| *t).unwrap_or_default();
@@ -337,8 +398,41 @@ impl Highlighter for ShellHighlighter {
         if let Ok(mut typed) = self.typed.write() {
             *typed = commands;
         }
+        // The bracket at the cursor and the one that closes (or opens) it
+        // are underlined, so a long `$( ... )` shows where it ends.
+        let pair = matching_pair(line, cursor);
+        let mut offset = 0;
         for (role, text) in painter.runs {
-            styled.push((style(role, &theme), text));
+            let base = style(role, &theme);
+            let end = offset + text.len();
+            let inside: Vec<usize> = pair
+                .iter()
+                .flatten()
+                .copied()
+                .filter(|at| (offset..end).contains(at))
+                .collect();
+            if inside.is_empty() {
+                styled.push((base, text));
+                offset = end;
+                continue;
+            }
+            let mut from = 0;
+            for at in inside {
+                let local = at - offset;
+                if local > from {
+                    styled.push((base, text[from..local].to_owned()));
+                }
+                let width = text[local..].chars().next().map_or(1, char::len_utf8);
+                styled.push((
+                    base.bold().underline(),
+                    text[local..local + width].to_owned(),
+                ));
+                from = local + width;
+            }
+            if from < text.len() {
+                styled.push((base, text[from..].to_owned()));
+            }
+            offset = end;
         }
         styled
     }
@@ -353,6 +447,19 @@ impl Highlighter for ShellHighlighter {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn brackets_find_their_partner_outside_quotes() {
+        use super::matching_pair;
+        let line = "echo $(ls (a) \")\") done";
+        // On the `(` of `$(`: its `)` is the last one, not the quoted one.
+        assert_eq!(matching_pair(line, 6), Some([6, 17]));
+        // Just after the closer works too, and from the closer back.
+        assert_eq!(matching_pair(line, 18), Some([17, 6]));
+        assert_eq!(matching_pair("x[1]", 1), Some([1, 3]));
+        assert_eq!(matching_pair("echo (", 5), None);
+        assert_eq!(matching_pair("echo hi", 2), None);
+    }
+
     #[test]
     fn pairs_open_only_where_they_help() {
         let paren = ('(', ')');
