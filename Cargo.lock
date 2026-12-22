@@ -1734,6 +1734,7 @@ name = "hzksh-plugin-history"
 version = "0.8.2"
 dependencies = [
  "hzksh-api",
+ "jiff 0.2.46",
 ]
 
 [[package]]

@@ -230,6 +230,7 @@ pub(crate) fn load_plugins(
     shell.plugins = Arc::new(loaded.host);
     shell.plugin_names = plugins.iter().map(|plugin| plugin.name()).collect();
     publish_ui(shell, &config);
+    crate::secrets::Secrets::apply(shell, &config);
     shell.config = config;
     loaded.timings
 }

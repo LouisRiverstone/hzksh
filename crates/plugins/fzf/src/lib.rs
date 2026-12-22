@@ -456,6 +456,7 @@ mod tests {
     #[test]
     fn history_keeps_each_command_once_with_its_tags() {
         let entry = |command: &str, cwd: &str, status: i64, session: i64| HistoryEntry {
+            number: None,
             command: command.into(),
             cwd: Some(cwd.into()),
             started: Some(1_000_000 - 120_000),

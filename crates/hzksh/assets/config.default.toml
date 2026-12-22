@@ -50,6 +50,11 @@
 # char_vi_normal = "❮"        # with [editor] mode = "vi"
 # char_vi_visual = "V"
 
+[history]
+# share = false               # true: each tab sees the other tabs' commands at once
+# ignore = ["vault write"]    # regular expressions; these lines are not kept
+                              # (tokens, passwords and keys never are)
+
 [editor]
 # mode = "emacs"              # or "vi": Esc for normal mode, i/a to insert
 
