@@ -11,6 +11,8 @@ pub struct Palette {
     pub chromatic: Vec<(&'static str, Paint)>,
     pub foreground: Paint,
     pub muted: Paint,
+    /// The terminal background the palette is made for, when it says.
+    pub background: Option<Paint>,
 }
 
 /// Chromatic names a palette may define, in hue order.
@@ -148,6 +150,7 @@ mod tests {
             ],
             foreground: Paint::Rgb(0xf8, 0xf8, 0xf2),
             muted: Paint::Rgb(0x62, 0x72, 0xa4),
+            background: None,
         }
     }
 

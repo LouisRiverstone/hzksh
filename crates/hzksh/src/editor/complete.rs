@@ -35,6 +35,8 @@ pub struct CompletionState {
     pub abbreviations: HashMap<String, bool>,
     /// Expansions with a cursor mark (`git commit -m "%"`).
     pub cursor_expansions: Vec<String>,
+    /// `NO_COLOR` is set: the line is drawn without colors.
+    pub plain: bool,
 }
 
 /// How path candidates look in the menu.
