@@ -496,6 +496,10 @@ pub struct Shell {
     pub last_background: Option<i32>,
     pub plugins: Arc<PluginHost>,
     pub abbreviations: HashMap<String, String>,
+    /// Abbreviations that expand anywhere in the line (`abbr -g`).
+    pub global_abbreviations: std::collections::HashSet<String>,
+    /// The plugin that defined each of the plugins' abbreviations.
+    pub abbr_owners: HashMap<String, &'static str>,
     pub user_bindings: Vec<UserBinding>,
     pub config: Config,
     /// How long the last command line took (for the prompt).
@@ -616,6 +620,8 @@ impl Shell {
         Self {
             vars,
             aliases: HashMap::new(),
+            global_abbreviations: std::collections::HashSet::new(),
+            abbr_owners: HashMap::new(),
             alias_owners: HashMap::new(),
             builtins: HashMap::new(),
             disabled_builtins: HashMap::new(),
