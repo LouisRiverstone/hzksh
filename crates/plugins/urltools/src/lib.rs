@@ -3,7 +3,6 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
-
 use hzksh_api::{Command, Io, Plugin, PluginConfig, PluginError, Registry, Shell};
 
 pub struct UrlTools;

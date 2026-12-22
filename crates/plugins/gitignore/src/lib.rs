@@ -6,7 +6,6 @@
 
 mod templates;
 
-
 use hzksh_api::{Command, Io, Plugin, PluginConfig, PluginError, Registry, Shell};
 pub use templates::TEMPLATES;
 
