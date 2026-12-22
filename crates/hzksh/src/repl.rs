@@ -334,6 +334,14 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
     }
     announce_end(shell, status);
     shell.last_duration = Some(duration);
+    let recorded = shell.history_rewrite.take();
+    let ran_fix = line.split_whitespace().next() == Some("fix");
+    match (status, ran_fix) {
+        (_, true) => {}
+        (0, false) => shell.last_failed = None,
+        (_, false) => shell.last_failed = Some((line.to_owned(), status)),
+    }
+    let line = recorded.as_deref().unwrap_or(line);
     shell.fire(&HookEvent::Postexec {
         line,
         status,

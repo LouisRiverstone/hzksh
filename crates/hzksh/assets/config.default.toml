@@ -144,6 +144,9 @@
 # per_directory_history = true  # Ctrl+G: Up/Down walk this directory's history
 
 # Options of a plugin go in its own table:
+# [plugins.command-not-found]
+# correct = true              # a clear typo asks to run the right command
+
 # [plugins.duration]
 # threshold_ms = 3000
 #

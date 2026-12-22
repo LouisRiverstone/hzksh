@@ -500,6 +500,12 @@ pub struct Shell {
     pub config: Config,
     /// How long the last command line took (for the prompt).
     pub last_duration: Option<std::time::Duration>,
+    /// The last line typed at the prompt that failed, with its status
+    /// (for `fix`).
+    pub last_failed: Option<(String, i32)>,
+    /// What the history keeps instead of the line just typed (`fix` keeps
+    /// the command it ran).
+    pub history_rewrite: Option<String>,
     /// Supplies history to plugins once the line editor exists.
     pub history: Option<HistoryReader>,
     /// The editor's history session: the commands typed in this shell.
@@ -616,6 +622,8 @@ impl Shell {
         Self {
             vars,
             aliases: HashMap::new(),
+            last_failed: None,
+            history_rewrite: None,
             alias_owners: HashMap::new(),
             builtins: HashMap::new(),
             disabled_builtins: HashMap::new(),
