@@ -934,6 +934,22 @@ fn bash_source_and_lineno_name_the_file_and_the_call() {
 }
 
 #[test]
+fn errors_inside_blocks_and_functions_name_their_own_line() {
+    let script = "if true; then\n  echo \"two\nlines\" >/dev/null\n  cd /nope_a\nfi\n\
+                  f() {\n  cd /nope_b\n}\nfor i in 1; do cd /nope_c; done\nf\n\
+                  eval 'cd /nope_d'\necho $LINENO >&2\n";
+    let (err, _) = run_file("blocks", script);
+    assert_eq!(
+        err,
+        "hzksh: s.sh:4: cd: /nope_a: No such file or directory\n\
+         hzksh: s.sh:9: cd: /nope_c: No such file or directory\n\
+         hzksh: s.sh:7: cd: /nope_b: No such file or directory\n\
+         hzksh: s.sh:11: cd: /nope_d: No such file or directory\n\
+         12\n"
+    );
+}
+
+#[test]
 fn dots_dash_and_take_change_directory() {
     assert_eq!(hzksh("cd /usr/share/doc; ...; pwd").0, "/usr\n");
     assert_eq!(hzksh("cd /usr; cd /; - >/dev/null; pwd").0, "/usr\n");

@@ -496,6 +496,8 @@ pub struct Shell {
     /// are known (no `$PATH` scan).
     pub command_lister: Option<CommandLister>,
     pub functions: HashMap<String, Arc<crate::parse::ast::Command>>,
+    /// Where each function from a script was defined, for its errors.
+    pub function_places: HashMap<String, crate::error::Place>,
     /// `$1`, `$2`, ...
     pub positional: Vec<String>,
     /// `$0`: the shell, or the script being run.
@@ -620,6 +622,7 @@ impl Shell {
             config: Config::default(),
             last_duration: None,
             functions: HashMap::new(),
+            function_places: HashMap::new(),
             positional: Vec::new(),
             arg0: "hzksh".to_owned(),
             pid: std::process::id(),

@@ -196,7 +196,7 @@ fn run_action(shell: &mut Shell, name: &str, base: &Streams) {
     let parsed = crate::parse::parse(&action, &|n: &str| aliases.get(n).cloned());
     match parsed {
         Ok(program) => {
-            crate::exec::run_program(shell, &program, base);
+            crate::error::from_here(|| crate::exec::run_program(shell, &program, base));
         }
         Err(error) => error.print(),
     }

@@ -57,16 +57,67 @@ pub fn stderr_color() -> bool {
     std::io::stderr().is_terminal() && no_color_unset()
 }
 
+/// Where in a script the running command is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Place {
+    pub file: String,
+    /// The line the parsed text starts on: a command's own line is this
+    /// plus how far into the text it is.
+    pub base: usize,
+    pub line: usize,
+}
+
+impl Place {
+    /// The start of a text parsed from `line` of `file`.
+    pub fn new(file: &str, line: usize) -> Place {
+        Place {
+            file: file.to_owned(),
+            base: line,
+            line,
+        }
+    }
+}
+
 thread_local! {
     /// The script file and line of the command running, while one runs.
-    static LOCATION: std::cell::RefCell<Option<(String, usize)>> =
+    static LOCATION: std::cell::RefCell<Option<Place>> =
         const { std::cell::RefCell::new(None) };
 }
 
-/// Sets where the running command is (`file`, line), or `None` outside
-/// scripts; returns the previous place, to restore it.
-pub fn set_location(location: Option<(String, usize)>) -> Option<(String, usize)> {
+/// Sets where the running command is, or `None` outside scripts; returns
+/// the previous place, to restore it.
+pub fn set_location(location: Option<Place>) -> Option<Place> {
     LOCATION.with(|cell| cell.replace(location))
+}
+
+/// The place now, if a script is running.
+pub fn location() -> Option<Place> {
+    LOCATION.with(|cell| cell.borrow().clone())
+}
+
+/// A command `offset` lines into the parsed text starts: returns its line
+/// in the script, if a script is running.
+pub fn at_offset(offset: usize) -> Option<usize> {
+    LOCATION.with(|cell| {
+        let mut place = cell.borrow_mut();
+        let place = place.as_mut()?;
+        place.line = place.base + offset;
+        Some(place.line)
+    })
+}
+
+/// Runs `run` on a text parsed apart (`eval`, a trap): its lines count
+/// from the line running now.
+pub fn from_here<T>(run: impl FnOnce() -> T) -> T {
+    let outer = location();
+    if let Some(place) = &outer {
+        set_location(Some(Place::new(&place.file, place.line)));
+    }
+    let result = run();
+    if outer.is_some() {
+        set_location(outer);
+    }
+    result
 }
 
 /// A script is running: its errors name the file and line.
@@ -79,7 +130,7 @@ pub fn in_script() -> bool {
 pub fn line(message: &str, color: bool) -> String {
     let message = tidy(message);
     let message = LOCATION.with(|cell| match &*cell.borrow() {
-        Some((file, line)) => format!("{file}:{line}: {message}"),
+        Some(place) => format!("{}:{}: {message}", place.file, place.line),
         None => message,
     });
     match color {

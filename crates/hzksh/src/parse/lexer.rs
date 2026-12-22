@@ -128,9 +128,25 @@ impl Lexer {
     }
 
     fn tokens(&mut self) -> Result<Vec<Token>, ShellError> {
+        self.tokens_with_lines().map(|(tokens, _)| tokens)
+    }
+
+    /// The tokens, and for each one the line it starts on (0 for the
+    /// first line of the text).
+    fn tokens_with_lines(&mut self) -> Result<(Vec<Token>, Vec<usize>), ShellError> {
         let mut tokens = Vec::new();
+        let mut lines = Vec::new();
         let mut heredocs = Vec::new();
+        let mut line = 0;
+        let mut counted = 0;
         while let Some(c) = self.peek() {
+            // Tokens pushed by the last turn started on the line it began on.
+            lines.resize(tokens.len(), line);
+            line += self.chars[counted..self.pos]
+                .iter()
+                .filter(|c| **c == '\n')
+                .count();
+            counted = self.pos;
             if c == '\\' && self.peek_at(1) == Some('\n') {
                 self.pos += 2;
                 continue;
@@ -181,13 +197,14 @@ impl Lexer {
             }
             tokens.push(Token::Word(word));
         }
+        lines.resize(tokens.len(), line);
         if let Some(pending) = heredocs.first() {
             return Err(incomplete(&format!(
                 "here-document (wanted {})",
                 pending.delimiter
             )));
         }
-        Ok(tokens)
+        Ok((tokens, lines))
     }
 
     /// Pushes a token; for `<<`, also reads the delimiter and leaves a
@@ -1093,6 +1110,15 @@ pub fn tokenize(source: &str) -> Result<Vec<Token>, ShellError> {
         pos: 0,
     }
     .tokens()
+}
+
+/// [`tokenize`], with the line (from 0) each token starts on.
+pub fn tokenize_with_lines(source: &str) -> Result<(Vec<Token>, Vec<usize>), ShellError> {
+    Lexer {
+        chars: source.chars().collect(),
+        pos: 0,
+    }
+    .tokens_with_lines()
 }
 
 #[cfg(test)]
