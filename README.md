@@ -171,7 +171,12 @@ hzksh does not let that happen:
 
 `hzksh doctor` checks the setup and says what to do about each problem: the
 Nerd Font, the terminal's colors, `/etc/shells` and the login shell, errors
-and unknown keys in `config.toml`, and plugins that are slow to load.
+and unknown keys in `config.toml`, plugins that are slow to load, and
+anything another user could use to run commands as you: a `~/.hzkshrc`,
+`config.toml`, script plugin or function file others can change, and `.` or
+a directory anyone can write to in `PATH`. An interactive shell shows those
+when it opens too. Windows drives under WSL are skipped: their permissions
+are made up.
 
 To keep the commands you typed in your previous shell, import its history:
 
@@ -418,12 +423,13 @@ variables and files. When a segment needs to run a tool, such as
 | `duration` | How long the last command took, past a threshold. |
 | `jobs` | The number of background jobs. |
 | `time` | The clock. |
-| `node`, `ts`, `bun`, `rust`, `go`, `php`, `python`, `java`, `dotnet`, `ruby`, `lua`, `perl`, `scala`, `haskell`, `flutter`, `laravel` | The language version, only inside a project of that language. Versions pinned by nvm, nodenv, goenv, phpenv, jenv, rbenv, rvm, luaenv, perlbrew, plenv, scalaenv, asdf, fvm, `global.json`, `stack.yaml` or `build.sbt` are honored. |
+| `node`, `ts`, `bun`, `rust`, `go`, `php`, `python`, `java`, `dotnet`, `ruby`, `lua`, `perl`, `scala`, `haskell`, `flutter`, `laravel`, `deno`, `zig`, `elixir`, `erlang`, `swift`, `kotlin`, `julia`, `crystal`, `nim`, `ocaml`, `r`, `cmake`, `helm` | The language version, only inside a project of that language. Versions pinned by nvm, nodenv, goenv, phpenv, jenv, rbenv, rvm, luaenv, perlbrew, plenv, scalaenv, asdf, fvm, `global.json`, `stack.yaml` or `build.sbt` are honored. |
 | `package` | `name@version` of the nearest `package.json`. Off by default. |
 | `aws` | The profile and region, while you type `aws`, `terraform`, `cdk`, `pulumi` and similar. |
 | `kube` | The context and namespace, while you type `kubectl`, `helm`, `k9s`, `flux` and similar, also through an alias such as `k`. Contexts matching `[plugins.kube] alert` (default `["prod"]`) are red. |
 | `gcloud` | The project id and its display name (fetched once in the background, then cached), while you type `gcloud` or `gsutil`. |
 | `azure`, `aws_eb`, `google_app_cred`, `terraform`, `nix_shell`, `toolbox`, `direnv` | Cloud and infrastructure context: the Azure subscription, the Elastic Beanstalk environment, the Google service account, the Terraform workspace and version, and whether a nix shell, toolbox container or direnv is active. |
+| `pulumi`, `docker_context`, `openstack`, `sdkman`, `vagrant` | The selected Pulumi stack, the Docker context or host when it is not the local default, the OpenStack cloud and project, the candidates a `.sdkmanrc` pins, and the Vagrant machines created for a `Vagrantfile`. Read from files and variables, without running the tools. |
 | `os_icon`, `cpu_arch`, `battery`, `load`, `ram`, `swap`, `disk_usage` | System state. Off by default: add them to `[prompt] right`. |
 | `ip`, `public_ip`, `vpn_ip`, `proxy`, `wifi`, `nordvpn` | Network: the IP of an interface, the public IP (fetched in the background), VPN, proxy, and the Wi-Fi network name and signal. Only `vpn_ip` and `proxy` are on by default. |
 | `vim_shell`, `mc`, `ranger`, `nnn`, `lf`, `yazi`, `xplr`, `chezmoi` | Shown when the shell runs inside one of these programs. |

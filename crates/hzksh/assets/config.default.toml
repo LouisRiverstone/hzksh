@@ -34,8 +34,11 @@
 # left  = ["context", "dir", "git"]
 # right = ["status", "duration", "jobs", "node", "ts", "bun", "rust", "go",
 #          "php", "python", "java", "dotnet", "ruby", "lua", "perl",
-#          "scala", "haskell", "flutter", "laravel", "aws", "kube",
+#          "scala", "haskell", "flutter", "laravel", "deno", "zig",
+#          "elixir", "erlang", "swift", "kotlin", "julia", "crystal", "nim",
+#          "ocaml", "r", "cmake", "helm", "aws", "kube",
 #          "gcloud", "azure", "aws_eb", "google_app_cred", "terraform",
+#          "pulumi", "docker_context", "openstack", "sdkman", "vagrant",
 #          "nix_shell", "toolbox", "direnv", "vpn_ip", "proxy", "vim_shell",
 #          "mc", "ranger", "nnn", "lf", "yazi", "xplr", "chezmoi", "todo",
 #          "timewarrior", "per_directory_history", "time"]
@@ -131,7 +134,9 @@
 # completions = true            # Tab for git, docker, npm/bun/pnpm/yarn
 # node = true                   # each language is its own plugin: ts, bun, rust,
 #                               # go, php, python, java, dotnet, ruby, lua, perl,
-#                               # scala, haskell, flutter, laravel, package
+#                               # scala, haskell, flutter, laravel, deno, zig,
+#                               # elixir, erlang, swift, kotlin, julia, crystal,
+#                               # nim, ocaml, r, cmake, helm, package
 # aws = true                    # profile + region, while typing aws/terraform/...
 # kube = true                   # context/namespace, while typing kubectl/helm/...
 # gcloud = true                 # project, while typing gcloud/gsutil
@@ -159,6 +164,9 @@
 # per_directory_history = true  # Ctrl+G: Up/Down walk this directory's history
 
 # Options of a plugin go in its own table:
+# [plugins.command-not-found]
+# correct = true              # a clear typo asks to run the right command
+
 # [plugins.duration]
 # threshold_ms = 3000
 #

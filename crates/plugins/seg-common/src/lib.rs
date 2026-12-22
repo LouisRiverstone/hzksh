@@ -49,6 +49,19 @@ pub fn home(ctx: &PromptCtx<'_>) -> Option<PathBuf> {
     env(ctx, "HOME").map(PathBuf::from)
 }
 
+/// The string value of the first `"key": "value"` in a JSON text, without
+/// parsing the rest (config files the prompt reads on every draw).
+pub fn json_string(text: &str, key: &str) -> Option<String> {
+    let quoted = format!("\"{key}\"");
+    let after = &text[text.find(&quoted)? + quoted.len()..];
+    let value = after
+        .trim_start()
+        .strip_prefix(':')?
+        .trim_start()
+        .strip_prefix('"')?;
+    Some(value[..value.find('"')?].to_owned())
+}
+
 /// `key` in `[section]` of an INI file.
 pub fn ini_value(text: &str, section: &str, key: &str) -> Option<String> {
     let mut in_section = false;
