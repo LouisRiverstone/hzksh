@@ -76,8 +76,11 @@ commands:
   theme list|show NAME     list the themes or preview one
   design list|show NAME    list the prompt designs or preview one
   configure                pick the prompt's look step by step
+  config get|set|unset KEY change one setting (`config set prompt.lines 1`), checked
+  config edit|path|reset   open config.toml, print where it is, back to the default
   icons                    every icon in its forms, to check the font
   history import [FILE..]  bring in another shell's history (default ~/.bash_history)
+  stats [--here] [--days N] the commands run most, slowest and failing most
   profile [--all]          time plugins, rc and prompt segments
   plugin new|add|remove    manage plugins
   rebuild                  rebuild the binary with the plugins in config.toml
@@ -540,6 +543,20 @@ fn run_shell(raw: &[String], plugins: &[Box<dyn Plugin>]) -> ExitCode {
     }
     if !args.norc && interactive {
         run_rc_files(&mut shell, &args, home.as_deref());
+    }
+    if interactive {
+        // After the rc files, which may change PATH.
+        let rc = match args.norc {
+            true => None,
+            false => args
+                .rcfile
+                .clone()
+                .or_else(|| home.as_ref().map(|h| h.join(".hzkshrc"))),
+        };
+        let risks = crate::safety::risks(&shell, rc.as_deref());
+        if let Some(text) = crate::safety::describe(&risks) {
+            report(&ShellError::new(crate::safety::UNSAFE_FILES, text));
+        }
     }
     if interactive && !args.safe {
         restore_last_dir(&mut shell, home.as_deref());

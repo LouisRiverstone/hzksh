@@ -1,0 +1,351 @@
+//! `hzksh config get|set|unset|edit|path|reset`: config.toml from the
+//! command line. `set` changes one line and keeps every comment; it refuses
+//! a value the shell could not use, with the same messages the shell shows
+//! at startup, and keeps the old file as `config.toml.bak`.
+
+use std::path::{Path, PathBuf};
+
+use hzksh_api::Plugin;
+use toml::Value;
+
+use crate::ShellError;
+use crate::config::{Config, DEFAULT_CONFIG, config_dir};
+use crate::config_check::{describe, locate, tilde};
+use crate::shell::{Shell, Vars};
+
+const USAGE: &str = "usage: hzksh config get KEY | set KEY VALUE | unset KEY | edit | path | reset";
+const CONFIG_REFUSED: &str = "CONFIG_REFUSED";
+
+fn io(error: std::io::Error) -> ShellError {
+    ShellError::new("CONFIG_IO", error.to_string())
+}
+
+/// `prompt.left` as `("prompt", "left")`, `icons` as `("", "icons")`.
+pub fn split_key(key: &str) -> (&str, &str) {
+    key.rsplit_once('.').unwrap_or(("", key))
+}
+
+/// The value as TOML: `true`, `3`, `["a", "b"]` and `"x"` as they are; any
+/// other text as a string.
+pub fn parse_value(text: &str) -> Value {
+    let parsed = format!("v = {text}")
+        .parse::<toml::Table>()
+        .ok()
+        .and_then(|mut table| table.remove("v"));
+    parsed.unwrap_or_else(|| Value::String(text.to_owned()))
+}
+
+/// `source` with `section.key` set to `value`: the line that sets it is
+/// replaced, else the line goes right under the section's header, else a
+/// new section is added at the end. Returns the text and the line changed.
+pub fn set_in(source: &str, section: &str, key: &str, value: &Value) -> (String, usize) {
+    let quoted_key = match key
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || "-_".contains(c))
+    {
+        true => key.to_owned(),
+        false => format!("\"{key}\""),
+    };
+    let line = format!("{quoted_key} = {value}");
+    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    if let Some(at) = locate(source, section, key) {
+        lines[at - 1] = line;
+        return (join(&lines), at);
+    }
+    let header = match section {
+        "" => None,
+        _ => locate(source, section, ""),
+    };
+    let index = match (section, header) {
+        ("", _) => lines
+            .iter()
+            .position(|line| line.trim_start().starts_with('['))
+            .unwrap_or(lines.len()),
+        (_, Some(header)) => header,
+        (_, None) => {
+            if lines.last().is_some_and(|last| !last.trim().is_empty()) {
+                lines.push(String::new());
+            }
+            lines.push(format!("[{section}]"));
+            lines.len()
+        }
+    };
+    lines.insert(index, line);
+    (join(&lines), index + 1)
+}
+
+/// `source` without the line that sets `section.key`, if there is one.
+pub fn unset_in(source: &str, section: &str, key: &str) -> Option<String> {
+    let at = locate(source, section, key)?;
+    let lines: Vec<String> = source
+        .lines()
+        .enumerate()
+        .filter(|(index, _)| index + 1 != at)
+        .map(|(_, line)| line.to_owned())
+        .collect();
+    Some(join(&lines))
+}
+
+fn join(lines: &[String]) -> String {
+    let mut text = lines.join("\n");
+    text.push('\n');
+    text
+}
+
+/// The value set in `config`, or the documented example of the default.
+fn value_of(config: &Config, section: &str, key: &str) -> Option<(Value, bool)> {
+    let table = match section {
+        "" => Some(&config.table),
+        _ => section
+            .split('.')
+            .try_fold(&config.table, |table, part| table.get(part)?.as_table()),
+    };
+    if let Some(value) = table.and_then(|table| table.get(key)) {
+        return Some((value.clone(), true));
+    }
+    let defaults = uncommented_default();
+    let table = match section {
+        "" => Some(&defaults),
+        _ => section
+            .split('.')
+            .try_fold(&defaults, |table, part| table.get(part)?.as_table()),
+    };
+    table
+        .and_then(|table| table.get(key))
+        .map(|value| (value.clone(), false))
+}
+
+/// The default config with its commented examples read as set.
+fn uncommented_default() -> toml::Table {
+    let mut text = String::new();
+    for line in DEFAULT_CONFIG.lines() {
+        let uncommented = line.trim_start().trim_start_matches('#').trim_start();
+        let usable = uncommented.starts_with('[') || uncommented.contains(" = ");
+        let candidate = format!("{text}{uncommented}\n");
+        let chosen = match usable && candidate.parse::<toml::Table>().is_ok() {
+            true => uncommented,
+            false => line,
+        };
+        text.push_str(chosen);
+        text.push('\n');
+    }
+    text.parse().unwrap_or_default()
+}
+
+/// The plugin and segment names, for the checks of `set`.
+fn known_names(
+    compiled: &[Box<dyn Plugin>],
+    file: &Path,
+) -> (Vec<&'static str>, Vec<&'static str>) {
+    let cwd = std::env::current_dir().unwrap_or_else(|_| "/".into());
+    let mut shell = Shell::new(Vars::from_env(), cwd);
+    crate::startup::load_plugins(&mut shell, compiled, file);
+    let plugins = compiled.iter().map(|plugin| plugin.name()).collect();
+    let segments = shell
+        .plugins
+        .registry
+        .segments
+        .iter()
+        .map(|segment| segment.item.name())
+        .collect();
+    (plugins, segments)
+}
+
+fn file() -> Result<PathBuf, ShellError> {
+    let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
+    config_dir(&var)
+        .map(|dir| dir.join("config.toml"))
+        .ok_or_else(|| ShellError::new("CONFIG_INVALID", "HOME is not set"))
+}
+
+fn shown(path: &Path) -> String {
+    let home = std::env::var("HOME").ok().map(PathBuf::from);
+    tilde(path, home.as_deref())
+}
+
+/// Writes `text` over `path`, keeping the old file as `config.toml.bak`.
+fn save(path: &Path, text: &str) -> Result<(), ShellError> {
+    if path.exists() {
+        std::fs::copy(path, path.with_extension("toml.bak")).map_err(io)?;
+    }
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(io)?;
+    }
+    std::fs::write(path, text).map_err(io)
+}
+
+fn set(compiled: &[Box<dyn Plugin>], key: &str, raw: &str) -> Result<(), ShellError> {
+    let path = file()?;
+    let source = std::fs::read_to_string(&path).unwrap_or_else(|_| DEFAULT_CONFIG.to_owned());
+    let (section, name) = split_key(key);
+    let value = parse_value(raw);
+    let (text, line) = set_in(&source, section, name, &value);
+    if let Err(error) = text.parse::<toml::Table>() {
+        let why = crate::config_check::explain_syntax(&text, &error);
+        return Err(ShellError::new(
+            CONFIG_REFUSED,
+            format!("not saved: {}{why}", shown(&path)),
+        ));
+    }
+    let config = Config::parse(&text)?;
+    let scratch = std::env::temp_dir().join(format!("hzksh-config-{}.toml", std::process::id()));
+    std::fs::write(&scratch, &text).map_err(io)?;
+    let (plugins, segments) = known_names(compiled, &scratch);
+    let _ = std::fs::remove_file(&scratch);
+    let problems = config.problems(&plugins, &segments);
+    let (here, elsewhere): (Vec<_>, Vec<_>) = problems
+        .into_iter()
+        .partition(|problem| problem.line == Some(line));
+    if let Some(why) = describe(&shown(&path), &here) {
+        return Err(ShellError::new(CONFIG_REFUSED, format!("not saved: {why}")));
+    }
+    save(&path, &text)?;
+    println!("{key} = {value}");
+    if let Some(other) = describe(&shown(&path), &elsewhere) {
+        eprintln!("{other}");
+    }
+    Ok(())
+}
+
+fn get(key: &str) -> Result<(), ShellError> {
+    let path = file()?;
+    let (config, _) = Config::load(&path);
+    let (section, name) = split_key(key);
+    match value_of(&config, section, name) {
+        Some((value, true)) => println!("{value}"),
+        Some((value, false)) => println!("{value}  (default)"),
+        None => {
+            return Err(ShellError::new(
+                "CONFIG_UNKNOWN_KEY",
+                format!("{key}: not set, and no default for it"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn unset(key: &str) -> Result<(), ShellError> {
+    let path = file()?;
+    let source = std::fs::read_to_string(&path).map_err(io)?;
+    let (section, name) = split_key(key);
+    let Some(text) = unset_in(&source, section, name) else {
+        return Err(ShellError::new(
+            "CONFIG_UNKNOWN_KEY",
+            format!("{key} is not set in {}", shown(&path)),
+        ));
+    };
+    save(&path, &text)
+}
+
+fn edit(compiled: &[Box<dyn Plugin>]) -> Result<(), ShellError> {
+    let path = file()?;
+    if !path.exists() {
+        save(&path, DEFAULT_CONFIG)?;
+    }
+    let editor = ["VISUAL", "EDITOR"]
+        .iter()
+        .find_map(|name| std::env::var(name).ok().filter(|v| !v.trim().is_empty()))
+        .unwrap_or_else(|| "vi".to_owned());
+    let status = std::process::Command::new("sh")
+        .args(["-c", &format!("{editor} \"$1\""), "sh"])
+        .arg(&path)
+        .status()
+        .map_err(io)?;
+    if !status.success() {
+        return Err(ShellError::new(
+            "CONFIG_IO",
+            format!("{editor} exited with {status}"),
+        ));
+    }
+    let (config, error) = Config::load(&path);
+    if let Some(error) = error {
+        return Err(error);
+    }
+    let (plugins, segments) = known_names(compiled, &path);
+    match describe(&shown(&path), &config.problems(&plugins, &segments)) {
+        Some(problems) => eprintln!("{problems}"),
+        None => println!("{} is valid", shown(&path)),
+    }
+    Ok(())
+}
+
+/// `hzksh config ...`
+pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellError> {
+    let usage = || ShellError::new("USAGE", USAGE);
+    let words: Vec<&str> = args.iter().map(String::as_str).collect();
+    match words.as_slice() {
+        ["path"] => {
+            println!("{}", file()?.display());
+            Ok(())
+        }
+        ["get", key] => get(key),
+        ["set", key, value @ ..] if !value.is_empty() => set(compiled, key, &value.join(" ")),
+        ["unset", key] => unset(key),
+        ["edit"] => edit(compiled),
+        ["reset"] => {
+            let path = file()?;
+            save(&path, DEFAULT_CONFIG)?;
+            println!(
+                "{} is the default again; the old file is config.toml.bak",
+                shown(&path)
+            );
+            Ok(())
+        }
+        _ => Err(usage()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn set_replaces_the_line_or_adds_it_under_its_section() {
+        let source = "# top\nicons = \"nerd\"\n[prompt]\n# left = []\ntransient = true\n";
+        let (text, line) = set_in(source, "prompt", "transient", &Value::Boolean(false));
+        assert_eq!(
+            text,
+            "# top\nicons = \"nerd\"\n[prompt]\n# left = []\ntransient = false\n"
+        );
+        assert_eq!(line, 5);
+        let (text, line) = set_in(source, "prompt", "left", &parse_value("[\"dir\"]"));
+        assert_eq!(line, 4);
+        assert!(text.contains("[prompt]\nleft = [\"dir\"]\n# left = []"));
+        let (text, _) = set_in(source, "cd", "list", &parse_value("true"));
+        assert!(text.ends_with("transient = true\n\n[cd]\nlist = true\n"));
+        let (text, line) = set_in(source, "", "theme", &parse_value("dark"));
+        assert_eq!(line, 3);
+        assert!(text.contains("icons = \"nerd\"\ntheme = \"dark\"\n[prompt]"));
+    }
+
+    #[test]
+    fn values_are_toml_or_text() {
+        assert_eq!(parse_value("3"), Value::Integer(3));
+        assert_eq!(
+            parse_value("tokyo-night"),
+            Value::String("tokyo-night".into())
+        );
+        assert_eq!(parse_value("\"a b\""), Value::String("a b".into()));
+    }
+
+    #[test]
+    fn unset_removes_only_that_line() {
+        let source = "[prompt]\ntransient = true\nlines = 2\n";
+        assert_eq!(
+            unset_in(source, "prompt", "lines").as_deref(),
+            Some("[prompt]\ntransient = true\n")
+        );
+        assert_eq!(unset_in(source, "prompt", "nope"), None);
+    }
+
+    #[test]
+    fn get_falls_back_to_the_documented_default() {
+        let config = Config::parse("[prompt]\ntransient = false\n").unwrap();
+        assert_eq!(
+            value_of(&config, "prompt", "transient"),
+            Some((Value::Boolean(false), true))
+        );
+        let (_, set) = value_of(&config, "prompt", "add_newline").unwrap();
+        assert!(!set);
+    }
+}

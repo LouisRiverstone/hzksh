@@ -221,6 +221,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
     ),
     ("dirs", "dirs [-c|-v|-p]", "Lists the directory stack."),
     (
+        "fix",
+        "fix [-y | -p]",
+        "Runs the last failed command again, corrected: a mistyped command, a missing sudo, git push without upstream, a branch that does not exist. -y runs without asking, -p only prints it.",
+    ),
+    (
         "take",
         "take DIR | URL.git | URL.tar.gz",
         "Creates the directory and changes to it; clones a repository or downloads and extracts an archive into it first.",
