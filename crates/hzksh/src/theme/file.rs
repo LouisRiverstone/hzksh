@@ -8,6 +8,7 @@
 //! green = "#50fa7b"
 //! foreground = "#f8f8f2"      # light grays
 //! muted = "#6272a4"           # dark grays
+//! background = "#282a36"      # the terminal's, for `hzksh theme check`
 //!
 //! [colors]                    # any key of config.toml's [colors]
 //! keyword = "#ff79c6"
@@ -113,6 +114,7 @@ impl ThemeFile {
                         .collect(),
                     foreground: fallback("foreground", if light { 236 } else { 252 }),
                     muted: fallback("muted", if light { 246 } else { 244 }),
+                    background: found.get("background").copied(),
                 })
             }
         };

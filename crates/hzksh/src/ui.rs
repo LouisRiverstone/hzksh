@@ -10,11 +10,23 @@ use crate::config::Config;
 
 /// `[ui] motion = false` turns animations off.
 pub fn motion_enabled(config: &Config) -> bool {
-    config
+    !screen_reader(config)
+        && config
+            .section("ui")
+            .and_then(|ui| ui.get("motion"))
+            .and_then(toml::Value::as_bool)
+            .unwrap_or(true)
+}
+
+/// `[ui] screen_reader`; unset, on when the desktop says assistive
+/// technology is running (`ACCESSIBILITY_ENABLED=1`). The prompt then
+/// takes one line, read left to right, without icons or motion.
+pub fn screen_reader(config: &Config) -> bool {
+    let set = config
         .section("ui")
-        .and_then(|ui| ui.get("motion"))
-        .and_then(toml::Value::as_bool)
-        .unwrap_or(true)
+        .and_then(|ui| ui.get("screen_reader"))
+        .and_then(toml::Value::as_bool);
+    set.unwrap_or_else(|| std::env::var("ACCESSIBILITY_ENABLED").is_ok_and(|value| value == "1"))
 }
 
 /// A spinner frame every 80 ms: a continuous turn, the one motion that

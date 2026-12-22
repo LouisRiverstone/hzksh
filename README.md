@@ -381,7 +381,10 @@ title = false         # window title
   in `~/.config/hzksh/themes/<name>.toml`: a `[palette]` of named colors
   (`red`, `green`, `blue`... plus `foreground` and `muted`), and every color
   the prompt uses is drawn with the closest one. A user theme with the name of
-  a built-in one replaces it.
+  a built-in one replaces it. `hzksh theme check [name]` measures each color
+  against the theme's `background` (WCAG: 4.5:1 for text, 3:1 for hints such
+  as suggestions and comments) and names the ones that are hard to read;
+  `--background '#rrggbb'` checks against your terminal's.
 - **Colors**: every color can be
   changed by name: the prompt (`ok`, `error`, `muted`, `dir`...) and the
   syntax highlighting (`command`, `unknown_command`, `keyword`, `option`,
@@ -396,7 +399,14 @@ title = false         # window title
   runs with `--color=auto`. Path completions use the same colors.
 - **Ligatures**: highlighting never puts a color change inside `&&`, `||`,
   `!=` or `==`, so ligature fonts draw them joined.
-- **`NO_COLOR`**: when set, builtins and error messages print without colors.
+- **`NO_COLOR`**: when set, builtins, error messages, the prompt and the
+  command line print without colors. What color said is still there: a
+  failed command's exit code in the prompt, `!❯` after it, git counts with
+  their symbols, and a command that does not exist bold and underlined.
+- **Screen readers**: `[ui] screen_reader = true` (on by itself when the
+  desktop sets `ACCESSIBILITY_ENABLED=1`) draws the prompt on one line, left
+  to right with the right side's segments at the end, in ASCII, with no
+  motion and no transient prompt.
 
 ## Prompt segments
 

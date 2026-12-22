@@ -125,6 +125,7 @@ fn completion_state(shell: &Shell) -> CompletionState {
             .filter(|expansion| crate::builtins::cursor_mark(expansion).is_some())
             .cloned()
             .collect(),
+        plain: shell.var("NO_COLOR").is_some_and(|value| !value.is_empty()),
     }
 }
 

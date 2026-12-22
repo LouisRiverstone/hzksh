@@ -256,6 +256,8 @@
 # not a terminal or NO_COLOR is set.
 # [ui]
 # motion = true
+# screen_reader = false       # one-line prompt, no icons, no motion; unset, on
+#                             # when the desktop sets ACCESSIBILITY_ENABLED=1
 #
 # [ui.effects]                # each prompt effect on its own; motion = false turns all off
 # intro = true                # the first prompt of a session appears from left to right
