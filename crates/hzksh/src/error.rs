@@ -128,7 +128,7 @@ pub fn in_script() -> bool {
 /// `hzksh: message`, with a newline; inside a script, `hzksh: file:line:
 /// message`.
 pub fn line(message: &str, color: bool) -> String {
-    let message = tidy(message);
+    let message = crate::i18n::tr(&tidy(message)).into_owned();
     let message = LOCATION.with(|cell| match &*cell.borrow() {
         Some(place) => format!("{}:{}: {message}", place.file, place.line),
         None => message,

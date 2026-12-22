@@ -273,6 +273,8 @@
 # not a terminal or NO_COLOR is set.
 # [ui]
 # motion = true
+# language = "auto"           # messages: auto (LC_ALL, LC_MESSAGES, LANG), en,
+#                             # pt_BR, es, fr, de, it, ja or zh_CN
 # screen_reader = false       # one-line prompt, no icons, no motion; unset, on
 #                             # when the desktop sets ACCESSIBILITY_ENABLED=1
 #

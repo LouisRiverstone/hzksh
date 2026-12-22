@@ -63,6 +63,23 @@ fn config_check(file: Option<&Path>) -> Check {
 }
 
 /// Font families with "Nerd" in their name, from fontconfig.
+/// The language messages are shown in, and how much of it is translated.
+fn language_check() -> Check {
+    let Some(catalog) = crate::i18n::current() else {
+        return Check::new(Level::Ok, "language: English", "");
+    };
+    let total = crate::i18n::english_count().max(1);
+    let percent = catalog.mapped * 100 / total;
+    Check::new(
+        Level::Ok,
+        format!(
+            "language: {}, {percent}% of the messages translated",
+            catalog.name
+        ),
+        "",
+    )
+}
+
 /// Files and `PATH` entries another user could use to run commands as you.
 fn safety_checks(shell: &Shell, vars: &dyn Fn(&str) -> Option<String>) -> Vec<Check> {
     let rc = vars("HOME").map(|home| PathBuf::from(home).join(".hzkshrc"));
@@ -233,6 +250,9 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
     let file = config_dir(&vars).map(|dir| dir.join("config.toml"));
     let mut checks = vec![config_check(file.as_deref())];
     let (config, _) = file.as_deref().map(Config::load).unwrap_or_default();
+    crate::i18n::select(Some(&config), &vars);
+    hzksh_api::ui::set_translator(|text| crate::i18n::tr(text).into_owned());
+    checks.push(language_check());
     let scripts = file
         .as_deref()
         .map(crate::autoload::script_plugin_names)
@@ -297,20 +317,21 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
             Level::Warn => paint("33", &mark(MSG_WARN, "!")),
             Level::Fail => paint("31", &mark(MSG_FAIL, "✗")),
         };
-        println!("{mark} {}", check.title);
+        println!("{mark} {}", crate::i18n::tr(&check.title));
         for line in check.fix.lines() {
-            println!("  {}", paint("2", line));
+            println!("  {}", paint("2", &crate::i18n::tr(line)));
         }
     }
     let problems = checks
         .iter()
         .filter(|check| check.level != Level::Ok)
         .count();
-    match problems {
-        0 => println!("\nnothing to fix"),
-        1 => println!("\n1 thing to look at"),
-        n => println!("\n{n} things to look at"),
-    }
+    let summary = match problems {
+        0 => "nothing to fix".to_owned(),
+        1 => "1 thing to look at".to_owned(),
+        n => format!("{n} things to look at"),
+    };
+    println!("\n{}", crate::i18n::tr(&summary));
     Ok(())
 }
 

@@ -184,10 +184,11 @@ impl Load {
         if !std::io::stdin().is_terminal() {
             return false;
         }
-        eprint!(
+        let question = format!(
             "dotenv: load {}? [y]es [n]o [a]lways ne[v]er ",
             env_file.display()
         );
+        eprint!("{}", hzksh_api::ui::tr(&question));
         let _ = std::io::stderr().flush();
         let mut line = String::new();
         if std::io::stdin().lock().read_line(&mut line).is_err() {

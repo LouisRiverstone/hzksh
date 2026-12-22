@@ -408,6 +408,28 @@ title = false         # window title
   to right with the right side's segments at the end, in ASCII, with no
   motion and no transient prompt.
 
+### Languages
+
+Errors, warnings, tips, questions, the first-run message and `hzksh doctor`
+follow the system language: `LC_ALL`, then `LC_MESSAGES`, then `LANG`. To pick
+one yourself, set `[ui] language` in `config.toml`, or `en` to keep English.
+
+| Code | Language |
+|---|---|
+| `pt_BR` | Português (Brasil); `pt_PT` uses it too |
+| `es` | Español |
+| `fr` | Français |
+| `de` | Deutsch |
+| `it` | Italiano |
+| `ja` | 日本語 |
+| `zh_CN` | 简体中文 |
+
+Any other language, and any message without a translation yet, shows in
+English. Command names, options, config keys and exit codes never change, so
+scripts and searches work the same in every language. `hzksh doctor` shows the
+language in use and how much of it is translated. `help` and
+`hzksh configure` are still in English.
+
 ## Prompt segments
 
 Each segment is a plugin that you can turn off. Segments read environment

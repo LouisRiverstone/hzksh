@@ -262,6 +262,7 @@ fn apply_config(shell: &mut Shell, file: &Path, engine: &mut PromptEngine) {
     shell.terminal = Integration::from_config(&config, shell.var("TERM").as_deref());
     crate::startup::publish_ui(shell, &config);
     crate::startup::warn_config_problems(shell, &config, file);
+    crate::i18n::select(Some(&config), &|name| shell.var(name));
     shell.config = config;
     if !pending.is_empty() {
         let message = format!(

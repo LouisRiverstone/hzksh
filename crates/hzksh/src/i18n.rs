@@ -1,0 +1,327 @@
+//! Messages in the system's language. Text is written in English; a
+//! translation maps English phrases (replaced wherever they appear) and
+//! whole messages with `{fields}` to its own. What it does not map stays in
+//! English, and names of commands, options, config keys and exit codes are
+//! never in a translation.
+//!
+//! The language comes from `[ui] language`, else `LC_ALL`, `LC_MESSAGES`
+//! or `LANG`. Catalogs are built in and read the first time a message is
+//! shown, so startup does not pay for them.
+
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::sync::{OnceLock, RwLock};
+
+use regex::Regex;
+
+use crate::config::Config;
+
+/// The English texts translations may map.
+const ENGLISH: &str = include_str!("../assets/i18n/en.toml");
+
+/// `(code, catalog)` of each translation.
+pub const LANGUAGES: [(&str, &str); 7] = [
+    ("pt_BR", include_str!("../assets/i18n/pt_BR.toml")),
+    ("es", include_str!("../assets/i18n/es.toml")),
+    ("fr", include_str!("../assets/i18n/fr.toml")),
+    ("de", include_str!("../assets/i18n/de.toml")),
+    ("it", include_str!("../assets/i18n/it.toml")),
+    ("ja", include_str!("../assets/i18n/ja.toml")),
+    ("zh_CN", include_str!("../assets/i18n/zh_CN.toml")),
+];
+
+/// A parsed translation.
+pub struct Catalog {
+    pub code: &'static str,
+    /// The language's name in itself (`português (Brasil)`).
+    pub name: String,
+    /// Longest first, so a phrase never replaces part of a longer one.
+    phrases: Vec<(String, String)>,
+    /// A message's pattern, the names of its fields in order, its translation.
+    messages: Vec<(Regex, Vec<String>, String)>,
+    /// How many English texts it maps.
+    pub mapped: usize,
+}
+
+/// The `{name}` fields of a template, in order.
+pub fn fields(template: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        let Some(close) = rest[open..].find('}') else {
+            break;
+        };
+        found.push(rest[open + 1..open + close].to_owned());
+        rest = &rest[open + close + 1..];
+    }
+    found
+}
+
+/// The pattern of a template: its text, with `(.+?)` for each field. It
+/// may sit inside a longer line (after a `file:line:` or before a reason);
+/// a field at the very end runs to the end of the line.
+fn pattern(template: &str) -> Option<Regex> {
+    let mut regex = String::new();
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        let close = open + rest[open..].find('}')?;
+        regex.push_str(&regex::escape(&rest[..open]));
+        regex.push_str("(.+?)");
+        rest = &rest[close + 1..];
+    }
+    regex.push_str(&regex::escape(rest));
+    if rest.is_empty() {
+        regex.push('$');
+    }
+    Regex::new(&regex).ok()
+}
+
+impl Catalog {
+    pub fn parse(code: &'static str, text: &str) -> Option<Catalog> {
+        let table: toml::Table = text.parse().ok()?;
+        let entries = |key: &str| -> Vec<(String, String)> {
+            table
+                .get(key)
+                .and_then(toml::Value::as_table)
+                .into_iter()
+                .flatten()
+                .filter_map(|(english, own)| Some((english.clone(), own.as_str()?.to_owned())))
+                .collect()
+        };
+        let mut phrases = entries("phrases");
+        phrases.sort_by_key(|(english, _)| std::cmp::Reverse(english.len()));
+        let messages: Vec<(Regex, Vec<String>, String)> = entries("messages")
+            .into_iter()
+            .filter_map(|(english, own)| Some((pattern(&english)?, fields(&english), own)))
+            .collect();
+        Some(Catalog {
+            code,
+            name: table.get("name")?.as_str()?.to_owned(),
+            mapped: phrases.len() + messages.len(),
+            phrases,
+            messages,
+        })
+    }
+
+    /// One line in this language.
+    fn line(&self, line: &str) -> String {
+        let mut out = line.to_owned();
+        for (pattern, names, own) in &self.messages {
+            let Some(found) = pattern.captures(&out) else {
+                continue;
+            };
+            let whole = found.get(0).map_or(0..0, |whole| whole.range());
+            let values: HashMap<&str, &str> = names
+                .iter()
+                .zip(found.iter().skip(1))
+                .filter_map(|(name, value)| Some((name.as_str(), value?.as_str())))
+                .collect();
+            let mut translated = own.clone();
+            for (name, value) in values {
+                translated = translated.replace(&format!("{{{name}}}"), value);
+            }
+            out.replace_range(whole, &translated);
+            break;
+        }
+        for (english, own) in &self.phrases {
+            if out.contains(english.as_str()) {
+                out = out.replace(english.as_str(), own);
+            }
+        }
+        out
+    }
+
+    /// `text` in this language, line by line.
+    pub fn translate(&self, text: &str) -> String {
+        text.split('\n')
+            .map(|line| self.line(line))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+}
+
+/// How many English texts there are to translate.
+pub fn english_count() -> usize {
+    let table: toml::Table = ENGLISH.parse().unwrap_or_default();
+    ["phrases", "messages"]
+        .iter()
+        .filter_map(|key| table.get(*key).and_then(toml::Value::as_array))
+        .map(Vec::len)
+        .sum()
+}
+
+fn catalog(code: &str) -> Option<&'static Catalog> {
+    static PARSED: OnceLock<Vec<Option<Catalog>>> = OnceLock::new();
+    let parsed = PARSED.get_or_init(|| {
+        LANGUAGES
+            .iter()
+            .map(|(code, text)| Catalog::parse(code, text))
+            .collect()
+    });
+    let at = LANGUAGES.iter().position(|(known, _)| *known == code)?;
+    parsed[at].as_ref()
+}
+
+/// The translation for a locale (`pt_BR.UTF-8`, `de_AT`, `zh_Hans_CN`),
+/// `None` for English and for languages there is none for. A region
+/// without its own falls back to the language's (`pt_PT` → `pt_BR`);
+/// Chinese is simplified only.
+pub fn code_for(locale: &str) -> Option<&'static str> {
+    let base = locale
+        .split(['.', '@'])
+        .next()
+        .unwrap_or_default()
+        .replace('-', "_");
+    if base.is_empty() || base == "C" || base == "POSIX" {
+        return None;
+    }
+    let lower = base.to_lowercase();
+    if let Some((code, _)) = LANGUAGES
+        .iter()
+        .find(|(code, _)| code.to_lowercase() == lower)
+    {
+        return Some(code);
+    }
+    let language = lower.split('_').next().unwrap_or_default();
+    if language == "zh" {
+        let simplified =
+            ["zh", "zh_cn", "zh_sg", "zh_hans", "zh_hans_cn"].contains(&lower.as_str());
+        return simplified.then_some("zh_CN");
+    }
+    LANGUAGES
+        .iter()
+        .map(|(code, _)| *code)
+        .find(|code| code.split('_').next() == Some(language))
+}
+
+static CURRENT: RwLock<Option<&'static str>> = RwLock::new(None);
+
+/// Picks the language: `[ui] language` (`en` for English, `auto` or unset
+/// for the system's), else the first of `LC_ALL`, `LC_MESSAGES`, `LANG`
+/// that is set.
+pub fn select(config: Option<&Config>, var: &dyn Fn(&str) -> Option<String>) {
+    let chosen = config
+        .and_then(|config| config.section("ui"))
+        .and_then(|ui| ui.get("language"))
+        .and_then(toml::Value::as_str)
+        .filter(|value| *value != "auto")
+        .map(str::to_owned);
+    let locale = chosen.or_else(|| {
+        ["LC_ALL", "LC_MESSAGES", "LANG"]
+            .iter()
+            .find_map(|name| var(name).filter(|value| !value.is_empty()))
+    });
+    let code = locale.as_deref().and_then(code_for);
+    if let Ok(mut current) = CURRENT.write() {
+        *current = code;
+    }
+}
+
+/// The translation in use, if any.
+pub fn current() -> Option<&'static Catalog> {
+    let code = CURRENT.read().ok().and_then(|current| *current)?;
+    catalog(code)
+}
+
+/// `text` in the language in use.
+pub fn tr(text: &str) -> Cow<'_, str> {
+    match current() {
+        Some(catalog) => Cow::Owned(catalog.translate(text)),
+        None => Cow::Borrowed(text),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+
+    fn english() -> HashSet<String> {
+        let table: toml::Table = ENGLISH.parse().unwrap();
+        ["phrases", "messages"]
+            .iter()
+            .flat_map(|key| table[*key].as_array().unwrap().clone())
+            .map(|value| value.as_str().unwrap().to_owned())
+            .collect()
+    }
+
+    #[test]
+    fn every_translation_maps_english_texts_with_the_same_fields() {
+        let english = english();
+        for (code, text) in LANGUAGES {
+            let table: toml::Table = text.parse().unwrap_or_else(|e| panic!("{code}: {e}"));
+            assert!(table.get("name").is_some(), "{code}: name");
+            for section in ["phrases", "messages"] {
+                for (source, own) in table[section].as_table().unwrap() {
+                    assert!(
+                        english.contains(source),
+                        "{code}: `{source}` is not in en.toml"
+                    );
+                    let own = own.as_str().unwrap();
+                    assert!(!own.trim().is_empty(), "{code}: `{source}` is empty");
+                    let mut want = fields(source);
+                    let mut got = fields(own);
+                    want.sort();
+                    got.sort();
+                    assert_eq!(want, got, "{code}: fields of `{source}`");
+                }
+            }
+            let parsed = Catalog::parse(code, text).unwrap();
+            assert_eq!(
+                parsed.messages.len(),
+                table["messages"].as_table().unwrap().len(),
+                "{code}"
+            );
+        }
+    }
+
+    #[test]
+    fn messages_and_phrases_are_translated_and_the_rest_kept() {
+        let pt = Catalog::parse("pt_BR", LANGUAGES[0].1).unwrap();
+        assert_eq!(
+            pt.translate("cd: /nope: No such file or directory"),
+            "cd: /nope: Arquivo ou diretório não encontrado"
+        );
+        assert_eq!(
+            pt.translate("~/.config/hzksh/config.toml is valid"),
+            "~/.config/hzksh/config.toml é válido"
+        );
+        assert_eq!(
+            pt.translate("unknown key `prompt.desing`, did you mean `design`?"),
+            "chave desconhecida `prompt.desing`, você quis dizer `design`?"
+        );
+        assert_eq!(
+            pt.translate("missing `fi` to close the `if`"),
+            "falta `fi` para fechar o `if`"
+        );
+        assert_eq!(pt.translate("something new"), "something new");
+        assert_eq!(
+            pt.translate("s.sh:1: missing `fi` to close the `if`, the file ended first"),
+            "s.sh:1: falta `fi` para fechar o `if`, o arquivo terminou antes"
+        );
+        assert_eq!(
+            pt.translate("your login shell is /bin/bash"),
+            "seu shell de login é /bin/bash"
+        );
+        let ja = Catalog::parse("ja", LANGUAGES[5].1).unwrap();
+        assert_eq!(
+            ja.translate("missing `fi` to close the `if`"),
+            "`if` を閉じる `fi` がありません"
+        );
+    }
+
+    #[test]
+    fn locales_pick_a_translation() {
+        assert_eq!(code_for("pt_BR.UTF-8"), Some("pt_BR"));
+        assert_eq!(code_for("pt_PT"), Some("pt_BR"));
+        assert_eq!(code_for("de_AT.UTF-8"), Some("de"));
+        assert_eq!(code_for("es-MX"), Some("es"));
+        assert_eq!(code_for("zh_CN.UTF-8"), Some("zh_CN"));
+        assert_eq!(code_for("zh_TW.UTF-8"), None);
+        assert_eq!(code_for("ja_JP.eucJP"), Some("ja"));
+        assert_eq!(code_for("C.UTF-8"), None);
+        assert_eq!(code_for("en_US.UTF-8"), None);
+        assert_eq!(code_for("ru_RU.UTF-8"), None);
+    }
+}

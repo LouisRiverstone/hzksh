@@ -10,6 +10,23 @@ use crate::Shell;
 /// turns animations off.
 pub const MOTION_VAR: &str = "HZKSH_MOTION";
 
+static TRANSLATOR: std::sync::OnceLock<fn(&str) -> String> = std::sync::OnceLock::new();
+
+/// Set once by the shell: how [`tr`] puts text in the user's language.
+pub fn set_translator(translate: fn(&str) -> String) {
+    let _ = TRANSLATOR.set(translate);
+}
+
+/// `text` in the user's language when the shell has a translation for it,
+/// else as written. Write it in English; keep command names and options
+/// out of what changes.
+pub fn tr(text: &str) -> String {
+    match TRANSLATOR.get() {
+        Some(translate) => translate(text),
+        None => text.to_owned(),
+    }
+}
+
 /// A color role of the user's theme. The shell publishes each one in a
 /// shell variable ([`Role::var`]) so plugins draw with the same colors as
 /// the prompt and the highlighting.

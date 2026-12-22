@@ -292,7 +292,9 @@ pub fn offer(state_path: &Path) -> Result<bool, ShellError> {
     let Some(latest) = state.offer(CURRENT).map(str::to_owned) else {
         return Ok(false);
     };
-    eprint!("hzksh {latest} is available (you have {CURRENT}). Install it now? [Y/n] ");
+    let question =
+        format!("hzksh {latest} is available (you have {CURRENT}). Install it now? [Y/n] ");
+    eprint!("{}", crate::i18n::tr(&question));
     let _ = std::io::stderr().flush();
     let mut answer = String::new();
     if std::io::stdin().lock().read_line(&mut answer).unwrap_or(0) == 0 {

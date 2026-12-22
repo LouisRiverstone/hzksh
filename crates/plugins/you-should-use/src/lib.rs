@@ -69,11 +69,17 @@ pub fn shortcut<'a>(line: &str, shortcuts: &'a [(String, String)]) -> Option<&'a
 
 /// `tip: gst for git status`, muted except the shortcut, in the accent.
 pub fn tip(name: &str, value: &str, colors: &Colors) -> String {
+    // The template in the user's language, then its parts painted: the
+    // shortcut in the accent, the rest muted.
+    let template = hzksh_api::ui::tr("tip: {name} for {value}");
+    let (before, after) = template
+        .split_once("{name}")
+        .unwrap_or(("tip: ", " for {value}"));
     format!(
-        "{} {} {}",
-        colors.paint(Role::Muted, "tip:"),
+        "{}{}{}",
+        colors.paint(Role::Muted, &before.replace("{value}", value)),
         colors.paint(Role::Accent, name),
-        colors.paint(Role::Muted, &format!("for {value}"))
+        colors.paint(Role::Muted, &after.replace("{value}", value))
     )
 }
 
