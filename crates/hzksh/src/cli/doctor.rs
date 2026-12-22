@@ -63,6 +63,26 @@ fn config_check(file: Option<&Path>) -> Check {
 }
 
 /// Font families with "Nerd" in their name, from fontconfig.
+/// Files and `PATH` entries another user could use to run commands as you.
+fn safety_checks(shell: &Shell, vars: &dyn Fn(&str) -> Option<String>) -> Vec<Check> {
+    let rc = vars("HOME").map(|home| PathBuf::from(home).join(".hzkshrc"));
+    let risks = crate::safety::risks(shell, rc.as_deref());
+    if risks.is_empty() {
+        let title = "startup files are yours alone, PATH has no shared directories";
+        return vec![Check::new(Level::Ok, title, "")];
+    }
+    risks
+        .into_iter()
+        .map(|risk| {
+            Check::new(
+                Level::Warn,
+                format!("{}: {}", risk.place, risk.why),
+                risk.fix,
+            )
+        })
+        .collect()
+}
+
 fn nerd_fonts() -> Option<Vec<String>> {
     let output = Command::new("fc-list")
         .args([":", "family"])
@@ -222,6 +242,7 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
         .map(|plugin| plugin.name())
         .chain(scripts.iter().map(String::as_str))
         .collect();
+    checks.extend(safety_checks(&shell, &vars));
     checks.push(font_check(IconMode::from_config(&config)));
     checks.push(color_check(&vars));
     let binary = crate::builtins::current_binary().ok();

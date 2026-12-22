@@ -171,7 +171,12 @@ hzksh does not let that happen:
 
 `hzksh doctor` checks the setup and says what to do about each problem: the
 Nerd Font, the terminal's colors, `/etc/shells` and the login shell, errors
-and unknown keys in `config.toml`, and plugins that are slow to load.
+and unknown keys in `config.toml`, plugins that are slow to load, and
+anything another user could use to run commands as you: a `~/.hzkshrc`,
+`config.toml`, script plugin or function file others can change, and `.` or
+a directory anyone can write to in `PATH`. An interactive shell shows those
+when it opens too. Windows drives under WSL are skipped: their permissions
+are made up.
 
 To keep the commands you typed in your previous shell, import its history:
 
