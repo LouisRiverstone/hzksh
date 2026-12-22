@@ -54,6 +54,25 @@ impl HistoryStore for SqliteHistory {
             .collect()
     }
 
+    fn detailed(&self, limit: usize) -> Vec<hzksh_api::HistoryEntry> {
+        let mut query = SearchQuery::everything(SearchDirection::Backward, None);
+        query.limit = i64::try_from(limit).ok();
+        self.with(|history| history.search(query).unwrap_or_default())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|item| hzksh_api::HistoryEntry {
+                command: item.command_line,
+                cwd: item.cwd,
+                started: item.start_timestamp.map(|time| time.to_millis()),
+                duration: item
+                    .duration
+                    .and_then(|duration| u64::try_from(duration.as_millis()).ok()),
+                status: item.exit_status,
+                session: item.session_id.map(i64::from),
+            })
+            .collect()
+    }
+
     fn clear(&self) -> Result<(), String> {
         self.with(|history| history.clear().map_err(|error| error.to_string()))
             .unwrap_or_else(|| Err("the history file cannot be opened".to_owned()))
@@ -95,6 +114,17 @@ fn completion_state(shell: &Shell) -> CompletionState {
         glyphs: crate::theme::Icons::from_config(&shell.config),
         functions: shell.functions.keys().cloned().collect(),
         specs: shell.completions.clone(),
+        abbreviations: shell
+            .abbreviations
+            .keys()
+            .map(|name| (name.clone(), shell.global_abbreviations.contains(name)))
+            .collect(),
+        cursor_expansions: shell
+            .abbreviations
+            .values()
+            .filter(|expansion| crate::builtins::cursor_mark(expansion).is_some())
+            .cloned()
+            .collect(),
     }
 }
 
@@ -306,6 +336,7 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
     let cwd = shell.cwd.to_string_lossy().into_owned();
     announce_command(shell, line);
     let started = Instant::now();
+    let started_at = std::time::SystemTime::now();
     let before = shell.cwd.clone();
     let status = run_line(shell, line);
     let duration = started.elapsed();
@@ -325,6 +356,7 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
         item.exit_status = Some(i64::from(status));
         item.duration = Some(duration);
         item.cwd = Some(cwd.clone());
+        item.start_timestamp = Some(reedline::HistoryTimestamp::from(started_at));
         item
     });
 }
@@ -647,6 +679,15 @@ fn all_bindings(shell: &Shell) -> Vec<(Key, String)> {
                 .ok()
                 .map(|key| (key, format!("{HOST_PREFIX}{kind}:0")))
         });
+    // Only when an abbreviation places the cursor.
+    let marks = shell
+        .abbreviations
+        .values()
+        .any(|expansion| crate::builtins::cursor_mark(expansion).is_some());
+    let space = marks
+        .then(|| "space".parse::<Key>().ok())
+        .flatten()
+        .map(|key| (key, format!("{HOST_PREFIX}abbr:0")));
     let plugin = shell
         .plugins
         .registry
@@ -659,7 +700,7 @@ fn all_bindings(shell: &Shell) -> Vec<(Key, String)> {
         .iter()
         .enumerate()
         .map(|(i, b)| (b.key, format!("{HOST_PREFIX}user:{i}")));
-    edit.chain(plugin).chain(user).collect()
+    edit.chain(space).chain(plugin).chain(user).collect()
 }
 
 /// Settings that, when changed by builtins, need the editor rebuilt.
@@ -707,6 +748,7 @@ fn interactive(shell: &mut Shell) -> i32 {
     if let Some(file) = history.clone() {
         shell.history = Some(history_reader(file));
     }
+    shell.history_session = editor.get_history_session_id().map(i64::from);
     let commands = shared.commands.clone();
     shell.command_lister = Some(Box::new(move || commands.all()));
     let mut engine = PromptEngine::new(

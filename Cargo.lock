@@ -1718,6 +1718,7 @@ name = "hzksh-plugin-fzf"
 version = "0.8.2"
 dependencies = [
  "hzksh-api",
+ "hzksh-plugin-z",
 ]
 
 [[package]]

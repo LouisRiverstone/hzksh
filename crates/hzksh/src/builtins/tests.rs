@@ -59,7 +59,12 @@ fn alias_and_abbr() {
     assert_eq!(out(&mut shell, "hi you"), "hello you\n");
     assert_eq!(out(&mut shell, "alias hi"), "hi='echo hello'\n");
     assert_eq!(shell.abbreviations["gco"], "git checkout");
-    run_line(&mut shell, "unalias hi; abbr -e gco");
+    run_line(&mut shell, "abbr -g L='| less'; abbr gcm=git commit -m");
+    assert!(shell.global_abbreviations.contains("L"));
+    assert_eq!(shell.abbreviations["gcm"], "git commit -m");
+    run_line(&mut shell, "abbr L=x");
+    assert!(!shell.global_abbreviations.contains("L"), "redefined plain");
+    run_line(&mut shell, "unalias hi; abbr -e gco L gcm");
     assert!(shell.aliases.is_empty() && shell.abbreviations.is_empty());
 }
 

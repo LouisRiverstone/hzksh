@@ -455,6 +455,16 @@ pub trait HistoryStore {
             .map(|(_, command)| command)
             .collect()
     }
+    /// The entries with their run details, newest first.
+    fn detailed(&self, limit: usize) -> Vec<hzksh_api::HistoryEntry> {
+        self.commands(limit, None)
+            .into_iter()
+            .map(|command| hzksh_api::HistoryEntry {
+                command,
+                ..hzksh_api::HistoryEntry::default()
+            })
+            .collect()
+    }
     /// Removes every entry.
     fn clear(&self) -> Result<(), String>;
     /// Removes entry `number`; `false` when there is none.
@@ -490,12 +500,18 @@ pub struct Shell {
     pub projects: crate::project::Projects,
     /// Functions read from the config directory on their first call.
     pub autoload: crate::autoload::Functions,
+    /// Abbreviations that expand anywhere in the line (`abbr -g`).
+    pub global_abbreviations: std::collections::HashSet<String>,
+    /// The plugin that defined each of the plugins' abbreviations.
+    pub abbr_owners: HashMap<String, &'static str>,
     pub user_bindings: Vec<UserBinding>,
     pub config: Config,
     /// How long the last command line took (for the prompt).
     pub last_duration: Option<std::time::Duration>,
     /// Supplies history to plugins once the line editor exists.
     pub history: Option<HistoryReader>,
+    /// The editor's history session: the commands typed in this shell.
+    pub history_session: Option<i64>,
     /// Set by the interactive shell; without it only the shell's own names
     /// are known (no `$PATH` scan).
     pub command_lister: Option<CommandLister>,
@@ -610,6 +626,8 @@ impl Shell {
             aliases: HashMap::new(),
             projects: crate::project::Projects::default(),
             autoload: crate::autoload::Functions::default(),
+            global_abbreviations: std::collections::HashSet::new(),
+            abbr_owners: HashMap::new(),
             alias_owners: HashMap::new(),
             builtins: HashMap::new(),
             disabled_builtins: HashMap::new(),
@@ -624,6 +642,7 @@ impl Shell {
             abbreviations: HashMap::new(),
             user_bindings: Vec::new(),
             history: None,
+            history_session: None,
             command_lister: None,
             config: Config::default(),
             last_duration: None,
@@ -887,6 +906,20 @@ impl hzksh_api::Shell for Shell {
         self.history
             .as_ref()
             .map_or_else(Vec::new, |history| history.entries(limit, None))
+    }
+
+    fn history_entries(&self, limit: usize) -> Vec<hzksh_api::HistoryEntry> {
+        self.history
+            .as_ref()
+            .map_or_else(Vec::new, |history| history.detailed(limit))
+    }
+
+    fn session(&self) -> Option<i64> {
+        self.history_session
+    }
+
+    fn pick(&mut self, pick: hzksh_api::Pick) -> Option<Vec<String>> {
+        crate::picker::run(pick, &self.cwd)
     }
 
     fn clear_history(&mut self) -> Result<(), PluginError> {

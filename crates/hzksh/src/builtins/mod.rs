@@ -15,6 +15,7 @@ mod printf;
 mod run;
 pub mod trap;
 
+pub use alias::cursor_mark;
 pub use core::{cd, current_binary, jobs_warning, quote};
 pub use options::set_option;
 mod job;

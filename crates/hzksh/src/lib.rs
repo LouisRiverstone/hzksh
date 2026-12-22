@@ -12,6 +12,7 @@ pub mod editor;
 pub mod error;
 pub mod exec;
 pub mod parse;
+pub mod picker;
 pub mod plugin_host;
 pub mod project;
 pub mod prompt;

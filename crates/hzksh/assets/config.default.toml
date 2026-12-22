@@ -176,6 +176,7 @@
 # auto_use_nvmrc = false      # switch node when cd finds an .nvmrc
 #
 # [plugins.fzf]
+# native = false              # the shell's own search even with fzf installed
 # history_key = "ctrl-r"
 # file_key = "ctrl-t"
 # cd_key = "alt-c"

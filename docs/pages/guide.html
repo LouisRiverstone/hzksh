@@ -136,8 +136,17 @@ name runs, and <code>declare -f name</code> prints a function's definition.</p>
 bind alt-v --edit 'code -w'     # open the line in another editor
 bind -e ctrl-g                  # remove
 abbr gco 'git checkout'         # "gco " becomes "git checkout "
+abbr gcm='git commit -m "%"'    # the cursor lands where the % was
+abbr -g L='| less'              # global: "cat log L " anywhere in the line
 abbr -e gco
-bind; abbr                      # list</code></pre>
+bind; abbr                      # list (plugin ones say which plugin)</code></pre>
+<p>An abbreviation expands where a command starts: at the beginning, after
+<code>|</code>, <code>&amp;&amp;</code>, <code>;</code>, and after
+<code>sudo</code>, <code>doas</code>, <code>command</code>,
+<code>time</code>, <code>nice</code>, <code>nohup</code> or
+<code>env</code>. A global one expands anywhere. A <code>%</code> not
+followed by a letter marks the cursor, so <code>printf %s</code> and
+<code>date +%F</code> stay as they are.</p>
 <p>Key names are modifiers (<code>ctrl</code>, <code>alt</code>,
 <code>shift</code>) joined by <code>-</code> to a key: a letter,
 <code>space</code>, <code>minus</code>, <code>left</code>…<code>down</code>,
@@ -150,7 +159,20 @@ bind; abbr                      # list</code></pre>
 with each command's directory, exit status and duration.</p>
 <ul>
   <li><kbd>↑</kbd>/<kbd>↓</kbd> step through the commands that contain what is typed.</li>
-  <li><kbd>Ctrl+R</kbd> searches history with <code>fzf</code>, if installed.</li>
+  <li><kbd>Ctrl+R</kbd> searches history, <kbd>Ctrl+T</kbd> inserts files
+  (they follow <code>.gitignore</code> in a repository) and <kbd>Alt+C</kbd>
+  enters a directory, the ones <code>z</code> knows first. With
+  <code>fzf</code> installed they use it; without it the shell shows its own
+  list under the prompt, in the theme's colors. Type to filter (each word must
+  match, an upper-case letter makes it exact), <kbd>↑</kbd>/<kbd>↓</kbd> to
+  move, <kbd>Enter</kbd> to choose, <kbd>Esc</kbd> to close. In history,
+  <kbd>Ctrl+D</kbd> keeps the commands run in this directory,
+  <kbd>Ctrl+S</kbd> the ones from this session and <kbd>Ctrl+O</kbd> the
+  ones that worked; each line shows how long ago it ran, how long it took and
+  its exit code when it failed. Files and directories show their start beside
+  the list on a wide terminal, and <kbd>Tab</kbd> marks several files.
+  <code>[plugins.fzf] native = true</code> uses this list even with
+  <code>fzf</code>.</li>
   <li><kbd>Ctrl+G</kbd> switches between all commands and the ones run in the
   current directory. The prompt shows <code>local</code> while the directory
   history is on.</li>
