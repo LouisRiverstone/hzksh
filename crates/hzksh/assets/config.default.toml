@@ -248,6 +248,8 @@
 # not a terminal or NO_COLOR is set.
 # [ui]
 # motion = true
+# language = "auto"           # messages: auto (LC_ALL, LC_MESSAGES, LANG), en,
+#                             # pt_BR, es, fr, de, it, ja or zh_CN
 #
 # [ui.effects]                # each prompt effect on its own; motion = false turns all off
 # intro = true                # the first prompt of a session appears from left to right

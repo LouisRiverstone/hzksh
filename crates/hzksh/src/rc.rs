@@ -274,7 +274,7 @@ pub fn first_run_message(created: &[PathBuf], home: &Path, color: bool) -> Strin
     out.push_str(&format!(
         "  {muted}see the themes with{reset} hzksh theme list{muted}, and run{reset} reload {muted}after editing{reset}\n"
     ));
-    out
+    crate::i18n::tr(&out).into_owned()
 }
 
 pub fn create_user_files(home: &Path, config_file: &Path) -> Result<Vec<PathBuf>, ShellError> {

@@ -233,6 +233,7 @@ pub(crate) fn load_plugins(
     shell.plugins = Arc::new(loaded.host);
     shell.plugin_names = plugins.iter().map(|plugin| plugin.name()).collect();
     publish_ui(shell, &config);
+    crate::i18n::select(Some(&config), &|name| shell.var(name));
     shell.config = config;
     loaded.timings
 }
@@ -443,6 +444,8 @@ fn run_shell(raw: &[String], plugins: &[Box<dyn Plugin>]) -> ExitCode {
     };
     let cwd = std::env::current_dir().unwrap_or_else(|_| "/".into());
     let mut shell = Shell::new(Vars::from_env(), cwd);
+    crate::i18n::select(None, &|name| std::env::var(name).ok());
+    hzksh_api::ui::set_translator(|text| crate::i18n::tr(text).into_owned());
     builtins::install(&mut shell);
     shell.vars.set("HZKSH_VERSION", env!("CARGO_PKG_VERSION"));
     set_standard_vars(&mut shell);

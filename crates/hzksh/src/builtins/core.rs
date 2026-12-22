@@ -92,6 +92,7 @@ pub fn cd(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, She
         _ => full,
     };
     let question = format!("cd: {target}: no such directory. {shown}? [Y/n] ");
+    let question = crate::i18n::tr(&question).into_owned();
     if !confirm(&question) {
         return Ok(1);
     }

@@ -89,15 +89,17 @@ pub fn message(
     colors: &Colors,
 ) -> String {
     let mut out = format!(
-        "{} command not found: {}\n",
+        "{} {}: {}\n",
         colors.strong(Some(Role::Error), "hzksh:"),
+        hzksh_api::ui::tr("command not found"),
         colors.strong(None, name)
     );
     if let Some(hint) = did_you_mean(suggestions) {
+        let hint = hzksh_api::ui::tr(&hint);
         out.push_str(&format!("  {}\n", colors.paint(Role::Muted, &hint)));
     }
     if let Some(install) = install {
-        let label = colors.paint(Role::Muted, "install with");
+        let label = colors.paint(Role::Muted, &hzksh_api::ui::tr("install with"));
         out.push_str(&format!("  {label} {install}\n"));
     }
     out

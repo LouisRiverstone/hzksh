@@ -128,10 +128,11 @@ fn ask(file: &Path) -> Option<(bool, bool)> {
     if !std::io::stdin().is_terminal() {
         return None;
     }
-    eprint!(
+    let question = format!(
         "hzksh: use {} (aliases, variables)? [y]es [n]o [a]lways ne[v]er ",
         file.display()
     );
+    eprint!("{}", crate::i18n::tr(&question));
     let _ = std::io::stderr().flush();
     let mut line = String::new();
     std::io::stdin().lock().read_line(&mut line).ok()?;
