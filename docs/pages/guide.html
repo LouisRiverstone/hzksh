@@ -106,6 +106,13 @@ name runs, and <code>declare -f name</code> prints a function's definition.</p>
   <li><kbd>Alt+E</kbd> opens the line in <code>$VISUAL</code> or
   <code>$EDITOR</code> (<code>vi</code> when neither is set); the edited text
   comes back to the prompt.</li>
+  <li><kbd>Alt+.</kbd> types the last argument of the previous command; press
+  it again to swap in the one from the command before. <kbd>Ctrl+Z</kbd>
+  undoes and <kbd>Alt+_</kbd> redoes; with the line empty, <kbd>Ctrl+Z</kbd>
+  brings back the job you stopped. <kbd>Alt+Enter</kbd> starts a new line
+  without running the command.</li>
+  <li>With the cursor on a bracket, it and the one that closes (or opens) it
+  are underlined, quotes skipped.</li>
   <li>Brackets and quotes are typed in pairs (the <code>autopair</code>
   plugin): <code>(</code> also types <code>)</code> after the cursor, typing
   <code>)</code> over it moves past it, and <kbd>Backspace</kbd> in an empty
@@ -162,6 +169,16 @@ z -l rust     # list matches with their scores
 z -x          # forget the current directory</code></pre>
 <p><kbd>Alt+←</kbd> and <kbd>Alt+→</kbd> walk back and forward through visited
 directories, and <kbd>Alt+↑</kbd> goes to the parent directory.</p>
+<p>A directory typed alone changes to it (<code>shopt -u autocd</code> turns
+that off). <code>...</code> goes two levels up, <code>....</code> three, and
+<code>-</code> back to the previous directory. <code>take dir</code> creates a
+directory and enters it; <code>take URL.git</code> clones a repository into it
+and <code>take URL.tar.gz</code> (or <code>.zip</code>) downloads and extracts
+an archive there. At the prompt, <code>cd</code> to a directory that does not
+exist offers the near one (<code>cd /usr/shrae</code> → <code>/usr/share? [Y/n]</code>).
+In <code>config.toml</code>, <code>[cd] list = true</code> lists each directory
+you enter (<code>list_lines</code> lines at most) and <code>restore = true</code>
+opens new shells in the last directory you used.</p>
 
 <h2>Notifications for long commands</h2>
 <p>When a command runs for 30&nbsp;seconds or more, the <code>bgnotify</code>

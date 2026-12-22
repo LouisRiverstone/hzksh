@@ -322,6 +322,19 @@ pub fn assign(shell: &mut Shell, name: &str, value: &str) -> Result<(), ShellErr
     Ok(())
 }
 
+/// Where a command word alone on the line changes to: a directory, `..`
+/// repeated for `...` (two up), `....` (three up)..., or `-` for the
+/// previous directory.
+fn auto_cd_target(shell: &Shell, name: &str) -> Option<String> {
+    if name == "-" {
+        return Some(name.to_owned());
+    }
+    if name.len() >= 3 && name.chars().all(|c| c == '.') {
+        return Some(vec![".."; name.len() - 1].join("/"));
+    }
+    shell.cwd.join(name).is_dir().then(|| name.to_owned())
+}
+
 /// An assignment after expansion.
 #[derive(Debug, Clone)]
 pub struct Assigned {
@@ -713,7 +726,8 @@ enum Target {
     Plugin(&'static str, Arc<dyn PluginCommand>),
     External(PathBuf),
     /// A directory typed as a command: `cd` into it.
-    AutoCd,
+    /// A directory typed as a command; `...` and `-` are spelled out.
+    AutoCd(String),
     /// Only assignments: they apply to the shell itself. The status is the
     /// last `$(...)`'s, 0 without one (`x=$(false)` fails).
     AssignOnly(i32),
@@ -796,8 +810,11 @@ fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellErr
     if let Some(path) = shell.find_executable(name) {
         return Ok(Target::External(path));
     }
-    if args.len() == 1 && shell.cwd.join(name).is_dir() {
-        return Ok(Target::AutoCd);
+    if args.len() == 1
+        && shell.options.autocd
+        && let Some(target) = auto_cd_target(shell, name)
+    {
+        return Ok(Target::AutoCd(target));
     }
     // A path names one file: say what is wrong with it, not "not found".
     if name.contains('/') {
@@ -986,9 +1003,10 @@ fn run_in_process(shell: &mut Shell, stage: Stage) -> i32 {
             };
             host.guard(owner, || command.run(&stage.args, &mut io, shell))
         }
-        Target::AutoCd => shell
-            .set_cwd(std::path::Path::new(&stage.args[0]))
-            .map(|()| 0),
+        Target::AutoCd(target) => {
+            let args = ["cd".to_owned(), target.clone()];
+            crate::builtins::cd(shell, &args, &mut stdio)
+        }
         Target::External(_) | Target::AssignOnly(_) | Target::Function(_) => Ok(STATUS_FAILURE),
     };
     let mut status = result.unwrap_or_else(|error| {

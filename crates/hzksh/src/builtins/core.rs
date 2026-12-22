@@ -76,8 +76,83 @@ pub fn cd(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, She
         }
         Some(dir) => dir.to_owned(),
     };
-    shell.change_dir(Path::new(&target), logical)?;
+    let Err(error) = shell.change_dir(Path::new(&target), logical) else {
+        return Ok(0);
+    };
+    // At the prompt, a mistyped directory offers the near one.
+    let Some(near) = near_directory(shell, &target).filter(|_| asks(shell)) else {
+        return Err(error);
+    };
+    let home = shell.var("HOME").unwrap_or_default();
+    let full = near.display().to_string();
+    let shown = match full.strip_prefix(&home) {
+        Some(rest) if !home.is_empty() && (rest.is_empty() || rest.starts_with('/')) => {
+            format!("~{rest}")
+        }
+        _ => full,
+    };
+    let question = format!("cd: {target}: no such directory. {shown}? [Y/n] ");
+    if !confirm(&question) {
+        return Ok(1);
+    }
+    shell.change_dir(&near, logical)?;
     Ok(0)
+}
+
+/// Whether `cd` may ask before fixing a typo: the shell is interactive,
+/// talking to a terminal, and `[cd] correct` is not off.
+fn asks(shell: &Shell) -> bool {
+    use std::io::IsTerminal;
+    let enabled = shell
+        .config
+        .section("cd")
+        .and_then(|table| table.get("correct"))
+        .and_then(toml::Value::as_bool)
+        .unwrap_or(true);
+    enabled && shell.job_control.is_some() && std::io::stdin().is_terminal()
+}
+
+/// Asks `question` on the terminal; Enter or y means yes.
+fn confirm(question: &str) -> bool {
+    eprint!("{question}");
+    let mut answer = String::new();
+    if std::io::stdin().read_line(&mut answer).is_err() {
+        return false;
+    }
+    matches!(answer.trim(), "" | "y" | "Y" | "yes" | "s" | "S")
+}
+
+/// The directory `target` was probably meant to be: each part that does
+/// not exist is swapped for the closest directory name where it should be
+/// (`/usr/shrae` → `/usr/share`). `None` when a part has no close match.
+pub fn near_directory(shell: &Shell, target: &str) -> Option<std::path::PathBuf> {
+    let mut path = match target.starts_with('/') {
+        true => std::path::PathBuf::from("/"),
+        false => shell.cwd.clone(),
+    };
+    let mut changed = false;
+    for part in Path::new(target).components() {
+        let std::path::Component::Normal(name) = part else {
+            path.push(part);
+            continue;
+        };
+        let candidate = path.join(name);
+        if candidate.is_dir() {
+            path = candidate;
+            continue;
+        }
+        let names: Vec<String> = std::fs::read_dir(&path)
+            .ok()?
+            .flatten()
+            .filter(|entry| entry.path().is_dir())
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        let typed = name.to_string_lossy();
+        let near = hzksh_api::fuzzy::closest(&typed, names.iter().map(String::as_str))?;
+        path.push(near);
+        changed = true;
+    }
+    changed.then_some(path)
 }
 
 /// `pwd [-L|-P]`: `-P` resolves symbolic links.
@@ -544,5 +619,18 @@ mod tests {
         assert_eq!(quote("a b"), "'a b'");
         assert_eq!(quote("it's"), r"'it'\''s'");
         assert_eq!(quote(""), "''");
+    }
+}
+
+#[cfg(test)]
+mod near_directory_tests {
+    #[test]
+    fn each_missing_part_takes_the_closest_directory() {
+        let shell = crate::shell::Shell::new(crate::shell::Vars::from_env(), std::env::temp_dir());
+        let near = |target: &str| super::near_directory(&shell, target);
+        assert_eq!(near("/usr/shrae"), Some("/usr/share".into()));
+        assert_eq!(near("/usr/shrae/dco"), Some("/usr/share/doc".into()));
+        assert_eq!(near("/usr/share"), None);
+        assert_eq!(near("/usr/zzzzzzzz"), None);
     }
 }

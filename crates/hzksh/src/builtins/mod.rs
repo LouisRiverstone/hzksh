@@ -15,7 +15,7 @@ mod printf;
 mod run;
 pub mod trap;
 
-pub use core::{current_binary, jobs_warning, quote};
+pub use core::{cd, current_binary, jobs_warning, quote};
 pub use options::set_option;
 mod job;
 pub mod test;
@@ -38,11 +38,12 @@ pub fn help_entries() -> &'static [(&'static str, &'static str, &'static str)] {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 62] = [
+    let core: [(&'static str, crate::shell::Builtin); 63] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
         ("cd", core::cd),
+        ("take", dirs::take),
         ("pwd", core::pwd),
         ("echo", core::echo),
         ("exit", core::exit),
