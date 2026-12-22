@@ -590,8 +590,18 @@ impl PromptEngine {
             }
             slots
         };
-        let left = layout(&self.config.left, true);
-        let right = layout(&self.config.right, false);
+        let with_project = |names: &[String], extra: &[String]| -> Vec<String> {
+            names
+                .iter()
+                .chain(extra.iter().filter(|name| !names.contains(name)))
+                .cloned()
+                .collect()
+        };
+        let left = layout(&with_project(&self.config.left, &shell.projects.left), true);
+        let right = layout(
+            &with_project(&self.config.right, &shell.projects.right),
+            false,
+        );
         let effects = self.config.effects;
         let intro = effects.intro && !std::mem::replace(&mut self.started, true);
         let ran = std::mem::take(&mut self.command_ran);

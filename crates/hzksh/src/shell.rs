@@ -486,6 +486,10 @@ pub struct Shell {
     pub last_background: Option<i32>,
     pub plugins: Arc<PluginHost>,
     pub abbreviations: HashMap<String, String>,
+    /// The `.hzksh.toml` of the project the shell is in.
+    pub projects: crate::project::Projects,
+    /// Functions read from the config directory on their first call.
+    pub autoload: crate::autoload::Functions,
     pub user_bindings: Vec<UserBinding>,
     pub config: Config,
     /// How long the last command line took (for the prompt).
@@ -604,6 +608,8 @@ impl Shell {
         Self {
             vars,
             aliases: HashMap::new(),
+            projects: crate::project::Projects::default(),
+            autoload: crate::autoload::Functions::default(),
             alias_owners: HashMap::new(),
             builtins: HashMap::new(),
             disabled_builtins: HashMap::new(),

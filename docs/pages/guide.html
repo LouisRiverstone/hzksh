@@ -187,6 +187,29 @@ In <code>config.toml</code>, <code>[cd] list = true</code> lists each directory
 you enter (<code>list_lines</code> lines at most) and <code>restore = true</code>
 opens new shells in the last directory you used.</p>
 
+<h2>Settings for one project</h2>
+<p>A <code>.hzksh.toml</code> in a project holds while the shell is inside
+it (or below it) and is undone when you leave. The first time, the shell
+asks; "always" and "never" are kept in the same list as
+<code>dotenv</code>'s answers, so it does not ask again.</p>
+<pre><code>[aliases]
+t = "cargo test"
+[abbr]
+gb = "git branch"
+[env]
+RUST_LOG = "debug"
+[prompt]
+right = ["rust"]            # added to your own segments</code></pre>
+
+<h2>Functions and plugins in files</h2>
+<p>A function kept in <code>~/.config/hzksh/functions/&lt;name&gt;.sh</code>
+is read the first time <code>&lt;name&gt;</code> runs, so a long list of
+functions does not slow down opening the shell. Each
+<code>~/.config/hzksh/plugins/&lt;name&gt;/plugin.sh</code> is read at
+startup, before <code>~/.hzkshrc</code>: a plugin you can write without
+compiling anything. <code>[plugins] &lt;name&gt; = false</code> turns one
+off, like any plugin.</p>
+
 <h2>Notifications for long commands</h2>
 <p>When a command runs for 30&nbsp;seconds or more, the <code>bgnotify</code>
 plugin sends a desktop notification when it ends: <em>Finished in 1m 2s</em> or
