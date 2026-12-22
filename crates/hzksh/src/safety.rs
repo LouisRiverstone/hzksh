@@ -49,13 +49,14 @@ pub fn startup_files(rc: Option<&Path>, config_dir: Option<&Path>) -> Vec<PathBu
 /// drives under WSL (9p/drvfs), FAT, exFAT and NTFS. Their `777` means
 /// nothing, so they are never reported.
 #[cfg(target_os = "linux")]
-const FAKE_MODES: [i64; 5] = [0x0102_1997, 0x4d44, 0x2011_bab0, 0x5346_544e, 0x6573_5546];
+const FAKE_MODES: [u64; 5] = [0x0102_1997, 0x4d44, 0x2011_bab0, 0x5346_544e, 0x6573_5546];
 
 #[cfg(target_os = "linux")]
 fn modes_are_real(path: &Path) -> bool {
     match nix::sys::statfs::statfs(path) {
-        #[allow(clippy::useless_conversion)]
-        Ok(fs) => !FAKE_MODES.contains(&i64::from(fs.filesystem_type().0)),
+        // The type is signed on glibc and unsigned on musl.
+        #[allow(clippy::unnecessary_cast, clippy::cast_sign_loss)]
+        Ok(fs) => !FAKE_MODES.contains(&(fs.filesystem_type().0 as u64)),
         Err(_) => true,
     }
 }
