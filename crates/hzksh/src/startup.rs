@@ -76,8 +76,11 @@ commands:
   theme list|show NAME     list the themes or preview one
   design list|show NAME    list the prompt designs or preview one
   configure                pick the prompt's look step by step
+  config get|set|unset KEY change one setting (`config set prompt.lines 1`), checked
+  config edit|path|reset   open config.toml, print where it is, back to the default
   icons                    every icon in its forms, to check the font
   history import [FILE..]  bring in another shell's history (default ~/.bash_history)
+  stats [--here] [--days N] the commands run most, slowest and failing most
   profile [--all]          time plugins, rc and prompt segments
   plugin new|add|remove    manage plugins
   rebuild                  rebuild the binary with the plugins in config.toml
@@ -260,7 +263,10 @@ pub(crate) fn warn_config_problems(shell: &Shell, config: &Config, file: &Path) 
         .iter()
         .map(|segment| segment.item.name())
         .collect();
-    let problems = config.problems(&shell.plugin_names, &segments);
+    let scripts = crate::autoload::script_plugin_names(file);
+    let mut plugins: Vec<&str> = shell.plugin_names.clone();
+    plugins.extend(scripts.iter().map(String::as_str));
+    let problems = config.problems(&plugins, &segments);
     let home = shell.var("HOME").map(PathBuf::from);
     let shown = crate::config_check::tilde(file, home.as_deref());
     if let Some(text) = crate::config_check::describe(&shown, &problems) {
@@ -346,6 +352,13 @@ fn run_rc_files(shell: &mut Shell, args: &Args, home: Option<&Path>) {
     let etc = Path::new("/etc/hzkshrc");
     if etc.exists() {
         let _ = source_file(shell, etc).map_err(|e| report(&e));
+    }
+    let config_dir = crate::config::config_dir(&|name| shell.var(name));
+    shell.autoload = crate::autoload::Functions::new(config_dir.as_deref());
+    if let Some(dir) = &config_dir {
+        for script in crate::autoload::script_plugins(shell, dir) {
+            let _ = source_file(shell, &script).map_err(|e| report(&e));
+        }
     }
     let rc = args
         .rcfile

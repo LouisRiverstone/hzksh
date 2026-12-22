@@ -220,6 +220,29 @@ In <code>config.toml</code>, <code>[cd] list = true</code> lists each directory
 you enter (<code>list_lines</code> lines at most) and <code>restore = true</code>
 opens new shells in the last directory you used.</p>
 
+<h2>Settings for one project</h2>
+<p>A <code>.hzksh.toml</code> in a project holds while the shell is inside
+it (or below it) and is undone when you leave. The first time, the shell
+asks; "always" and "never" are kept in the same list as
+<code>dotenv</code>'s answers, so it does not ask again.</p>
+<pre><code>[aliases]
+t = "cargo test"
+[abbr]
+gb = "git branch"
+[env]
+RUST_LOG = "debug"
+[prompt]
+right = ["rust"]            # added to your own segments</code></pre>
+
+<h2>Functions and plugins in files</h2>
+<p>A function kept in <code>~/.config/hzksh/functions/&lt;name&gt;.sh</code>
+is read the first time <code>&lt;name&gt;</code> runs, so a long list of
+functions does not slow down opening the shell. Each
+<code>~/.config/hzksh/plugins/&lt;name&gt;/plugin.sh</code> is read at
+startup, before <code>~/.hzkshrc</code>: a plugin you can write without
+compiling anything. <code>[plugins] &lt;name&gt; = false</code> turns one
+off, like any plugin.</p>
+
 <h2>Notifications for long commands</h2>
 <p>When a command runs for 30&nbsp;seconds or more, the <code>bgnotify</code>
 plugin sends a desktop notification when it ends: <em>Finished in 1m 2s</em> or
@@ -242,6 +265,9 @@ marked: the prompt draws without them and fills them in when they are ready.
 <h2>The <code>hzksh</code> commands</h2>
 <table>
 <tr><td><code>hzksh configure</code></td><td>Picks the prompt's look step by step, drawing each option, and writes it into <code>config.toml</code> (the old file is kept as <code>config.toml.bak</code>).</td></tr>
+<tr><td><code>hzksh config get|set|unset &lt;key&gt;</code></td><td>Reads or changes one setting, as <code>section.key</code>: <code>hzksh config set prompt.lines 1</code>. A value the shell could not use is refused with the reason, comments stay, and the old file is kept as <code>config.toml.bak</code>. <code>get</code> marks values that come from the defaults.</td></tr>
+<tr><td><code>hzksh config edit|path|reset</code></td><td>Opens <code>config.toml</code> in <code>$VISUAL</code>/<code>$EDITOR</code> and checks it after, prints where it is, or puts the default back.</td></tr>
+<tr><td><code>hzksh stats</code>, <code>--here</code>, <code>--days N</code>, <code>--top N</code></td><td>From the history: the commands run most, the slowest on average and the ones that fail most, in this directory only or in the last days.</td></tr>
 <tr><td><code>hzksh design list</code>, <code>show &lt;name&gt;</code></td><td>Draws the prompt designs in your colors.</td></tr>
 <tr><td><code>hzksh theme list</code>, <code>show &lt;name&gt;</code></td><td>Lists the color themes or draws one.</td></tr>
 <tr><td><code>hzksh icons</code></td><td>Every icon by name, in its Nerd Font, Unicode and ASCII forms, and how it is drawn now.</td></tr>

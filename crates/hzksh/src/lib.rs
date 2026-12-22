@@ -2,6 +2,7 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+pub mod autoload;
 pub mod builtins;
 mod bundle;
 mod cli;
@@ -13,6 +14,7 @@ pub mod exec;
 pub mod parse;
 pub mod picker;
 pub mod plugin_host;
+pub mod project;
 pub mod prompt;
 pub mod rc;
 pub mod repl;

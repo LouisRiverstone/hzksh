@@ -1,0 +1,279 @@
+//! Segments made in config.toml, without writing Rust:
+//! `[segments.custom.<name>]` runs a command (or a shell function) and
+//! shows its first line. Also `histcmd`, the number the next command gets
+//! in the history.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::{Duration, Instant};
+
+use hzksh_api::{PluginError, PromptCtx, Segment, SegmentOut, Side};
+use toml::Value;
+
+use crate::config::Config;
+
+/// The plugin name custom segments run under.
+pub const OWNER: &str = "custom";
+
+/// How long a command may run before its segment is left out.
+const TIMEOUT: Duration = Duration::from_secs(2);
+
+/// The keys a `[segments.custom.<name>]` table accepts.
+pub const KEYS: [&str; 8] = [
+    "command",
+    "when_file",
+    "when_var",
+    "on_command",
+    "cache",
+    "color",
+    "icon",
+    "bold",
+];
+
+/// One `[segments.custom.<name>]`.
+#[derive(Debug)]
+pub struct Custom {
+    name: &'static str,
+    command: String,
+    when_file: Vec<String>,
+    when_var: Vec<String>,
+    on_command: &'static [&'static str],
+    cache: Duration,
+    color: u8,
+    icon: Option<String>,
+    bold: bool,
+    /// The definition of the shell function the command calls, if it calls
+    /// one: the command runs in a new shell that would not know it.
+    function: RwLock<String>,
+    /// Output by directory, with when it was made.
+    cached: Mutex<HashMap<PathBuf, (Instant, Option<String>)>>,
+}
+
+fn texts(table: &toml::Table, key: &str) -> Vec<String> {
+    match table.get(key) {
+        Some(Value::String(one)) => vec![one.clone()],
+        Some(Value::Array(items)) => items
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Text that lives as long as the shell: segment names are `&'static`.
+/// Made once per config load, so the leak stays small.
+fn leak(text: String) -> &'static str {
+    Box::leak(text.into_boxed_str())
+}
+
+impl Custom {
+    fn from_table(name: &str, table: &toml::Table) -> Option<Custom> {
+        let command = table.get("command")?.as_str()?.trim().to_owned();
+        if command.is_empty() {
+            return None;
+        }
+        let on_command: Vec<&'static str> =
+            texts(table, "on_command").into_iter().map(leak).collect();
+        // An exact color goes in `[colors.segments]`, like any segment's.
+        let color = table
+            .get("color")
+            .and_then(Value::as_integer)
+            .and_then(|color| u8::try_from(color).ok())
+            .unwrap_or(6);
+        Some(Custom {
+            name: leak(name.to_owned()),
+            command,
+            when_file: texts(table, "when_file"),
+            when_var: texts(table, "when_var"),
+            on_command: Box::leak(on_command.into_boxed_slice()),
+            cache: Duration::from_secs(
+                table
+                    .get("cache")
+                    .and_then(Value::as_integer)
+                    .and_then(|secs| u64::try_from(secs).ok())
+                    .unwrap_or(0),
+            ),
+            color,
+            icon: table.get("icon").and_then(Value::as_str).map(str::to_owned),
+            bold: table.get("bold").and_then(Value::as_bool).unwrap_or(false),
+            function: RwLock::default(),
+            cached: Mutex::default(),
+        })
+    }
+
+    /// The first word of the command: a function name when it is one.
+    pub fn first_word(&self) -> &str {
+        self.command.split_whitespace().next().unwrap_or_default()
+    }
+
+    /// Sets the function definition the command needs (empty for none).
+    pub fn set_function(&self, definition: String) {
+        if let Ok(mut function) = self.function.write() {
+            *function = definition;
+        }
+    }
+
+    fn cached(&self, cwd: &Path) -> Option<Option<String>> {
+        let cached = self.cached.lock().ok()?;
+        let (made, out) = cached.get(cwd)?;
+        (made.elapsed() < self.cache).then(|| out.clone())
+    }
+
+    fn run(&self, ctx: &PromptCtx<'_>, cwd: &Path) -> Option<String> {
+        let function = self.function.read().map(|f| f.clone()).unwrap_or_default();
+        let script = match function.is_empty() {
+            true => self.command.clone(),
+            false => format!("{function}\n{}", self.command),
+        };
+        let binary = crate::builtins::current_binary().ok()?;
+        let mut command = Command::new(binary);
+        command
+            .args(["-c", &script])
+            .current_dir(cwd)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        for name in ["PATH", "HOME"] {
+            if let Some(value) = (ctx.env)(name) {
+                command.env(name, value);
+            }
+        }
+        let mut child = command.spawn().ok()?;
+        let started = Instant::now();
+        loop {
+            match child.try_wait() {
+                Ok(Some(_)) => break,
+                Ok(None) if started.elapsed() < TIMEOUT => {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                _ => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return None;
+                }
+            }
+        }
+        let output = child.wait_with_output().ok()?;
+        let text = String::from_utf8_lossy(&output.stdout);
+        let line = text.lines().next().unwrap_or_default().trim();
+        (!line.is_empty()).then(|| line.to_owned())
+    }
+}
+
+impl Segment for Custom {
+    fn name(&self) -> &'static str {
+        self.name
+    }
+
+    fn side(&self) -> Side {
+        Side::Right
+    }
+
+    fn applies(&self, ctx: &PromptCtx<'_>) -> bool {
+        let file = self.when_file.is_empty()
+            || self
+                .when_file
+                .iter()
+                .any(|name| ctx.dir.find_up(name).is_some());
+        let var = self.when_var.is_empty()
+            || self
+                .when_var
+                .iter()
+                .any(|name| (ctx.env)(name).is_some_and(|value| !value.is_empty()));
+        file && var
+    }
+
+    fn render(&self, ctx: &PromptCtx<'_>) -> Result<Option<SegmentOut>, PluginError> {
+        let Some(cwd) = ctx.dir.cwd() else {
+            return Ok(None);
+        };
+        let text = match self.cached(cwd) {
+            Some(text) => text,
+            None => {
+                let text = self.run(ctx, cwd);
+                if let Ok(mut cached) = self.cached.lock() {
+                    cached.insert(cwd.to_owned(), (Instant::now(), text.clone()));
+                }
+                text
+            }
+        };
+        Ok(text.map(|text| {
+            let mut out = SegmentOut::new(text, self.color);
+            out.bold = self.bold;
+            match &self.icon {
+                Some(icon) => out.icon(icon),
+                None => out,
+            }
+        }))
+    }
+
+    fn show_on_command(&self) -> &'static [&'static str] {
+        self.on_command
+    }
+}
+
+/// The custom segments of `config`, in name order.
+pub fn from_config(config: &Config) -> Vec<Arc<Custom>> {
+    let Some(tables) = config
+        .section("segments")
+        .and_then(|segments| segments.get("custom"))
+        .and_then(Value::as_table)
+    else {
+        return Vec::new();
+    };
+    let mut names: Vec<&String> = tables.keys().collect();
+    names.sort_unstable();
+    names
+        .into_iter()
+        .filter_map(|name| Custom::from_table(name, tables[name].as_table()?))
+        .map(Arc::new)
+        .collect()
+}
+
+/// `histcmd`: the number the next command gets in the history, as in
+/// `$HISTCMD`.
+pub struct HistNumber;
+
+impl Segment for HistNumber {
+    fn name(&self) -> &'static str {
+        "histcmd"
+    }
+
+    fn side(&self) -> Side {
+        Side::Left
+    }
+
+    fn applies(&self, ctx: &PromptCtx<'_>) -> bool {
+        (ctx.env)("HISTCMD").is_some()
+    }
+
+    fn render(&self, ctx: &PromptCtx<'_>) -> Result<Option<SegmentOut>, PluginError> {
+        Ok((ctx.env)("HISTCMD").map(|number| SegmentOut::new(format!("#{number}"), 244)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_table_becomes_a_segment_with_its_settings() {
+        let config = Config::parse(
+            "[segments.custom.weather]\ncommand = \"echo sun\"\nwhen_file = \"Cargo.toml\"\n\
+             on_command = [\"curl\"]\ncache = 60\ncolor = 3\nicon = \"*\"\n\
+             [segments.custom.empty]\ncommand = \"\"\n",
+        )
+        .unwrap();
+        let customs = from_config(&config);
+        assert_eq!(customs.len(), 1, "a segment without a command is left out");
+        let weather = &customs[0];
+        assert_eq!(weather.name(), "weather");
+        assert_eq!(weather.show_on_command(), ["curl"]);
+        assert_eq!(weather.cache, Duration::from_secs(60));
+        assert_eq!(weather.when_file, ["Cargo.toml"]);
+        assert_eq!(weather.first_word(), "echo");
+    }
+}

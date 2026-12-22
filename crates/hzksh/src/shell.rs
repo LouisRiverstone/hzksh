@@ -496,6 +496,10 @@ pub struct Shell {
     pub last_background: Option<i32>,
     pub plugins: Arc<PluginHost>,
     pub abbreviations: HashMap<String, String>,
+    /// The `.hzksh.toml` of the project the shell is in.
+    pub projects: crate::project::Projects,
+    /// Functions read from the config directory on their first call.
+    pub autoload: crate::autoload::Functions,
     /// Abbreviations that expand anywhere in the line (`abbr -g`).
     pub global_abbreviations: std::collections::HashSet<String>,
     /// The plugin that defined each of the plugins' abbreviations.
@@ -628,6 +632,8 @@ impl Shell {
             aliases: HashMap::new(),
             last_failed: None,
             history_rewrite: None,
+            projects: crate::project::Projects::default(),
+            autoload: crate::autoload::Functions::default(),
             global_abbreviations: std::collections::HashSet::new(),
             abbr_owners: HashMap::new(),
             alias_owners: HashMap::new(),
@@ -715,6 +721,14 @@ impl Shell {
             "PWD" => Some(self.cwd.to_string_lossy().into_owned()),
             "RANDOM" => Some(self.next_random().to_string()),
             "SECONDS" => Some(self.started.elapsed().as_secs().to_string()),
+            // The number the next command gets in the history.
+            "HISTCMD" if self.vars.get(name).is_none() => {
+                let last = self
+                    .history
+                    .as_ref()
+                    .and_then(|history| history.entries(1, None).first().map(|(n, _)| *n));
+                Some((last.unwrap_or(0) + 1).to_string())
+            }
             "PPID" => Some(self.ppid.to_string()),
             "LINENO" => Some(self.lineno.to_string()),
             "EPOCHSECONDS" => Some(epoch().as_secs().to_string()),

@@ -76,8 +76,9 @@ fn has_windows_program_extension(name: &str) -> bool {
 impl CommandIndex {
     /// Refreshes names owned by the shell and rescans `$PATH` in the
     /// background when it changed.
-    pub fn refresh(&self, shell: &Shell) {
+    pub fn refresh(&self, shell: &mut Shell) {
         let mut names: HashSet<String> = shell.builtins.keys().map(|k| (*k).to_owned()).collect();
+        names.extend(shell.autoload.names().iter().cloned());
         names.extend(shell.aliases.keys().cloned());
         names.extend(shell.plugins.registry.commands.keys().cloned());
         names.extend(shell.functions.keys().cloned());

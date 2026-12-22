@@ -194,6 +194,10 @@ impl Config {
             .filter(|s| !s.contains('.'))
             .collect();
         for (key, value) in &self.table {
+            // Checked by `custom_problems`: its tables are named by the user.
+            if key == "segments" {
+                continue;
+            }
             let Some(table) = value.as_table() else {
                 let top = known
                     .get("")

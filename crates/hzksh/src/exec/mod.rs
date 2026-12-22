@@ -807,6 +807,13 @@ fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellErr
     if let Some(target) = plugin_command(shell, name) {
         return Ok(target);
     }
+    if !skip_functions && crate::autoload::load_function(shell, name) {
+        let name = args[0].as_str();
+        if let Some(body) = shell.functions.get(name) {
+            return Ok(Target::Function(Arc::clone(body)));
+        }
+    }
+    let name = args[0].as_str();
     if let Some(path) = shell.find_executable(name) {
         return Ok(Target::External(path));
     }

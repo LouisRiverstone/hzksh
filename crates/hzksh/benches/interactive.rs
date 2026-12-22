@@ -69,7 +69,7 @@ fn prompt(c: &mut Criterion) {
 
 fn keystroke(c: &mut Criterion) {
     let commands = CommandIndex::default();
-    commands.refresh(&shell());
+    commands.refresh(&mut shell());
     // Let the background PATH scan finish.
     std::thread::sleep(std::time::Duration::from_millis(300));
     let highlighter = ShellHighlighter {
