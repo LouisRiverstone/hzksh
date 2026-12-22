@@ -493,7 +493,7 @@ fill = "·"
 | `common-aliases` | `l`, `la`, `ll`, and interactive `rm` / `cp` / `mv`. |
 | `z` | `z foo` jumps to the most frecent directory matching `foo`. |
 | `extract` | `extract file.tar.gz` unpacks tar, gz, bz2, xz, zst, zip and more. |
-| `fzf` | `Ctrl+R` searches history, `Ctrl+T` picks files, `Alt+C` changes directory. |
+| `fzf` | `Ctrl+R` searches history, `Ctrl+T` picks files, `Alt+C` changes directory: with `fzf` when installed, else with the shell's own picker (filters, preview). |
 | `sudo` | `Esc Esc` adds or removes `sudo` at the start of the line. |
 | `dirhistory` | `Alt+←` / `Alt+→` move back and forward through visited directories, and `Alt+↑` goes to the parent directory. |
 | `history-substring-search` | `↑` / `↓` search history for what is typed. |
