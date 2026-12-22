@@ -11,10 +11,10 @@ use std::sync::{Arc, RwLock};
 use crossterm::cursor::SetCursorStyle;
 use hzksh_api::{Key, KeyCode as ApiKey};
 use reedline::{
-    ColumnarMenu, CursorConfig, CwdAwareHinter, EditMode, Emacs, KeyCode, KeyModifiers,
-    Keybindings, MenuBuilder, Reedline, ReedlineEvent, ReedlineMenu, SqliteBackedHistory,
-    ValidationResult, Validator, Vi, default_emacs_keybindings, default_vi_insert_keybindings,
-    default_vi_normal_keybindings, default_vi_visual_keybindings,
+    ColumnarMenu, CursorConfig, CwdAwareHinter, EditCommand, EditMode, Emacs, KeyCode,
+    KeyModifiers, Keybindings, MenuBuilder, Reedline, ReedlineEvent, ReedlineMenu,
+    SqliteBackedHistory, ValidationResult, Validator, Vi, default_emacs_keybindings,
+    default_vi_insert_keybindings, default_vi_normal_keybindings, default_vi_visual_keybindings,
 };
 
 use crate::ShellError;
@@ -198,6 +198,25 @@ fn add_shell_keys(keys: &mut Keybindings, bindings: &[(Key, String)], keep_esc: 
         KeyModifiers::SHIFT,
         KeyCode::BackTab,
         ReedlineEvent::MenuPrevious,
+    );
+    // Redo on Alt+_ (its Ctrl+G may belong to a plugin), undo also on
+    // Ctrl+_, and Alt+Enter breaks the line without running it.
+    for modifiers in [KeyModifiers::ALT, KeyModifiers::ALT | KeyModifiers::SHIFT] {
+        keys.add_binding(
+            modifiers,
+            KeyCode::Char('_'),
+            ReedlineEvent::Edit(vec![EditCommand::Redo]),
+        );
+    }
+    keys.add_binding(
+        KeyModifiers::CONTROL,
+        KeyCode::Char('_'),
+        ReedlineEvent::Edit(vec![EditCommand::Undo]),
+    );
+    keys.add_binding(
+        KeyModifiers::ALT,
+        KeyCode::Enter,
+        ReedlineEvent::Edit(vec![EditCommand::InsertNewline]),
     );
     for (key, host_command) in bindings {
         if keep_esc && is_plain_esc(key) {

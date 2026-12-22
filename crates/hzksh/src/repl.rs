@@ -400,6 +400,20 @@ fn run_host_command(shell: &mut Shell, editor: &mut Reedline, command: &str) -> 
         edit_buffer(shell, editor, LINE_EDITOR);
         return HostOutcome::Continue;
     }
+    if kind == "lastarg" {
+        insert_last_argument(shell, editor);
+        return HostOutcome::Continue;
+    }
+    if kind == "ctrlz" {
+        let stopped = shell.jobs.jobs.iter().any(|job| job.is_stopped());
+        if editor.current_buffer_contents().is_empty() && stopped {
+            println!();
+            run_line(shell, "fg");
+            return HostOutcome::Continue;
+        }
+        editor.run_edit_commands(&[EditCommand::Undo]);
+        return HostOutcome::Continue;
+    }
     if kind == "help" {
         let line = editor.current_buffer_contents().to_owned();
         let cursor = editor.current_insertion_point();
@@ -420,6 +434,105 @@ fn run_host_command(shell: &mut Shell, editor: &mut Reedline, command: &str) -> 
         }
     }
     HostOutcome::Continue
+}
+
+/// What the last Alt+. typed, so pressing it again swaps in the argument of
+/// the command before.
+struct LastArgument {
+    /// How many commands back the inserted argument came from (0 = last).
+    depth: usize,
+    start: usize,
+    text: String,
+}
+
+thread_local! {
+    static LAST_ARGUMENT: RefCell<Option<LastArgument>> = const { RefCell::new(None) };
+}
+
+/// Alt+.: types the last argument of the previous command at the cursor;
+/// pressed again right away, it replaces it with the one before.
+fn insert_last_argument(shell: &Shell, editor: &mut Reedline) {
+    let line = editor.current_buffer_contents().to_owned();
+    let cursor = editor.current_insertion_point();
+    let previous = LAST_ARGUMENT.with(|last| last.borrow_mut().take());
+    let repeated = previous.filter(|last| {
+        last.start + last.text.len() == cursor
+            && line.get(last.start..cursor) == Some(last.text.as_str())
+    });
+    let (depth, start) = match &repeated {
+        Some(last) => (last.depth + 1, last.start),
+        None => (0, cursor),
+    };
+    let Some(history) = shell.history.as_ref() else {
+        return;
+    };
+    let arguments: Vec<String> = history
+        .entries(depth + 64, None)
+        .into_iter()
+        .filter_map(|(_, command)| last_argument(&command))
+        .collect();
+    // Past the oldest one, the oldest stays.
+    let Some(text) = arguments.get(depth).or(arguments.last()).cloned() else {
+        return;
+    };
+    let depth = depth.min(arguments.len().saturating_sub(1));
+    let mut new_line = line.clone();
+    new_line.replace_range(start..cursor, &text);
+    set_buffer(
+        editor,
+        &LineBuffer {
+            text: new_line,
+            cursor: start + text.len(),
+        },
+    );
+    LAST_ARGUMENT.with(|last| *last.borrow_mut() = Some(LastArgument { depth, start, text }));
+}
+
+/// The last word of `line` as it was typed, quotes included; `None` for a
+/// line with no argument after its command.
+pub fn last_argument(line: &str) -> Option<String> {
+    let mut words: Vec<(usize, usize)> = Vec::new();
+    let mut start: Option<usize> = None;
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    for (at, c) in line.char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        match (quote, c) {
+            (Some(q), _) if c == q => quote = None,
+            (Some(_), _) => {}
+            (None, '\\') => {
+                escaped = true;
+                start.get_or_insert(at);
+            }
+            (None, '\'' | '"') => {
+                quote = Some(c);
+                start.get_or_insert(at);
+            }
+            (None, c) if c.is_whitespace() || matches!(c, ';' | '|' | '&') => {
+                if let Some(begin) = start.take() {
+                    words.push((begin, at));
+                }
+                if matches!(c, ';' | '|' | '&') {
+                    words.clear();
+                }
+            }
+            (None, _) => {
+                start.get_or_insert(at);
+            }
+        }
+    }
+    if let Some(begin) = start {
+        words.push((begin, line.len()));
+    }
+    if words.len() < 2 {
+        return None;
+    }
+    words
+        .last()
+        .map(|(begin, end)| line[*begin..*end].to_owned())
 }
 
 /// The program Alt+E opens the line in.
@@ -471,18 +584,24 @@ fn help_command(shell: &mut Shell, name: &str) -> String {
 }
 
 /// Key → host command: Alt+E opens the line in `$VISUAL`/`$EDITOR`, Alt+H
-/// shows help for the command being typed, then
+/// shows help for the command being typed, Alt+. inserts the last argument
+/// of an earlier command, Ctrl+Z on an empty line resumes the stopped job,
+/// then
 /// plugin bindings, then user bindings (later ones win).
 fn all_bindings(shell: &Shell) -> Vec<(Key, String)> {
-    let edit = ["alt-e", "alt-h"].into_iter().filter_map(|text| {
-        let kind = match text {
-            "alt-e" => "edit",
-            _ => "help",
-        };
-        text.parse::<Key>()
-            .ok()
-            .map(|key| (key, format!("{HOST_PREFIX}{kind}:0")))
-    });
+    let edit = ["alt-e", "alt-h", "alt-.", "ctrl-z"]
+        .into_iter()
+        .filter_map(|text| {
+            let kind = match text {
+                "alt-e" => "edit",
+                "alt-." => "lastarg",
+                "ctrl-z" => "ctrlz",
+                _ => "help",
+            };
+            text.parse::<Key>()
+                .ok()
+                .map(|key| (key, format!("{HOST_PREFIX}{kind}:0")))
+        });
     let plugin = shell
         .plugins
         .registry
@@ -683,6 +802,27 @@ pub fn run(shell: &mut Shell, interactive_mode: bool) -> i32 {
     match interactive_mode {
         true => interactive(shell),
         false => run_piped(shell),
+    }
+}
+
+#[cfg(test)]
+mod last_argument_tests {
+    use super::last_argument;
+
+    #[test]
+    fn last_argument_keeps_quotes_and_skips_bare_commands() {
+        assert_eq!(
+            last_argument("vim src/main.rs").as_deref(),
+            Some("src/main.rs")
+        );
+        assert_eq!(last_argument("echo 'a b'").as_deref(), Some("'a b'"));
+        assert_eq!(
+            last_argument("cp a my\\ file").as_deref(),
+            Some("my\\ file")
+        );
+        assert_eq!(last_argument("make test; ls").as_deref(), None);
+        assert_eq!(last_argument("git log | head -5").as_deref(), Some("-5"));
+        assert_eq!(last_argument("ls").as_deref(), None);
     }
 }
 
