@@ -157,6 +157,19 @@ impl Store {
     }
 }
 
+/// The directories `z` knows, best first, that still exist.
+pub fn ranked_dirs(shell: &dyn Shell) -> Vec<PathBuf> {
+    let Some(store) = Store::from_shell(shell) else {
+        return Vec::new();
+    };
+    let entries = store.load();
+    ranked(&entries, &[], now())
+        .into_iter()
+        .map(|entry| entry.path.clone())
+        .filter(|path| path.is_dir())
+        .collect()
+}
+
 pub struct Z;
 
 impl Plugin for Z {

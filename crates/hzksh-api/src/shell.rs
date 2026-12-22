@@ -39,6 +39,29 @@ pub trait Shell {
             .map(|(entry, number)| (number, entry))
             .collect()
     }
+    /// The last `limit` commands with their directory, time, duration,
+    /// status and session, newest first. A shell that keeps only the text
+    /// gives that alone.
+    fn history_entries(&self, limit: usize) -> Vec<crate::HistoryEntry> {
+        self.history(limit)
+            .into_iter()
+            .map(|command| crate::HistoryEntry {
+                command,
+                ..crate::HistoryEntry::default()
+            })
+            .collect()
+    }
+    /// The session [`crate::HistoryEntry::session`] gives for commands of
+    /// this shell.
+    fn session(&self) -> Option<i64> {
+        None
+    }
+    /// Lets the user choose from `pick` in the terminal; `None` when they
+    /// close it, or when this shell cannot draw it.
+    fn pick(&mut self, pick: crate::Pick) -> Option<Vec<String>> {
+        let _ = pick;
+        None
+    }
     /// Removes every entry of the history.
     fn clear_history(&mut self) -> Result<(), PluginError> {
         Err(PluginError::new(
