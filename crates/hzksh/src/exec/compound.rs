@@ -292,7 +292,7 @@ fn run_select(
         let mut status = 0;
         let mut show_menu = true;
         loop {
-            let prompt = shell.var("PS3").unwrap_or_else(|| "#? ".to_owned());
+            let prompt = shell.var("PS3").unwrap_or_else(|| select_prompt(shell));
             let shown = match show_menu {
                 true => format!("{menu}{prompt}"),
                 false => prompt,
@@ -501,4 +501,14 @@ pub fn fork_stage(
         }
         Err(errno) => Err(ShellError::new(EXEC_SPAWN_FAILED, errno.desc())),
     }
+}
+
+/// The `select` prompt when `$PS3` is unset: `[prompt] select`, else `#? `.
+fn select_prompt(shell: &Shell) -> String {
+    shell
+        .config
+        .section("prompt")
+        .and_then(|prompt| prompt.get("select"))
+        .and_then(toml::Value::as_str)
+        .map_or_else(|| "#? ".to_owned(), |text| format!("{} ", text.trim_end()))
 }

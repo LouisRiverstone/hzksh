@@ -49,6 +49,21 @@
 # char_err = "❯"
 # char_vi_normal = "❮"        # with [editor] mode = "vi"
 # char_vi_visual = "V"
+# continuation = "∙"          # in front of each continued line ($PS2 wins)
+# select = "#?"               # the `select` question ($PS3 wins)
+# "histcmd" in left or right shows the number the next command gets
+
+# A segment of your own: the first line a command prints. Put its name in
+# left or right. The command may be a function from your .hzkshrc.
+# [segments.custom.weather]
+# command = "curl -s 'wttr.in?format=%t'"
+# when_file = ["Cargo.toml"]  # only where one of these is, here or above
+# when_var = ["WORK"]         # only while one of these is set
+# on_command = ["curl"]       # only while typing one of these
+# cache = 600                 # seconds the last answer is reused
+# color = 6                   # 0-255; "#rrggbb" in [colors.segments]
+# icon = "*"
+# bold = false
 
 [editor]
 # mode = "emacs"              # or "vi": Esc for normal mode, i/a to insert
