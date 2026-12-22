@@ -150,6 +150,7 @@ fn start_coproc(
     let child = match unsafe { nix::unistd::fork() }.map_err(failed)? {
         ForkResult::Parent { child } => child,
         ForkResult::Child => {
+            shell.subshell += 1;
             let _ = nix::unistd::setpgid(Pid::from_raw(0), Pid::from_raw(0));
             jobs::reset_signals();
             shell.job_control = None;
@@ -484,6 +485,7 @@ pub fn fork_stage(
             Ok(child)
         }
         Ok(ForkResult::Child) => {
+            shell.subshell += 1;
             for fd in others {
                 // SAFETY: these are the other stages' pipe ends, copies the
                 // child does not use; closing them here touches nothing else.

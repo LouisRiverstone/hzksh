@@ -374,6 +374,9 @@ pub struct Options {
     pub noglob: bool,
     /// `shopt nullglob`: a glob without matches expands to nothing.
     pub nullglob: bool,
+    /// `shopt failglob`: a glob without matches is an error. On by default
+    /// only in the interactive shell, where it catches typos.
+    pub failglob: bool,
     /// `shopt dotglob`: wildcards match hidden names.
     pub dotglob: bool,
     /// `shopt nocaseglob`: globs ignore case.
@@ -516,6 +519,12 @@ pub struct Shell {
     /// Functions being run, innermost last, each with the line it was
     /// called from (`FUNCNAME`, `caller`).
     pub calls: Vec<(String, usize)>,
+    /// Files being run by `source` (or as the script), innermost last
+    /// (`BASH_SOURCE`).
+    pub sources: Vec<String>,
+    /// How many subshells deep this copy of the shell runs: `$(...)`,
+    /// `( )`, pipelines and `&` each add one (`HZKSH_SUBSHELL`).
+    pub subshell: usize,
     /// Started as a login shell (`-l`, or `argv[0]` starting with `-`).
     pub login: bool,
     /// `exit` (or Ctrl+D) already warned about jobs: the next one leaves.
@@ -611,6 +620,8 @@ impl Shell {
             proc_sub_pids: Vec::new(),
             fds: Default::default(),
             calls: Vec::new(),
+            sources: Vec::new(),
+            subshell: 0,
             login: false,
             exit_warned: false,
             plugin_names: Vec::new(),
@@ -660,7 +671,8 @@ impl Shell {
                 let now = epoch();
                 Some(format!("{}.{:06}", now.as_secs(), now.subsec_micros()))
             }
-            "FUNCNAME" => self
+            "HZKSH_SUBSHELL" | "BASH_SUBSHELL" => Some(self.subshell.to_string()),
+            "FUNCNAME" | "BASH_SOURCE" | "BASH_LINENO" => self
                 .special_array(name)
                 .and_then(|names| names.into_iter().next()),
             _ => self.vars.get(name).map(str::to_owned),
@@ -668,8 +680,26 @@ impl Shell {
     }
 
     /// Arrays the shell computes: `FUNCNAME` (the running functions,
-    /// innermost first, then `main` in a script). `None` for others.
+    /// innermost first, then `main` in a script), `BASH_SOURCE` (the files
+    /// being run, innermost first) and `BASH_LINENO` (the line each function
+    /// was called from). `None` for others.
     pub fn special_array(&self, name: &str) -> Option<Vec<String>> {
+        match name {
+            "BASH_SOURCE" if !self.sources.is_empty() => {
+                return Some(self.sources.iter().rev().cloned().collect());
+            }
+            "BASH_LINENO" if !self.calls.is_empty() => {
+                let mut lines: Vec<String> = self
+                    .calls
+                    .iter()
+                    .rev()
+                    .map(|(_, line)| line.to_string())
+                    .collect();
+                lines.push("0".to_owned());
+                return Some(lines);
+            }
+            _ => {}
+        }
         if name != "FUNCNAME" || self.calls.is_empty() {
             return None;
         }

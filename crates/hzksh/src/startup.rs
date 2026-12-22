@@ -466,7 +466,21 @@ fn run_shell(raw: &[String], plugins: &[Box<dyn Plugin>]) -> ExitCode {
         run_rc_files(&mut shell, &args, home.as_deref());
     }
     if let Some(command) = &args.command {
-        let status = run_line(&mut shell, command);
+        // Several lines run one command at a time, like a script: an alias
+        // defined on one line works on the next.
+        let status = match command.contains('\n') {
+            true => {
+                let status = crate::rc::run_script(
+                    &mut shell,
+                    "-c",
+                    command,
+                    &crate::exec::redirect::Streams::inherit(),
+                );
+                crate::exec::finish_top_level(&mut shell);
+                status
+            }
+            false => run_line(&mut shell, command),
+        };
         return status_code(finish(&mut shell, status));
     }
     if let Some(script) = &args.script {
@@ -479,6 +493,7 @@ fn run_shell(raw: &[String], plugins: &[Box<dyn Plugin>]) -> ExitCode {
         };
     }
     if interactive {
+        shell.options.failglob = true;
         match JobControl::enable() {
             Ok(control) => shell.job_control = Some(control),
             Err(error) => report(&error),

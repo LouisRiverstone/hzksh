@@ -198,13 +198,27 @@ fn run(
     if change.functions {
         let mut functions: Vec<&String> = shell.functions.keys().collect();
         functions.sort_unstable();
+        // `-F`: names only; `-f`: the whole definition.
+        let names_only = args
+            .iter()
+            .any(|arg| arg.starts_with('-') && arg.contains('F'));
+        let mut status = 0;
+        for name in names {
+            if !shell.functions.contains_key(name) {
+                status = 1;
+            }
+        }
         for name in functions
             .into_iter()
             .filter(|n| names.is_empty() || names.contains(n))
         {
-            writeln!(io.stdout, "declare -f {name}").map_err(io_error)?;
+            let text = match names_only {
+                true => format!("declare -f {name}"),
+                false => crate::parse::print::function(name, &shell.functions[name]),
+            };
+            writeln!(io.stdout, "{text}").map_err(io_error)?;
         }
-        return Ok(0);
+        return Ok(status);
     }
     let only_flags = change.exported.is_none()
         && change.readonly.is_none()

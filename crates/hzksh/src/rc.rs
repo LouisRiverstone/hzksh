@@ -107,13 +107,29 @@ pub fn source_file(shell: &mut Shell, path: &Path) -> Result<i32, ShellError> {
 
 /// Runs a file with `base` as its streams (`source file > out`).
 fn source_with(shell: &mut Shell, path: &Path, base: &Streams) -> Result<i32, ShellError> {
-    crate::exec::nested(shell, "source", |shell| source_nested(shell, path, base))
-}
-
-fn source_nested(shell: &mut Shell, path: &Path, base: &Streams) -> Result<i32, ShellError> {
     let text = std::fs::read_to_string(path).map_err(|error| {
         ShellError::new(SOURCE_NOT_FOUND, format!("{}: {error}", path.display()))
     })?;
+    source_text(shell, path, &text, base)
+}
+
+fn source_text(
+    shell: &mut Shell,
+    path: &Path,
+    text: &str,
+    base: &Streams,
+) -> Result<i32, ShellError> {
+    crate::exec::nested(shell, "source", |shell| {
+        source_nested(shell, path, text, base)
+    })
+}
+
+fn source_nested(
+    shell: &mut Shell,
+    path: &Path,
+    text: &str,
+    base: &Streams,
+) -> Result<i32, ShellError> {
     let name = path.display().to_string();
     // Errors name the file as short as it reads: from here, or from `~`.
     let home = shell.var("HOME").map(std::path::PathBuf::from);
@@ -130,7 +146,9 @@ fn source_nested(shell: &mut Shell, path: &Path, base: &Streams) -> Result<i32, 
     // `$HZKSH_SOURCE`: the file being run, while it runs.
     let outer = shell.var("HZKSH_SOURCE");
     shell.vars.set("HZKSH_SOURCE", &name);
-    let status = run_script(shell, &shown, &text, base);
+    shell.sources.push(name.clone());
+    let status = run_script(shell, &shown, text, base);
+    shell.sources.pop();
     crate::builtins::trap::run_return(shell, base);
     match outer {
         Some(outer) => shell.vars.set("HZKSH_SOURCE", &outer),
@@ -149,15 +167,50 @@ pub fn source(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
             "source: filename required",
         ));
     };
-    let path = shell.cwd.join(file);
+    // `source /dev/stdin`: the stdin of this command (a pipe, `<<<`), which
+    // is not the shell's own fd 0 that the system path would open.
+    let own = match file.as_str() {
+        "/dev/stdin" => Some("0"),
+        "/dev/fd/0" | "/dev/fd/1" | "/dev/fd/2" => file.strip_prefix("/dev/fd/"),
+        _ => None,
+    };
+    let text = match own {
+        Some(fd) => {
+            let mut input = crate::builtins::flow::input_from_fd(shell, io, fd, "source")?;
+            let mut text = String::new();
+            std::io::Read::read_to_string(&mut input, &mut text)
+                .map_err(|error| ShellError::new(SOURCE_NOT_FOUND, format!("{file}: {error}")))?;
+            Some(text)
+        }
+        None => None,
+    };
+    let path = find_sourced(shell, file);
+    let run = |shell: &mut Shell| match &text {
+        Some(text) => source_text(shell, &path, text, &io.streams),
+        None => source_with(shell, &path, &io.streams),
+    };
     // `source file a b`: `$1`, `$2` are `a`, `b` while it runs, then back.
     if args.len() <= 2 {
-        return source_with(shell, &path, &io.streams);
+        return run(shell);
     }
     let saved = std::mem::replace(&mut shell.positional, args[2..].to_vec());
-    let status = source_with(shell, &path, &io.streams);
+    let status = run(shell);
     shell.positional = saved;
     status
+}
+
+/// The file `source name` runs: `name` from the current directory, or, for
+/// a name without `/` that is not there, the first match in `$PATH`.
+fn find_sourced(shell: &Shell, file: &str) -> std::path::PathBuf {
+    let here = shell.cwd.join(file);
+    if file.contains('/') || here.is_file() {
+        return here;
+    }
+    let path = shell.var("PATH").unwrap_or_default();
+    std::env::split_paths(&path)
+        .map(|dir| dir.join(file))
+        .find(|candidate| candidate.is_file())
+        .unwrap_or(here)
 }
 
 fn write_new(path: &Path, text: &str) -> Result<bool, ShellError> {

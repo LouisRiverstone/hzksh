@@ -889,8 +889,11 @@ fn var_op(rest: &str, quoted: bool) -> Result<Option<VarOp>, ShellError> {
             upper: false,
             all: after.starts_with(','),
         },
+        Some('~') => VarOp::ToggleCase {
+            all: after.starts_with('~'),
+        },
         Some('@') => match after.chars().collect::<Vec<char>>().as_slice() {
-            [c @ ('Q' | 'E' | 'U' | 'u' | 'L' | 'A')] => VarOp::Transform(*c),
+            [c @ ('Q' | 'E' | 'P' | 'U' | 'u' | 'L' | 'A')] => VarOp::Transform(*c),
             _ => return Ok(None),
         },
         _ => return Ok(None),
