@@ -26,20 +26,23 @@ const BUILT_IN: [&str; 6] = [
 
 pub(crate) const HISTORY_PATTERN_INVALID: &str = "HISTORY_PATTERN_INVALID";
 
-#[derive(Debug, Clone)]
-pub struct Secrets {
-    patterns: Vec<Regex>,
+/// The built-in patterns, compiled the first time a line is checked: a
+/// shell that runs one command and exits never pays for them.
+fn built_in() -> &'static [Regex] {
+    static COMPILED: std::sync::LazyLock<Vec<Regex>> = std::sync::LazyLock::new(|| {
+        BUILT_IN
+            .iter()
+            .filter_map(|text| Regex::new(text).ok())
+            .collect()
+    });
+    &COMPILED
 }
 
-impl Default for Secrets {
-    fn default() -> Self {
-        Secrets {
-            patterns: BUILT_IN
-                .iter()
-                .filter_map(|text| Regex::new(text).ok())
-                .collect(),
-        }
-    }
+/// The user's own patterns, from `[history] ignore`; the built-in ones
+/// always apply.
+#[derive(Debug, Clone, Default)]
+pub struct Secrets {
+    patterns: Vec<Regex>,
 }
 
 impl Secrets {
@@ -83,7 +86,10 @@ impl Secrets {
     }
 
     pub fn found_in(&self, line: &str) -> bool {
-        self.patterns.iter().any(|pattern| pattern.is_match(line))
+        built_in()
+            .iter()
+            .chain(&self.patterns)
+            .any(|pattern| pattern.is_match(line))
     }
 }
 
