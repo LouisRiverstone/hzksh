@@ -8,12 +8,14 @@ mod plugin;
 
 pub use plugin::TEMPLATE as PLUGIN_TEMPLATE;
 pub mod complete;
+mod config;
 mod configure;
 mod design;
 mod history;
 mod icons;
 mod profile;
 mod rebuild;
+mod stats;
 mod theme;
 mod uninstall;
 
@@ -94,7 +96,7 @@ fn env() -> Result<Env, ShellError> {
 /// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
 /// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
-    const COMMANDS: [&str; 12] = [
+    const COMMANDS: [&str; 14] = [
         "plugin",
         "rebuild",
         "update",
@@ -107,6 +109,8 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "uninstall",
         "doctor",
         "history",
+        "config",
+        "stats",
     ];
     let command = args.get(1)?.as_str();
     if !COMMANDS.contains(&command) {
@@ -129,6 +133,8 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "uninstall" => uninstall::run(&args[2..]),
         "doctor" => doctor::run(&args[2..], compiled),
         "history" => history::run(&args[2..]),
+        "config" => config::run(&args[2..], compiled),
+        "stats" => stats::run(&args[2..]),
         _ => return None,
     };
     Some(match result {
