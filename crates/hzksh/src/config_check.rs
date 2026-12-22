@@ -188,7 +188,11 @@ impl Config {
                 message: format!("`{name}` is {value}, {why}"),
             })
         };
+        found.extend(self.custom_problems());
         for (name, value) in &self.table {
+            if name == "segments" {
+                continue;
+            }
             let Some(table) = value.as_table() else {
                 found.extend(check("", name, value));
                 continue;
@@ -217,10 +221,100 @@ impl Config {
             }
         }
         if !segments.is_empty() {
-            found.extend(self.segment_problems(plugins, segments));
+            let mut all = segments.to_vec();
+            let custom = self.custom_names();
+            all.extend(custom.iter().map(String::as_str));
+            all.push("histcmd");
+            found.extend(self.segment_problems(plugins, &all));
         }
         found.sort_by_key(|problem| problem.line.unwrap_or(usize::MAX));
         found.dedup();
+        found
+    }
+
+    /// The names of the `[segments.custom]` tables.
+    fn custom_names(&self) -> Vec<String> {
+        self.section("segments")
+            .and_then(|segments| segments.get("custom"))
+            .and_then(Value::as_table)
+            .map(|tables| tables.keys().cloned().collect())
+            .unwrap_or_default()
+    }
+
+    /// What is wrong in `[segments]`: anything but `custom`, tables without
+    /// a command, unknown keys and values of the wrong type.
+    fn custom_problems(&self) -> Vec<Problem> {
+        use crate::prompt::custom::KEYS;
+        let Some(segments) = self.section("segments") else {
+            return Vec::new();
+        };
+        let mut found = Vec::new();
+        for (key, value) in segments {
+            let Some(tables) = value.as_table().filter(|_| key == "custom") else {
+                found.push(Problem {
+                    line: locate(&self.source, "segments", key),
+                    message: format!(
+                        "unknown key `segments.{key}`: a segment of your own goes in \
+                         [segments.custom.<name>]"
+                    ),
+                });
+                continue;
+            };
+            for (name, table) in tables {
+                let section = format!("segments.custom.{name}");
+                let at = |key: &str| locate(&self.source, &section, key);
+                let Some(table) = table.as_table() else {
+                    found.push(Problem {
+                        line: at(name),
+                        message: format!("`{section}` must be a [{section}] table"),
+                    });
+                    continue;
+                };
+                let command = table.get("command").and_then(Value::as_str);
+                if command.is_none_or(|command| command.trim().is_empty()) {
+                    found.push(Problem {
+                        line: at(""),
+                        message: format!("[{section}] needs `command = \"...\"`, what to run"),
+                    });
+                }
+                for (key, value) in table {
+                    let want = match key.as_str() {
+                        "command" | "icon" => Want::Text,
+                        "when_file" | "when_var" | "on_command" => Want::Texts,
+                        "cache" => Want::Int,
+                        "bold" => Want::Bool,
+                        "color" => Want::Color,
+                        _ => {
+                            let near = hzksh_api::fuzzy::closest(key, KEYS.to_vec())
+                                .map(|near| format!(", did you mean `{near}`?"))
+                                .unwrap_or_default();
+                            found.push(Problem {
+                                line: at(key),
+                                message: format!("unknown key `{section}.{key}`{near}"),
+                            });
+                            continue;
+                        }
+                    };
+                    let one_text = want == Want::Texts && value.is_str();
+                    let small = !matches!(want, Want::Color)
+                        || value.as_integer().is_some_and(|n| (0..=255).contains(&n));
+                    let why = match (one_text, small) {
+                        (true, _) => None,
+                        (_, false) => Some(
+                            "expected 0-255 (an exact \"#rrggbb\" goes in [colors.segments])"
+                                .to_owned(),
+                        ),
+                        _ => mismatch(want, value),
+                    };
+                    if let Some(why) = why {
+                        found.push(Problem {
+                            line: at(key),
+                            message: format!("`{section}.{key}` is {value}, {why}"),
+                        });
+                    }
+                }
+            }
+        }
         found
     }
 
@@ -464,5 +558,31 @@ mod tests {
         assert_eq!(locate(text, "prompt", "motion"), Some(6));
         assert_eq!(locate(text, "prompt", ""), Some(5));
         assert_eq!(locate(text, "ui", "nope"), None);
+    }
+
+    #[test]
+    fn custom_segments_are_checked_and_count_as_segments() {
+        let text = "[prompt]\nleft = [\"dir\", \"mine\", \"histcmd\", \"nope\"]\n\
+                    [segments.custom.mine]\ncommand = \"date\"\ncach = 5\ncolor = 300\n\
+                    when_file = \"x\"\n[segments.custom.empty]\nicon = \"*\"\n\
+                    [segments.other]\nx = 1\n";
+        let config = Config::parse(text).unwrap();
+        let messages: Vec<String> = config
+            .problems(&[], &["git"])
+            .into_iter()
+            .map(|problem| problem.message)
+            .collect();
+        assert_eq!(
+            messages,
+            [
+                "`prompt.left` has `nope`: no such segment",
+                "unknown key `segments.custom.mine.cach`, did you mean `cache`?",
+                "`segments.custom.mine.color` is 300, expected 0-255 (an exact \"#rrggbb\" goes \
+                 in [colors.segments])",
+                "[segments.custom.empty] needs `command = \"...\"`, what to run",
+                "unknown key `segments.other`: a segment of your own goes in \
+                 [segments.custom.<name>]",
+            ]
+        );
     }
 }

@@ -7,6 +7,17 @@ make &amp;&amp; ./run || echo failed
 cd src; ls
 NAME=x env | grep NAME          # variables for one command</code></pre>
 
+<h3>Typos and <code>fix</code></h3>
+<p>A mistyped command asks before running the right one:
+<code>gti status</code> → <em>run git status? [Y/n]</em>. Enter runs it.
+<code>[plugins.command-not-found] correct = false</code> only suggests.</p>
+<p><code>fix</code> runs the last failed command again, corrected: a mistyped
+command, a missing <code>sudo</code> for package managers and
+<code>systemctl</code>, <code>git push</code> on a branch without upstream,
+<code>git checkout</code> of a branch that does not exist. It asks first
+(<code>-y</code> does not, <code>-p</code> only prints), and the history keeps
+the command it ran.</p>
+
 <h3>Redirections</h3>
 <table>
 <tr><td><code>&gt; file</code>, <code>&gt;&gt; file</code></td><td>Write or append stdout.</td></tr>
@@ -264,6 +275,9 @@ marked: the prompt draws without them and fills them in when they are ready.
 <h2>The <code>hzksh</code> commands</h2>
 <table>
 <tr><td><code>hzksh configure</code></td><td>Picks the prompt's look step by step, drawing each option, and writes it into <code>config.toml</code> (the old file is kept as <code>config.toml.bak</code>).</td></tr>
+<tr><td><code>hzksh config get|set|unset &lt;key&gt;</code></td><td>Reads or changes one setting, as <code>section.key</code>: <code>hzksh config set prompt.lines 1</code>. A value the shell could not use is refused with the reason, comments stay, and the old file is kept as <code>config.toml.bak</code>. <code>get</code> marks values that come from the defaults.</td></tr>
+<tr><td><code>hzksh config edit|path|reset</code></td><td>Opens <code>config.toml</code> in <code>$VISUAL</code>/<code>$EDITOR</code> and checks it after, prints where it is, or puts the default back.</td></tr>
+<tr><td><code>hzksh stats</code>, <code>--here</code>, <code>--days N</code>, <code>--top N</code></td><td>From the history: the commands run most, the slowest on average and the ones that fail most, in this directory only or in the last days.</td></tr>
 <tr><td><code>hzksh design list</code>, <code>show &lt;name&gt;</code></td><td>Draws the prompt designs in your colors.</td></tr>
 <tr><td><code>hzksh theme list</code>, <code>show &lt;name&gt;</code></td><td>Lists the color themes or draws one.</td></tr>
 <tr><td><code>hzksh icons</code></td><td>Every icon by name, in its Nerd Font, Unicode and ASCII forms, and how it is drawn now.</td></tr>

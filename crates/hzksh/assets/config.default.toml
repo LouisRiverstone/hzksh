@@ -34,8 +34,11 @@
 # left  = ["context", "dir", "git"]
 # right = ["status", "duration", "jobs", "node", "ts", "bun", "rust", "go",
 #          "php", "python", "java", "dotnet", "ruby", "lua", "perl",
-#          "scala", "haskell", "flutter", "laravel", "aws", "kube",
+#          "scala", "haskell", "flutter", "laravel", "deno", "zig",
+#          "elixir", "erlang", "swift", "kotlin", "julia", "crystal", "nim",
+#          "ocaml", "r", "cmake", "helm", "aws", "kube",
 #          "gcloud", "azure", "aws_eb", "google_app_cred", "terraform",
+#          "pulumi", "docker_context", "openstack", "sdkman", "vagrant",
 #          "nix_shell", "toolbox", "direnv", "vpn_ip", "proxy", "vim_shell",
 #          "mc", "ranger", "nnn", "lf", "yazi", "xplr", "chezmoi", "todo",
 #          "timewarrior", "per_directory_history", "time"]
@@ -49,6 +52,21 @@
 # char_err = "❯"
 # char_vi_normal = "❮"        # with [editor] mode = "vi"
 # char_vi_visual = "V"
+# continuation = "∙"          # in front of each continued line ($PS2 wins)
+# select = "#?"               # the `select` question ($PS3 wins)
+# "histcmd" in left or right shows the number the next command gets
+
+# A segment of your own: the first line a command prints. Put its name in
+# left or right. The command may be a function from your .hzkshrc.
+# [segments.custom.weather]
+# command = "curl -s 'wttr.in?format=%t'"
+# when_file = ["Cargo.toml"]  # only where one of these is, here or above
+# when_var = ["WORK"]         # only while one of these is set
+# on_command = ["curl"]       # only while typing one of these
+# cache = 600                 # seconds the last answer is reused
+# color = 6                   # 0-255; "#rrggbb" in [colors.segments]
+# icon = "*"
+# bold = false
 
 [history]
 # share = false               # true: each tab sees the other tabs' commands at once
@@ -121,7 +139,9 @@
 # completions = true            # Tab for git, docker, npm/bun/pnpm/yarn
 # node = true                   # each language is its own plugin: ts, bun, rust,
 #                               # go, php, python, java, dotnet, ruby, lua, perl,
-#                               # scala, haskell, flutter, laravel, package
+#                               # scala, haskell, flutter, laravel, deno, zig,
+#                               # elixir, erlang, swift, kotlin, julia, crystal,
+#                               # nim, ocaml, r, cmake, helm, package
 # aws = true                    # profile + region, while typing aws/terraform/...
 # kube = true                   # context/namespace, while typing kubectl/helm/...
 # gcloud = true                 # project, while typing gcloud/gsutil
@@ -149,6 +169,9 @@
 # per_directory_history = true  # Ctrl+G: Up/Down walk this directory's history
 
 # Options of a plugin go in its own table:
+# [plugins.command-not-found]
+# correct = true              # a clear typo asks to run the right command
+
 # [plugins.duration]
 # threshold_ms = 3000
 #
