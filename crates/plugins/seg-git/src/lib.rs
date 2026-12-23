@@ -49,6 +49,8 @@ pub struct Summary {
     pub untracked: usize,
     /// Rebase, merge, cherry-pick... in progress.
     pub action: Option<String>,
+    /// The branch's page on the `origin` host, when it has a web page.
+    pub web: Option<String>,
 }
 
 fn failed(error: impl std::fmt::Display) -> PluginError {
@@ -119,6 +121,10 @@ pub fn summarize(dir: &Path) -> Result<Summary, PluginError> {
         action: action(&repo),
         ..Summary::default()
     };
+    summary.web = repo
+        .config_snapshot()
+        .string("remote.origin.url")
+        .and_then(|url| web_page(&url.to_string(), &summary.branch));
     // Counting ahead/behind walks history (~3ms per side without a
     // commit-graph); it runs while the worktree is scanned.
     let walker = repo.clone();
@@ -132,6 +138,46 @@ pub fn summarize(dir: &Path) -> Result<Summary, PluginError> {
         summary.behind = behind;
     }
     counted.1.map(|()| summary)
+}
+
+/// The web page of `branch` for a remote URL: `git@host:owner/repo.git`,
+/// `ssh://git@host/owner/repo` and `https://host/owner/repo` all give
+/// `https://host/owner/repo`, then the branch path of the known hosts.
+pub fn web_page(remote: &str, branch: &str) -> Option<String> {
+    let remote = remote.trim().trim_end_matches('/');
+    let remote = remote.strip_suffix(".git").unwrap_or(remote);
+    let (host, path) = match remote.split_once("://") {
+        Some((scheme, rest)) => {
+            if !matches!(scheme, "https" | "http" | "ssh" | "git") {
+                return None;
+            }
+            let rest = rest.rsplit_once('@').map_or(rest, |(_, after)| after);
+            let (host, path) = rest.split_once('/')?;
+            // `ssh://host:22/...`: the web page has no port.
+            let host = match scheme {
+                "https" | "http" => host,
+                _ => host.split(':').next()?,
+            };
+            (host.to_owned(), path.to_owned())
+        }
+        None => {
+            let (user_host, path) = remote.split_once(':')?;
+            let host = user_host.rsplit_once('@').map_or(user_host, |(_, h)| h);
+            (host.to_owned(), path.to_owned())
+        }
+    };
+    if host.is_empty() || path.is_empty() || host.contains('/') {
+        return None;
+    }
+    let base = format!("https://{host}/{path}");
+    let detached = branch.starts_with('@');
+    let tree = match () {
+        _ if detached => return Some(base),
+        _ if host.contains("gitlab") => "/-/tree/",
+        _ if host.contains("bitbucket") => "/src/",
+        _ => "/tree/",
+    };
+    Some(format!("{base}{tree}{branch}"))
 }
 
 /// Staged, unstaged, untracked and conflicted entries.
@@ -228,15 +274,37 @@ impl Segment for GitSegment {
         } else {
             color
         };
-        Ok(Some(
-            SegmentOut::new(describe(&summary), color).icon(hzksh_api::icons::GIT_BRANCH),
-        ))
+        let out = SegmentOut::new(describe(&summary), color).icon(hzksh_api::icons::GIT_BRANCH);
+        Ok(Some(match summary.web {
+            Some(url) => out.link(url),
+            None => out,
+        }))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remote_urls_become_branch_pages() {
+        let page = |url: &str| web_page(url, "main");
+        let github = Some("https://github.com/me/repo/tree/main".to_owned());
+        assert_eq!(page("git@github.com:me/repo.git"), github);
+        assert_eq!(page("https://github.com/me/repo.git"), github);
+        assert_eq!(page("https://token@github.com/me/repo"), github);
+        assert_eq!(page("ssh://git@github.com:22/me/repo.git"), github);
+        assert_eq!(
+            page("git@gitlab.com:group/sub/repo.git").as_deref(),
+            Some("https://gitlab.com/group/sub/repo/-/tree/main")
+        );
+        assert_eq!(
+            web_page("git@github.com:me/repo", "@abc123").as_deref(),
+            Some("https://github.com/me/repo")
+        );
+        assert_eq!(page("/srv/git/repo.git"), None);
+        assert_eq!(page("file:///srv/repo"), None);
+    }
 
     #[test]
     fn describes_in_lean_style() {

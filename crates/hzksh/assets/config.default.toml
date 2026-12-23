@@ -83,7 +83,8 @@
 # restore = false             # a new shell opens in the last directory used
 
 [colors]                      # 0-255 or "#rrggbb"
-# theme = "dark"              # "light", a built-in theme (catppuccin, dracula,
+# theme = "dark"              # "light", "auto" (light or dark, as the terminal's
+#                             # background), a built-in theme (catppuccin, dracula,
 #                             # gruvbox, nord, one-dark, solarized-dark, ...)
 #                             # or ~/.config/hzksh/themes/<name>.toml.
 #                             # `hzksh theme list` / `hzksh theme show <name>`.
@@ -113,6 +114,10 @@
 [terminal]
 # integration = true          # tell the terminal the directory and where each command starts and ends
 # title = true                # window title: the directory, and the command while it runs
+# links = true                # the prompt's directory and branch open on click
+# progress = true             # the tab shows a running command, red when it failed
+#                             # (Windows Terminal, WezTerm, ConEmu, Ghostty)
+# separator = false           # a thin line between a command's output and the prompt
 
 [plugins]                     # built-in plugins, on by default unless noted
 # git = true                    # git aliases (gst, gco, gcm...)

@@ -67,7 +67,7 @@ pub const BUILTIN: &[(&str, &str)] = &[
 ];
 
 /// Names that pick the plain 256-color themes, no file involved.
-pub const BASES: [&str; 2] = ["dark", "light"];
+pub const BASES: [&str; 3] = ["dark", "light", "auto"];
 
 fn invalid(name: &str, message: impl std::fmt::Display) -> ShellError {
     ShellError::new(CONFIG_INVALID, format!("theme {name}: {message}"))

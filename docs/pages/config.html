@@ -60,8 +60,9 @@ without them, and the thin separator becomes <code>│</code> or
 <code>|</code>.</p>
 
 <h3>Themes</h3>
-<p><code>[colors] theme</code> picks <code>dark</code>, <code>light</code>, a
-built-in theme or one of yours. <code>hzksh theme list</code> lists them and
+<p><code>[colors] theme</code> picks <code>dark</code>, <code>light</code>,
+<code>auto</code> (light or dark, as the terminal's background, asked when the
+shell starts), a built-in theme or one of yours. <code>hzksh theme list</code> lists them and
 <code>hzksh theme show &lt;name&gt;</code> draws a sample prompt. A theme file
 lives in <code>~/.config/hzksh/themes/&lt;name&gt;.toml</code>. It replaces a
 built-in theme of the same name:</p>
@@ -94,6 +95,20 @@ theme's <code>background</code> and names the ones that are hard to read: text
 needs a contrast of 4.5:1, hints such as suggestions and comments 3:1.
 <code>--background '#rrggbb'</code> checks against your terminal's own
 background.</p>
+
+<h3>The terminal</h3>
+<p><code>[terminal]</code> sets what the shell tells the terminal, all on
+except the separator:</p>
+<pre><code>[terminal]
+integration = true   # the directory for new tabs, marks around each command
+title = true         # the directory, and the command while it runs
+links = true         # click the prompt's directory to open it, the branch for its page
+progress = true      # the tab shows a running command, and stays red when it failed
+separator = false    # a thin line under each command's output</code></pre>
+<p>The branch links to its page on the <code>origin</code> host (GitHub,
+GitLab, Bitbucket or another with the same paths). The tab progress shows in
+Windows Terminal, WezTerm, ConEmu and Ghostty; the shell sends it only
+there. On the Linux console the shell sends none of these.</p>
 
 <h3>Icons and fonts</h3>
 <p>The prompt and the completion menu use

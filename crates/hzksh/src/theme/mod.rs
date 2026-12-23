@@ -471,7 +471,11 @@ impl Theme {
         let named_base = colors
             .and_then(|t| t.get("theme"))
             .and_then(toml::Value::as_str);
-        let light = file.map_or(named_base == Some("light"), |file| file.light);
+        let light = match named_base {
+            // The terminal's own background decides; dark when unknown.
+            Some("auto") => crate::terminal::background_is_light().unwrap_or(false),
+            _ => file.map_or(named_base == Some("light"), |file| file.light),
+        };
         let mut base = if light { Theme::LIGHT } else { Theme::DARK };
         if let Some(palette) = file.and_then(|file| file.palette.as_ref()) {
             base = Theme {

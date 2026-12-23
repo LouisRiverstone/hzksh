@@ -260,6 +260,7 @@ fn apply_config(shell: &mut Shell, file: &Path, engine: &mut PromptEngine) {
     // The editor keeps the transient prompt it was built with.
     engine.config.transient = transient;
     shell.terminal = Integration::from_config(&config, shell.var("TERM").as_deref());
+    link_prompt(shell, engine);
     crate::startup::publish_ui(shell, &config);
     crate::startup::warn_config_problems(shell, &config, file);
     crate::i18n::select(Some(&config), &|name| shell.var(name));
@@ -279,6 +280,12 @@ fn emit(text: &str) {
     let mut out = std::io::stdout().lock();
     let _ = out.write_all(text.as_bytes());
     let _ = out.flush();
+}
+
+/// Whether the prompt draws links, and the host its `file://` links name.
+fn link_prompt(shell: &Shell, engine: &mut PromptEngine) {
+    engine.config.links = shell.terminal.links;
+    engine.config.host = shell.var("HOSTNAME").unwrap_or_default();
 }
 
 /// The directory for the terminal and the title, before each prompt.
@@ -305,11 +312,38 @@ fn announce_command(shell: &Shell, line: &str) {
     if integration.marks {
         emit(terminal::OUTPUT_START);
     }
+    if integration.progress {
+        emit(terminal::PROGRESS_RUNNING);
+    }
 }
 
 fn announce_end(shell: &Shell, status: i32) {
     if shell.terminal.marks {
         emit(&terminal::command_end(status));
+    }
+    if shell.terminal.progress {
+        emit(terminal::progress_end(status));
+    }
+    if shell.terminal.separator {
+        emit(&separator_line(shell));
+    }
+}
+
+/// A full-width line in the muted color, under a command's output.
+fn separator_line(shell: &Shell) -> String {
+    let columns = shell
+        .var("COLUMNS")
+        .and_then(|columns| columns.parse::<usize>().ok())
+        .filter(|columns| *columns > 0)
+        .unwrap_or(80);
+    let glyph = match crate::theme::current_icons().mode {
+        crate::theme::IconMode::Ascii => "-",
+        _ => "─",
+    };
+    let line = glyph.repeat(columns);
+    match shell.var("NO_COLOR").is_some_and(|value| !value.is_empty()) {
+        true => format!("{line}\n"),
+        false => format!("{}\n", crate::theme::current_theme().muted.wrap(&line)),
     }
 }
 
@@ -830,6 +864,7 @@ fn interactive(shell: &mut Shell) -> i32 {
     }
     let integration = Integration::from_config(&shell.config, shell.var("TERM").as_deref());
     shell.terminal = integration;
+    link_prompt(shell, &mut engine);
     let mut marks = integration.marks;
     if marks {
         editor = editor.with_semantic_markers(Some(reedline::Osc133Markers::boxed()));

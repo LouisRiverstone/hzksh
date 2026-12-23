@@ -97,6 +97,8 @@ pub struct SegmentOut {
     pub color: u8,
     /// Drawn bold.
     pub bold: bool,
+    /// Where a click on it goes, in terminals that make links clickable.
+    pub link: Option<String>,
 }
 
 impl SegmentOut {
@@ -107,7 +109,14 @@ impl SegmentOut {
             text: text.into(),
             color,
             bold: false,
+            link: None,
         }
+    }
+
+    /// Makes it a link to `url` (the repository page of a branch).
+    pub fn link(mut self, url: impl Into<String>) -> Self {
+        self.link = Some(url.into());
+        self
     }
 
     /// Adds an icon, usually a Nerd Font glyph.

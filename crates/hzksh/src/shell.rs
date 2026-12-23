@@ -713,6 +713,9 @@ impl Shell {
             terminal: crate::terminal::Integration {
                 marks: false,
                 title: false,
+                links: false,
+                progress: false,
+                separator: false,
             },
             running_hook: false,
             completions: HashMap::new(),

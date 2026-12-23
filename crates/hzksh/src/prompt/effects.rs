@@ -170,18 +170,11 @@ fn closest_fixed((r, g, b): (u8, u8, u8)) -> u8 {
 pub fn reveal_line(text: &str, columns: usize) -> String {
     let mut out = String::with_capacity(text.len());
     let mut used = 0;
-    let mut chars = text.chars().peekable();
+    let mut chars = text.chars();
     while let Some(c) = chars.next() {
         if c == '\x1b' {
             out.push(c);
-            if chars.peek() == Some(&'[') {
-                for next in chars.by_ref() {
-                    out.push(next);
-                    if next.is_ascii_alphabetic() {
-                        break;
-                    }
-                }
-            }
+            crate::prompt::style::take_escape(&mut chars, &mut out);
             continue;
         }
         let width = c.width().unwrap_or(0);
@@ -192,6 +185,10 @@ pub fn reveal_line(text: &str, columns: usize) -> String {
         out.push(c);
     }
     out.push_str("\x1b[0m");
+    // Closes a link the cut may have left open.
+    if out.contains("\x1b]8;") {
+        out.push_str("\x1b]8;;\x1b\\");
+    }
     out
 }
 
