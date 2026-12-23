@@ -16,6 +16,7 @@ mod icons;
 mod profile;
 mod rebuild;
 mod record;
+mod share;
 mod stats;
 mod theme;
 mod uninstall;

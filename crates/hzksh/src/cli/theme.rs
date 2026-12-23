@@ -12,7 +12,10 @@ const USAGE: &str = "usage:
   hzksh theme list           themes you can set in [colors] theme
   hzksh theme show [name]    a sample prompt in a theme (default: the current one)
   hzksh theme check [name] [--background '#rrggbb']
-                             whether each color reads on the background";
+                             whether each color reads on the background
+  hzksh theme export [name]  the theme (with your [colors] changes) as one file
+  hzksh theme import FILE [name] [--force]
+                             save a theme file and use it";
 
 pub(crate) const THEME_LOW_CONTRAST: &str = "THEME_LOW_CONTRAST";
 
@@ -291,6 +294,8 @@ pub fn run(args: &[String], env: &Env) -> Result<(), ShellError> {
             }
             check_named(&rest, ground, env, &themes)
         }
+        Some("export") => super::share::theme_export(&args[1..], env),
+        Some("import") => super::share::theme_import(&args[1..], env),
         Some(_) => Err(ShellError::new("BUILTIN_USAGE", USAGE)),
     }
 }

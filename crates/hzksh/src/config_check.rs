@@ -43,6 +43,8 @@ fn explicit(section: &str, key: &str) -> Option<Want> {
         ("prompt", "blocks") => Want::OneOf(BLOCKS),
         ("prompt", "separator" | "head" | "tail") => Want::OneOf(&crate::prompt::style::SHAPES),
         ("prompt", "lines") => Want::Lines,
+        // Written over several lines, so the example does not parse alone.
+        ("prompt", "left" | "right") => Want::Texts,
         ("colors", "theme") => Want::Text,
         ("colors" | "colors.segments", _) => Want::Color,
         ("plugins.git-status", "clean" | "dirty" | "conflict") => Want::Color,
@@ -81,6 +83,176 @@ fn documented_wants() -> HashMap<(String, String), Want> {
         wants.insert((section.clone(), key.to_owned()), want);
     }
     wants
+}
+
+/// `text` as a JSON string, quotes included.
+fn json(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// What a JSON schema says a key accepts.
+fn schema_type(want: Want) -> String {
+    let names = |choices: &[&str]| {
+        choices
+            .iter()
+            .map(|c| json(c))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    match want {
+        Want::Bool => r#""type": "boolean""#.to_owned(),
+        Want::Int => r#""type": "integer""#.to_owned(),
+        Want::Text => r#""type": "string""#.to_owned(),
+        Want::Texts => r#""type": "array", "items": {"type": "string"}"#.to_owned(),
+        Want::Color => r##""anyOf": [{"type": "integer", "minimum": 0, "maximum": 255}, {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}, {"type": "string"}]"##.to_owned(),
+        Want::Lines => r#""enum": [1, 2]"#.to_owned(),
+        Want::OneOf(choices) => format!(r#""enum": [{}]"#, names(choices)),
+    }
+}
+
+/// The comment beside each documented key in the default config, for the
+/// editor's tooltip.
+fn documented_notes() -> HashMap<(String, String), String> {
+    let mut notes: HashMap<(String, String), String> = HashMap::new();
+    let mut section = String::new();
+    let mut last: Option<(String, String)> = None;
+    for line in DEFAULT_CONFIG.lines() {
+        let line = line.trim_start_matches('#').trim();
+        // `#     # more` goes on with the note above.
+        if let Some(more) = line.strip_prefix('#')
+            && let Some(note) = last.as_ref().and_then(|at| notes.get_mut(at))
+        {
+            note.push(' ');
+            note.push_str(more.trim());
+            continue;
+        }
+        last = None;
+        if let Some(name) = line
+            .strip_prefix('[')
+            .and_then(|rest| rest.split(']').next())
+        {
+            section = name.to_owned();
+            continue;
+        }
+        let (Some((key, _)), Some((_, note))) = (line.split_once('='), line.split_once("  #"))
+        else {
+            continue;
+        };
+        let key = key.trim();
+        if key
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "_-".contains(c))
+        {
+            notes.insert((section.clone(), key.to_owned()), note.trim().to_owned());
+            last = Some((section.clone(), key.to_owned()));
+        }
+    }
+    notes
+}
+
+/// A table of the schema: its keys (name → schema) and its tables.
+#[derive(Default)]
+struct SchemaTable {
+    keys: std::collections::BTreeMap<String, String>,
+    tables: std::collections::BTreeMap<String, SchemaTable>,
+}
+
+impl SchemaTable {
+    /// `{"type": "object", "properties": {...}}`, with `extra` as the
+    /// schema of keys it does not list.
+    fn render(&self, extra: &str) -> String {
+        let mut properties: Vec<String> = Vec::new();
+        for (key, entry) in &self.keys {
+            match self.tables.get(key) {
+                // `icons = "nerd"` or an `[icons]` table.
+                Some(table) => properties.push(format!(
+                    "{}: {{\"anyOf\": [{entry}, {}]}}",
+                    json(key),
+                    table.render("false")
+                )),
+                None => properties.push(format!("{}: {entry}", json(key))),
+            }
+        }
+        for (name, table) in self
+            .tables
+            .iter()
+            .filter(|(name, _)| !self.keys.contains_key(*name))
+        {
+            // `[colors]`, `[plugins]` and `[segments]` also take names of
+            // segments and plugins.
+            let inner = match name.as_str() {
+                "colors" | "segments" | "plugins" => "{}",
+                _ => "false",
+            };
+            properties.push(format!("{}: {}", json(name), table.render(inner)));
+        }
+        format!(
+            "{{\"type\": \"object\", \"properties\": {{{}}}, \"additionalProperties\": {extra}}}",
+            properties.join(", ")
+        )
+    }
+}
+
+/// A JSON schema of config.toml, for editors that complete and check TOML
+/// keys (taplo, the TOML extensions of VS Code): every documented section
+/// and key with what it accepts. Tables it does not know (a plugin's own
+/// settings) are allowed.
+pub fn schema() -> String {
+    let notes = documented_notes();
+    let mut root = SchemaTable::default();
+    let wants = documented_wants();
+    for (section, keys) in crate::config::documented_keys() {
+        for key in keys {
+            let at = (section.clone(), key.clone());
+            let kind = match (
+                section.as_str(),
+                explicit(&section, &key).or_else(|| wants.get(&at).copied()),
+            ) {
+                // `[plugins] time = false`, or `[plugins.time]` with its settings.
+                ("plugins", _) => {
+                    r#""anyOf": [{"type": "boolean"}, {"type": "object"}]"#.to_owned()
+                }
+                (_, Some(want)) => schema_type(want),
+                // Documented, but its example does not say the type.
+                (_, None) => String::new(),
+            };
+            let mut entry = format!("{{{kind}");
+            if let Some(note) = notes.get(&at) {
+                if !kind.is_empty() {
+                    entry.push_str(", ");
+                }
+                entry.push_str(&format!("\"description\": {}", json(note)));
+            }
+            entry.push('}');
+            let mut table = &mut root;
+            for part in section.split('.').filter(|part| !part.is_empty()) {
+                table = table.tables.entry(part.to_owned()).or_default();
+            }
+            table.keys.insert(key, entry);
+        }
+        // A section without keys is still a table.
+        let mut table = &mut root;
+        for part in section.split('.').filter(|part| !part.is_empty()) {
+            table = table.tables.entry(part.to_owned()).or_default();
+        }
+    }
+    // Tables it does not know are a plugin's own settings.
+    let body = root.render("{\"type\": \"object\"}");
+    let body = body.strip_prefix('{').unwrap_or(&body);
+    format!(
+        "{{\"$schema\": \"http://json-schema.org/draft-07/schema#\", \"title\": \"hzksh {} config.toml\", {body}\n",
+        env!("CARGO_PKG_VERSION")
+    )
 }
 
 fn or_list(choices: &[&str]) -> String {
@@ -547,6 +719,31 @@ mod tests {
             explain("[ui]\nmotion = true\nmotion = false\n"),
             format!(":3: duplicate key: motion = false{note}")
         );
+    }
+
+    #[test]
+    fn schema_lists_sections_keys_and_choices() {
+        let text = schema();
+        let (mut depth, mut quoted, mut escaped) = (0i32, false, false);
+        for c in text.chars() {
+            match (quoted, escaped, c) {
+                (true, true, _) => escaped = false,
+                (true, false, '\\') => escaped = true,
+                (_, false, '"') => quoted = !quoted,
+                (false, _, '{' | '[') => depth += 1,
+                (false, _, '}' | ']') => depth -= 1,
+                _ => {}
+            }
+            assert!(depth >= 0, "closes more than it opens");
+        }
+        assert_eq!(depth, 0, "every brace closed");
+        assert!(
+            !text.contains(", }") && !text.contains(",}"),
+            "no trailing comma"
+        );
+        assert!(text.contains(r#""safety": {"type": "object", "properties": {"#));
+        assert!(text.contains(r#""lines": {"enum": [1, 2]"#));
+        assert!(text.contains(r#""right": {"type": "array""#));
     }
 
     #[test]

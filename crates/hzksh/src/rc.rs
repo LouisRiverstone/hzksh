@@ -12,6 +12,8 @@ use crate::parse::parse;
 use crate::shell::{Flow, Shell};
 
 pub const RC_LINE_FAILED: &str = "RC_LINE_FAILED";
+/// Next to config.toml; its first line points to it.
+pub const SCHEMA_FILE: &str = "config.schema.json";
 pub const SOURCE_NOT_FOUND: &str = "SOURCE_NOT_FOUND";
 pub const DEFAULT_RC: &str = include_str!("../assets/hzkshrc.default");
 
@@ -335,6 +337,10 @@ pub fn create_user_files(home: &Path, config_file: &Path) -> Result<Vec<PathBuf>
     }
     if write_new(config_file, DEFAULT_CONFIG)? {
         created.push(config_file.to_owned());
+        // For editors that complete and check the keys (`#:schema` on top).
+        if let Some(dir) = config_file.parent() {
+            let _ = std::fs::write(dir.join(SCHEMA_FILE), crate::config_check::schema());
+        }
     }
     Ok(created)
 }

@@ -120,7 +120,7 @@ impl Config {
 
 /// Keys config.toml may hold: the ones the default config documents (in
 /// comments), per section; `""` is the top level.
-fn documented_keys() -> HashMap<String, Vec<String>> {
+pub(crate) fn documented_keys() -> HashMap<String, Vec<String>> {
     let mut keys: HashMap<String, Vec<String>> = HashMap::new();
     let mut section = String::new();
     for line in DEFAULT_CONFIG.lines() {

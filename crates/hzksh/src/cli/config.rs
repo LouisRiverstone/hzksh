@@ -13,7 +13,8 @@ use crate::config::{Config, DEFAULT_CONFIG, config_dir};
 use crate::config_check::{describe, locate, tilde};
 use crate::shell::{Shell, Vars};
 
-const USAGE: &str = "usage: hzksh config get KEY | set KEY VALUE | unset KEY | edit | path | reset";
+const USAGE: &str = "usage: hzksh config get KEY | set KEY VALUE | unset KEY | edit | path | reset | schema [--print]";
+const SCHEMA_LINE: &str = "#:schema ./config.schema.json";
 const CONFIG_REFUSED: &str = "CONFIG_REFUSED";
 
 fn io(error: std::io::Error) -> ShellError {
@@ -151,7 +152,7 @@ fn known_names(
     (plugins, segments)
 }
 
-fn file() -> Result<PathBuf, ShellError> {
+pub(super) fn file() -> Result<PathBuf, ShellError> {
     let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
     config_dir(&var)
         .map(|dir| dir.join("config.toml"))
@@ -164,7 +165,7 @@ fn shown(path: &Path) -> String {
 }
 
 /// Writes `text` over `path`, keeping the old file as `config.toml.bak`.
-fn save(path: &Path, text: &str) -> Result<(), ShellError> {
+pub(super) fn save(path: &Path, text: &str) -> Result<(), ShellError> {
     if path.exists() {
         std::fs::copy(path, path.with_extension("toml.bak")).map_err(io)?;
     }
@@ -246,26 +247,82 @@ fn edit(compiled: &[Box<dyn Plugin>]) -> Result<(), ShellError> {
         .iter()
         .find_map(|name| std::env::var(name).ok().filter(|v| !v.trim().is_empty()))
         .unwrap_or_else(|| "vi".to_owned());
-    let status = std::process::Command::new("sh")
-        .args(["-c", &format!("{editor} \"$1\""), "sh"])
-        .arg(&path)
-        .status()
-        .map_err(io)?;
-    if !status.success() {
-        return Err(ShellError::new(
-            "CONFIG_IO",
-            format!("{editor} exited with {status}"),
-        ));
+    // Checked after each save; a file with problems opens again until it
+    // has none or the answer is no.
+    loop {
+        let status = std::process::Command::new("sh")
+            .args(["-c", &format!("{editor} \"$1\""), "sh"])
+            .arg(&path)
+            .status()
+            .map_err(io)?;
+        if !status.success() {
+            return Err(ShellError::new(
+                "CONFIG_IO",
+                format!("{editor} exited with {status}"),
+            ));
+        }
+        let (config, error) = Config::load(&path);
+        let problems = match error {
+            Some(error) => Some(error.to_string()),
+            None => {
+                let (plugins, segments) = known_names(compiled, &path);
+                describe(&shown(&path), &config.problems(&plugins, &segments))
+            }
+        };
+        let Some(problems) = problems else {
+            println!("{} is valid", shown(&path));
+            return Ok(());
+        };
+        eprintln!("{problems}");
+        if !again() {
+            return Ok(());
+        }
     }
-    let (config, error) = Config::load(&path);
-    if let Some(error) = error {
-        return Err(error);
+}
+
+/// `Edit it again? [Y/n]`: yes unless the answer starts with n; no when
+/// there is nobody to ask.
+fn again() -> bool {
+    use std::io::{IsTerminal, Write};
+    if !std::io::stdin().is_terminal() {
+        return false;
     }
-    let (plugins, segments) = known_names(compiled, &path);
-    match describe(&shown(&path), &config.problems(&plugins, &segments)) {
-        Some(problems) => eprintln!("{problems}"),
-        None => println!("{} is valid", shown(&path)),
+    eprint!("Edit it again? [Y/n] ");
+    let _ = std::io::stderr().flush();
+    let mut answer = String::new();
+    if std::io::stdin().read_line(&mut answer).is_err() {
+        return false;
     }
+    !answer.trim().to_lowercase().starts_with('n')
+}
+
+/// `hzksh config schema`: writes config.schema.json next to config.toml and
+/// points the file to it; `--print` only prints it.
+fn schema(print: bool) -> Result<(), ShellError> {
+    let text = crate::config_check::schema();
+    if print {
+        print!("{text}");
+        return Ok(());
+    }
+    let path = file()?;
+    let target = path.with_file_name(crate::rc::SCHEMA_FILE);
+    if let Some(dir) = target.parent() {
+        std::fs::create_dir_all(dir).map_err(io)?;
+    }
+    std::fs::write(&target, text).map_err(io)?;
+    let source = std::fs::read_to_string(&path).unwrap_or_default();
+    if path.exists()
+        && !source
+            .lines()
+            .any(|line| line.trim_start().starts_with("#:schema"))
+    {
+        save(&path, &format!("{SCHEMA_LINE}\n{source}"))?;
+    }
+    println!(
+        "{} written; editors with TOML schema support now complete and check {}",
+        shown(&target),
+        shown(&path)
+    );
     Ok(())
 }
 
@@ -282,6 +339,8 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
         ["set", key, value @ ..] if !value.is_empty() => set(compiled, key, &value.join(" ")),
         ["unset", key] => unset(key),
         ["edit"] => edit(compiled),
+        ["schema"] => schema(false),
+        ["schema", "--print"] => schema(true),
         ["reset"] => {
             let path = file()?;
             save(&path, DEFAULT_CONFIG)?;

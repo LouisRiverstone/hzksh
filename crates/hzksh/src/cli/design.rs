@@ -10,7 +10,9 @@ use crate::theme::{IconMode, Paint, SegmentColors, Theme};
 
 const USAGE: &str = "usage:
   hzksh design list           every design, drawn in your colors
-  hzksh design show [name]    one design (default: the current one)";
+  hzksh design show [name]    one design (default: the current one)
+  hzksh design export         your design's [prompt] keys as one file
+  hzksh design import FILE    use the design in a file; your segments stay";
 
 /// Default colors of the sample segments, as their plugins draw them.
 const GIT: u8 = 76;
@@ -135,6 +137,8 @@ pub(super) fn run(args: &[String], env: &Env) -> Result<(), ShellError> {
             print!("{}", sample(&design, &config));
             Ok(())
         }
+        Some("export") => super::share::design_export(env),
+        Some("import") => super::share::design_import(&args[1..], env),
         Some(_) => Err(ShellError::new("BUILTIN_USAGE", USAGE)),
     }
 }
