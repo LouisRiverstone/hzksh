@@ -276,6 +276,25 @@ In <code>config.toml</code>, <code>[cd] list = true</code> lists each directory
 you enter (<code>list_lines</code> lines at most) and <code>restore = true</code>
 opens new shells in the last directory you used.</p>
 
+<h2>Repeat, retry, time, record</h2>
+<p>Each takes a command as the rest of the line, or one quoted string of shell
+code for pipes: <code>every 2s 'ps aux | grep node'</code>. Ctrl+C stops them.</p>
+<ul>
+  <li><code>every 2s df -h</code> runs the command every two seconds on a cleared
+  screen, and shows the lines that changed since the last run in reverse.
+  <code>-n 5</code> stops after five runs. Times: <code>500ms</code>,
+  <code>2s</code>, <code>1m</code>, or a bare number of seconds.</li>
+  <li><code>retry curl -f https://api.example/health</code> runs it until it works,
+  at most five times, waiting 1s, then 2s, 4s… up to a minute. <code>-n 10</code>
+  and <code>-d 500ms</code> change both. The status is the last run's.</li>
+  <li><code>bench cargo check</code> runs it ten times with the output thrown
+  away and prints the mean, deviation, min and max. <code>-n 50</code> runs,
+  <code>-w 2</code> warm-up runs not counted.</li>
+  <li><code>hzksh record</code> opens a shell whose screen is saved to
+  <code>hzksh-DATE.cast</code> (or the file you name) until you <code>exit</code>.
+  It is the asciicast v2 format, which terminal players replay.</li>
+</ul>
+
 <h2>Questions before accidents</h2>
 <p>At the prompt, a line that looks like an accident asks first, and only
 <code>y</code> runs it:</p>
