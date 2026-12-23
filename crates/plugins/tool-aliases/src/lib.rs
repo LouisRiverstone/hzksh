@@ -1,5 +1,6 @@
-//! `tool-aliases`: short aliases for `kubectl`, `docker`, `npm`, `systemctl`
-//! and the distro's package manager. Each group can be turned off:
+//! `tool-aliases`: short aliases for `kubectl`, `docker`, `npm`, `pnpm`,
+//! `yarn`, `terraform`, `ansible`, `go`, `cargo`, `rsync`, `systemctl` and the
+//! distro's package manager. Each group can be turned off:
 //!
 //! ```toml
 //! [plugins.tool-aliases]
@@ -91,6 +92,87 @@ const NPM: &[(&str, &str)] = &[
     ("nci", "npm ci"),
 ];
 
+const PNPM: &[(&str, &str)] = &[
+    ("pni", "pnpm install"),
+    ("pna", "pnpm add"),
+    ("pnad", "pnpm add --save-dev"),
+    ("pnrm", "pnpm remove"),
+    ("pnr", "pnpm run"),
+    ("pnd", "pnpm dev"),
+    ("pnb", "pnpm build"),
+    ("pnt", "pnpm test"),
+    ("pnu", "pnpm update"),
+    ("pndlx", "pnpm dlx"),
+];
+
+const YARN: &[(&str, &str)] = &[
+    ("y", "yarn"),
+    ("ya", "yarn add"),
+    ("yad", "yarn add --dev"),
+    ("yrm", "yarn remove"),
+    ("yr", "yarn run"),
+    ("yd", "yarn dev"),
+    ("yb", "yarn build"),
+    ("yt", "yarn test"),
+    ("yu", "yarn upgrade"),
+];
+
+const TERRAFORM: &[(&str, &str)] = &[
+    ("tf", "terraform"),
+    ("tfi", "terraform init"),
+    ("tfp", "terraform plan"),
+    ("tfa", "terraform apply"),
+    ("tfd", "terraform destroy"),
+    ("tfv", "terraform validate"),
+    ("tff", "terraform fmt -recursive"),
+    ("tfo", "terraform output"),
+    ("tfs", "terraform state list"),
+    ("tfw", "terraform workspace list"),
+    ("tfws", "terraform workspace select"),
+];
+
+const ANSIBLE: &[(&str, &str)] = &[
+    ("ans", "ansible"),
+    ("ap", "ansible-playbook"),
+    ("apc", "ansible-playbook --check --diff"),
+    ("agal", "ansible-galaxy"),
+    ("av", "ansible-vault"),
+    ("ainv", "ansible-inventory --graph"),
+];
+
+const GO: &[(&str, &str)] = &[
+    ("gob", "go build"),
+    ("got", "go test ./..."),
+    ("gor", "go run"),
+    ("gofm", "go fmt ./..."),
+    ("gomt", "go mod tidy"),
+    ("gov", "go vet ./..."),
+    ("goi", "go install"),
+    ("gog", "go get"),
+];
+
+const CARGO: &[(&str, &str)] = &[
+    ("cb", "cargo build"),
+    ("cbr", "cargo build --release"),
+    ("ct", "cargo test"),
+    ("cr", "cargo run"),
+    ("cch", "cargo check"),
+    ("ccl", "cargo clippy"),
+    ("cfm", "cargo fmt"),
+    ("cad", "cargo add"),
+    ("cup", "cargo update"),
+];
+
+const RSYNC: &[(&str, &str)] = &[
+    ("rsync-copy", "rsync -avz --progress -h"),
+    (
+        "rsync-move",
+        "rsync -avz --progress -h --remove-source-files",
+    ),
+    ("rsync-update", "rsync -avzu --progress -h"),
+    ("rsync-synchronize", "rsync -avzu --delete --progress -h"),
+];
+
 const SYSTEMCTL: &[(&str, &str)] = &[
     ("sc", "systemctl"),
     ("scs", "systemctl status"),
@@ -164,6 +246,13 @@ impl Plugin for ToolAliases {
             ("kubectl", KUBECTL),
             ("docker", DOCKER),
             ("npm", NPM),
+            ("pnpm", PNPM),
+            ("yarn", YARN),
+            ("terraform", TERRAFORM),
+            ("ansible", ANSIBLE),
+            ("go", GO),
+            ("cargo", CARGO),
+            ("rsync", RSYNC),
             ("systemctl", SYSTEMCTL),
         ];
         groups.extend(
@@ -216,7 +305,11 @@ mod tests {
     #[test]
     fn names_are_unique() {
         let mut seen = std::collections::HashSet::new();
-        for (name, _) in [KUBECTL, DOCKER, NPM, SYSTEMCTL, APT, DNF, PACMAN].concat() {
+        let all = [
+            KUBECTL, DOCKER, NPM, PNPM, YARN, TERRAFORM, ANSIBLE, GO, CARGO, RSYNC, SYSTEMCTL, APT,
+            DNF, PACMAN,
+        ];
+        for (name, _) in all.concat() {
             assert!(seen.insert(name), "{name} twice");
         }
     }

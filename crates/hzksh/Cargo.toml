@@ -45,6 +45,7 @@ hzksh-plugin-you-should-use = { path = "../plugins/you-should-use" }
 hzksh-plugin-history-substring-search = { path = "../plugins/history-substring-search" }
 hzksh-plugin-common-aliases = { path = "../plugins/common-aliases" }
 hzksh-plugin-tool-aliases = { path = "../plugins/tool-aliases" }
+hzksh-plugin-venv = { path = "../plugins/venv" }
 hzksh-plugin-aliases = { path = "../plugins/aliases" }
 hzksh-plugin-magic-enter = { path = "../plugins/magic-enter" }
 hzksh-plugin-web-search = { path = "../plugins/web-search" }
