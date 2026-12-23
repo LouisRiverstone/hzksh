@@ -276,6 +276,39 @@ In <code>config.toml</code>, <code>[cd] list = true</code> lists each directory
 you enter (<code>list_lines</code> lines at most) and <code>restore = true</code>
 opens new shells in the last directory you used.</p>
 
+<h2>Questions before accidents</h2>
+<p>At the prompt, a line that looks like an accident asks first, and only
+<code>y</code> runs it:</p>
+<ul>
+  <li><code>rm -rf</code> on <code>/</code>, <code>~</code>, <code>$HOME</code>,
+  <code>.</code>, <code>..</code>, or <code>*</code> in the home or at
+  <code>/</code>.</li>
+  <li><code>git push --force</code> (or <code>-f</code>, or a <code>+ref</code>)
+  to <code>main</code> or <code>master</code>. <code>--force-with-lease</code>
+  does not ask.</li>
+  <li><code>kubectl</code> and <code>helm</code> commands that change something,
+  and <code>terraform apply</code>/<code>destroy</code>, when the context or
+  workspace has <code>prod</code> in its name. The <code>kube</code> and
+  <code>terraform</code> segments turn red there.</li>
+  <li>A line with characters that do not show (zero-width spaces, direction
+  marks) or letters of another alphabet inside a Latin word, as in a pasted
+  <code>pаypal.com</code> with a Cyrillic <code>а</code>.</li>
+  <li><code>curl … | sh</code>: <code>v</code> downloads the script and opens it
+  in <code>$PAGER</code>; if you then say yes, that same file runs.</li>
+</ul>
+<p>Scripts never ask. In <code>config.toml</code>:</p>
+<pre><code>[safety]
+enabled = true              # false: no questions
+trash = true                # rm moves files to the trash
+production = ["prod", "live"]
+branches = ["main", "master", "release"]</code></pre>
+<p>With <code>trash = true</code>, a plain <code>rm</code> line moves the files to the
+desktop's trash (<code>~/.local/share/Trash</code>, where the file manager sees
+them). <code>trash list</code> shows what is there, <code>trash restore
+NAME</code> puts a file back (by its name or its old path) and <code>trash
+empty</code> removes everything for good. <code>command rm</code> still removes
+for real, and so does <code>rm -i</code>.</p>
+
 <h2>Settings for one project</h2>
 <p>A <code>.hzksh.toml</code> in a project holds while the shell is inside
 it (or below it) and is undone when you leave. The first time, the shell
