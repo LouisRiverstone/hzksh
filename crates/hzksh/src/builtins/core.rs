@@ -76,11 +76,25 @@ pub fn cd(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, She
         }
         Some(dir) => dir.to_owned(),
     };
+    // At the prompt, `cd notes.txt` goes where the file is.
+    let target = match shell.job_control.is_some() && shell.cwd.join(&target).is_file() {
+        true => Path::new(&target)
+            .parent()
+            .map(|dir| dir.to_string_lossy().into_owned())
+            .filter(|dir| !dir.is_empty())
+            .unwrap_or_else(|| ".".to_owned()),
+        false => target,
+    };
     let Err(error) = shell.change_dir(Path::new(&target), logical) else {
         return Ok(0);
     };
-    // At the prompt, a mistyped directory offers the near one.
-    let Some(near) = near_directory(shell, &target).filter(|_| asks(shell)) else {
+    if !asks(shell) {
+        return Err(error);
+    }
+    // At the prompt, a mistyped directory offers the near one, and one
+    // that is nowhere near, the best `z` knows by that name.
+    let Some(near) = near_directory(shell, &target).or_else(|| known_directory(shell, &target))
+    else {
         return Err(error);
     };
     let home = shell.var("HOME").unwrap_or_default();
@@ -121,6 +135,31 @@ fn confirm(question: &str) -> bool {
         return false;
     }
     matches!(answer.trim(), "" | "y" | "Y" | "yes" | "s" | "S")
+}
+
+/// The directory `z` knows best whose path ends like `target`.
+fn known_directory(shell: &mut Shell, target: &str) -> Option<std::path::PathBuf> {
+    // The `z` plugin's command, whatever `[plugins.z] command` named it.
+    let name = shell
+        .plugins
+        .registry
+        .commands
+        .iter()
+        .find(|(_, entry)| entry.owner == "z")
+        .map(|(name, _)| name.clone())?;
+    let mut args = vec![name, "-e".to_owned()];
+    args.extend(
+        target
+            .split('/')
+            .filter(|part| !part.is_empty() && *part != ".")
+            .map(str::to_owned),
+    );
+    if args.len() < 3 {
+        return None;
+    }
+    let (status, out) = crate::plugin_host::run_captured(shell, &args)?;
+    let path = std::path::PathBuf::from(out.trim());
+    (status == 0 && path.is_dir() && path != shell.cwd).then_some(path)
 }
 
 /// The directory `target` was probably meant to be: each part that does

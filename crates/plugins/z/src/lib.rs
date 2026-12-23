@@ -3,8 +3,9 @@
 //!
 //! `z foo bar` → the best directory whose path has `foo` then `bar`
 //! (case-insensitive; the last term must match the last component). Score
-//! is visits weighted by recency. `z -l [terms]` lists, `z -x` forgets the
-//! current directory.
+//! is visits weighted by recency. `z -l [terms]` lists, `z -e terms`
+//! prints the best match without going there, `z -x` forgets the current
+//! directory.
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
@@ -206,7 +207,7 @@ impl Hook for Record {
 
 struct Jump;
 
-const USAGE: &str = "usage: z [-l] [-x] [terms...]";
+const USAGE: &str = "usage: z [-l] [-e] [-x] [terms...]";
 
 impl Command for Jump {
     fn run(
@@ -219,10 +220,12 @@ impl Command for Jump {
             return Ok(1);
         };
         let mut list = false;
+        let mut echo = false;
         let mut terms = Vec::new();
         for arg in args.iter().skip(1) {
             match arg.as_str() {
                 "-l" => list = true,
+                "-e" => echo = true,
                 "-h" | "--help" => {
                     writeln!(io.stdout, "{USAGE}").map_err(PluginError::from)?;
                     return Ok(0);
@@ -275,6 +278,10 @@ impl Command for Jump {
             return Ok(1);
         };
         let target = best.path.clone();
+        if echo {
+            writeln!(io.stdout, "{}", target.display()).map_err(PluginError::from)?;
+            return Ok(0);
+        }
         shell.chdir(&target)?;
         Ok(0)
     }

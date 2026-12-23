@@ -93,24 +93,8 @@ fn decimals(text: &str) -> String {
 
 /// Copies `text` through the clipboard plugin's `clipcopy`, when it is on.
 pub fn copy(shell: &mut Shell, text: &str) -> bool {
-    let Some(entry) = shell.plugins.registry.commands.get("clipcopy") else {
-        return false;
-    };
-    if shell.plugins.is_disabled(entry.owner) {
-        return false;
-    }
-    let (owner, command) = (entry.owner, std::sync::Arc::clone(&entry.item));
-    let host = std::sync::Arc::clone(&shell.plugins);
     let args = ["clipcopy".to_owned(), text.to_owned()];
-    let (mut stdin, mut stdout, mut stderr) = (std::io::empty(), std::io::sink(), std::io::sink());
-    let mut io = hzksh_api::Io {
-        stdin: &mut stdin,
-        stdout: &mut stdout,
-        stderr: &mut stderr,
-        color: false,
-    };
-    host.guard(owner, || command.run(&args, &mut io, shell))
-        .is_ok_and(|status| status == 0)
+    crate::plugin_host::run_captured(shell, &args).is_some_and(|(status, _)| status == 0)
 }
 
 #[cfg(test)]
