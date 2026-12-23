@@ -554,7 +554,7 @@ fill = "·"
 
 | Plugin | What it adds |
 |---|---|
-| `git` | Git aliases: `g`, `gst`, `gco`, `gcm`, `gp`, `gl`, `glog`, and more. |
+| `git` | Git aliases: `g`, `gst`, `gco`, `gcm`, `gp`, `gl`, `glog`, and more. `gcob NAME` starts a branch from the up-to-date main branch (fetched first, not tracking it); `gprune` lists the local branches already merged into the main branch and deletes them after you confirm (`-y` does not ask). |
 | `common-aliases` | `l`, `la`, `ll`, and interactive `rm` / `cp` / `mv`. |
 | `z` | `z foo` jumps to the most frecent directory matching `foo`. |
 | `extract` | `extract file.tar.gz` unpacks tar, gz, bz2, xz, zst, zip and more. |
@@ -575,7 +575,8 @@ fill = "·"
 | `git_auto_fetch` | Off by default. Inside a repository, runs `git fetch --all` in the background when the last fetch is older than `interval` minutes (10), so ahead/behind stay current. Never asks for a password. `git-auto-fetch` turns it off or on for one repository. |
 | `tmux` | Off by default. When the shell opens outside tmux, attaches to the `session` (`main`), creating it; the shell ends with tmux unless `exit_with_tmux = false`. Skipped in editors' terminals. |
 | `you-should-use` | When you type a command that has a shorter alias or abbreviation, shows it once: `tip: gst for git status`. |
-| `tool-aliases` | Short aliases for `kubectl` (`k`, `kgp`, `kctx`, `kns`), `docker` (`dps`, `dex`, `dcup`, `dcdn`), `npm` (`ni`, `nr`, `nrd`), `systemctl` (`scs`, `scr`, `jfu`) and the distro's package manager (`agi` for apt, `dnfi` for dnf, `pacin` for pacman). Each group can be turned off. |
+| `tool-aliases` | Short aliases for `kubectl` (`k`, `kgp`, `kctx`, `kns`), `docker` (`dps`, `dex`, `dcup`, `dcdn`), `npm` (`ni`, `nr`, `nrd`), `pnpm` (`pni`, `pnr`), `yarn` (`y`, `yr`), `terraform` (`tf`, `tfp`, `tfa`), `ansible` (`ap`, `apc`), `go` (`gob`, `got`), `cargo` (`cb`, `ct`, `cr`), `rsync` (`rsync-copy`, `rsync-synchronize`), `systemctl` (`scs`, `scr`, `jfu`) and the distro's package manager (`agi` for apt, `dnfi` for dnf, `pacin` for pacman). Each group can be turned off. |
+| `venv` | `py` for `python3`; `mkv [dir]` makes a virtual environment (`.venv`) and turns it on, `mkv -r` also installs `requirements.txt`; `pip install` outside a virtual environment warns first. |
 | `aliases` | `als` lists every alias grouped by the plugin that defined it; `als text` shows only the ones that match. |
 | `magic-enter` | Enter on an empty line runs `git status -sb` inside a repository and `ls` elsewhere. |
 | `web-search` | `search text` opens a web search in the browser; `search -e github text` uses another engine. |

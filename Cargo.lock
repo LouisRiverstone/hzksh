@@ -1512,6 +1512,7 @@ dependencies = [
  "hzksh-plugin-tmux",
  "hzksh-plugin-tool-aliases",
  "hzksh-plugin-urltools",
+ "hzksh-plugin-venv",
  "hzksh-plugin-web-search",
  "hzksh-plugin-you-should-use",
  "hzksh-plugin-z",
@@ -1871,6 +1872,14 @@ name = "hzksh-plugin-urltools"
 version = "0.9.1"
 dependencies = [
  "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-plugin-venv"
+version = "0.9.1"
+dependencies = [
+ "hzksh-api",
+ "toml",
 ]
 
 [[package]]

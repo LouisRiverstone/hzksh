@@ -36,6 +36,7 @@ pub fn bundled_plugins() -> Vec<Box<dyn Plugin>> {
         Box::new(hzksh_plugin_history_substring_search::HistorySubstringSearch),
         Box::new(hzksh_plugin_common_aliases::CommonAliases),
         Box::new(hzksh_plugin_tool_aliases::ToolAliases),
+        Box::new(hzksh_plugin_venv::Venv),
         Box::new(hzksh_plugin_aliases::Aliases),
         Box::new(hzksh_plugin_magic_enter::MagicEnter),
         Box::new(hzksh_plugin_web_search::WebSearch),
