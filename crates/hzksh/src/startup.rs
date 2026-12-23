@@ -481,8 +481,14 @@ fn run_shell(raw: &[String], plugins: &[Box<dyn Plugin>]) -> ExitCode {
         if interactive {
             warn_config_problems(&shell, &shell.config, config_file);
         }
+        // Scripts and `-c` see only the aliases they define: `g` or `ls`
+        // from a plugin would hide a function or program of that name.
+        if !interactive && !args.force_interactive {
+            shell.aliases.clear();
+        }
     }
 
+    shell.import_functions();
     shell.positional = std::mem::take(&mut args.positional);
     if let Some(name) = args.arg0.take() {
         shell.arg0 = name;
@@ -509,7 +515,8 @@ fn run_shell(raw: &[String], plugins: &[Box<dyn Plugin>]) -> ExitCode {
     if let Some(command) = &args.command {
         // Several lines run one command at a time, like a script: an alias
         // defined on one line works on the next.
-        let status = match command.contains('\n') {
+        // A trailing `\` takes the script path too, which drops it.
+        let status = match command.contains('\n') || command.ends_with('\\') {
             true => {
                 let status = crate::rc::run_script(
                     &mut shell,

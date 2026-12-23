@@ -74,6 +74,19 @@ fn run_lines(shell: &mut Shell, name: &str, text: &str, base: &Streams) -> i32 {
             return status;
         }
     }
+    // A `\` on the last line has nothing to join: it is dropped.
+    if pending.ends_with("\\\n") {
+        pending.truncate(pending.len() - 2);
+        pending.push('\n');
+        let aliases = &shell.aliases;
+        if let Ok(program) = parse(&pending, &|n: &str| aliases.get(n).cloned()) {
+            shell.lineno = start_line;
+            crate::error::set_location(Some(crate::error::Place::new(name, start_line)));
+            run_program(shell, &program, base);
+            crate::error::set_location(None);
+            return shell.last_status;
+        }
+    }
     if !pending.is_empty() {
         let aliases = &shell.aliases;
         let why = match parse(&pending, &|n: &str| aliases.get(n).cloned()) {
