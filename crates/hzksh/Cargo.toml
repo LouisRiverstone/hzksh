@@ -106,6 +106,7 @@ hzksh-seg-nix-shell = { path = "../plugins/seg-nix-shell" }
 hzksh-seg-toolbox = { path = "../plugins/seg-toolbox" }
 hzksh-seg-direnv = { path = "../plugins/seg-direnv" }
 hzksh-seg-os-icon = { path = "../plugins/seg-os-icon" }
+hzksh-seg-wsl = { path = "../plugins/seg-wsl" }
 hzksh-seg-cpu-arch = { path = "../plugins/seg-cpu-arch" }
 hzksh-seg-battery = { path = "../plugins/seg-battery" }
 hzksh-seg-load = { path = "../plugins/seg-load" }

@@ -89,6 +89,7 @@ pub fn bundled_plugins() -> Vec<Box<dyn Plugin>> {
         Box::new(hzksh_seg_vagrant::plugin()),
         Box::new(hzksh_seg_nix_shell::plugin()),
         Box::new(hzksh_seg_toolbox::plugin()),
+        Box::new(hzksh_seg_wsl::plugin()),
         Box::new(hzksh_seg_direnv::plugin()),
         Box::new(hzksh_seg_os_icon::plugin()),
         Box::new(hzksh_seg_cpu_arch::plugin()),

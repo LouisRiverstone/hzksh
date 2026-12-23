@@ -458,7 +458,16 @@ fn suggestion(item: Item, line: &Line, pos: usize) -> Suggestion {
 impl Completer for ShellCompleter {
     fn complete(&mut self, text: &str, pos: usize) -> CompletionResult {
         let pos = pos.min(text.len());
-        let line = split(&text[..pos]);
+        let mut line = split(&text[..pos]);
+        // Under WSL, `C:\Us` completes as `/mnt/c/Us`, and the word becomes
+        // the Linux path.
+        if let Some(distro) = crate::wsl::distro(&|name| std::env::var(name).ok()) {
+            let raw = text[line.word_start.min(pos)..pos].trim_start_matches(['"', '\'']);
+            if let Some(linux) = crate::wsl::to_linux(raw, &distro) {
+                line = split(&format!("{}{linux}", &text[..line.word_start.min(pos)]));
+                line.quote = None;
+            }
+        }
         let suggestions: Vec<Suggestion> = self
             .items(&line)
             .into_iter()

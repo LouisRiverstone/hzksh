@@ -192,6 +192,23 @@ fn expand_history(shell: &mut Shell, line: &str) -> Option<String> {
 
 const HISTORY_EVENT_NOT_FOUND: &str = "HISTORY_EVENT_NOT_FOUND";
 
+/// Under WSL, a pasted `C:\Users\me` runs as `/mnt/c/Users/me`; the line
+/// that runs is shown, as after `!!`.
+fn windows_paths(shell: &Shell, line: String) -> String {
+    let Some(distro) = crate::wsl::distro(&|name| shell.var(name)) else {
+        return line;
+    };
+    let Some(converted) = crate::wsl::convert_line(&line, &distro) else {
+        return line;
+    };
+    let shown = match shell.var("NO_COLOR").is_some_and(|value| !value.is_empty()) {
+        true => converted.clone(),
+        false => crate::theme::current_theme().muted.wrap(&converted),
+    };
+    println!("{shown}");
+    converted
+}
+
 /// config.toml and when it was last read: an edit applies at the next
 /// prompt, without `reload`.
 struct ConfigWatch {
@@ -406,6 +423,7 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
     let Some(line) = expand_history(shell, typed) else {
         return;
     };
+    let line = windows_paths(shell, line);
     let line = line.as_str();
     // The `exit` warning about jobs counts only right before another exit.
     if !line.trim_start().starts_with("exit") {
