@@ -144,12 +144,77 @@ pub fn cursor_mark(expansion: &str) -> Option<usize> {
 }
 
 /// `bind key command`, `bind key --edit command`, `bind -e key`, `bind`.
+/// `bind --all`: every key that does something, and what.
+fn all_keys(shell: &mut Shell, io: &mut StdIo) -> Result<i32, ShellError> {
+    use crate::editor::keys::{EDITING_KEYS, SHELL_KEYS};
+    crate::startup::load_deferred_plugins(shell);
+    let vi = shell
+        .config
+        .section("editor")
+        .and_then(|editor| editor.get("mode"))
+        .and_then(toml::Value::as_str)
+        == Some("vi");
+    let mut sections: Vec<(String, Vec<(String, String)>)> = Vec::new();
+    let pairs = |list: &[(&str, &str)]| {
+        list.iter()
+            .map(|(key, what)| ((*key).to_owned(), (*what).to_owned()))
+            .collect::<Vec<_>>()
+    };
+    sections.push(("shell".to_owned(), pairs(SHELL_KEYS)));
+    match vi {
+        true => sections.push((
+            "editing (vi mode)".to_owned(),
+            vec![("esc".to_owned(), "normal mode: the vi keys".to_owned())],
+        )),
+        false => sections.push(("editing".to_owned(), pairs(EDITING_KEYS))),
+    }
+    let plugins: Vec<(String, String)> = shell
+        .plugins
+        .registry
+        .bindings
+        .iter()
+        .filter(|binding| !shell.plugins.is_disabled(binding.owner))
+        .map(|binding| {
+            (
+                binding.item.0.to_string(),
+                format!("plugin {}", binding.owner),
+            )
+        })
+        .collect();
+    sections.push(("plugins".to_owned(), plugins));
+    let yours: Vec<(String, String)> = shell
+        .user_bindings
+        .iter()
+        .map(|binding| {
+            let edit = if binding.edit { " (into the line)" } else { "" };
+            (
+                binding.key.to_string(),
+                format!("{}{edit}", binding.command),
+            )
+        })
+        .collect();
+    sections.push(("yours (bind)".to_owned(), yours));
+    let width = sections
+        .iter()
+        .flat_map(|(_, keys)| keys.iter().map(|(key, _)| key.chars().count()))
+        .max()
+        .unwrap_or(0);
+    for (title, keys) in sections.iter().filter(|(_, keys)| !keys.is_empty()) {
+        writeln!(io.stdout, "{title}").map_err(io_error)?;
+        for (key, what) in keys {
+            writeln!(io.stdout, "  {key:<width$}  {what}").map_err(io_error)?;
+        }
+    }
+    Ok(0)
+}
+
 pub fn bind(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let parse_key = |text: &str| {
         text.parse::<Key>()
             .map_err(|error| ShellError::new(BIND_INVALID_KEY, format!("bind: {error}")))
     };
     match args.get(1).map(String::as_str) {
+        Some("-a" | "--all") => all_keys(shell, io),
         None => {
             for binding in &shell.user_bindings {
                 let edit = if binding.edit { " --edit" } else { "" };

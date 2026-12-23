@@ -95,8 +95,11 @@ name runs, and <code>declare -f name</code> prints a function's definition.</p>
 <h2>Editing the line</h2>
 <ul>
   <li>The default keys are the emacs ones: <kbd>Ctrl+A</kbd>/<kbd>Ctrl+E</kbd>
-  line start and end, <kbd>Ctrl+W</kbd> delete a word, <kbd>Ctrl+U</kbd> delete
-  to line start. Set <code>[editor] mode = "vi"</code> for vi keys. The prompt
+  line start and end, <kbd>Ctrl+W</kbd> delete the word back to the space
+  (a whole path at once), <kbd>Alt+Backspace</kbd> one piece of a path
+  (<code>~/src/app</code> becomes <code>~/src/</code>), <kbd>Ctrl+U</kbd> delete
+  to line start. <code>hzksh keys</code> lists every key that does something:
+  the shell's, the plugins' and the ones you <code>bind</code>. Set <code>[editor] mode = "vi"</code> for vi keys. The prompt
   char then shows the mode: <code>❯</code> insert, <code>❮</code> normal,
   <code>V</code> visual.</li>
   <li>The grey suggestion comes from history. <kbd>→</kbd> or <kbd>End</kbd>
@@ -135,9 +138,14 @@ name runs, and <code>declare -f name</code> prints a function's definition.</p>
   it again to swap in the one from the command before. <kbd>Ctrl+Z</kbd>
   undoes and <kbd>Alt+_</kbd> redoes; with the line empty, <kbd>Ctrl+Z</kbd>
   brings back the job you stopped. <kbd>Alt+Enter</kbd> starts a new line
-  without running the command.</li>
+  without running the command, indented inside an open <code>if</code>,
+  <code>for</code>, <code>case</code> or <code>{</code>. A line of more than one
+  line, typed or pasted, says how many lines Enter will run; pasted lines never
+  run before Enter.</li>
   <li>With the cursor on a bracket, it and the one that closes (or opens) it
-  are underlined, quotes skipped.</li>
+  are underlined, quotes skipped. A quote, <code>$(</code>, <code>${</code>,
+  <code>(</code> or <code>{</code> still open is drawn in the error color until
+  it is closed.</li>
   <li>Brackets and quotes are typed in pairs (the <code>autopair</code>
   plugin): <code>(</code> also types <code>)</code> after the cursor, typing
   <code>)</code> over it moves past it, and <kbd>Backspace</kbd> in an empty

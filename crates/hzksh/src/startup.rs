@@ -77,6 +77,7 @@ commands:
   theme list|show NAME     list the themes or preview one
   design list|show NAME    list the prompt designs or preview one
   configure                pick the prompt's look step by step
+  keys                     every key that does something: the shell's, the plugins', yours
   config get|set|unset KEY change one setting (`config set prompt.lines 1`), checked
   config edit|path|reset   open config.toml, print where it is, back to the default
   icons                    every icon in its forms, to check the font

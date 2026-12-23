@@ -4,6 +4,7 @@ pub mod commands;
 pub mod complete;
 pub mod highlight;
 pub mod history_expand;
+pub mod keys;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
@@ -224,6 +225,13 @@ fn add_shell_keys(keys: &mut Keybindings, bindings: &[(Key, String)], keep_esc: 
         KeyCode::Enter,
         ReedlineEvent::Edit(vec![EditCommand::InsertNewline]),
     );
+    // Ctrl+W takes the whole word back to the space (`~/src/app` at
+    // once); Alt+Backspace one piece of a path.
+    keys.add_binding(
+        KeyModifiers::CONTROL,
+        KeyCode::Char('w'),
+        ReedlineEvent::Edit(vec![EditCommand::CutBigWordLeft]),
+    );
     for (key, host_command) in bindings {
         if keep_esc && is_plain_esc(key) {
             continue;
@@ -294,6 +302,17 @@ impl reedline::Hinter for CalcHinter {
         cwd: &str,
     ) -> String {
         self.showing = false;
+        // More than one line (pasted, or broken with Alt+Enter): Enter runs
+        // all of them, so say how many.
+        let lines = line.lines().count() + usize::from(line.ends_with('\n'));
+        if lines > 1 && pos == line.len() {
+            self.showing = true;
+            let text = format!("  ({lines} lines: Enter runs them)");
+            return match use_ansi_coloring {
+                true => self.style.paint(text).to_string(),
+                false => text,
+            };
+        }
         if crate::calc::expression(line).is_some() {
             let Some(value) = crate::calc::preview(line) else {
                 return String::new();

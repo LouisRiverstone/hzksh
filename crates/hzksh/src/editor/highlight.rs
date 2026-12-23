@@ -191,6 +191,58 @@ fn paint_word(painter: &mut Painter, word: &str, base: Role) {
     }
 }
 
+/// Where each quote, `` ` ``, `$(`, `(`, `${` and `{` that is still open
+/// starts: drawn in the error color while the line is typed. A comment and
+/// the rest after a here-document (`<<`) are not looked at.
+pub fn unclosed(line: &str) -> Vec<usize> {
+    let bytes = line.as_bytes();
+    // (where it opened, the character that closes it)
+    let mut open: Vec<(usize, u8)> = Vec::new();
+    let mut at = 0;
+    let mut word_start = true;
+    while at < bytes.len() {
+        let c = bytes[at];
+        let inside = open.last().map(|(_, close)| *close);
+        match (inside, c) {
+            (Some(b'\''), b'\'') => {
+                open.pop();
+            }
+            (Some(b'\''), _) => {}
+            (_, b'\\') => at += 1,
+            (Some(close), _) if c == close => {
+                open.pop();
+            }
+            (_, b'$') if matches!(bytes.get(at + 1), Some(b'(' | b'{')) => {
+                let close = match bytes[at + 1] {
+                    b'(' => b')',
+                    _ => b'}',
+                };
+                open.push((at, close));
+                at += 1;
+            }
+            (_, b'`') => open.push((at, b'`')),
+            (Some(b'"'), _) => {}
+            (_, b'"') => open.push((at, b'"')),
+            (_, b'\'') => open.push((at, b'\'')),
+            (_, b'(') => open.push((at, b')')),
+            (_, b'{') => open.push((at, b'}')),
+            (_, b'#') if word_start => {
+                at = line[at..]
+                    .find('\n')
+                    .map_or(bytes.len(), |offset| at + offset);
+                continue;
+            }
+            (_, b'<') if bytes.get(at + 1) == Some(&b'<') && bytes.get(at + 2) != Some(&b'<') => {
+                break;
+            }
+            _ => {}
+        }
+        word_start = c.is_ascii_whitespace() || matches!(c, b';' | b'|' | b'&' | b'(');
+        at += 1;
+    }
+    open.into_iter().map(|(at, _)| at).collect()
+}
+
 /// Splits `line` into a word: up to unquoted whitespace or operator.
 fn word_end(line: &str, start: usize) -> usize {
     let mut quote: Option<char> = None;
@@ -439,20 +491,28 @@ impl Highlighter for ShellHighlighter {
         // opens) it are underlined, so a long `$( ... )` or string shows
         // where it ends.
         let pair = matching_pair(line, cursor);
+        let open = unclosed(line);
         let mut offset = 0;
         let plain = self.completion.read().is_ok_and(|state| state.plain);
+        let error = match plain {
+            true => Style::new().bold().underline(),
+            false => theme.error.to_nu().bold(),
+        };
         for (role, text) in painter.runs {
             let base = match plain {
                 true => plain_style(role),
                 false => style(role, &theme),
             };
             let end = offset + text.len();
-            let inside: Vec<usize> = pair
+            let mut inside: Vec<usize> = pair
                 .iter()
                 .flatten()
+                .chain(open.iter())
                 .copied()
                 .filter(|at| (offset..end).contains(at))
                 .collect();
+            inside.sort_unstable();
+            inside.dedup();
             if inside.is_empty() {
                 styled.push((base, text));
                 offset = end;
@@ -465,10 +525,11 @@ impl Highlighter for ShellHighlighter {
                     styled.push((base, text[from..local].to_owned()));
                 }
                 let width = text[local..].chars().next().map_or(1, char::len_utf8);
-                styled.push((
-                    base.bold().underline(),
-                    text[local..local + width].to_owned(),
-                ));
+                let mark = match open.contains(&at) {
+                    true => error,
+                    false => base.bold().underline(),
+                };
+                styled.push((mark, text[local..local + width].to_owned()));
                 from = local + width;
             }
             if from < text.len() {
@@ -523,6 +584,22 @@ fn in_command_position(before: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn unclosed_quotes_and_brackets_are_found() {
+        assert_eq!(unclosed("echo \"hi"), [5]);
+        assert_eq!(unclosed("echo 'it' \"a $(date"), [10, 13]);
+        assert_eq!(
+            unclosed("echo \"$(date)\" ${HOME} {a,b}"),
+            Vec::<usize>::new()
+        );
+        assert_eq!(unclosed("echo it\\'s"), Vec::<usize>::new());
+        assert_eq!(unclosed("ls # don't"), Vec::<usize>::new());
+        assert_eq!(unclosed("cat <<EOF\nit's\nEOF"), Vec::<usize>::new());
+        assert_eq!(unclosed("f() { echo"), [4]);
+        assert_eq!(unclosed("echo `date"), [5]);
+        assert_eq!(unclosed("case x in a) ;; esac"), Vec::<usize>::new());
+    }
 
     #[test]
     fn without_color_an_unknown_command_still_stands_out() {
