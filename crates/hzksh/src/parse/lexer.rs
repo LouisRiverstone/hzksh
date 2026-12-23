@@ -1091,7 +1091,8 @@ pub fn lex_word(text: &str, quoted: bool) -> Result<Word, ShellError> {
         match c {
             '\\' => lexer.escaped(&mut word)?,
             '\'' if !quoted => lexer.single_quoted(&mut word)?,
-            '"' if !quoted => lexer.double_quoted(&mut word)?,
+            // `"${x:-"a b"}"`: the inner quotes are removed too.
+            '"' => lexer.double_quoted(&mut word)?,
             '$' => lexer.dollar(&mut word, quoted)?,
             '`' => lexer.backtick(&mut word, quoted)?,
             _ => push_text(&mut word, c, quoted),

@@ -156,6 +156,11 @@ fn unary(cwd: &Path, op: &str, operand: &str, is_set: IsSet<'_>) -> Result<bool,
         "-z" => Ok(operand.is_empty()),
         "-v" => Ok(is_set(operand)),
         "-t" => Ok(is_terminal(operand)),
+        // `cwd.join("")` would be the directory itself: no file has an
+        // empty name.
+        _ if operand.is_empty() => file_test(op, Path::new(""))
+            .map(|_| false)
+            .ok_or_else(|| syntax(format!("unknown condition {op}"))),
         _ => file_test(op, &cwd.join(operand))
             .ok_or_else(|| syntax(format!("unknown condition {op}"))),
     }

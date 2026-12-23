@@ -15,6 +15,7 @@ pub mod i18n;
 pub mod parse;
 pub mod picker;
 pub mod plugin_host;
+pub mod posix_check;
 pub mod project;
 pub mod prompt;
 pub mod rc;

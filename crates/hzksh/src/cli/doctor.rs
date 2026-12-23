@@ -14,6 +14,30 @@ use crate::config::{Config, config_dir};
 use crate::shell::{Shell, Vars};
 use crate::theme::IconMode;
 
+/// `hzksh doctor --script FILE`: the lines that run differently under sh
+/// rules (where the file goes when its first line names sh or bash).
+fn script_report(file: &Path) -> Result<(), ShellError> {
+    let text = std::fs::read_to_string(file)
+        .map_err(|error| ShellError::new("USAGE", format!("{}: {error}", file.display())))?;
+    let differences = crate::posix_check::check(&text)?;
+    let shown = file.display();
+    let mode = match crate::rc::wants_posix(file) {
+        true => "it runs with sh rules (its first line names sh or bash)",
+        false => {
+            "it runs with hzksh rules; `#!/bin/sh`, `#!/bin/bash` or `hzksh --posix` give it sh rules"
+        }
+    };
+    println!("{shown}: {mode}");
+    if differences.is_empty() {
+        println!("✓ no line gives another result under the other rules");
+        return Ok(());
+    }
+    for difference in &differences {
+        println!("{shown}:{}: {}", difference.line, difference.what);
+    }
+    Ok(())
+}
+
 /// A plugin slower than this to load is reported.
 const SLOW_PLUGIN: Duration = Duration::from_millis(5);
 
@@ -237,6 +261,11 @@ fn plugin_check(plugins: &[(&'static str, Duration)]) -> Check {
 
 /// `hzksh doctor`
 pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellError> {
+    if let [flag, file] = args
+        && flag == "--script"
+    {
+        return script_report(Path::new(file));
+    }
     if let Some(extra) = args.first() {
         return Err(ShellError::new(
             "USAGE",

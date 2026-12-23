@@ -12,13 +12,14 @@ use crate::shell::{Options, Shell};
 const SET_BAD_OPTION: &str = "SET_BAD_OPTION";
 
 /// Long names of the options, for `-o name`.
-const NAMED: [&str; 6] = [
+const NAMED: [&str; 7] = [
     "errexit",
     "nounset",
     "xtrace",
     "pipefail",
     "noclobber",
     "noglob",
+    "posix",
 ];
 
 fn option<'a>(options: &'a mut Options, name: &str) -> Option<&'a mut bool> {
@@ -29,6 +30,7 @@ fn option<'a>(options: &'a mut Options, name: &str) -> Option<&'a mut bool> {
         "pipefail" => Some(&mut options.pipefail),
         "noclobber" | "C" => Some(&mut options.noclobber),
         "noglob" | "f" => Some(&mut options.noglob),
+        "posix" => Some(&mut options.posix),
         _ => None,
     }
 }

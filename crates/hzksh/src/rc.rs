@@ -1,6 +1,6 @@
 //! Startup files: `source`, `~/.hzkshrc`, and the first-run templates.
 
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use crate::ShellError;
@@ -113,6 +113,36 @@ fn has_word(line: &str, word: &str) -> bool {
     })
 }
 
+/// Whether the file's first line asks for sh or bash (`#!/bin/sh`,
+/// `#!/usr/bin/env bash`): such a script runs in posix mode.
+pub fn wants_posix(path: &Path) -> bool {
+    let Ok(file) = std::fs::File::open(path) else {
+        return false;
+    };
+    let mut first = String::new();
+    let _ = std::io::BufRead::read_line(&mut std::io::BufReader::new(file).take(256), &mut first);
+    shebang_wants_posix(&first)
+}
+
+fn shebang_wants_posix(line: &str) -> bool {
+    let Some(rest) = line.strip_prefix("#!") else {
+        return false;
+    };
+    let mut words = rest.split_whitespace();
+    let mut program = words
+        .next()
+        .unwrap_or_default()
+        .rsplit('/')
+        .next()
+        .unwrap_or_default();
+    if program == "env" {
+        program = words
+            .find(|word| !word.starts_with('-'))
+            .unwrap_or_default();
+    }
+    matches!(program, "sh" | "bash" | "dash" | "ksh" | "mksh")
+}
+
 /// Runs a file in the current shell.
 pub fn source_file(shell: &mut Shell, path: &Path) -> Result<i32, ShellError> {
     source_with(shell, path, &Streams::inherit())
@@ -160,7 +190,14 @@ fn source_nested(
     let outer = shell.var("HZKSH_SOURCE");
     shell.vars.set("HZKSH_SOURCE", &name);
     shell.sources.push(name.clone());
+    // A file for sh or bash sourced here runs with their rules, then the
+    // shell goes back to its own.
+    let switched = !shell.options.posix && text.lines().next().is_some_and(shebang_wants_posix);
+    shell.options.posix |= switched;
     let status = run_script(shell, &shown, text, base);
+    if switched {
+        shell.options.posix = false;
+    }
     shell.sources.pop();
     crate::builtins::trap::run_return(shell, base);
     match outer {

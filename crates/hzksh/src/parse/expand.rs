@@ -44,6 +44,12 @@ pub trait ExpandEnv {
         Vec::new()
     }
     /// `set -u`: expanding an unset variable is an error.
+    /// `set -o posix`: unquoted expansions split on the default `IFS`
+    /// too, and their values are globbed.
+    fn posix(&self) -> bool {
+        false
+    }
+
     fn nounset(&self) -> bool {
         false
     }
@@ -231,8 +237,13 @@ impl Expansion {
 /// The default `IFS`: splitting on it is the shell's normal behavior.
 const DEFAULT_IFS: &str = " \t\n";
 
-/// `IFS` when a script set it to something other than the default.
+/// `IFS` when a script set it to something other than the default. In
+/// posix mode the default splits too (an unset `IFS` counts as default).
 fn custom_ifs(env: &dyn ExpandEnv) -> Option<String> {
+    if env.posix() {
+        let ifs = env.var("IFS").unwrap_or_else(|| DEFAULT_IFS.to_owned());
+        return Some(ifs).filter(|ifs| !ifs.is_empty());
+    }
     env.var("IFS")
         .filter(|ifs| !ifs.is_empty() && ifs != DEFAULT_IFS)
 }
@@ -269,12 +280,17 @@ fn split_ifs(value: &str, ifs: &str) -> Vec<String> {
 impl Expansion {
     /// Adds `pieces` as separate fields, the first one joining the current
     /// field.
-    fn push_split(&mut self, pieces: Vec<String>) {
+    /// Adds the fields of a split expansion; with `glob` (posix mode)
+    /// their wildcards match files.
+    fn push_split(&mut self, pieces: Vec<String>, glob: bool) {
         for (index, piece) in pieces.iter().enumerate() {
             if index > 0 {
                 self.fields.push(Field::default());
             }
-            self.current().push_quoted(piece);
+            match glob {
+                true => self.current().push_unquoted(piece),
+                false => self.current().push_quoted(piece),
+            }
         }
     }
 }
@@ -768,6 +784,20 @@ fn expand_parts(
                 // further.
                 if let Some(items) = list_items(name, op.as_ref(), *quoted, env)? {
                     expansion.keep_empty |= *quoted && !items.is_empty();
+                    // posix: unquoted `$@` splits and globs each item.
+                    if split && !*quoted && env.posix() {
+                        let ifs = custom_ifs(env);
+                        for (index, item) in items.iter().enumerate() {
+                            if index > 0 {
+                                expansion.fields.push(Field::default());
+                            }
+                            match &ifs {
+                                Some(ifs) => expansion.push_split(split_ifs(item, ifs), true),
+                                None => expansion.current().push_unquoted(item),
+                            }
+                        }
+                        continue;
+                    }
                     for (index, item) in items.iter().enumerate() {
                         if index > 0 {
                             expansion.fields.push(Field::default());
@@ -778,8 +808,12 @@ fn expand_parts(
                 }
                 expansion.keep_empty |= *quoted;
                 let value = var_value(name, op.as_ref(), env)?;
+                // posix: the value's wildcards are live, in globs and in
+                // `case` patterns alike (the text itself does not change).
+                let glob = !*quoted && env.posix();
                 match custom_ifs(env).filter(|_| split && !*quoted) {
-                    Some(ifs) => expansion.push_split(split_ifs(&value, &ifs)),
+                    Some(ifs) => expansion.push_split(split_ifs(&value, &ifs), glob),
+                    None if glob => expansion.current().push_unquoted(&value),
                     None => expansion.current().push_quoted(&value),
                 }
             }
@@ -791,8 +825,15 @@ fn expand_parts(
                     expansion.current().push_quoted(output);
                     continue;
                 }
-                let ifs = custom_ifs(env).unwrap_or_else(|| DEFAULT_IFS.to_owned());
-                expansion.push_split(split_ifs(output, &ifs));
+                let glob = env.posix();
+                match custom_ifs(env) {
+                    Some(ifs) => expansion.push_split(split_ifs(output, &ifs), glob),
+                    // `IFS=` in posix mode: one field, still globbed.
+                    None if glob && env.var("IFS").is_some_and(|ifs| ifs.is_empty()) => {
+                        expansion.current().push_unquoted(output);
+                    }
+                    None => expansion.push_split(split_ifs(output, DEFAULT_IFS), glob),
+                }
             }
         }
     }

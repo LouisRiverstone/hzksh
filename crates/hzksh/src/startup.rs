@@ -65,6 +65,7 @@ options:
   -s [ARGS...]             read commands from stdin; ARGS are $1, $2...
   -e, -u, -x, -f, -C       turn on the `set` option of that letter
   -o NAME                  turn on the `set` option NAME (pipefail...)
+  --posix                  sh rules: split and glob unquoted expansions, plain echo
   --version                print the version
   -h, --help               print this help
 
@@ -72,7 +73,7 @@ commands:
   update [--check]         install the latest release
   set-default              make hzksh your login shell (adds it to /etc/shells)
   uninstall [--purge]      give back the login shell and remove hzksh (--yes: no questions)
-  doctor                   check font, colors, login shell, config and plugins
+  doctor [--script F]      check font, colors, login shell, config, plugins; --script: lines of F that differ under sh
   theme list|show NAME     list the themes or preview one
   design list|show NAME    list the prompt designs or preview one
   configure                pick the prompt's look step by step
@@ -153,6 +154,7 @@ fn parse_args(raw: &[String]) -> Result<Args, ShellError> {
                 .set_options
                 .push(rest.next().ok_or_else(|| missing("-o"))?.clone()),
             "--noprofile" => args.noprofile = true,
+            "--posix" => args.set_options.push("posix".to_owned()),
             "--safe" => {
                 args.safe = true;
                 args.norc = true;
@@ -497,6 +499,14 @@ fn run_shell(raw: &[String], plugins: &[Box<dyn Plugin>]) -> ExitCode {
         shell.arg0 = script.display().to_string();
     }
     shell.login = args.login;
+    // Started as `sh` or `bash` (a link to hzksh): their rules.
+    let started_as = std::env::args().next().unwrap_or_default();
+    let started_as = started_as
+        .rsplit('/')
+        .next()
+        .unwrap_or_default()
+        .trim_start_matches('-');
+    shell.options.posix |= matches!(started_as, "sh" | "bash" | "dash" | "ksh");
     for name in &args.set_options {
         if !crate::builtins::set_option(&mut shell.options, name, true) {
             report(&ShellError::new(
@@ -532,6 +542,8 @@ fn run_shell(raw: &[String], plugins: &[Box<dyn Plugin>]) -> ExitCode {
         return status_code(finish(&mut shell, status));
     }
     if let Some(script) = &args.script {
+        // A script written for sh or bash runs with their rules.
+        shell.options.posix |= crate::rc::wants_posix(script);
         return match source_file(&mut shell, script) {
             Ok(status) => status_code(finish(&mut shell, status)),
             Err(error) => {
