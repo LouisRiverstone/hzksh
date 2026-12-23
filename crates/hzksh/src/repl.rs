@@ -598,6 +598,30 @@ fn run_host_command(shell: &mut Shell, editor: &mut Reedline, command: &str) -> 
         insert_last_argument(shell, editor);
         return HostOutcome::Continue;
     }
+    if kind == "pathback" {
+        let line = editor.current_buffer_contents().to_owned();
+        let cursor = editor.current_insertion_point();
+        let start = editor::keys::path_piece_start(&line, cursor);
+        if start < cursor {
+            editor.run_edit_commands(&[
+                EditCommand::MoveToPosition {
+                    position: start,
+                    select: true,
+                },
+                EditCommand::CutSelection {
+                    granularity: reedline::Granularity::CharWise,
+                },
+            ]);
+        }
+        return HostOutcome::Continue;
+    }
+    if kind == "indent" {
+        let line = editor.current_buffer_contents().to_owned();
+        let cursor = editor.current_insertion_point();
+        let indent = editor::keys::indent_after(&line[..cursor]);
+        editor.run_edit_commands(&[EditCommand::InsertString(format!("\n{indent}"))]);
+        return HostOutcome::Continue;
+    }
     if kind == "ctrlz" {
         let stopped = shell.jobs.jobs.iter().any(|job| job.is_stopped());
         if editor.current_buffer_contents().is_empty() && stopped {
@@ -783,19 +807,28 @@ fn help_command(shell: &mut Shell, name: &str) -> String {
 /// then
 /// plugin bindings, then user bindings (later ones win).
 fn all_bindings(shell: &Shell) -> Vec<(Key, String)> {
-    let edit = ["alt-e", "alt-h", "alt-.", "ctrl-z"]
-        .into_iter()
-        .filter_map(|text| {
-            let kind = match text {
-                "alt-e" => "edit",
-                "alt-." => "lastarg",
-                "ctrl-z" => "ctrlz",
-                _ => "help",
-            };
-            text.parse::<Key>()
-                .ok()
-                .map(|key| (key, format!("{HOST_PREFIX}{kind}:0")))
-        });
+    let edit = [
+        "alt-e",
+        "alt-h",
+        "alt-.",
+        "ctrl-z",
+        "alt-backspace",
+        "alt-enter",
+    ]
+    .into_iter()
+    .filter_map(|text| {
+        let kind = match text {
+            "alt-e" => "edit",
+            "alt-." => "lastarg",
+            "ctrl-z" => "ctrlz",
+            "alt-backspace" => "pathback",
+            "alt-enter" => "indent",
+            _ => "help",
+        };
+        text.parse::<Key>()
+            .ok()
+            .map(|key| (key, format!("{HOST_PREFIX}{kind}:0")))
+    });
     // Only when an abbreviation places the cursor.
     let marks = shell
         .abbreviations

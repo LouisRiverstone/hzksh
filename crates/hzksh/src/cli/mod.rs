@@ -96,7 +96,8 @@ fn env() -> Result<Env, ShellError> {
 /// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
 /// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
-    const COMMANDS: [&str; 14] = [
+    const COMMANDS: [&str; 15] = [
+        "keys",
         "plugin",
         "rebuild",
         "update",
@@ -119,6 +120,18 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
     // Their output uses the icons of the user's config.
     if let Some(dir) = config_dir(&var) {
         crate::theme::set_current_icons(&Config::load(&dir.join("config.toml")).0);
+    }
+    // The keys of a session: ~/.hzkshrc and the plugins loaded, as at the
+    // prompt.
+    if command == "keys" {
+        let me = std::env::current_exe().unwrap_or_else(|_| "hzksh".into());
+        let status = std::process::Command::new(me)
+            .args(["-i", "-c", "bind --all"])
+            .status()
+            .ok()
+            .and_then(|status| status.code())
+            .unwrap_or(1);
+        return Some(ExitCode::from(u8::try_from(status).unwrap_or(1)));
     }
     let result = match command {
         "plugin" => env().and_then(|env| plugin::run(&args[2..], &env, compiled)),
