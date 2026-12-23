@@ -87,6 +87,13 @@
 # list_lines = 10             # at most this many lines of that list
 # restore = false             # a new shell opens in the last directory used
 
+[safety]                      # questions before a typed line that looks like an accident
+# enabled = true              # rm -rf on ~ or /, force push to main, production changes,
+#                             # hidden characters, curl ... | sh
+# trash = false               # true: rm sends files to the trash (`trash list`, `trash restore`)
+# production = ["prod"]       # names that mark a production cluster or workspace
+# branches = ["main", "master"]   # a force push to these asks first
+
 [colors]                      # 0-255 or "#rrggbb"
 # theme = "dark"              # "light", "auto" (light or dark, as the terminal's
 #                             # background), a built-in theme (catppuccin, dracula,

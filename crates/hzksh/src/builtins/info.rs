@@ -73,6 +73,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Changes $PATH without writing a directory twice; list marks missing and repeated ones.",
     ),
     (
+        "trash",
+        "trash FILE... | list | restore NAME... | empty",
+        "Moves files to the desktop's trash, lists it, puts them back or empties it.",
+    ),
+    (
         "vared",
         "vared NAME",
         "Edits the value of a variable in the line editor.",

@@ -31,6 +31,11 @@ fn version(ctx: &PromptCtx<'_>) -> Option<String> {
     })
 }
 
+/// Whether a workspace name looks like production (`prod`, `production`).
+pub fn is_production(name: &str) -> bool {
+    name.to_lowercase().contains("prod")
+}
+
 /// `workspace version`, either part left out when unknown.
 pub fn text(workspace: Option<String>, version: Option<String>) -> Option<String> {
     let workspace = workspace.filter(|name| name != "default");
@@ -51,8 +56,14 @@ impl Segment for Terraform {
         ctx.dir.has_ext_in_cwd("tf") || ctx.dir.has_in_cwd(".terraform")
     }
     fn render(&self, ctx: &PromptCtx<'_>) -> Result<Option<SegmentOut>, PluginError> {
-        let text = text(workspace(ctx), version(ctx));
-        Ok(text.map(|text| SegmentOut::new(text, 38).icon("\u{f1062}")))
+        let workspace = workspace(ctx);
+        // A production workspace stands out, as a production cluster does.
+        let color = match workspace.as_deref().is_some_and(is_production) {
+            true => 160,
+            false => 38,
+        };
+        let text = text(workspace, version(ctx));
+        Ok(text.map(|text| SegmentOut::new(text, color).icon("\u{f1062}")))
     }
 }
 
@@ -67,6 +78,13 @@ mod tests {
     use hzksh_seg_common::testing::{render_in, temp};
 
     use super::*;
+
+    #[test]
+    fn production_workspaces() {
+        assert!(is_production("prod-eu"));
+        assert!(is_production("Production"));
+        assert!(!is_production("staging"));
+    }
 
     #[test]
     fn workspace_and_version() {

@@ -445,6 +445,13 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
     };
     let line = windows_paths(shell, line);
     let line = line.as_str();
+    // Risky lines ask first; `[safety] trash` turns `rm` into `trash`.
+    let Some(guarded) = crate::guard::guard(shell, line) else {
+        shell.last_status = 1;
+        return;
+    };
+    let guarded = guarded.into_owned();
+    let line = guarded.as_str();
     // The `exit` warning about jobs counts only right before another exit.
     if !line.trim_start().starts_with("exit") {
         shell.exit_warned = false;

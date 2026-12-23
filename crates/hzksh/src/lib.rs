@@ -12,6 +12,7 @@ pub mod config_check;
 pub mod editor;
 pub mod error;
 pub mod exec;
+pub mod guard;
 pub mod i18n;
 pub mod parse;
 pub mod picker;
