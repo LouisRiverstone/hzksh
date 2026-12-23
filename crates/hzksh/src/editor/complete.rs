@@ -334,14 +334,18 @@ impl ShellCompleter {
             .guard(completer.owner, || completer.item.complete(&ctx))
             .ok()?;
         let prefix = words.last().map_or("", String::as_str);
-        let items: Vec<Item> = best(found, prefix, |c: &Candidate| &c.value)
+        let mut ranked = best(found, prefix, |c: &Candidate| &c.value);
+        super::learned::order(&words[0], &mut ranked, |(c, _)| &c.value);
+        let items: Vec<Item> = ranked
             .into_iter()
             .map(|(c, positions)| {
+                // `host:`, `dir/` and `--opt=` go on: no space after them.
+                let complete = !c.value.ends_with(['/', ':', '=']);
                 let item = Item {
                     display: c.value.clone(),
                     value: c.value,
                     description: c.description,
-                    complete: true,
+                    complete,
                     verbatim: false,
                     style: None,
                     matched: positions,

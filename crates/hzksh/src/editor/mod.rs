@@ -5,6 +5,7 @@ pub mod complete;
 pub mod highlight;
 pub mod history_expand;
 pub mod keys;
+pub mod learned;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};

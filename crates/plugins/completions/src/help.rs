@@ -36,6 +36,80 @@ const NEVER_RUN: &[&str] = &["reboot", "poweroff", "halt", "shutdown", "init", "
 pub struct Parsed {
     pub options: Vec<Candidate>,
     pub subcommands: Vec<Candidate>,
+    /// The values an option takes, when its help lists them.
+    pub values: Vec<(String, Vec<String>)>,
+}
+
+/// Whether `text` looks like one value of a list (`json`, `no-color`).
+fn is_value(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= 24
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '+'))
+}
+
+/// Two or more values from one list, else nothing.
+fn listed<'a>(items: impl Iterator<Item = &'a str>) -> Option<Vec<String>> {
+    let values: Vec<String> = items
+        .map(|item| item.trim().trim_matches(['\'', '"', '`']))
+        .filter(|item| !item.is_empty())
+        .map(str::to_owned)
+        .collect();
+    (values.len() >= 2 && values.iter().all(|value| is_value(value))).then_some(values)
+}
+
+/// The values an option takes, from its help text: `{json,yaml}`,
+/// `<json|yaml>`, `(json|yaml)`, `=json|yaml`, `[possible values: json,
+/// yaml]` or `one of: json, yaml`.
+pub fn option_values(spec: &str, description: &str) -> Vec<String> {
+    let inside = |text: &str, open: char, close: char| -> Option<String> {
+        let start = text.find(open)? + 1;
+        let end = start + text[start..].find(close)?;
+        Some(text[start..end].to_owned())
+    };
+    let from_spec = inside(spec, '{', '}')
+        .and_then(|list| listed(list.split(',')))
+        .or_else(|| {
+            [('<', '>'), ('(', ')'), ('[', ']')]
+                .iter()
+                .filter_map(|(open, close)| inside(spec, *open, *close))
+                .find_map(|list| listed(list.trim_start_matches('=').split('|')))
+        })
+        .or_else(|| {
+            let after = spec.split_once('=')?.1;
+            listed(after.split_whitespace().next()?.split('|'))
+        });
+    let lower = description.to_lowercase();
+    // `--color[=WHEN]` ... `WHEN is never, always, or auto`.
+    let placeholder = spec
+        .split(['=', '<', ' '])
+        .nth(1)
+        .map(|word| {
+            let end = word
+                .find(|c: char| !(c.is_ascii_uppercase() || c == '_'))
+                .unwrap_or(word.len());
+            &word[..end]
+        })
+        .filter(|word| word.len() > 1);
+    let from_description = || {
+        let named = placeholder.and_then(|word| {
+            let at = description.find(&format!("{word} is "))?;
+            Some(at + word.len() + " is ".len())
+        });
+        let at = named
+            .or_else(|| {
+                lower
+                    .find("possible values:")
+                    .map(|at| at + "possible values:".len())
+            })
+            .or_else(|| lower.find("one of:").map(|at| at + "one of:".len()))?;
+        let rest = &description[at..];
+        let rest = rest.split([']', ')', ';']).next()?;
+        let rest = rest.split(". ").next()?.trim_end_matches('.');
+        listed(rest.split([',', '|']).flat_map(|part| part.split(" or ")))
+    };
+    from_spec.or_else(from_description).unwrap_or_default()
 }
 
 /// Text without terminal formatting: `b\x08b` (bold) and `_\x08b`
@@ -140,13 +214,28 @@ pub fn parse(text: &str) -> Parsed {
             in_commands = false;
         }
         if trimmed.starts_with('-') && indent(line) <= 16 {
-            let (spec, description) = split_columns(trimmed);
+            let (spec, text) = split_columns(trimmed);
             let description =
-                short(description).or_else(|| description_below(&lines, index + 1, indent(line)));
+                short(text).or_else(|| description_below(&lines, index + 1, indent(line)));
+            // The lines under the option belong to its description too.
+            let below: Vec<&str> = lines[index + 1..]
+                .iter()
+                .take_while(|next| {
+                    !next.trim().is_empty()
+                        && indent(next) > indent(line)
+                        && !next.trim_start().starts_with('-')
+                })
+                .take(6)
+                .map(|next| next.trim())
+                .collect();
+            let values = option_values(spec, &format!("{text} {}", below.join(" ")));
             for token in spec.split([',', ' ']).filter(|t| t.starts_with('-')) {
                 let Some(name) = option_name(token) else {
                     continue;
                 };
+                if !values.is_empty() && parsed.values.iter().all(|(n, _)| n != name) {
+                    parsed.values.push((name.to_owned(), values.clone()));
+                }
                 if parsed.options.iter().all(|o| o.value != name) {
                     parsed.options.push(Candidate {
                         value: name.to_owned(),
@@ -212,7 +301,8 @@ fn stamp(path: &Path) -> String {
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map_or(0, |d| d.as_secs());
-    format!("{}\t{modified}", path.display())
+    // `2`: the format with option values; older caches are read again.
+    format!("2\t{}\t{modified}", path.display())
 }
 
 fn serialize(stamp: &str, parsed: &Parsed) -> String {
@@ -223,6 +313,9 @@ fn serialize(stamp: &str, parsed: &Parsed) -> String {
             let description = item.description.as_deref().unwrap_or_default();
             out.push_str(&format!("{kind}\t{}\t{description}\n", item.value));
         }
+    }
+    for (name, values) in &parsed.values {
+        out.push_str(&format!("v\t{name}\t{}\n", values.join(",")));
     }
     out
 }
@@ -237,6 +330,12 @@ fn deserialize(stamp: &str, text: &str) -> Option<Parsed> {
         let mut fields = line.splitn(3, '\t');
         let (kind, value) = (fields.next()?, fields.next()?);
         let description = fields.next().filter(|d| !d.is_empty()).map(String::from);
+        if kind == "v" {
+            let values = description.unwrap_or_default();
+            let values = values.split(',').map(str::to_owned).collect();
+            parsed.values.push((value.to_owned(), values));
+            continue;
+        }
         let item = Candidate {
             value: value.to_owned(),
             description,
@@ -311,8 +410,11 @@ impl Completer for Help {
         let Some(name) = ctx.words.first().filter(|n| !n.contains('/')) else {
             return Ok(Vec::new());
         };
-        let options = ctx.current_word().starts_with('-');
-        if !options && ctx.current != 1 {
+        let word = ctx.current_word();
+        let options = word.starts_with('-');
+        let previous = ctx.current.checked_sub(1).and_then(|i| ctx.words.get(i));
+        let after_option = !options && previous.is_some_and(|p| p.starts_with('-'));
+        if !options && ctx.current != 1 && !after_option {
             return Ok(Vec::new());
         }
         let path_var = std::env::var("PATH").unwrap_or_default();
@@ -320,6 +422,29 @@ impl Completer for Help {
             return Ok(Vec::new());
         };
         let parsed = self.parsed(name, &path, ctx.cwd);
+        let values_of = |option: &str| {
+            parsed
+                .values
+                .iter()
+                .find(|(name, _)| name == option)
+                .map(|(_, values)| values.clone())
+        };
+        // `--format=<Tab>` and `--format <Tab>`: the values it takes.
+        if let Some((option, _)) = word.split_once('=').filter(|_| options) {
+            let values = values_of(option).unwrap_or_default();
+            return Ok(values
+                .into_iter()
+                .map(|value| Candidate::new(format!("{option}={value}")))
+                .collect());
+        }
+        if after_option {
+            let values = previous.and_then(|option| values_of(option));
+            return Ok(values
+                .unwrap_or_default()
+                .into_iter()
+                .map(Candidate::new)
+                .collect());
+        }
         Ok(match options {
             true => parsed.options.clone(),
             false => parsed.subcommands.clone(),
@@ -365,6 +490,49 @@ DESCRIPTION
        --block-size=SIZE
               with -l, scale sizes by SIZE when printing them
 ";
+
+    #[test]
+    fn option_values_from_the_help_line() {
+        assert_eq!(
+            option_values("--format {json,yaml,text}", ""),
+            ["json", "yaml", "text"]
+        );
+        assert_eq!(
+            option_values(
+                "--color <WHEN>",
+                "Coloring [possible values: auto, always, never]"
+            ),
+            ["auto", "always", "never"]
+        );
+        assert_eq!(
+            option_values("-o, --output=(json|yaml)", "output"),
+            ["json", "yaml"]
+        );
+        assert_eq!(option_values("--mode=fast|safe", ""), ["fast", "safe"]);
+        assert_eq!(
+            option_values("--level LEVEL", "One of: debug, info or warn."),
+            ["debug", "info", "warn"]
+        );
+        assert!(option_values("--file <PATH>", "the file to read, like a.txt").is_empty());
+        assert_eq!(
+            option_values(
+                "--color[=WHEN], --colour[=WHEN]",
+                "use markers.  WHEN is never, always, or auto."
+            ),
+            ["never", "always", "auto"]
+        );
+        let text = "Options:\n      --color <WHEN>  When to color\n                      [possible values: auto, always]\n  -v  verbose\n";
+        let parsed = parse(text);
+        assert_eq!(
+            parsed.values,
+            [(
+                "--color".to_owned(),
+                vec!["auto".to_owned(), "always".to_owned()]
+            )]
+        );
+        let back = deserialize("s", &serialize("s", &parsed)).unwrap();
+        assert_eq!(back.values, parsed.values);
+    }
 
     fn values(list: &[Candidate]) -> Vec<&str> {
         list.iter().map(|c| c.value.as_str()).collect()
