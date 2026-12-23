@@ -312,11 +312,19 @@ impl KeyAction for HistoryPick {
                     filter('s', "session"),
                     filter('o', "worked"),
                 ],
+                removable: true,
             };
-            if let Some(chosen) = shell
-                .pick(pick)
-                .and_then(|chosen| chosen.into_iter().next())
-            {
+            let (chosen, removed) = shell.pick_removing(pick);
+            // Shift+Del forgets every run of that command.
+            if !removed.is_empty() {
+                for entry in shell.history_entries(HISTORY_LIMIT) {
+                    if let Some(number) = entry.number.filter(|_| removed.contains(&entry.command))
+                    {
+                        shell.delete_history(number)?;
+                    }
+                }
+            }
+            if let Some(chosen) = chosen.and_then(|chosen| chosen.into_iter().next()) {
                 buffer.cursor = chosen.len();
                 buffer.text = chosen;
             }

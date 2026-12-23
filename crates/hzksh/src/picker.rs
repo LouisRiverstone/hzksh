@@ -24,17 +24,24 @@ const PREVIEW_DIR_ENTRIES: usize = 200;
 /// Shows `pick` under the prompt and returns the chosen values; `None`
 /// when closed with Esc, or when the terminal cannot show it.
 pub fn run(pick: Pick, cwd: &Path) -> Option<Vec<String>> {
+    run_removing(pick, cwd).0
+}
+
+/// Like [`run`], also giving the items taken out with Shift+Del.
+pub fn run_removing(pick: Pick, cwd: &Path) -> (Option<Vec<String>>, Vec<String>) {
     use std::io::IsTerminal;
     if pick.items.is_empty() || !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal()
     {
-        return None;
+        return (None, Vec::new());
     }
     let colors = crate::theme::current_theme().colors(crate::error::no_color_unset());
     let mut state = State::new(pick);
-    terminal::enable_raw_mode().ok()?;
+    if terminal::enable_raw_mode().is_err() {
+        return (None, Vec::new());
+    }
     let result = session(&mut state, &colors, cwd);
     let _ = terminal::disable_raw_mode();
-    result
+    (result, state.removed)
 }
 
 fn session(state: &mut State, colors: &Colors, cwd: &Path) -> Option<Vec<String>> {
@@ -110,6 +117,9 @@ struct State {
     offset: usize,
     /// Rows of the list, set by the last draw.
     page: usize,
+    /// Shift+Del takes items out, kept here.
+    removable: bool,
+    removed: Vec<String>,
 }
 
 impl State {
@@ -135,6 +145,8 @@ impl State {
             selected: 0,
             offset: 0,
             page: 1,
+            removable: pick.removable,
+            removed: Vec::new(),
         };
         state.refilter();
         state
@@ -198,6 +210,21 @@ impl State {
         }
     }
 
+    /// Takes the selected item out of the list, keeping the place.
+    fn remove_selected(&mut self) {
+        let Some(found) = self.matches.get(self.selected) else {
+            return;
+        };
+        let index = found.index;
+        let entry = self.entries.remove(index);
+        self.marked.remove(index);
+        self.removed.push(entry.item.value);
+        let (selected, offset) = (self.selected, self.offset);
+        self.refilter();
+        self.selected = selected.min(self.matches.len().saturating_sub(1));
+        self.offset = offset.min(self.selected);
+    }
+
     fn chosen(&self) -> Option<Vec<String>> {
         let marked: Vec<String> = self
             .entries
@@ -224,6 +251,9 @@ impl State {
                 if let Some(chosen) = self.chosen() {
                     return Step::Done(Some(chosen));
                 }
+            }
+            KeyCode::Delete if self.removable && key.modifiers.contains(KeyModifiers::SHIFT) => {
+                self.remove_selected();
             }
             KeyCode::Up => self.step(-1),
             KeyCode::Char('p' | 'k') if ctrl => self.step(-1),
@@ -401,6 +431,12 @@ fn draw(state: &mut State, colors: &Colors, cwd: &Path, columns: u16, height: u1
         true => count.clone(),
         false => format!("{}  {count}", on.join(" ")),
     };
+    let forgotten = match state.removed.len() {
+        0 => String::new(),
+        1 => "1 forgotten  ".to_owned(),
+        n => format!("{n} forgotten  "),
+    };
+    let right = format!("{forgotten}{right}");
     let (query, query_width) = fit(
         &state.query,
         width.saturating_sub(title.chars().count() + right.chars().count() + 3),
@@ -426,7 +462,13 @@ fn draw(state: &mut State, colors: &Colors, cwd: &Path, columns: u16, height: u1
             false => "_".to_owned(),
         },
         " ".repeat(gap),
-        paint(colors, Some(Role::Muted), false, false, &count),
+        paint(
+            colors,
+            Some(Role::Muted),
+            false,
+            false,
+            &format!("{forgotten}{count}")
+        ),
     );
     // The list, and the preview to its right.
     let preview = state.preview && columns >= PREVIEW_MIN_WIDTH;

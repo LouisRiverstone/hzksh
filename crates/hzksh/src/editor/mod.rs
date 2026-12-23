@@ -282,15 +282,96 @@ pub fn hinter(theme: &crate::theme::Theme) -> Box<dyn reedline::Hinter> {
         history: CwdAwareHinter::default().with_style(theme.suggestion.to_nu().normal()),
         style: theme.suggestion.to_nu().normal(),
         showing: false,
+        follows: Follows::default(),
+        followed: None,
     })
 }
 
+/// How far back the history is read to learn what follows what.
+const FOLLOWS_READ: i64 = 3000;
+
+/// What was run right after the last command of this session, newest
+/// first, with where it ran. Read again when a new command is saved.
+#[derive(Default)]
+struct Follows {
+    /// The id of the last entry it was built for.
+    last: Option<reedline::HistoryItemId>,
+    next: Vec<(String, Option<String>)>,
+}
+
+impl Follows {
+    fn refresh(&mut self, history: &dyn reedline::History) {
+        use reedline::{SearchDirection, SearchFilter, SearchQuery};
+        let newest = |session, limit| SearchQuery {
+            direction: SearchDirection::Backward,
+            start_time: None,
+            end_time: None,
+            start_id: None,
+            end_id: None,
+            limit: Some(limit),
+            filter: SearchFilter::anything(session),
+        };
+        let last = history
+            .search(newest(history.session(), 1))
+            .ok()
+            .and_then(|items| items.into_iter().next());
+        let id = last.as_ref().and_then(|item| item.id);
+        if id == self.last {
+            return;
+        }
+        self.last = id;
+        self.next.clear();
+        let Some(previous) = last.map(|item| item.command_line) else {
+            return;
+        };
+        let items = history
+            .search(newest(None, FOLLOWS_READ))
+            .unwrap_or_default();
+        // Newest first: item `i + 1` ran just before item `i`.
+        for pair in items.windows(2) {
+            if pair[1].command_line == previous && pair[0].command_line != previous {
+                self.next
+                    .push((pair[0].command_line.clone(), pair[0].cwd.clone()));
+            }
+        }
+    }
+
+    /// A command that followed the last one and starts with `line`: one run
+    /// in `cwd` first.
+    fn hint(&self, line: &str, cwd: &str) -> Option<String> {
+        let fits = |command: &&(String, Option<String>)| {
+            command.0.len() > line.len() && command.0.starts_with(line)
+        };
+        let here = self
+            .next
+            .iter()
+            .filter(fits)
+            .find(|(_, ran)| ran.as_deref() == Some(cwd));
+        let found = here.or_else(|| self.next.iter().find(fits))?;
+        Some(found.0[line.len()..].to_owned())
+    }
+}
+
+/// The first word of `hint`, with the spaces before it.
+fn first_word(hint: &str) -> String {
+    let start = hint.len() - hint.trim_start().len();
+    let end = hint[start..]
+        .find(char::is_whitespace)
+        .map_or(hint.len(), |at| start + at);
+    hint[..end].to_owned()
+}
+
 /// History suggestions, except on a calculator line (`= 2^10`), which
-/// shows its value instead: a value to read, not text to accept.
+/// shows its value instead: a value to read, not text to accept. A
+/// command that usually comes after the last one wins over the plain
+/// history order (which already prefers this directory).
 struct CalcHinter {
     history: CwdAwareHinter,
     style: nu_ansi_term::Style,
     showing: bool,
+    follows: Follows,
+    /// The hint from [`Follows`], when it is the one shown.
+    followed: Option<String>,
 }
 
 impl reedline::Hinter for CalcHinter {
@@ -303,6 +384,7 @@ impl reedline::Hinter for CalcHinter {
         cwd: &str,
     ) -> String {
         self.showing = false;
+        self.followed = None;
         // More than one line (pasted, or broken with Alt+Enter): Enter runs
         // all of them, so say how many.
         let lines = line.lines().count() + usize::from(line.ends_with('\n'));
@@ -325,21 +407,34 @@ impl reedline::Hinter for CalcHinter {
                 false => text,
             };
         }
+        if !line.trim().is_empty() && pos == line.len() {
+            self.follows.refresh(history);
+            if let Some(hint) = self.follows.hint(line, cwd) {
+                let shown = match use_ansi_coloring {
+                    true => self.style.paint(&hint).to_string(),
+                    false => hint.clone(),
+                };
+                self.followed = Some(hint);
+                return shown;
+            }
+        }
         self.history
             .handle(line, pos, history, use_ansi_coloring, cwd)
     }
 
     fn complete_hint(&self) -> String {
-        match self.showing {
-            true => String::new(),
-            false => self.history.complete_hint(),
+        match (self.showing, &self.followed) {
+            (true, _) => String::new(),
+            (false, Some(hint)) => hint.clone(),
+            (false, None) => self.history.complete_hint(),
         }
     }
 
     fn next_hint_token(&self) -> String {
-        match self.showing {
-            true => String::new(),
-            false => self.history.next_hint_token(),
+        match (self.showing, &self.followed) {
+            (true, _) => String::new(),
+            (false, Some(hint)) => first_word(hint),
+            (false, None) => self.history.next_hint_token(),
         }
     }
 }
@@ -403,6 +498,21 @@ pub fn build(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn what_followed_the_last_command_wins_here_first() {
+        let follows = super::Follows {
+            last: None,
+            next: vec![
+                ("git push".to_owned(), Some("/b".to_owned())),
+                ("git pull".to_owned(), Some("/a".to_owned())),
+            ],
+        };
+        assert_eq!(follows.hint("git p", "/a").as_deref(), Some("ull"));
+        assert_eq!(follows.hint("git p", "/c").as_deref(), Some("ush"));
+        assert_eq!(follows.hint("git push", "/b"), None);
+        assert_eq!(super::first_word("  status --short"), "  status");
+    }
 
     #[test]
     fn history_files_are_private() {
