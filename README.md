@@ -385,6 +385,10 @@ title = false         # window title
   against the theme's `background` (WCAG: 4.5:1 for text, 3:1 for hints such
   as suggestions and comments) and names the ones that are hard to read;
   `--background '#rrggbb'` checks against your terminal's.
+  `hzksh theme export > mine.toml` saves your look (with your `[colors]`
+  changes) in one file and `hzksh theme import mine.toml` installs it on
+  another machine; `hzksh design export` and `design import` do the same for
+  the prompt's shapes.
 - **Colors**: every color can be
   changed by name: the prompt (`ok`, `error`, `muted`, `dir`...) and the
   syntax highlighting (`command`, `unknown_command`, `keyword`, `option`,
