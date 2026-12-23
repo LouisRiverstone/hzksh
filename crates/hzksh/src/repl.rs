@@ -334,6 +334,26 @@ fn announce_command(shell: &Shell, line: &str) {
     }
 }
 
+/// For the `sudo` segment: when a `sudo` command last worked (sudo then
+/// remembers the password), forgotten on `sudo -k`.
+fn note_sudo(shell: &mut Shell, line: &str, status: i32) {
+    let mut words = line.split_whitespace();
+    if words.next() != Some("sudo") {
+        return;
+    }
+    if words.next().is_some_and(|flag| matches!(flag, "-k" | "-K")) {
+        shell.vars.unset("HZKSH_SUDO_AT");
+        return;
+    }
+    if status != 0 {
+        return;
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    shell.vars.set("HZKSH_SUDO_AT", &now.to_string());
+}
+
 fn announce_end(shell: &Shell, status: i32) {
     if shell.terminal.marks {
         emit(&terminal::command_end(status));
@@ -441,6 +461,7 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
         after_cd(shell);
     }
     announce_end(shell, status);
+    note_sudo(shell, line, status);
     shell.last_duration = Some(duration);
     let recorded = shell.history_rewrite.take();
     let ran_fix = line.split_whitespace().next() == Some("fix");

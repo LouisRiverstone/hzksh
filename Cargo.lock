@@ -1519,12 +1519,16 @@ dependencies = [
  "hzksh-seg-aws-eb",
  "hzksh-seg-azure",
  "hzksh-seg-battery",
+ "hzksh-seg-bazel",
  "hzksh-seg-bun",
+ "hzksh-seg-cc",
  "hzksh-seg-chezmoi",
  "hzksh-seg-cmake",
+ "hzksh-seg-container",
  "hzksh-seg-context",
  "hzksh-seg-cpu-arch",
  "hzksh-seg-crystal",
+ "hzksh-seg-dart",
  "hzksh-seg-deno",
  "hzksh-seg-direnv",
  "hzksh-seg-disk-usage",
@@ -1532,16 +1536,21 @@ dependencies = [
  "hzksh-seg-dotnet",
  "hzksh-seg-duration",
  "hzksh-seg-elixir",
+ "hzksh-seg-elm",
  "hzksh-seg-erlang",
  "hzksh-seg-flutter",
  "hzksh-seg-gcloud",
  "hzksh-seg-git",
+ "hzksh-seg-gleam",
  "hzksh-seg-go",
  "hzksh-seg-google-app-cred",
+ "hzksh-seg-gradle",
  "hzksh-seg-haskell",
  "hzksh-seg-helm",
+ "hzksh-seg-hg",
  "hzksh-seg-ip",
  "hzksh-seg-java",
+ "hzksh-seg-jj",
  "hzksh-seg-jobs",
  "hzksh-seg-julia",
  "hzksh-seg-kotlin",
@@ -1550,18 +1559,23 @@ dependencies = [
  "hzksh-seg-lf",
  "hzksh-seg-load",
  "hzksh-seg-lua",
+ "hzksh-seg-maven",
  "hzksh-seg-mc",
+ "hzksh-seg-media",
+ "hzksh-seg-meson",
  "hzksh-seg-nim",
  "hzksh-seg-nix-shell",
  "hzksh-seg-nnn",
  "hzksh-seg-node",
  "hzksh-seg-nordvpn",
  "hzksh-seg-ocaml",
+ "hzksh-seg-odin",
  "hzksh-seg-openstack",
  "hzksh-seg-os-icon",
  "hzksh-seg-package",
  "hzksh-seg-perl",
  "hzksh-seg-php",
+ "hzksh-seg-poetry",
  "hzksh-seg-proxy",
  "hzksh-seg-public-ip",
  "hzksh-seg-pulumi",
@@ -1574,15 +1588,20 @@ dependencies = [
  "hzksh-seg-scala",
  "hzksh-seg-sdkman",
  "hzksh-seg-status",
+ "hzksh-seg-sudo",
+ "hzksh-seg-svn",
  "hzksh-seg-swap",
  "hzksh-seg-swift",
  "hzksh-seg-taskwarrior",
+ "hzksh-seg-temperature",
  "hzksh-seg-terraform",
  "hzksh-seg-time",
  "hzksh-seg-timewarrior",
  "hzksh-seg-todo",
  "hzksh-seg-toolbox",
  "hzksh-seg-ts",
+ "hzksh-seg-uptime",
+ "hzksh-seg-uv",
  "hzksh-seg-vagrant",
  "hzksh-seg-vim-shell",
  "hzksh-seg-vpn-ip",
@@ -1906,7 +1925,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-bazel"
+version = "0.9.1"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
 name = "hzksh-seg-bun"
+version = "0.9.1"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-cc"
 version = "0.9.1"
 dependencies = [
  "hzksh-api",
@@ -1937,6 +1972,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-container"
+version = "0.9.1"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
 name = "hzksh-seg-context"
 version = "0.9.1"
 dependencies = [
@@ -1952,6 +1994,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-crystal"
+version = "0.9.1"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-dart"
 version = "0.9.1"
 dependencies = [
  "hzksh-api",
@@ -2012,6 +2062,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-elm"
+version = "0.9.1"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
 name = "hzksh-seg-erlang"
 version = "0.9.1"
 dependencies = [
@@ -2043,6 +2101,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-gleam"
+version = "0.9.1"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
 name = "hzksh-seg-go"
 version = "0.9.1"
 dependencies = [
@@ -2056,6 +2122,14 @@ version = "0.9.1"
 dependencies = [
  "hzksh-seg-common",
  "serde_json",
+]
+
+[[package]]
+name = "hzksh-seg-gradle"
+version = "0.9.1"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
 ]
 
 [[package]]
@@ -2075,6 +2149,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-hg"
+version = "0.9.1"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
 name = "hzksh-seg-ip"
 version = "0.9.1"
 dependencies = [
@@ -2087,6 +2168,13 @@ version = "0.9.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-jj"
+version = "0.9.1"
+dependencies = [
+ "hzksh-seg-common",
 ]
 
 [[package]]
@@ -2151,10 +2239,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-maven"
+version = "0.9.1"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
 name = "hzksh-seg-mc"
 version = "0.9.1"
 dependencies = [
  "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-media"
+version = "0.9.1"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-meson"
+version = "0.9.1"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
 ]
 
 [[package]]
@@ -2203,6 +2314,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-odin"
+version = "0.9.1"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+]
+
+[[package]]
 name = "hzksh-seg-openstack"
 version = "0.9.1"
 dependencies = [
@@ -2238,6 +2357,15 @@ version = "0.9.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-poetry"
+version = "0.9.1"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+ "hzksh-seg-common",
 ]
 
 [[package]]
@@ -2330,6 +2458,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "hzksh-seg-sudo"
+version = "0.9.1"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-svn"
+version = "0.9.1"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
 name = "hzksh-seg-swap"
 version = "0.9.1"
 dependencies = [
@@ -2350,6 +2492,13 @@ version = "0.9.1"
 dependencies = [
  "hzksh-seg-common",
  "rusqlite",
+]
+
+[[package]]
+name = "hzksh-seg-temperature"
+version = "0.9.1"
+dependencies = [
+ "hzksh-seg-common",
 ]
 
 [[package]]
@@ -2396,6 +2545,22 @@ version = "0.9.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
+]
+
+[[package]]
+name = "hzksh-seg-uptime"
+version = "0.9.1"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-uv"
+version = "0.9.1"
+dependencies = [
+ "hzksh-api",
+ "hzksh-lang-common",
+ "hzksh-seg-common",
 ]
 
 [[package]]

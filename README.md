@@ -441,18 +441,24 @@ variables and files. When a segment needs to run a tool, such as
 | `context` | `user@host`, only over SSH or as root. |
 | `dir` | The current directory, shortened, with the project root highlighted. An icon at home, at the root of a git repository and at `/`, and a lock where you cannot write. |
 | `git` | Branch or tag, ahead/behind, and staged, unstaged, untracked and conflicted counts. |
+| `jj`, `hg`, `svn` | The other version control systems: the Jujutsu bookmarks and change id (read without touching the working copy), the Mercurial branch and bookmark (read from `.hg`), the Subversion branch and revision. |
 | `status` | The exit code of the last command when it failed. |
 | `duration` | How long the last command took, past a threshold. |
 | `jobs` | The number of background jobs. |
 | `time` | The clock. |
-| `node`, `ts`, `bun`, `rust`, `go`, `php`, `python`, `java`, `dotnet`, `ruby`, `lua`, `perl`, `scala`, `haskell`, `flutter`, `laravel`, `deno`, `zig`, `elixir`, `erlang`, `swift`, `kotlin`, `julia`, `crystal`, `nim`, `ocaml`, `r`, `cmake`, `helm` | The language version, only inside a project of that language. Versions pinned by nvm, nodenv, goenv, phpenv, jenv, rbenv, rvm, luaenv, perlbrew, plenv, scalaenv, asdf, fvm, `global.json`, `stack.yaml` or `build.sbt` are honored. |
+| `node`, `ts`, `bun`, `rust`, `go`, `php`, `python`, `java`, `dotnet`, `ruby`, `lua`, `perl`, `scala`, `haskell`, `flutter`, `laravel`, `deno`, `zig`, `elixir`, `erlang`, `swift`, `kotlin`, `julia`, `crystal`, `nim`, `ocaml`, `r`, `cmake`, `helm`, `gradle`, `maven`, `meson`, `bazel`, `cc`, `dart`, `gleam`, `elm`, `odin` | The language version, only inside a project of that language. Versions pinned by nvm, nodenv, goenv, phpenv, jenv, rbenv, rvm, luaenv, perlbrew, plenv, scalaenv, asdf, fvm, `global.json`, `stack.yaml` or `build.sbt` are honored. Gradle and Maven read the wrapper's version first, Bazel `.bazelversion`; `cc` shows the C or C++ compiler (`$CC`, `$CXX`) and its version. |
+| `uv`, `poetry` | Name and version of a Python project that has `uv.lock` or `poetry.lock`, from `pyproject.toml`. |
 | `package` | `name@version` of the nearest `package.json`. Off by default. |
 | `aws` | The profile and region, while you type `aws`, `terraform`, `cdk`, `pulumi` and similar. |
 | `kube` | The context and namespace, while you type `kubectl`, `helm`, `k9s`, `flux` and similar, also through an alias such as `k`. Contexts matching `[plugins.kube] alert` (default `["prod"]`) are red. |
 | `gcloud` | The project id and its display name (fetched once in the background, then cached), while you type `gcloud` or `gsutil`. |
 | `azure`, `aws_eb`, `google_app_cred`, `terraform`, `nix_shell`, `toolbox`, `direnv` | Cloud and infrastructure context: the Azure subscription, the Elastic Beanstalk environment, the Google service account, the Terraform workspace and version, and whether a nix shell, toolbox container or direnv is active. |
 | `pulumi`, `docker_context`, `openstack`, `sdkman`, `vagrant` | The selected Pulumi stack, the Docker context or host when it is not the local default, the OpenStack cloud and project, the candidates a `.sdkmanrc` pins, and the Vagrant machines created for a `Vagrantfile`. Read from files and variables, without running the tools. |
-| `os_icon`, `cpu_arch`, `battery`, `load`, `ram`, `swap`, `disk_usage` | System state. Off by default: add them to `[prompt] right`. |
+| `os_icon`, `cpu_arch`, `battery`, `load`, `ram`, `swap`, `disk_usage`, `uptime` | System state. Off by default: add them to `[prompt] right`. |
+| `sudo` | An icon for 15 minutes after a `sudo` command worked, while sudo remembers the password (`sudo -k` clears it). sudo is never run for it. `[plugins.sudo_cached] minutes` changes the time. |
+| `container` | `docker` or `podman` when the shell runs inside a container. |
+| `temperature` | The CPU temperature, only from 70 °C (`[plugins.temperature] above`), red from 85 (`hot`). |
+| `media` | The track playing, asked to `playerctl`. Off by default. |
 | `ip`, `public_ip`, `vpn_ip`, `proxy`, `wifi`, `nordvpn` | Network: the IP of an interface, the public IP (fetched in the background), VPN, proxy, and the Wi-Fi network name and signal. Only `vpn_ip` and `proxy` are on by default. |
 | `vim_shell`, `mc`, `ranger`, `nnn`, `lf`, `yazi`, `xplr`, `chezmoi` | Shown when the shell runs inside one of these programs. |
 | `todo`, `taskwarrior`, `timewarrior` | Open todo.txt tasks, pending Taskwarrior tasks, the Timewarrior interval being tracked. |

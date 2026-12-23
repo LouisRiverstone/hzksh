@@ -31,23 +31,28 @@
 # right_side = true
 # add_newline = true          # blank line before each prompt
 # transient   = true          # past prompts collapse to "❯ command"
-# left  = ["context", "dir", "git"]
+# left  = ["context", "dir", "git", "jj", "hg", "svn"]
 # right = ["status", "duration", "jobs", "node", "ts", "bun", "rust", "go",
 #          "php", "python", "java", "dotnet", "ruby", "lua", "perl",
 #          "scala", "haskell", "flutter", "laravel", "deno", "zig",
+#          "uv", "poetry", "gradle", "maven", "meson", "bazel", "cc",
+#          "dart", "gleam", "elm", "odin",
 #          "elixir", "erlang", "swift", "kotlin", "julia", "crystal", "nim",
 #          "ocaml", "r", "cmake", "helm", "aws", "kube",
 #          "gcloud", "azure", "aws_eb", "google_app_cred", "terraform",
 #          "pulumi", "docker_context", "openstack", "sdkman", "vagrant",
-#          "nix_shell", "toolbox", "wsl", "direnv", "vpn_ip", "proxy", "vim_shell",
+#          "nix_shell", "toolbox", "container", "wsl", "direnv", "vpn_ip", "proxy", "vim_shell",
 #          "mc", "ranger", "nnn", "lf", "yazi", "xplr", "chezmoi", "todo",
-#          "timewarrior", "per_directory_history", "time"]
+#          "timewarrior", "per_directory_history", "sudo", "temperature",
+#          "time"]
 # Also available (add them to `left` or `right`):
 #   "package"     name@version of package.json
 #   "os_icon"     logo of the distribution (left side)
 #   "cpu_arch", "battery", "load", "ram", "swap", "disk_usage"
 #   "ip", "public_ip", "wifi", "nordvpn"
 #   "taskwarrior"
+#   "media"       the track playing (asked to playerctl)
+#   "uptime"      how long the machine has been up
 # char_ok  = "❯"
 # char_err = "❯"
 # char_vi_normal = "❮"        # with [editor] mode = "vi"
