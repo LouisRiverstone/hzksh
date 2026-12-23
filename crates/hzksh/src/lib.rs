@@ -33,6 +33,7 @@ pub mod ui;
 /// `{command}` are filled in).
 pub use cli::PLUGIN_TEMPLATE;
 pub mod update;
+pub mod wsl;
 
 pub use bundle::bundled_plugins;
 pub use error::ShellError;

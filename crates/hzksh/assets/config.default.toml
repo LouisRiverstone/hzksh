@@ -39,7 +39,7 @@
 #          "ocaml", "r", "cmake", "helm", "aws", "kube",
 #          "gcloud", "azure", "aws_eb", "google_app_cred", "terraform",
 #          "pulumi", "docker_context", "openstack", "sdkman", "vagrant",
-#          "nix_shell", "toolbox", "direnv", "vpn_ip", "proxy", "vim_shell",
+#          "nix_shell", "toolbox", "wsl", "direnv", "vpn_ip", "proxy", "vim_shell",
 #          "mc", "ranger", "nnn", "lf", "yazi", "xplr", "chezmoi", "todo",
 #          "timewarrior", "per_directory_history", "time"]
 # Also available (add them to `left` or `right`):

@@ -272,6 +272,20 @@ threshold = 60              # seconds
 ignore = ["vim", "ssh"]     # replaces the built-in list
 method = "terminal"         # auto, notify-send, windows or terminal</code></pre>
 
+<h2>Under WSL</h2>
+<p>A Windows path pasted into a command runs as its Linux path:
+<code>cd C:\Users\me</code> runs <code>cd /mnt/c/Users/me</code>, and the line
+that runs is shown under it. A path in quotes, as Windows' "copy as path"
+gives it, works too; so do <code>\\wsl.localhost\&lt;distro&gt;\...</code>
+paths of this distribution. A command ending in <code>.exe</code> keeps its
+Windows paths. <kbd>Tab</kbd> completes from <code>C:\</code> as from
+<code>/mnt/c/</code>.</p>
+<p><code>open file</code>, <code>open .</code> or <code>open https://...</code>
+opens it in its Windows program, through <code>wslview</code> or
+<code>explorer.exe</code> (elsewhere through <code>xdg-open</code>). The
+<code>wsl</code> segment shows the distribution, and notes it in yellow while
+you are on a Windows disk, where git and completion are slower.</p>
+
 <h2>Finding what is slow</h2>
 <p><code>hzksh profile</code> loads your config and rc files and runs each
 prompt segment in the current directory, one at a time, then lists how long

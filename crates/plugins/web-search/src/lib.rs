@@ -8,6 +8,9 @@
 //!
 //! The browser is `$BROWSER`, else `xdg-open`, else `wslview` or
 //! `explorer.exe` under WSL, else `open`. Without one the URL is printed.
+//!
+//! `open file|dir|url...` opens each in its program: under WSL in the
+//! Windows one. Only where no `open` program exists already (macOS has one).
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
@@ -46,6 +49,11 @@ impl Plugin for WebSearch {
                 engine: config.str("engine", "duckduckgo").to_owned(),
             },
         );
+        let path = std::env::var("PATH").unwrap_or_default();
+        let has_open = std::env::split_paths(&path).any(|dir| dir.join("open").is_file());
+        if !has_open {
+            registry.command("open", Open);
+        }
         Ok(())
     }
 }
@@ -102,6 +110,88 @@ fn open(shell: &dyn Shell, url: &str) -> bool {
             .spawn()
             .is_ok()
     })
+}
+
+/// `open`: files and directories in their program, URLs in the browser.
+struct Open;
+
+/// Opens `path` (absolute): under WSL with `wslview`, else `explorer.exe`
+/// given its Windows path; elsewhere with `xdg-open`.
+fn open_path(shell: &dyn Shell, path: &std::path::Path) -> bool {
+    let quiet = |command: &mut std::process::Command| {
+        command
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .is_ok()
+    };
+    if shell.var("WSL_DISTRO_NAME").is_none() {
+        return hzksh_api::process(shell, "xdg-open").is_some_and(|mut c| quiet(c.arg(path)));
+    }
+    if let Some(mut wslview) = hzksh_api::process(shell, "wslview") {
+        return quiet(wslview.arg(path));
+    }
+    let windows = hzksh_api::process(shell, "wslpath")
+        .and_then(|mut wslpath| {
+            wslpath
+                .arg("-w")
+                .arg(path)
+                .stderr(Stdio::null())
+                .output()
+                .ok()
+        })
+        .filter(|output| output.status.success())
+        .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned());
+    match (windows, hzksh_api::process(shell, "explorer.exe")) {
+        // `explorer.exe` exits 1 even when it opened the file.
+        (Some(windows), Some(mut explorer)) => quiet(explorer.arg(windows)),
+        _ => false,
+    }
+}
+
+impl Command for Open {
+    fn run(
+        &self,
+        args: &[String],
+        io: &mut Io<'_>,
+        shell: &mut dyn Shell,
+    ) -> Result<i32, PluginError> {
+        let targets = match args.len() {
+            1 => vec![".".to_owned()],
+            _ => args[1..].to_vec(),
+        };
+        let mut status = 0;
+        for target in &targets {
+            let url = target.contains("://") || target.starts_with("mailto:");
+            let opened = match url {
+                true => open(shell, target),
+                false => {
+                    let path = shell.cwd().join(target);
+                    if !path.exists() {
+                        writeln!(io.stderr, "open: {target}: no such file or directory")
+                            .map_err(PluginError::from)?;
+                        status = 1;
+                        continue;
+                    }
+                    open_path(shell, &path)
+                }
+            };
+            if !opened {
+                let hint = match shell.var("WSL_DISTRO_NAME") {
+                    Some(_) => "explorer.exe or wslview",
+                    None => "xdg-open (xdg-utils)",
+                };
+                writeln!(
+                    io.stderr,
+                    "open: nothing to open {target} with: install {hint}"
+                )
+                .map_err(PluginError::from)?;
+                status = 1;
+            }
+        }
+        Ok(status)
+    }
 }
 
 impl Command for Search {

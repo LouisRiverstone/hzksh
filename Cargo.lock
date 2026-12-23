@@ -1587,6 +1587,7 @@ dependencies = [
  "hzksh-seg-vim-shell",
  "hzksh-seg-vpn-ip",
  "hzksh-seg-wifi",
+ "hzksh-seg-wsl",
  "hzksh-seg-xplr",
  "hzksh-seg-yazi",
  "hzksh-seg-zig",
@@ -2420,6 +2421,13 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-wifi"
+version = "0.9.1"
+dependencies = [
+ "hzksh-seg-common",
+]
+
+[[package]]
+name = "hzksh-seg-wsl"
 version = "0.9.1"
 dependencies = [
  "hzksh-seg-common",

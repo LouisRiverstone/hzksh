@@ -162,6 +162,7 @@ impl PromptConfig {
                     "vagrant",
                     "nix_shell",
                     "toolbox",
+                    "wsl",
                     "direnv",
                     "vpn_ip",
                     "proxy",
