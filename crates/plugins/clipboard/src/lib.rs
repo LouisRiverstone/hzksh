@@ -28,6 +28,7 @@ impl Plugin for Clipboard {
     fn init(&self, registry: &mut Registry, _: &PluginConfig) -> Result<(), PluginError> {
         registry.command("copypath", CopyPath);
         registry.command("copyfile", CopyFile);
+        registry.command("clipcopy", ClipCopy);
         Ok(())
     }
 }
@@ -167,6 +168,32 @@ fn confirmed(io: &mut Io<'_>, shell: &dyn Shell, text: &str) -> Result<i32, Plug
     let colors = ui::Colors::new(shell, io.color);
     ui::confirm(io.stdout, text, &colors, motion).map_err(PluginError::from)?;
     Ok(0)
+}
+
+/// `clipcopy [text]`: copies the text, or stdin without it, quietly (for
+/// pipes: `make 2>&1 | clipcopy`).
+struct ClipCopy;
+
+impl Command for ClipCopy {
+    fn run(
+        &self,
+        args: &[String],
+        io: &mut Io<'_>,
+        shell: &mut dyn Shell,
+    ) -> Result<i32, PluginError> {
+        let text = match args.len() > 1 {
+            true => args[1..].join(" "),
+            false => {
+                let mut text = String::new();
+                io.stdin
+                    .read_to_string(&mut text)
+                    .map_err(PluginError::from)?;
+                text
+            }
+        };
+        copy(shell, &text)?;
+        Ok(0)
+    }
 }
 
 struct CopyPath;

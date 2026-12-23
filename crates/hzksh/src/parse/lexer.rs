@@ -533,6 +533,9 @@ impl Lexer {
             {
                 continue;
             }
+            if c == '(' && self.glob_filters(&mut word) {
+                continue;
+            }
             if is_word_end(c) {
                 break;
             }
@@ -565,6 +568,31 @@ impl Lexer {
             push_text(word, c, false);
         }
         push_text(word, ')', false);
+        true
+    }
+
+    /// `*.log(.)`, `src/*(om[1,3])`: filters closing a glob are part of
+    /// the word. Only after an unquoted wildcard and when the whole group
+    /// reads as filters, so `f()` and `(a)` keep their meaning.
+    fn glob_filters(&mut self, word: &mut Word) -> bool {
+        let has_wildcard = word
+            .iter()
+            .any(|part| matches!(part, Part::Lit(text) if text.contains(['*', '?', '['])));
+        if !has_wildcard {
+            return false;
+        }
+        let close = self.chars[self.pos..].iter().position(|c| *c == ')');
+        let Some(close) = close.map(|offset| self.pos + offset) else {
+            return false;
+        };
+        let group: String = self.chars[self.pos..=close].iter().collect();
+        if super::qualifier::split(&format!("*{group}")).is_none() {
+            return false;
+        }
+        for c in group.chars() {
+            push_text(word, c, false);
+        }
+        self.pos = close + 1;
         true
     }
 

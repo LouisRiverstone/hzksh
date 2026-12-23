@@ -1044,3 +1044,32 @@ fn plain_arithmetic_and_debug_traps_still_work() {
         "x=4; echo $(( x + $x )) $(( \"3\" + 1 )); trap 'echo \"<$HZKSH_COMMAND>\"' DEBUG; echo a";
     assert_eq!(hzksh(script).0, "8 4\n<echo a>\na\n");
 }
+
+#[test]
+fn glob_filters_pick_kind_size_age_and_order() {
+    let dir = std::env::temp_dir().join(format!("hzksh-glob-filters-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("sub/deep")).unwrap();
+    std::fs::write(dir.join("small"), "a").unwrap();
+    std::fs::write(dir.join("big"), "a".repeat(3000)).unwrap();
+    std::fs::write(dir.join("sub/deep/x.log"), "").unwrap();
+    let script = format!(
+        "cd {}; echo *(.); echo *(/); echo *(.Lk+2); echo *(.oL); echo *(.OL[1]); \
+         echo **/*.log(.); echo none: *.zzz(N); echo *(.mh-1); f() {{ echo fn; }}; f",
+        dir.display()
+    );
+    let (out, _) = hzksh(&script);
+    assert_eq!(
+        out,
+        "big small\nsub\nbig\nsmall big\nbig\nsub/deep/x.log\nnone:\nbig small\nfn\n"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn decimals_show_fifteen_digits() {
+    assert_eq!(
+        hzksh("echo $(( 0.1 + 0.2 )) $(( 7 / 2.0 )) $(( 1.5 * 2 ))").0,
+        "0.3 3.5 3.0\n"
+    );
+}

@@ -903,9 +903,22 @@ fn glob_field(
         out.push(field.text);
         return Ok(());
     }
+    // `*(.)`, `*(om[1,3])`: the files kept, in what order.
+    let (pattern, qualifiers) = match super::qualifier::split(&field.pattern) {
+        Some((glob, qualifiers)) if super::pattern::has_wildcard(glob) => (glob, Some(qualifiers)),
+        _ => (field.pattern.as_str(), None),
+    };
+    let mut settings = settings;
+    if let Some(qualifiers) = &qualifiers {
+        settings.nullglob |= qualifiers.nullglob;
+        settings.options.dotglob |= qualifiers.dotglob;
+    }
     // Relative patterns resolve against the shell's directory, which is
     // also the process's.
-    let matches = super::pattern::glob(&field.pattern, Path::new("."), settings.options);
+    let mut matches = super::pattern::glob(pattern, Path::new("."), settings.options);
+    if let Some(qualifiers) = &qualifiers {
+        matches = qualifiers.apply(matches, Path::new("."));
+    }
     if matches.is_empty() && settings.nullglob {
         return Ok(());
     }
