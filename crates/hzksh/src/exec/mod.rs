@@ -97,6 +97,10 @@ impl ExpandEnv for Expander<'_> {
         self.shell.options.nounset
     }
 
+    fn posix(&self) -> bool {
+        self.shell.options.posix
+    }
+
     fn glob_settings(&self) -> crate::parse::expand::GlobSettings {
         let options = &self.shell.options;
         crate::parse::expand::GlobSettings {
@@ -1123,6 +1127,19 @@ fn run_pipeline(shell: &mut Shell, pipeline: &Pipeline, base: &Streams) -> i32 {
     }
 }
 
+/// Whether a simple command would run in the shell process: a builtin, a
+/// function or only assignments. A name that is not literal counts as a
+/// program.
+fn runs_in_process(shell: &Shell, simple: &SimpleCommand) -> bool {
+    let Some(first) = simple.words.first() else {
+        return true;
+    };
+    let Some(name) = crate::parse::ast::literal_text(first) else {
+        return false;
+    };
+    shell.functions.contains_key(&name) || shell.builtins.contains_key(name.as_str())
+}
+
 /// Externals are all started first; builtins then run in order. Waiting on
 /// the children last lets data flow through every pipe.
 // shortcut: two adjacent builtins share a kernel pipe (64 KiB); a builtin
@@ -1144,11 +1161,21 @@ pub fn run_commands(shell: &mut Shell, commands: &[Command], base: &Streams) -> 
     let mut running: Vec<Running> = Vec::with_capacity(streams.len());
     let mut group = ForegroundGroup::default();
     let mut later: std::collections::VecDeque<Streams> = streams.into();
+    let several = commands.len() > 1;
     for command in commands {
         let Some(stage_streams) = later.pop_front() else {
             break;
         };
-        let Command::Simple(simple) = command else {
+        let simple = match command {
+            // posix: `echo 1 | read x` leaves `x` alone.
+            Command::Simple(simple)
+                if !(several && shell.options.posix && runs_in_process(shell, simple)) =>
+            {
+                Some(simple)
+            }
+            _ => None,
+        };
+        let Some(simple) = simple else {
             group.describe(&[describe_command(command)]);
             // The fork must not keep the other stages' pipe ends: a builtin
             // that runs later still holds its writer, and the block would

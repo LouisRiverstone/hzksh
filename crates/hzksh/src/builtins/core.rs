@@ -196,9 +196,10 @@ fn unescape(text: &str) -> (String, bool) {
 }
 
 /// `echo [-neE] args...`. Escapes are on by default.
-pub fn echo(_: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+pub fn echo(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let mut newline = true;
-    let mut escapes = true;
+    // Scripts for sh or bash expect `\t` to stay as written unless `-e`.
+    let mut escapes = !shell.options.posix;
     let mut rest = &args[1..];
     while let Some(flag) = rest.first().filter(|a| a.len() > 1 && a.starts_with('-')) {
         if !flag[1..].chars().all(|c| matches!(c, 'n' | 'e' | 'E')) {

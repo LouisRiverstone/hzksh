@@ -396,6 +396,10 @@ pub struct Options {
     pub nocaseglob: bool,
     /// `shopt nocasematch`: `case`, `[[ == ]]` and `=~` ignore case.
     pub nocasematch: bool,
+    /// `set -o posix` (and scripts for sh or bash): unquoted expansions
+    /// are split on `IFS` and globbed, `echo` keeps backslashes unless
+    /// given `-e`, and builtins in a pipeline run in a subshell.
+    pub posix: bool,
 }
 
 impl Default for Options {
@@ -413,6 +417,7 @@ impl Default for Options {
             dotglob: false,
             nocaseglob: false,
             nocasematch: false,
+            posix: false,
         }
     }
 }
