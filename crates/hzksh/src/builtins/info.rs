@@ -73,6 +73,21 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Changes $PATH without writing a directory twice; list marks missing and repeated ones.",
     ),
     (
+        "every",
+        "every [-n COUNT] INTERVAL COMMAND",
+        "Runs a command every interval, the lines that changed in reverse.",
+    ),
+    (
+        "retry",
+        "retry [-n TIMES] [-d DELAY] COMMAND",
+        "Runs a command until it works, waiting twice as long each time.",
+    ),
+    (
+        "bench",
+        "bench [-n RUNS] [-w WARMUP] COMMAND",
+        "Times a command over several runs: mean, deviation, min and max.",
+    ),
+    (
         "trash",
         "trash FILE... | list | restore NAME... | empty",
         "Moves files to the desktop's trash, lists it, puts them back or empties it.",
