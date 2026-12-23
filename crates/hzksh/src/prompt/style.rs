@@ -423,14 +423,45 @@ pub fn strip_ansi(text: &str) -> String {
             out.push(c);
             continue;
         }
-        // Skips `[` and the parameters up to the final letter.
-        for c in chars.by_ref() {
-            if c.is_ascii_alphabetic() {
-                break;
-            }
-        }
+        let mut sequence = String::from(c);
+        take_escape(&mut chars, &mut sequence);
     }
     out
+}
+
+/// Moves the rest of an escape that began with ESC from `chars` to `out`:
+/// `[...` up to its final letter, or `]...` (a link, a title) up to BEL or
+/// ESC `\`.
+pub fn take_escape(chars: &mut std::str::Chars<'_>, out: &mut String) {
+    let mut peek = chars.clone();
+    match peek.next() {
+        Some(']') => {
+            let mut escaped = false;
+            for c in chars.by_ref() {
+                out.push(c);
+                if c == '\x07' || (escaped && c == '\\') {
+                    return;
+                }
+                escaped = c == '\x1b';
+            }
+        }
+        Some('[') => {
+            for c in chars.by_ref() {
+                out.push(c);
+                if c.is_ascii_alphabetic() {
+                    return;
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `text` as a link to `url` (OSC 8): the terminal underlines it on hover
+/// and opens `url` on click. Ignored by terminals without links.
+pub fn link(url: &str, text: &str) -> String {
+    let url: String = url.chars().filter(|c| !c.is_control()).collect();
+    format!("\x1b]8;;{url}\x1b\\{text}\x1b]8;;\x1b\\")
 }
 
 #[cfg(test)]

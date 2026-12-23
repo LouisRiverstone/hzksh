@@ -60,6 +60,11 @@ pub struct PromptConfig {
     pub continuation: String,
     /// `NO_COLOR` is set: text and symbols only.
     pub plain: bool,
+    /// The directory and the segments that have a link are clickable;
+    /// set by the shell from `[terminal] links` and what the terminal is.
+    pub links: bool,
+    /// Host for the directory's `file://` link.
+    pub host: String,
 }
 
 fn list(table: Option<&toml::Table>, key: &str, default: &[&str]) -> Vec<String> {
@@ -102,6 +107,8 @@ impl PromptConfig {
         Self {
             design: Design::from_table(prompt),
             background: theme.prompt_bg,
+            links: false,
+            host: String::new(),
             add_newline: flag("add_newline", true),
             transient: flag("transient", true),
             left: list(prompt, "left", &["context", "dir", "git"]),
@@ -299,8 +306,13 @@ fn paint(name: &str, out: &SegmentOut, stale: bool, fade: u8, look: &Look) -> Pa
         .map(|i| format!("{i} "))
         .unwrap_or_default();
     let plain = format!("{icon}{}", look.icons.render(&out.text));
+    let styled = format!("\x1b[{weight}{}m{plain}\x1b[0m", color.sgr());
+    let styled = match (&out.link, look.links) {
+        (Some(url), true) => style::link(url, &styled),
+        _ => styled,
+    };
     Part {
-        styled: format!("\x1b[{weight}{}m{plain}\x1b[0m", color.sgr()),
+        styled,
         plain,
         color,
         bold,
@@ -314,6 +326,8 @@ struct Look {
     colors: SegmentColors,
     /// The long-command pulse is on.
     pulse: bool,
+    /// Segments with a link are drawn as links.
+    links: bool,
 }
 
 /// Room for `part`, drawn as spaces: the skeleton of a segment still
@@ -636,6 +650,13 @@ impl PromptEngine {
                 if name == "dir" {
                     let text = render_dir(&shell.cwd, home.as_deref(), width / 2, &self.config.dir);
                     let text = self.dir_icons(&shell.cwd, home.as_deref(), &dir, text);
+                    let text = match self.config.links {
+                        true => style::link(
+                            &crate::terminal::file_url(&shell.cwd, &self.config.host),
+                            &text,
+                        ),
+                        false => text,
+                    };
                     slots.push(Slot::Fixed {
                         text,
                         color: self.config.dir.normal,
@@ -1005,6 +1026,7 @@ impl LeanPrompt {
                     icons: self.config.glyphs.clone(),
                     colors: self.config.segment_colors.clone(),
                     pulse: s.pulse,
+                    links: self.config.links,
                 };
                 let side = if right { Side::Right } else { Side::Left };
                 style::draw(
@@ -1349,6 +1371,7 @@ mod tests {
             icons: Icons::default(),
             colors: SegmentColors::default(),
             pulse: false,
+            links: false,
         }
     }
 
@@ -1465,6 +1488,33 @@ mod tests {
             join(&slots, &look(), &["cat".into(), "helm".into()]),
             "\x1b[38;5;134mprod\x1b[0m 12:00"
         );
+    }
+
+    #[test]
+    fn linked_segments_are_links_only_when_asked() {
+        let out = SegmentOut::new("main", 76).link("https://example.com/r/tree/main");
+        let plain = paint("git", &out, false, 0, &look());
+        assert!(!plain.styled.contains("\x1b]8;"));
+        let linked = paint(
+            "git",
+            &out,
+            false,
+            0,
+            &Look {
+                links: true,
+                ..look()
+            },
+        );
+        assert!(
+            linked
+                .styled
+                .starts_with("\x1b]8;;https://example.com/r/tree/main\x1b\\")
+        );
+        assert_eq!(linked.plain, plain.plain);
+        assert_eq!(style::strip_ansi(&linked.styled), "main");
+        let cut = effects::reveal_line(&linked.styled, 2);
+        assert_eq!(style::strip_ansi(&cut), "ma");
+        assert!(cut.ends_with("\x1b]8;;\x1b\\"));
     }
 
     #[test]

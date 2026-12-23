@@ -500,6 +500,9 @@ fn run_shell(raw: &[String], plugins: &'static [Box<dyn Plugin>]) -> ExitCode {
     let interactive =
         args.command.is_none() && args.script.is_none() && std::io::stdin().is_terminal();
     INTERACTIVE.store(interactive, Ordering::Relaxed);
+    if interactive {
+        crate::terminal::allow_background_query();
+    }
     let recovered = shell.vars.unset(RECOVERED).is_some();
     if args.safe && interactive {
         eprint!("{}", safe_notice(recovered));
