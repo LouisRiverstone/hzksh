@@ -1073,3 +1073,10 @@ fn decimals_show_fifteen_digits() {
         "0.3 3.5 3.0\n"
     );
 }
+
+#[test]
+fn scripts_cannot_cd_into_a_file() {
+    let (out, status) = hzksh("cd /etc/hostname 2>/dev/null; echo $?; pwd");
+    let cwd = std::env::current_dir().unwrap();
+    assert_eq!((out, status), (format!("1\n{}\n", cwd.display()), 0));
+}

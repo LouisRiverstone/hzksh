@@ -145,6 +145,29 @@ impl PluginHost {
     }
 }
 
+/// Runs the plugin command `name` with `args` (its name first), its output
+/// kept: the status and what it printed. None when no enabled plugin has
+/// that command.
+pub fn run_captured(shell: &mut crate::shell::Shell, args: &[String]) -> Option<(i32, String)> {
+    let entry = shell.plugins.registry.commands.get(args.first()?)?;
+    if shell.plugins.is_disabled(entry.owner) {
+        return None;
+    }
+    let (owner, command) = (entry.owner, std::sync::Arc::clone(&entry.item));
+    let host = std::sync::Arc::clone(&shell.plugins);
+    let (mut stdin, mut stdout, mut stderr) = (std::io::empty(), Vec::new(), std::io::sink());
+    let mut io = hzksh_api::Io {
+        stdin: &mut stdin,
+        stdout: &mut stdout,
+        stderr: &mut stderr,
+        color: false,
+    };
+    let status = host
+        .guard(owner, || command.run(args, &mut io, shell))
+        .unwrap_or(1);
+    Some((status, String::from_utf8_lossy(&stdout).into_owned()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
