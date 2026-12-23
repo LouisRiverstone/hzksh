@@ -43,7 +43,7 @@ fn print_stack(
         .map(|path| shown(path, home.as_deref()))
         .collect();
     // One directory per line on a terminal: a folder icon before each.
-    let icon = match io.tty && (numbered || one_per_line) {
+    let icon = match io.tty() && (numbered || one_per_line) {
         true => crate::theme::icon_prefix(hzksh_api::icons::FOLDER),
         false => String::new(),
     };

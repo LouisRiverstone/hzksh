@@ -189,6 +189,10 @@ pub fn arithmetic_status(raw: &str, env: &mut dyn ExpandEnv) -> Result<i64, Shel
 
 /// Evaluates the text of `(( expr ))`.
 pub fn arithmetic_value(raw: &str, env: &mut dyn ExpandEnv) -> Result<Value, ShellError> {
+    // `i < 10`, `i++`: nothing to expand first, the common case in loops.
+    if !raw.contains(['$', '`', '\\', '"']) {
+        return evaluate(raw, &mut ArithEnv(env));
+    }
     let expanded = expand_joined(&lex_word(raw, true)?, env)?;
     evaluate(&expanded, &mut ArithEnv(env))
 }

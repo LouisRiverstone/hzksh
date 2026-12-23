@@ -446,8 +446,17 @@ pub fn kinds(shell: &mut Shell, name: &str, all: bool) -> Vec<Kind> {
         {
             found.push(Kind::File(path));
         }
+        // A script that has not loaded its plugins yet: one may have it.
+        if found.is_empty() && shell.deferred_plugins.is_some() {
+            crate::startup::load_deferred_plugins(shell);
+            return kinds(shell, name, all);
+        }
         found.truncate(1);
         return found;
+    }
+    if shell.deferred_plugins.is_some() {
+        crate::startup::load_deferred_plugins(shell);
+        return kinds(shell, name, all);
     }
     let path_var = shell.vars.get("PATH").unwrap_or_default().to_owned();
     let files = match name.contains('/') {
@@ -489,7 +498,7 @@ pub fn type_of(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
         return type_paths(shell, names, all, force_path, io);
     }
     let mut status = 0;
-    let color = io.tty && shell.var("NO_COLOR").is_none();
+    let color = io.tty() && shell.var("NO_COLOR").is_none();
     // The kind of name, in the theme's highlight color when `color`.
     let colors = crate::theme::current_theme().colors(color);
     let paint = |role: Option<Role>, text: String| match role {

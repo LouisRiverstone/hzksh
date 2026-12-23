@@ -8,11 +8,14 @@ Each directory is a checkout where `cargo build --release -p hzksh` ran and
 more times. Compared:
 
 - startup: `hzksh -i -c exit` with a fresh HOME, both binaries in turns;
-- every criterion benchmark: the best median of the saved runs.
+- every criterion benchmark: the best median of the saved runs;
+- scripts: `hzksh -c true` and two loops, timed in turns, and the memory
+  (peak RSS) of `hzksh -c true`.
 
 Exits 1 when the new checkout is more than THRESHOLD slower in any of them
-(and, for startup, by more than STARTUP_FLOOR_MS, below which it is noise),
-unless --report-only. Writes a Markdown table to $GITHUB_STEP_SUMMARY.
+(SCRIPT_THRESHOLD for the scripts, which vary less; startups by more than
+STARTUP_FLOOR_MS, below which it is noise), unless --report-only. Writes a
+Markdown table to $GITHUB_STEP_SUMMARY.
 """
 
 import json
@@ -25,8 +28,15 @@ import time
 from pathlib import Path
 
 THRESHOLD = 0.30
+SCRIPT_THRESHOLD = 0.10
 STARTUP_RUNS = 60
 STARTUP_FLOOR_MS = 0.5
+SCRIPT_RUNS = 15
+SCRIPTS = [
+    ("script: -c true", "true"),
+    ("script: for ((...)) loop, 200k turns", "for ((i=0;i<200000;i++)); do :; done"),
+    ("script: while [ ] loop, 100k turns", "i=0; while [ $i -lt 100000 ]; do i=$((i+1)); done"),
+]
 
 
 def startup_ms(binaries):
@@ -52,6 +62,45 @@ def startup_ms(binaries):
     return [statistics.median(side) for side in times]
 
 
+def run_measured(binary, script, env):
+    """Seconds of `binary -c script`."""
+    start = time.perf_counter()
+    subprocess.run([binary, "-c", script], env=env, check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return time.perf_counter() - start
+
+
+def peak_kib(binary, script, env):
+    """Peak memory of `binary -c script`, from GNU time: a child of this
+    Python would count the Python it was forked from."""
+    with tempfile.NamedTemporaryFile("r") as out:
+        subprocess.run(["/usr/bin/time", "-f", "%M", "-o", out.name, binary, "-c", script],
+                       env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return int(out.read().strip().splitlines()[-1])
+
+
+def script_rows(binaries):
+    """(name, base, new, floor, threshold) rows for the scripts, in ns and KiB."""
+    home = tempfile.mkdtemp()
+    env = {"HOME": home, "PATH": os.environ.get("PATH", ""), "TERM": "dumb"}
+    rows = []
+    for name, script in SCRIPTS:
+        times = [[] for _ in binaries]
+        memory = [[] for _ in binaries]
+        for _ in range(SCRIPT_RUNS):
+            for index, binary in enumerate(binaries):
+                times[index].append(run_measured(binary, script, env) * 1e9)
+                if script == "true" and os.path.exists("/usr/bin/time"):
+                    memory[index].append(peak_kib(binary, script, env))
+        base, new = (statistics.median(side) for side in times)
+        floor = STARTUP_FLOOR_MS * 1e6 if script == "true" else 0
+        rows.append((name, base, new, floor, SCRIPT_THRESHOLD))
+        if all(memory):
+            base_kib, new_kib = (min(side) for side in memory)
+            rows.append(("memory: -c true", base_kib * 1024, new_kib * 1024, 0, SCRIPT_THRESHOLD))
+    return rows
+
+
 def criterion_medians(checkout):
     """{benchmark: best median in ns} over the baselines saved as r1, r2..."""
     root = Path(checkout, "target", "criterion")
@@ -73,7 +122,9 @@ def criterion_medians(checkout):
     return medians
 
 
-def readable(ns):
+def readable(ns, name=""):
+    if name.startswith("memory"):
+        return f"{ns / 1024 / 1024:.1f} MiB"
     for unit, size in (("ms", 1e6), ("µs", 1e3)):
         if ns >= size:
             return f"{ns / size:.2f} {unit}"
@@ -87,22 +138,24 @@ def main(args):
         print(__doc__.strip(), file=sys.stderr)
         return 2
     base, new = args
-    rows = []  # (name, base ns, new ns, floor ns)
+    rows = []  # (name, base ns, new ns, floor ns, threshold)
     binaries = [str(Path(side, "target", "release", "hzksh")) for side in (base, new)]
     base_ms, new_ms = startup_ms(binaries)
-    rows.append(("startup (-i -c exit)", base_ms * 1e6, new_ms * 1e6, STARTUP_FLOOR_MS * 1e6))
+    rows.append(("startup (-i -c exit)", base_ms * 1e6, new_ms * 1e6, STARTUP_FLOOR_MS * 1e6,
+                 THRESHOLD))
+    rows.extend(script_rows(binaries))
     base_benches, new_benches = criterion_medians(base), criterion_medians(new)
     for name in sorted(new_benches):
         if name in base_benches:
-            rows.append((name, base_benches[name], new_benches[name], 0))
+            rows.append((name, base_benches[name], new_benches[name], 0, THRESHOLD))
 
     slower = []
     lines = ["| | main | PR | change |", "|---|---:|---:|---:|"]
-    for name, before, after, floor in rows:
+    for name, before, after, floor, threshold in rows:
         change = (after - before) / before
-        regressed = change > THRESHOLD and after - before > floor
+        regressed = change > threshold and after - before > floor
         mark = " (slower)" if regressed else ""
-        lines.append(f"| {name} | {readable(before)} | {readable(after)} | {change:+.1%}{mark} |")
+        lines.append(f"| {name} | {readable(before, name)} | {readable(after, name)} | {change:+.1%}{mark} |")
         if regressed:
             slower.append(name)
     table = "\n".join(lines)
@@ -114,7 +167,7 @@ def main(args):
 
     if not slower:
         return 0
-    print(f"\nmore than {THRESHOLD:.0%} slower than main: {', '.join(slower)}", file=sys.stderr)
+    print(f"\nslower or bigger than main: {', '.join(slower)}", file=sys.stderr)
     if report_only:
         print("allowed by the slower-ok label", file=sys.stderr)
         return 0

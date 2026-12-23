@@ -28,7 +28,7 @@ pub fn jobs(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         return Err(usage_error(&format!("jobs: -{other}: invalid option")));
     }
     shell.jobs.poll();
-    let color = io.tty && shell.var("NO_COLOR").is_none();
+    let color = io.tty() && shell.var("NO_COLOR").is_none();
     let wanted = |job: &jobs::Job| match (flags.contains('r'), flags.contains('s')) {
         (true, false) => !job.is_stopped() && !job.is_done(),
         (false, true) => job.is_stopped(),

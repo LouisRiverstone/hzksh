@@ -525,7 +525,7 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     };
     if edited.is_none()
         && let Some(prompt) = prompt
-        && io.tty
+        && io.tty()
     {
         io.stderr
             .write_all(prompt.as_bytes())

@@ -821,6 +821,15 @@ fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellErr
     if let Some(path) = shell.find_executable(name) {
         return Ok(Target::External(path));
     }
+    // A script loads its plugins the first time a name is none of the
+    // above, then looks again.
+    if shell.deferred_plugins.is_some() && !name.contains('/') {
+        crate::startup::load_deferred_plugins(shell);
+        if let Some(target) = plugin_command(shell, name) {
+            return Ok(target);
+        }
+    }
+    let name = args[0].as_str();
     if args.len() == 1
         && shell.options.autocd
         && let Some(target) = auto_cd_target(shell, name)
@@ -913,7 +922,8 @@ fn prepare(
     if shell.options.xtrace {
         trace(shell, &assignments, &args, &streams.0[2]);
     }
-    if !args.is_empty() {
+    // The command line is only spelled out when a `DEBUG` trap reads it.
+    if !args.is_empty() && crate::builtins::trap::has_debug(shell) {
         let words: Vec<String> = args.iter().map(|arg| crate::builtins::quote(arg)).collect();
         crate::builtins::trap::run_debug(shell, &words.join(" "), &streams);
     }
@@ -1005,7 +1015,7 @@ fn run_in_process(shell: &mut Shell, stage: Stage) -> i32 {
         Target::Builtin(builtin) => builtin(shell, &stage.args, &mut stdio),
         Target::Plugin(owner, command) => {
             let host = Arc::clone(&shell.plugins);
-            let color = stdio.tty && shell.var("NO_COLOR").is_none();
+            let color = stdio.tty() && shell.var("NO_COLOR").is_none();
             let mut io = hzksh_api::Io {
                 stdin: &mut *stdio.stdin,
                 stdout: &mut *stdio.stdout,
@@ -1101,6 +1111,24 @@ fn pipeline_streams(count: usize, base: &Streams) -> Result<Vec<Streams>, ShellE
 
 /// `$PIPESTATUS`: the status of each command of the last pipeline.
 fn set_pipestatus(shell: &mut Shell, statuses: &[i32]) {
+    // Most commands leave it as it was (`0`): no new array then.
+    let same = shell
+        .vars
+        .get_var("PIPESTATUS")
+        .is_some_and(|var| match &var.array {
+            Some(crate::shell::Array::Indexed(map)) => {
+                map.len() == statuses.len()
+                    && map.iter().zip(statuses).enumerate().all(
+                        |(index, ((key, value), status))| {
+                            *key == index && value.parse::<i32>().is_ok_and(|v| v == *status)
+                        },
+                    )
+            }
+            _ => false,
+        });
+    if same {
+        return;
+    }
     let items = statuses
         .iter()
         .map(|status| (None, status.to_string()))

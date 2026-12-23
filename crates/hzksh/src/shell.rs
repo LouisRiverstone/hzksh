@@ -368,6 +368,12 @@ pub enum Flow {
     Continue(usize),
 }
 
+/// Plugins put off until a script needs one of their commands.
+pub struct DeferredPlugins {
+    pub plugins: &'static [Box<dyn hzksh_api::Plugin>],
+    pub config_file: PathBuf,
+}
+
 /// Options changed with `set`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Options {
@@ -540,6 +546,8 @@ pub struct Shell {
     /// are known (no `$PATH` scan).
     pub command_lister: Option<CommandLister>,
     pub functions: HashMap<String, Arc<crate::parse::ast::Command>>,
+    /// The plugins a script has not loaded yet.
+    pub deferred_plugins: Option<DeferredPlugins>,
     /// Where each function from a script was defined, for its errors.
     pub function_places: HashMap<String, crate::error::Place>,
     /// `$1`, `$2`, ...
@@ -674,6 +682,7 @@ impl Shell {
             config: Config::default(),
             last_duration: None,
             functions: HashMap::new(),
+            deferred_plugins: None,
             function_places: HashMap::new(),
             positional: Vec::new(),
             arg0: "hzksh".to_owned(),

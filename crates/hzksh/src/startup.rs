@@ -207,10 +207,46 @@ pub(crate) fn load_plugins(
     config_file: &Path,
 ) -> Vec<(&'static str, Duration)> {
     let (config, config_error) = Config::load(config_file);
-    crate::theme::set_current_icons(&config);
     if let Some(error) = config_error {
         report(&error);
     }
+    load_plugins_with(shell, plugins, config)
+}
+
+/// config.toml alone, for a script: the theme, the language and the
+/// secret patterns, without the plugins.
+fn load_config(shell: &mut Shell, config_file: &Path) {
+    let (config, config_error) = Config::load(config_file);
+    if let Some(error) = config_error {
+        report(&error);
+    }
+    crate::theme::set_current_icons(&config);
+    publish_ui(shell, &config);
+    crate::i18n::select(Some(&config), &|name| shell.var(name));
+    crate::secrets::Secrets::apply(shell, &config);
+    shell.config = config;
+}
+
+/// Loads the plugins a script put off, once. The aliases they add are left
+/// out: a script sees only the ones it defines.
+pub(crate) fn load_deferred_plugins(shell: &mut Shell) {
+    let Some(deferred) = shell.deferred_plugins.take() else {
+        return;
+    };
+    let config = std::mem::take(&mut shell.config);
+    let aliases = std::mem::take(&mut shell.aliases);
+    let abbreviations = std::mem::take(&mut shell.abbreviations);
+    let _ = load_plugins_with(shell, deferred.plugins, config);
+    shell.aliases = aliases;
+    shell.abbreviations = abbreviations;
+}
+
+fn load_plugins_with(
+    shell: &mut Shell,
+    plugins: &[Box<dyn Plugin>],
+    config: Config,
+) -> Vec<(&'static str, Duration)> {
+    crate::theme::set_current_icons(&config);
     let mut loaded = PluginHost::load(plugins, config.plugin_configs(), |name| {
         config.is_enabled(name)
     });
@@ -378,10 +414,13 @@ fn run_rc_files(shell: &mut Shell, args: &Args, home: Option<&Path>) {
 /// ones plus any added with `hzksh plugin add`.
 pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
     let raw: Vec<String> = std::env::args().collect();
-    if let Some(code) = crate::cli::dispatch(&raw, &plugins) {
+    // Lives as long as the process: a script loads them only when it
+    // first needs one (see `Shell::deferred_plugins`).
+    let plugins: &'static [Box<dyn Plugin>] = Box::leak(plugins.into_boxed_slice());
+    if let Some(code) = crate::cli::dispatch(&raw, plugins) {
         return code;
     }
-    match catch_unwind(AssertUnwindSafe(|| run_shell(&raw, &plugins))) {
+    match catch_unwind(AssertUnwindSafe(|| run_shell(&raw, plugins))) {
         Ok(code) => code,
         Err(_) => recover(&raw),
     }
@@ -436,7 +475,7 @@ fn safe_notice(recovered: bool) -> String {
     text
 }
 
-fn run_shell(raw: &[String], plugins: &[Box<dyn Plugin>]) -> ExitCode {
+fn run_shell(raw: &[String], plugins: &'static [Box<dyn Plugin>]) -> ExitCode {
     let mut args = match parse_args(raw) {
         Ok(args) => args,
         Err(error) if error.code == "EXIT" => return ExitCode::SUCCESS,
@@ -478,15 +517,24 @@ fn run_shell(raw: &[String], plugins: &[Box<dyn Plugin>]) -> ExitCode {
             Err(error) => report(&error),
         }
     }
+    let script = !interactive && !args.force_interactive;
     if let Some(config_file) = config_file.as_ref().filter(|_| !args.safe) {
-        let _ = load_plugins(&mut shell, plugins, config_file);
+        // A script starts without plugins: it loads them the first time a
+        // name is neither a builtin, a function nor a program.
+        match script {
+            true => {
+                load_config(&mut shell, config_file);
+                shell.deferred_plugins = Some(crate::shell::DeferredPlugins {
+                    plugins,
+                    config_file: config_file.clone(),
+                });
+            }
+            false => {
+                let _ = load_plugins(&mut shell, plugins, config_file);
+            }
+        }
         if interactive {
             warn_config_problems(&shell, &shell.config, config_file);
-        }
-        // Scripts and `-c` see only the aliases they define: `g` or `ls`
-        // from a plugin would hide a function or program of that name.
-        if !interactive && !args.force_interactive {
-            shell.aliases.clear();
         }
     }
 
