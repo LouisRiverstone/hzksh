@@ -68,6 +68,16 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Reads config.toml and the rc file again.",
     ),
     (
+        "path",
+        "path add [-a] DIR... | rm DIR... | list | clean",
+        "Changes $PATH without writing a directory twice; list marks missing and repeated ones.",
+    ),
+    (
+        "vared",
+        "vared NAME",
+        "Edits the value of a variable in the line editor.",
+    ),
+    (
         "alias",
         "alias [name[=value]...]",
         "Defines or lists aliases.",

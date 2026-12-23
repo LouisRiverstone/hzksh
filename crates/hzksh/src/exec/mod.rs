@@ -808,6 +808,10 @@ fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellErr
     if let Some(builtin) = shell.builtins.get(name) {
         return Ok(Target::Builtin(*builtin));
     }
+    // `env diff` is the shell's; any other `env` is the program.
+    if name == "env" && args.len() == 2 && args[1] == "diff" {
+        return Ok(Target::Builtin(crate::builtins::env_diff));
+    }
     if let Some(target) = plugin_command(shell, name) {
         return Ok(target);
     }
