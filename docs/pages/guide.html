@@ -91,6 +91,18 @@ suspends the foreground job. <code>jobs</code> lists jobs, and <code>fg</code> a
 <p>Plugins add more, such as <code>z</code>, <code>extract</code>,
 <code>history</code> and <code>nvm</code>. <code>type name</code> says what a
 name runs, and <code>declare -f name</code> prints a function's definition.</p>
+<h3>PATH and variables</h3>
+<pre><code>path add ~/bin ~/.cargo/bin   # to the front; one already there moves, never twice
+path add -a /opt/tools/bin    # to the end
+path rm ~/old/bin
+path list                     # marks (missing) and (again)
+path clean                    # drops missing and repeated directories
+vared PATH                    # edit a value in the line editor
+env diff                      # exported variables added (+), changed (~), removed (-) since the shell started</code></pre>
+<p>Because <code>path add</code> never writes a directory twice, reloading
+<code>~/.hzkshrc</code> leaves <code>$PATH</code> as it was. A changed
+<code>*PATH</code> in <code>env diff</code> shows only the directories added and
+removed.</p>
 
 <h2>Editing the line</h2>
 <ul>

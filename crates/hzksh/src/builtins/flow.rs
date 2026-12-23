@@ -376,7 +376,7 @@ pub(crate) fn input_from_fd(
 }
 
 /// `read -e`: one line from the shell's editor, starting with `initial`.
-fn edit_line(prompt: &str, initial: &str) -> Option<String> {
+pub(crate) fn edit_line(prompt: &str, initial: &str) -> Option<String> {
     struct Plain<'a>(&'a str);
     impl reedline::Prompt for Plain<'_> {
         fn render_prompt_left(&self) -> std::borrow::Cow<'_, str> {

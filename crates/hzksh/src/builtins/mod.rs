@@ -10,6 +10,8 @@ mod fix;
 pub mod flow;
 pub mod getopts;
 mod info;
+mod vars;
+pub use vars::env_diff;
 mod limits;
 mod options;
 mod printf;
@@ -40,7 +42,7 @@ pub fn help_entries() -> &'static [(&'static str, &'static str, &'static str)] {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 64] = [
+    let core: [(&'static str, crate::shell::Builtin); 66] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -105,6 +107,8 @@ pub fn install(shell: &mut Shell) {
         ("complete", complete::complete),
         ("compgen", complete::compgen),
         ("logout", core::logout),
+        ("path", vars::path),
+        ("vared", vars::vared),
     ];
     shell.builtins.extend(core);
 }
