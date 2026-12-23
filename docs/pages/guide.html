@@ -136,7 +136,18 @@ removed.</p>
   (bash runs it, only when you complete that command); without one it gets
   its options and subcommands from its man page, or from <code>--help</code>
   when it is an installed program (never a script of the project). That list
-  is cached in <code>~/.cache/hzksh/help</code> until the program changes.</li>
+  is cached in <code>~/.cache/hzksh/help</code> until the program changes.
+  Options whose help lists their values complete them too:
+  <code>grep --color=</code><kbd>Tab</kbd> offers <code>never</code>,
+  <code>always</code> and <code>auto</code>.</li>
+  <li><code>task</code> and <code>just</code> complete the tasks of the
+  project's Taskfile or justfile, with each one's description.
+  <code>scp</code> and <code>rsync</code> complete paths on the other machine:
+  <code>scp pi:/var/lo</code><kbd>Tab</kbd> asks <code>pi</code> over ssh
+  (never for a password) and keeps the answer for 30 seconds.</li>
+  <li>The menu learns: the arguments of commands that worked are counted,
+  and the ones you use most come first (kept in
+  <code>~/.local/share/hzksh/completion-use</code>).</li>
   <li><code>complete</code> gives any command simple completions without a
   plugin: <code>complete -W 'start stop status' svc</code> offers those words
   after <code>svc</code>, <code>complete -d goto</code> directories and

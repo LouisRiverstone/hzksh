@@ -1,7 +1,12 @@
 //! ssh, scp, sftp, rsync, mosh: hosts from `~/.ssh/config` (`Host` lines
-//! without wildcards) and `~/.ssh/known_hosts` (unhashed entries).
+//! without wildcards) and `~/.ssh/known_hosts` (unhashed entries). For scp
+//! and rsync, `host:/dir/pa` completes on the remote machine, asked over ssh
+//! without a password prompt and remembered for half a minute.
 
+use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use hzksh_api::{Candidate, Completer, CompletionCtx, PluginError};
 
@@ -56,6 +61,59 @@ pub fn hosts(home: &Path) -> Vec<String> {
     all
 }
 
+/// How long a remote listing is reused.
+const REMOTE_FRESH: Duration = Duration::from_secs(30);
+/// How long ssh may take to answer.
+const REMOTE_TIMEOUT: Duration = Duration::from_secs(4);
+
+type Listings = HashMap<String, (Instant, Vec<String>)>;
+static LISTINGS: Mutex<Option<Listings>> = Mutex::new(None);
+
+/// `host:dir/part` → (`host`, `dir/`, `part`); `None` when the word is a
+/// local path (a `/` before the `:`).
+pub fn remote_parts(word: &str) -> Option<(&str, &str, &str)> {
+    let (host, path) = word.split_once(':')?;
+    if host.is_empty() || host.contains('/') {
+        return None;
+    }
+    let cut = path.rfind('/').map_or(0, |at| at + 1);
+    Some((host, &path[..cut], &path[cut..]))
+}
+
+/// `text` in single quotes for the remote shell.
+fn quoted(text: &str) -> String {
+    format!("'{}'", text.replace('\'', r"'\''"))
+}
+
+/// The entries of `dir` on `host` (directories end in `/`), from the cache
+/// while fresh.
+fn remote_entries(host: &str, dir: &str, cwd: &Path) -> Vec<String> {
+    let key = format!("{host}:{dir}");
+    if let Ok(cache) = LISTINGS.lock()
+        && let Some((at, entries)) = cache.as_ref().and_then(|cache| cache.get(&key))
+        && at.elapsed() < REMOTE_FRESH
+    {
+        return entries.clone();
+    }
+    let listed = if dir.is_empty() { "." } else { dir };
+    let command = format!("ls -1Ap -- {}", quoted(listed));
+    let args = [
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=3",
+        host,
+        command.as_str(),
+    ];
+    let entries = super::lines_within("ssh", &args, cwd, REMOTE_TIMEOUT);
+    if let Ok(mut cache) = LISTINGS.lock() {
+        cache
+            .get_or_insert_with(HashMap::new)
+            .insert(key, (Instant::now(), entries.clone()));
+    }
+    entries
+}
+
 pub struct Ssh(pub &'static str);
 
 impl Ssh {
@@ -86,7 +144,21 @@ impl Completer for Ssh {
             return Ok(Vec::new());
         };
         let copies = matches!(self.0, "scp" | "rsync");
-        // scp/rsync: a word with `/` or `:` is a path; an empty one too,
+        if copies && let Some((host, dir, part)) = remote_parts(word) {
+            let found = remote_entries(host, dir, ctx.cwd)
+                .into_iter()
+                .filter(|entry| entry.starts_with(part))
+                .map(|entry| {
+                    let candidate = Candidate::new(format!("{host}:{dir}{entry}"));
+                    match entry.ends_with('/') {
+                        true => candidate.icon(hzksh_api::icons::FOLDER),
+                        false => candidate,
+                    }
+                })
+                .collect();
+            return Ok(found);
+        }
+        // scp/rsync: a word with `/` is a local path; an empty one too,
         // so local files stay one Tab away.
         if copies && (word.is_empty() || word.contains(['/', ':'])) {
             return Ok(Vec::new());
@@ -125,6 +197,16 @@ mod tests {
             known_hosts(known),
             ["github.com", "140.82.1.1", "git.local"]
         );
+    }
+
+    #[test]
+    fn remote_words_split_into_host_dir_and_part() {
+        assert_eq!(remote_parts("pi:/var/lo"), Some(("pi", "/var/", "lo")));
+        assert_eq!(remote_parts("me@pi:"), Some(("me@pi", "", "")));
+        assert_eq!(remote_parts("pi:notes/a"), Some(("pi", "notes/", "a")));
+        assert_eq!(remote_parts("./a:b"), None);
+        assert_eq!(remote_parts("plain"), None);
+        assert_eq!(quoted("it's"), r"'it'\''s'");
     }
 
     #[test]

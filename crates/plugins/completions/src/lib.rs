@@ -1,5 +1,5 @@
 //! Argument completion: git, docker, the JavaScript package managers (npm,
-//! bun, pnpm, yarn), cargo, make, ssh/scp/rsync hosts, kill, systemctl,
+//! bun, pnpm, yarn), cargo, make, task, just, ssh/scp/rsync hosts and remote paths, kill, systemctl,
 //! kubectl, gh, helm, apt/dnf/pacman/apk, rustup and terraform. Any other
 //! command uses the completion script its package installed for bash, or
 //! else the options and subcommands of its man page or `--help`. An empty
@@ -18,6 +18,7 @@ mod node;
 mod process;
 mod ssh;
 mod systemctl;
+mod tasks;
 mod tools;
 
 use std::io::Read;
@@ -45,6 +46,8 @@ impl Plugin for Completions {
         }
         registry.completer("cargo", cargo::Cargo);
         registry.completer("make", make::Make);
+        registry.completer("task", tasks::Task);
+        registry.completer("just", tasks::Just);
         for command in ssh::COMMANDS {
             registry.completer(command, ssh::Ssh(command));
         }
