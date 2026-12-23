@@ -25,7 +25,8 @@ jobs:
           RUSTDOCFLAGS: -D warnings
 
   # Builds main and the PR on the same runner and fails when the PR makes
-  # startup, the prompt or a keystroke more than 30% slower. The two sides
+  # startup, the prompt or a keystroke more than 30% slower, or a script
+  # (startup, loops, memory) more than 10%. The two sides
   # run in turns so both see the same noise. Label the PR `slower-ok` when
   # the slowdown is on purpose.
   bench:
@@ -62,4 +63,7 @@ jobs:
             done
           done
       - name: Compare with main
-        run: python3 new/scripts/bench-compare.py base new ${{ contains(github.event.pull_request.labels.*.name, 'slower-ok') && '--report-only' || '' }}
+        # GNU time measures the memory of `hzksh -c true`.
+        run: |
+          command -v /usr/bin/time >/dev/null || sudo apt-get install -y time
+          python3 new/scripts/bench-compare.py base new ${{ contains(github.event.pull_request.labels.*.name, 'slower-ok') && '--report-only' || '' }}

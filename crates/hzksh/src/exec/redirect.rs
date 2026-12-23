@@ -376,8 +376,6 @@ pub struct StdIo {
     pub stdin: Box<dyn Read>,
     pub stdout: Box<dyn Write>,
     pub stderr: Box<dyn Write>,
-    /// stdout is a terminal (the caller also checks `NO_COLOR`).
-    pub tty: bool,
     /// The same streams as descriptors, for builtins that run commands
     /// (`eval`, `source`) or hand them on (`exec`).
     pub streams: Streams,
@@ -390,10 +388,6 @@ impl StdIo {
         let stdin: Box<dyn Read> = match stdin {
             Io::Inherit => Box::new(ShellFd(0)),
             Io::Fd(fd) => Box::new(File::from(fd)),
-        };
-        let tty = match &stdout {
-            Io::Inherit => io::stdout().is_terminal(),
-            Io::Fd(fd) => fd.is_terminal(),
         };
         // Line-buffered like `io::stdout()`: a line goes out in one write,
         // and the rest when the builtin's StdIo is dropped.
@@ -410,8 +404,16 @@ impl StdIo {
             stdin,
             stdout,
             stderr,
-            tty,
             streams: copy,
+        }
+    }
+
+    /// Whether stdout is a terminal (the caller also checks `NO_COLOR`).
+    /// Asked only by the builtins that color, not for every command.
+    pub fn tty(&self) -> bool {
+        match &self.streams.0[1] {
+            Io::Inherit => io::stdout().is_terminal(),
+            Io::Fd(fd) => fd.is_terminal(),
         }
     }
 }

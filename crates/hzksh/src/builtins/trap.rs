@@ -228,6 +228,11 @@ pub fn run_err(shell: &mut Shell, base: &Streams) {
 }
 
 /// `DEBUG`: before a simple command runs; `$HZKSH_COMMAND` holds it.
+/// Whether a `DEBUG` trap would run now.
+pub fn has_debug(shell: &Shell) -> bool {
+    shell.traps.actions.contains_key(DEBUG) && !shell.traps.running
+}
+
 pub fn run_debug(shell: &mut Shell, command: &str, base: &Streams) {
     if !shell.traps.actions.contains_key(DEBUG) || shell.traps.running {
         return;

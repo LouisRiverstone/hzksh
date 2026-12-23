@@ -1022,3 +1022,25 @@ fn declare_p_double_quotes_values() {
         "declare -- y=\"a \\\"b\\\" \\$c\"\ndeclare -a a=([0]=\"1\" [1]=\"x y\")\na \"b\" $c\n"
     );
 }
+
+#[test]
+fn scripts_load_plugin_commands_when_first_needed() {
+    assert_eq!(
+        hzksh("type -t extract; command -v extract").0,
+        "builtin\nextract\n"
+    );
+    let (out, _) = hzksh("ls / >/dev/null; extract 2>&1 | head -1");
+    assert!(out.starts_with("usage: extract"), "{out}");
+    assert_eq!(hzksh("nosuch_cmd 2>/dev/null; echo $?").0, "127\n");
+}
+
+#[test]
+fn plain_arithmetic_and_debug_traps_still_work() {
+    assert_eq!(
+        hzksh("i=0; while ((i<5)); do ((i++)); done; echo $i $((i*2))").0,
+        "5 10\n"
+    );
+    let script =
+        "x=4; echo $(( x + $x )) $(( \"3\" + 1 )); trap 'echo \"<$HZKSH_COMMAND>\"' DEBUG; echo a";
+    assert_eq!(hzksh(script).0, "8 4\n<echo a>\na\n");
+}
