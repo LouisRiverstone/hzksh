@@ -1021,6 +1021,10 @@ impl hzksh_api::Shell for Shell {
         crate::picker::run(pick, &self.cwd)
     }
 
+    fn pick_removing(&mut self, pick: hzksh_api::Pick) -> (Option<Vec<String>>, Vec<String>) {
+        crate::picker::run_removing(pick, &self.cwd)
+    }
+
     fn clear_history(&mut self) -> Result<(), PluginError> {
         let Some(history) = &self.history else {
             return Ok(());

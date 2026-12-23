@@ -62,6 +62,11 @@ pub trait Shell {
         let _ = pick;
         None
     }
+    /// Like [`Shell::pick`], also giving the items taken out with Shift+Del
+    /// (when [`crate::Pick::removable`]).
+    fn pick_removing(&mut self, pick: crate::Pick) -> (Option<Vec<String>>, Vec<String>) {
+        (self.pick(pick), Vec::new())
+    }
     /// Removes every entry of the history.
     fn clear_history(&mut self) -> Result<(), PluginError> {
         Err(PluginError::new(

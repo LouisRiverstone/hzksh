@@ -114,7 +114,9 @@ removed.</p>
   the shell's, the plugins' and the ones you <code>bind</code>. Set <code>[editor] mode = "vi"</code> for vi keys. The prompt
   char then shows the mode: <code>❯</code> insert, <code>❮</code> normal,
   <code>V</code> visual.</li>
-  <li>The grey suggestion comes from history. <kbd>→</kbd> or <kbd>End</kbd>
+  <li>The grey suggestion comes from history: first what you usually run
+  right after the last command (in this directory before others), then the
+  latest command here, then the latest anywhere. <kbd>→</kbd> or <kbd>End</kbd>
   accepts it, and so do <kbd>Ctrl+E</kbd> and <kbd>Ctrl+F</kbd>.</li>
   <li><kbd>Tab</kbd> opens the completion menu, and <kbd>Shift+Tab</kbd> moves
   back. With a Nerd Font, each candidate has an icon for its kind: program,
@@ -217,7 +219,8 @@ with each command's directory, exit status and duration.</p>
   move, <kbd>Enter</kbd> to choose, <kbd>Esc</kbd> to close. In history,
   <kbd>Ctrl+D</kbd> keeps the commands run in this directory,
   <kbd>Ctrl+S</kbd> the ones from this session and <kbd>Ctrl+O</kbd> the
-  ones that worked; each line shows how long ago it ran, how long it took and
+  ones that worked; <kbd>Shift+Del</kbd> forgets the selected command (every
+  run of it); each line shows how long ago it ran, how long it took and
   its exit code when it failed. Files and directories show their start beside
   the list on a wide terminal, and <kbd>Tab</kbd> marks several files.
   <code>[plugins.fzf] native = true</code> uses this list even with

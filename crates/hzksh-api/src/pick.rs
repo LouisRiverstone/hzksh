@@ -47,6 +47,9 @@ pub struct Pick {
     pub preview: bool,
     /// Up to 8 filters, each for one bit of [`PickItem::tags`].
     pub filters: Vec<PickFilter>,
+    /// Shift+Del takes the selected item out of the list; see
+    /// [`crate::Shell::pick_removing`].
+    pub removable: bool,
 }
 
 /// One command of the history with what is known about its run.
