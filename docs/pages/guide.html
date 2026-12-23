@@ -39,12 +39,16 @@ the command it ran.</p>
 <tr><td><code>$?</code>, <code>$$</code>, <code>$!</code></td><td>Last status, shell PID, last background PID.</td></tr>
 <tr><td><code>$1</code>…, <code>$#</code>, <code>"$@"</code></td><td>Arguments of a script or function.</td></tr>
 <tr><td><code>$(command)</code></td><td>The command's output; split into words when unquoted.</td></tr>
-<tr><td><code>$((1 + 2))</code></td><td>Integer arithmetic.</td></tr>
+<tr><td><code>$((1 + 2))</code>, <code>$((10 / 3.0))</code></td><td>Arithmetic: whole numbers, or decimals when one of the numbers has a point (<code>printf "%.2f"</code> rounds it).</td></tr>
 <tr><td><code>${VAR^^}</code>, <code>${VAR,,}</code>, <code>${VAR~~}</code>, <code>${VAR@P}</code></td><td>Upper case, lower case, case swapped; expanded like a prompt (<code>\u</code>, <code>\w</code>, <code>\t</code>...).</td></tr>
 <tr><td><code>~</code>, <code>~/src</code>, <code>~user</code></td><td>Your home directory, or another user's, at the start of a word.</td></tr>
 <tr><td><code>*.rs</code>, <code>?</code>, <code>[ab]</code></td><td>Globs, sorted. At the prompt, a glob that matches nothing is an error; in scripts it stays as written. <code>shopt -s nullglob</code> drops it and <code>shopt -s failglob</code> makes it an error everywhere.</td></tr>
+<tr><td><code>*(.)</code>, <code>src/**/*.rs(om[1,5])</code></td><td>Filters at the end of a glob, combined in one group: <code>.</code> files, <code>/</code> directories, <code>@</code> links, <code>*</code> executables; <code>Lk+100</code> bigger than 100 KB (<code>L</code> bytes, <code>Lm</code>, <code>Lg</code>; <code>-</code> smaller); <code>mh-2</code> changed in the last 2 hours (<code>m</code> days, <code>ms</code>, <code>mm</code>, <code>mw</code>, <code>mM</code>; <code>+</code> longer ago); <code>on</code>, <code>oL</code>, <code>om</code> sorted by name, size or newest first (<code>O</code> reverses); <code>[1,5]</code> the first five (<code>[-1]</code> the last); <code>N</code> nothing when nothing matches, <code>D</code> hidden names too.</td></tr>
 <tr><td><code>$BASH_SOURCE</code>, <code>$BASH_LINENO</code>, <code>$HZKSH_SUBSHELL</code></td><td>The files being run (innermost first), the line each function was called from, how many subshells deep the command runs.</td></tr>
 </table>
+
+<h3>Calculator</h3>
+<p>A line that starts with <code>=</code> is a calculation, not a command: <code>= 2^10 / 3</code> prints <code>341.333333333333</code> and copies it (with the clipboard plugin on). <code>^</code> is a power and division keeps the decimals; variables can be used (<code>= total / 4</code>) and are never changed. While the line is typed, its value shows after it.</p>
 
 <h3>Scripts written for sh or bash</h3>
 <p>A script whose first line is <code>#!/bin/sh</code> or <code>#!/bin/bash</code> (also <code>#!/usr/bin/env bash</code>), a file with such a line run with <code>source</code>, and any script run with <code>hzksh --posix</code> or after <code>set -o posix</code> follow the sh rules: an unquoted <code>$x</code> is split on <code>IFS</code> and its wildcards match files, <code>echo</code> keeps <code>\t</code> as written unless given <code>-e</code>, and a builtin in a pipeline (<code>echo 1 | read x</code>) runs in a subshell. The prompt keeps the rules above. <code>hzksh doctor --script FILE</code> lists the lines of a script that give another result under the other rules.</p>

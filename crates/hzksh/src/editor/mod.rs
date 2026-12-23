@@ -269,7 +269,59 @@ pub fn completion_menu(theme: &crate::theme::Theme) -> ReedlineMenu {
 
 /// The autosuggestion, in the theme's suggestion color.
 pub fn hinter(theme: &crate::theme::Theme) -> Box<dyn reedline::Hinter> {
-    Box::new(CwdAwareHinter::default().with_style(theme.suggestion.to_nu().normal()))
+    Box::new(CalcHinter {
+        history: CwdAwareHinter::default().with_style(theme.suggestion.to_nu().normal()),
+        style: theme.suggestion.to_nu().normal(),
+        showing: false,
+    })
+}
+
+/// History suggestions, except on a calculator line (`= 2^10`), which
+/// shows its value instead: a value to read, not text to accept.
+struct CalcHinter {
+    history: CwdAwareHinter,
+    style: nu_ansi_term::Style,
+    showing: bool,
+}
+
+impl reedline::Hinter for CalcHinter {
+    fn handle(
+        &mut self,
+        line: &str,
+        pos: usize,
+        history: &dyn reedline::History,
+        use_ansi_coloring: bool,
+        cwd: &str,
+    ) -> String {
+        self.showing = false;
+        if crate::calc::expression(line).is_some() {
+            let Some(value) = crate::calc::preview(line) else {
+                return String::new();
+            };
+            self.showing = true;
+            let text = format!("  = {value}");
+            return match use_ansi_coloring {
+                true => self.style.paint(text).to_string(),
+                false => text,
+            };
+        }
+        self.history
+            .handle(line, pos, history, use_ansi_coloring, cwd)
+    }
+
+    fn complete_hint(&self) -> String {
+        match self.showing {
+            true => String::new(),
+            false => self.history.complete_hint(),
+        }
+    }
+
+    fn next_hint_token(&self) -> String {
+        match self.showing {
+            true => String::new(),
+            false => self.history.next_hint_token(),
+        }
+    }
 }
 
 pub fn build(

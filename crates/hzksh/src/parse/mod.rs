@@ -7,6 +7,7 @@ pub mod expand;
 pub mod lexer;
 pub mod pattern;
 pub mod print;
+pub mod qualifier;
 
 use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;

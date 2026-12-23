@@ -5,6 +5,7 @@
 pub mod autoload;
 pub mod builtins;
 mod bundle;
+pub mod calc;
 mod cli;
 pub mod config;
 pub mod config_check;

@@ -334,11 +334,39 @@ fn update_size(shell: &mut Shell) {
     }
 }
 
+/// `= 2^10 / 3`: prints the value and copies it.
+fn calculate(shell: &mut Shell, expression: &str) {
+    let value = match crate::calc::evaluate(shell, expression) {
+        Ok(value) => value,
+        Err(error) => {
+            error.print();
+            shell.last_status = 1;
+            return;
+        }
+    };
+    let theme = crate::theme::current_theme();
+    let plain = shell.var("NO_COLOR").is_some_and(|value| !value.is_empty());
+    let paint = |color: crate::theme::Paint, text: &str| match plain {
+        true => text.to_owned(),
+        false => color.wrap(text),
+    };
+    let copied = match crate::calc::copy(shell, &value) {
+        true => format!(" {}", paint(theme.muted, "(copied)")),
+        false => String::new(),
+    };
+    println!("{} {value}{copied}", paint(theme.accent, "="));
+    shell.last_status = 0;
+}
+
 fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
     // The window may have been resized while the line was typed.
     update_size(shell);
     if typed.trim().is_empty() {
         shell.fire(&HookEvent::EmptyLine);
+        return;
+    }
+    if let Some(expression) = crate::calc::expression(typed) {
+        calculate(shell, expression);
         return;
     }
     let Some(line) = expand_history(shell, typed) else {

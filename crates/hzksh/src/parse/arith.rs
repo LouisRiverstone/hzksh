@@ -57,7 +57,12 @@ impl std::fmt::Display for Value {
             Value::Float(value) if value.is_finite() && value.fract() == 0.0 => {
                 write!(f, "{value:.1}")
             }
-            Value::Float(value) => write!(f, "{value}"),
+            // 15 significant digits: `0.1 + 0.2` shows 0.3, not the
+            // binary leftover 0.30000000000000004.
+            Value::Float(value) => {
+                let rounded: f64 = format!("{value:.14e}").parse().unwrap_or(*value);
+                write!(f, "{rounded}")
+            }
         }
     }
 }
