@@ -287,6 +287,18 @@ pub fn jobs_warning(shell: &mut Shell) -> Option<String> {
 /// `export NAME=value`, `export NAME`, or `export` alone to list.
 /// `export -n NAME` keeps the variable but stops exporting it.
 pub fn export(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    // `export -f name`: the function, for scripts run from here.
+    if args.get(1).is_some_and(|flag| flag == "-f") {
+        let mut status = 0;
+        for name in &args[2..] {
+            if !shell.export_function(name) {
+                let line = crate::error::line(&format!("export: {name}: not a function"), false);
+                io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
+                status = 1;
+            }
+        }
+        return Ok(status);
+    }
     if args.get(1).is_some_and(|flag| flag == "-n") {
         for name in &args[2..] {
             let name = name.split_once('=').map_or(name.as_str(), |(name, _)| name);
@@ -297,7 +309,11 @@ pub fn export(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
     }
     let names: Vec<&String> = args[1..].iter().filter(|a| *a != "-p").collect();
     if names.is_empty() {
-        let mut exported: Vec<_> = shell.vars.exported().collect();
+        let mut exported: Vec<_> = shell
+            .vars
+            .exported()
+            .filter(|(name, _)| !crate::shell::Vars::is_function_var(name))
+            .collect();
         exported.sort_unstable();
         for (name, value) in exported {
             writeln!(io.stdout, "export {name}={}", quote(value)).map_err(io_error)?;
@@ -348,6 +364,7 @@ pub fn unset(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
     for name in &args[start..] {
         if functions {
             shell.functions.remove(name);
+            shell.vars.unset(&crate::shell::Vars::function_var(name));
             continue;
         }
         let (base, index) = crate::parse::expand::split_subscript(name);

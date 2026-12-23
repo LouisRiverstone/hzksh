@@ -65,6 +65,11 @@ pub fn run_in_shell(shell: &mut Shell, command: &Command, base: &Streams) -> i32
         Command::Simple(_) => return run_commands(shell, std::slice::from_ref(command), base),
         Command::Function { name, body } => {
             shell.functions.insert(name.clone(), Arc::clone(body));
+            // An exported function carries its new body to child processes.
+            let var = crate::shell::Vars::function_var(name);
+            if shell.vars.get_var(&var).is_some_and(|var| var.exported) {
+                shell.export_function(name);
+            }
             // Its lines count from where the text defining it starts.
             match crate::error::location() {
                 Some(place) => shell.function_places.insert(

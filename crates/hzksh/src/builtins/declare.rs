@@ -129,15 +129,30 @@ fn print_vars(
 /// A variable's value as it is written back: `([0]=a [1]=b)` for arrays.
 fn shown(var: &Var) -> String {
     let Some(array) = &var.array else {
-        return quote(&var.value);
+        return double_quoted(&var.value);
     };
     let items: Vec<String> = array
         .keys()
         .into_iter()
         .zip(array.values())
-        .map(|(key, value)| format!("[{}]={}", quote(&key), quote(&value)))
+        .map(|(key, value)| format!("[{}]={}", quote(&key), double_quoted(&value)))
         .collect();
     format!("({})", items.join(" "))
+}
+
+/// `value` in double quotes, the way bash shows it in `declare -p`, so
+/// the two shells' output compares line by line and reads back with `eval`.
+fn double_quoted(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
+    for c in value.chars() {
+        if matches!(c, '"' | '\\' | '$' | '`') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out.push('"');
+    out
 }
 
 /// Saves the outer value of `name` in the running function's frame, so it

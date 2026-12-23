@@ -186,8 +186,8 @@ fn associative_arrays_and_declarations() {
         echo ${m[$k]} ${#m[@]} ${!m[@]}
         declare -p m
         f() { local -a l=("$@"); echo ${#l[@]} ${l[1]}; }; f a "b c"; echo "[${l[@]}]"
-        readonly r=(p q); echo ${r[1]}; r[0]=z || echo refused"#;
-    let expected = "2 2 ab c d\ndeclare -A m=([ab]=1 ['c d']=2)\n2 b c\n[]\nq\nrefused\n";
+        readonly r=(p q); echo ${r[1]}; (r[0]=z) 2>/dev/null || echo refused"#;
+    let expected = "2 2 ab c d\ndeclare -A m=([ab]=\"1\" ['c d']=\"2\")\n2 b c\n[]\nq\nrefused\n";
     assert_eq!(hzksh(script).0, expected);
 }
 
@@ -443,7 +443,7 @@ fn declare_case_and_references() {
          f(){ local -n out=$1; out=done; }; f result; echo $result; \
          unset r; echo \"[$target]\"; declare -p r",
     );
-    assert_eq!(out, "xyz ABC\n5\n6\ndone\n[]\ndeclare -n r=target\n");
+    assert_eq!(out, "xyz ABC\n5\n6\ndone\n[]\ndeclare -n r=\"target\"\n");
 }
 
 #[test]
@@ -515,7 +515,7 @@ fn standard_variables_and_the_shell_pid() {
     let (out, _) = hzksh(
         "[ \"$$\" = \"$(echo $$)\" ] && (test \"$$\" != \"$HZKSH_PID\" && echo sub-differs); \
          ( [ \"$$\" = \"$PPID\" ] || echo pid-kept ); \
-         [ \"$UID\" = \"$(id -u)\" ] && echo uid; UID=0 2>/dev/null || echo readonly; \
+         [ \"$UID\" = \"$(id -u)\" ] && echo uid; (UID=0) 2>/dev/null || echo readonly; \
          [ -n \"$HOSTNAME\" ] && [ -n \"$MACHTYPE\" ] && echo host; echo \"$-\"",
     );
     assert_eq!(out, "sub-differs\npid-kept\nuid\nreadonly\nhost\nc\n");
@@ -959,4 +959,66 @@ fn dots_dash_and_take_change_directory() {
     std::fs::remove_dir_all(&dir).unwrap();
     let (out, status) = hzksh("shopt -u autocd; cd /; usr 2>/dev/null; echo $?; pwd");
     assert_eq!((out.as_str(), status), ("127\n/\n", 0));
+}
+
+#[test]
+fn a_trailing_backslash_continues_the_command() {
+    assert_eq!(hzksh("echo a \\\nb\necho c\\\nd").0, "a b\ncd\n");
+    assert_eq!(hzksh("# note \\\necho shown").0, "shown\n");
+    assert_eq!(hzksh("echo last \\").0, "last\n");
+}
+
+#[test]
+fn quoted_lists_without_items_give_no_argument() {
+    let script = "f(){ echo $#; }; set --; f \"$@\"; a=(); f \"${a[@]}\"; f x\"$@\"; f \"\"; \
+                  for i in \"$@\"; do echo loop; done";
+    assert_eq!(hzksh(script).0, "0\n0\n1\n1\n");
+}
+
+#[test]
+fn star_joins_with_the_first_ifs_character() {
+    let script = "set -- a b; IFS=-; echo \"$*\"; IFS=; echo \"$*\"; unset IFS; echo \"$*\"; \
+                  a=(x y); IFS=,; echo \"${a[*]}\"";
+    assert_eq!(hzksh(script).0, "a-b\nab\na b\nx,y\n");
+}
+
+#[test]
+fn a_readonly_assignment_ends_a_script() {
+    let (out, status) = hzksh("readonly r=1; (r=2); echo sub; r=2; echo no");
+    assert_eq!((out.as_str(), status), ("sub\n", 1));
+}
+
+#[test]
+fn scripts_do_not_get_plugin_aliases() {
+    assert_eq!(
+        hzksh("function g { echo G; }; g; type -t ls").0,
+        "G\nfile\n"
+    );
+    assert_eq!(hzksh("alias x='echo X'\nx").0, "X\n");
+}
+
+#[test]
+fn old_style_arithmetic_expands() {
+    assert_eq!(hzksh("a=3; echo $[a+1] \"$[a*2]\" x$[1]y").0, "4 6 x1y\n");
+}
+
+#[test]
+fn exported_functions_reach_child_shells() {
+    let bin = env!("CARGO_BIN_EXE_hzksh");
+    let script = format!(
+        "f(){{ echo \"F $1\"; }}; export -f f; {bin} --norc -c 'f child'; \
+         f(){{ echo new; }}; {bin} --norc -c f; unset -f f; {bin} --norc -c f 2>/dev/null; \
+         echo $?; f(){{ :; }}; export -f f; n=$(export); case $n in *BASH_FUNC*) echo listed;; *) echo hidden;; esac; \
+         export -f nope 2>/dev/null; echo $?"
+    );
+    assert_eq!(hzksh(&script).0, "F child\nnew\n127\nhidden\n1\n");
+}
+
+#[test]
+fn declare_p_double_quotes_values() {
+    let script = "y='a \"b\" $c'; declare -p y; a=(1 'x y'); declare -p a; eval \"$(declare -p y)\"; echo \"$y\"";
+    assert_eq!(
+        hzksh(script).0,
+        "declare -- y=\"a \\\"b\\\" \\$c\"\ndeclare -a a=([0]=\"1\" [1]=\"x y\")\na \"b\" $c\n"
+    );
 }

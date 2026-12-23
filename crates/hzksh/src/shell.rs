@@ -189,6 +189,17 @@ impl Vars {
         }
     }
 
+    /// The variable that carries `export -f name` to child processes, in
+    /// the form bash reads too.
+    pub fn function_var(name: &str) -> String {
+        format!("BASH_FUNC_{name}%%")
+    }
+
+    /// Whether `name` is such a variable, kept out of `export` listings.
+    pub fn is_function_var(name: &str) -> bool {
+        name.starts_with("BASH_FUNC_") && name.ends_with("%%")
+    }
+
     pub fn export(&mut self, name: &str, value: Option<&str>) {
         let entry = self.map.entry(name.to_owned()).or_default();
         entry.exported = true;
@@ -697,6 +708,49 @@ impl Shell {
     }
 
     /// Value of a variable, including the specials (`?`, `$`, `#`, `1`...).
+    /// Puts function `name` in the environment of the commands run
+    /// (`export -f`). False when there is no such function.
+    pub fn export_function(&mut self, name: &str) -> bool {
+        let Some(body) = self.functions.get(name) else {
+            return false;
+        };
+        let text = crate::parse::print::function(name, body);
+        let definition = text.strip_prefix(name).unwrap_or(&text).trim_start();
+        let var = Vars::function_var(name);
+        self.vars.set(&var, definition);
+        self.vars.export(&var, None);
+        true
+    }
+
+    /// Defines the functions another shell exported (`BASH_FUNC_name%%`).
+    pub fn import_functions(&mut self) {
+        let exported: Vec<(String, String)> = self
+            .vars
+            .exported()
+            .filter(|(name, value)| Vars::is_function_var(name) && value.starts_with("()"))
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .collect();
+        for (var, value) in exported {
+            let name = &var["BASH_FUNC_".len()..var.len() - 2];
+            if !crate::parse::is_valid_name(name) {
+                continue;
+            }
+            let source = format!("{name} {value}");
+            let Ok(program) = crate::parse::parse(&source, &|_: &str| None) else {
+                continue;
+            };
+            let commands = program
+                .items
+                .iter()
+                .flat_map(|item| &item.and_or.first.commands);
+            for command in commands {
+                if let crate::parse::ast::Command::Function { name, body } = command {
+                    self.functions.insert(name.clone(), Arc::clone(body));
+                }
+            }
+        }
+    }
+
     pub fn var(&self, name: &str) -> Option<String> {
         if let Ok(index) = name.parse::<usize>()
             && index > 0
@@ -711,7 +765,16 @@ impl Shell {
             "HZKSH_PID" => Some(std::process::id().to_string()),
             "0" => Some(self.arg0.clone()),
             "#" => Some(self.positional.len().to_string()),
-            "@" | "*" => Some(self.positional.join(" ")),
+            "@" => Some(self.positional.join(" ")),
+            // `"$*"` joins with the first character of `IFS` (none when
+            // `IFS` is empty, a space when it is unset).
+            "*" => {
+                let separator = match self.vars.get("IFS") {
+                    Some(ifs) => ifs.chars().next().map(String::from).unwrap_or_default(),
+                    None => " ".to_owned(),
+                };
+                Some(self.positional.join(&separator))
+            }
             "!" => self.last_background.map(|pid| pid.to_string()),
             "-" => {
                 let mut flags = self.options.flags();

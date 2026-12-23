@@ -1179,8 +1179,10 @@ pub fn run_commands(shell: &mut Shell, commands: &[Command], base: &Streams) -> 
         let state = match prepare(shell, simple, stage_streams) {
             Err((error, streams)) => {
                 report(&streams.0[2], &error);
-                // `set -u`: a script stops at an unset variable.
-                if error.code == crate::parse::expand::VAR_UNBOUND && shell.job_control.is_none() {
+                // `set -u`: a script stops at an unset variable, and at an
+                // assignment to a readonly one.
+                let fatal = [crate::parse::expand::VAR_UNBOUND, VAR_READONLY];
+                if fatal.contains(&error.code) && shell.job_control.is_none() {
                     shell.exit_requested = Some(STATUS_FAILURE);
                 }
                 Running::Done(status_of(&error))
@@ -1436,6 +1438,10 @@ fn finish_in_process(shell: &mut Shell, stage: Stage) -> i32 {
             for assigned in &stage.assignments {
                 if let Err(error) = assign_to(shell, assigned) {
                     report(&stage.streams.0[2], &error);
+                    // A script stops at `r=2` on a readonly `r`.
+                    if error.code == VAR_READONLY && shell.job_control.is_none() {
+                        shell.exit_requested = Some(STATUS_FAILURE);
+                    }
                     return STATUS_FAILURE;
                 }
             }

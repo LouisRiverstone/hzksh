@@ -149,6 +149,11 @@ impl Lexer {
             counted = self.pos;
             if c == '\\' && self.peek_at(1) == Some('\n') {
                 self.pos += 2;
+                // A `\` ending the text continues the command on a line
+                // still to come.
+                if self.peek().is_none() {
+                    return Err(incomplete("line (it ends with `\\`)"));
+                }
                 continue;
             }
             if c == '\n' {
@@ -568,6 +573,9 @@ impl Lexer {
             return Err(incomplete("escape"));
         };
         if c == '\n' {
+            if self.peek().is_none() {
+                return Err(incomplete("line (it ends with `\\`)"));
+            }
             return Ok(());
         }
         push_text(word, c, true);
@@ -660,13 +668,22 @@ impl Lexer {
 
     fn double_quoted(&mut self, word: &mut Word) -> Result<(), ShellError> {
         // An empty "" still produces an (empty) argument.
+        let marker = word.len();
         word.push(Part::Quoted(String::new()));
         loop {
             let Some(c) = self.bump() else {
                 return Err(incomplete("double quote"));
             };
             match c {
-                '"' => return Ok(()),
+                '"' => {
+                    // With an expansion inside, the marker would turn an
+                    // empty `"$@"` into one empty argument.
+                    let empty = matches!(&word[marker], Part::Quoted(text) if text.is_empty());
+                    if empty && word.len() > marker + 1 {
+                        word.remove(marker);
+                    }
+                    return Ok(());
+                }
                 '\\' => self.escaped_in_double(word)?,
                 '$' => self.dollar(word, true)?,
                 '`' => self.backtick(word, true)?,
@@ -711,6 +728,12 @@ impl Lexer {
                 self.pos += 1;
                 let source = self.until_closing('(', ')', "command substitution")?;
                 word.push(Part::Cmd { source, quoted });
+            }
+            // `$[expr]`: the old form of `$((expr))`.
+            Some('[') => {
+                self.pos += 1;
+                let expr = self.until_closing('[', ']', "arithmetic expansion")?;
+                word.push(Part::Arith(expr));
             }
             Some('{') => {
                 self.pos += 1;

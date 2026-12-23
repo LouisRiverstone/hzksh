@@ -125,8 +125,15 @@ pub fn lookup(name: &str, env: &mut dyn ExpandEnv) -> Result<Option<String>, She
     let Some(sub) = sub else {
         return Ok(env.var(name));
     };
-    if matches!(sub, "@" | "*") {
+    if sub == "@" {
         return Ok(env.values(base).map(|values| values.join(" ")));
+    }
+    if sub == "*" {
+        let separator = match env.var("IFS") {
+            Some(ifs) => ifs.chars().next().map(String::from).unwrap_or_default(),
+            None => " ".to_owned(),
+        };
+        return Ok(env.values(base).map(|values| values.join(&separator)));
     }
     let Some(key) = element_key(base, sub, env)? else {
         return Ok(None);

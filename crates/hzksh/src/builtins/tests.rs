@@ -403,11 +403,11 @@ fn fc_edits_then_runs() {
 #[test]
 fn readonly_variables_refuse_changes() {
     let mut shell = shell();
-    let script = "readonly R=1; R=2 2>/dev/null; echo $? $R; unset R 2>/dev/null; echo $?; \
+    let script = "readonly R=1; (R=2) 2>/dev/null; echo $? $R; unset R 2>/dev/null; echo $?; \
                   export R=3 2>/dev/null; echo $R; readonly -p";
     let output = out(&mut shell, script);
     assert!(output.starts_with("1 1\n1\n1\n"), "{output}");
-    assert!(output.contains("declare -r R=1"), "{output}");
+    assert!(output.contains("declare -r R=\"1\""), "{output}");
 }
 
 #[test]
@@ -415,10 +415,10 @@ fn declare_sets_attributes() {
     let mut shell = shell();
     let script = "declare -i N=2+3; echo $N; N=N*2; echo $N; declare -p N; \
                   declare -x X=1; sh -c 'echo $X'; declare +x X; sh -c 'echo [$X]'; \
-                  typeset -r T=9; T=1 2>/dev/null; echo $T";
+                  typeset -r T=9; (T=1) 2>/dev/null; echo $T";
     assert_eq!(
         out(&mut shell, script),
-        "5\n10\ndeclare -i N=10\n1\n[]\n9\n"
+        "5\n10\ndeclare -i N=\"10\"\n1\n[]\n9\n"
     );
 }
 
