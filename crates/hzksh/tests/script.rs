@@ -143,7 +143,7 @@ fn here_documents_and_strings() {
                   while read -r l; do echo \"[$l]\"; done <<END\nl1\nl2\nEND\n";
     let expected = "hi world 3 'q' $x\n$name\ntabs world\none\ntwo\nUP WORLD\n[l1]\n[l2]\n";
     assert_eq!(hzksh(script), (expected.into(), 0));
-    assert_eq!(hzksh("cat <<EOF\nno end").1, 1);
+    assert_eq!(hzksh("cat <<EOF\nno end").1, 2);
 }
 
 #[test]
@@ -804,7 +804,7 @@ fn script_errors_name_the_file_and_line() {
          hzksh: s.sh:4: cd: /nope_hz: No such file or directory\n\
          hzksh: s.sh:5: missing `fi` to close the `if`, the file ended first\n"
     );
-    assert_eq!(status, 1);
+    assert_eq!(status, 2);
     // Outside a script, no place.
     assert_eq!(
         stderr_of("nosuchcmd_hz").0,
@@ -845,12 +845,12 @@ fn builtins_say_what_is_wrong() {
         (
             "while true; do",
             "hzksh: missing `done` to close the loop\n",
-            1,
+            2,
         ),
         (
             "case x in",
             "hzksh: missing `esac` to close the `case`\n",
-            1,
+            2,
         ),
     ];
     for (source, message, status) in cases {
@@ -1129,4 +1129,40 @@ fn file_names_that_are_not_utf8_are_found_again() {
     );
     assert_eq!(hzksh_bytes(&source, &[]), b"found\ndata\n0\n");
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn script_bugs_found_against_bash_round_two() {
+    let traced = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc", "-c", "set -x; echo t 2>/dev/null"])
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&traced.stderr), "+ echo t\n");
+    assert_eq!(
+        hzksh("a=(b a c); IFS=$'\\n' s=($(sort <<<\"${a[*]}\")); echo ${s[*]}").0,
+        "a b c\n"
+    );
+    assert_eq!(
+        hzksh("x=1 y=$x; a=1; a+=2 b=$a; echo $y $a $b").0,
+        "1 12 12\n"
+    );
+    assert_eq!(hzksh("declare -i n=5; n=n+1; echo $n").0, "6\n");
+    assert_eq!(hzksh("set -- a b; echo ${!#}").0, "b\n");
+    assert_eq!(hzksh("echo (").1, 2);
+    assert_eq!(hzksh("return; echo $?").0, "2\n");
+    assert_eq!(hzksh("f(){ return 3; }; f; echo $?").0, "3\n");
+}
+
+#[test]
+fn a_script_stops_at_a_syntax_error_with_status_2() {
+    let file = std::env::temp_dir().join(format!("hzksh-syntax-{}.sh", std::process::id()));
+    std::fs::write(&file, "echo a\necho )\necho b\n").unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc"])
+        .arg(&file)
+        .output()
+        .unwrap();
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "a\n");
+    assert_eq!(output.status.code(), Some(2));
 }

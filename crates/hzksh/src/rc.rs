@@ -56,7 +56,13 @@ fn run_lines(shell: &mut Shell, name: &str, text: &str, base: &Streams) -> i32 {
                 crate::error::set_location(Some(crate::error::Place::new(name, start_line)));
                 ShellError::new(error.code, error.message).print();
                 crate::error::set_location(None);
-                shell.last_status = 1;
+                // A script stops: running on would run the rest out of its
+                // block. In an interactive shell the file goes on, so one bad
+                // line in the rc file does not lose the aliases after it.
+                shell.last_status = crate::exec::STATUS_SYNTAX;
+                if shell.job_control.is_none() {
+                    return shell.last_status;
+                }
                 pending.clear();
                 continue;
             }
@@ -98,7 +104,7 @@ fn run_lines(shell: &mut Shell, name: &str, text: &str, base: &Streams) -> i32 {
         crate::error::set_location(Some(crate::error::Place::new(name, start_line)));
         ShellError::new(PARSE_INCOMPLETE, why).print();
         crate::error::set_location(None);
-        shell.last_status = 1;
+        shell.last_status = crate::exec::STATUS_SYNTAX;
     }
     shell.last_status
 }
@@ -397,14 +403,16 @@ mod tests {
     }
 
     #[test]
-    fn scripts_continue_after_errors_and_join_lines() {
+    fn scripts_go_on_after_failures_and_stop_at_syntax_errors() {
         let mut shell = Shell::new(Vars::default(), std::env::temp_dir());
         crate::builtins::install(&mut shell);
-        let script = "A=1\nB=$(echo \\\n two)\necho ) oops\nalias x='echo hi'\nC='multi\nline'\n";
-        run_script(&mut shell, "test", script, &Streams::inherit());
+        let script = "A=1\nB=$(echo \\\n two)\nfalse\nalias x='echo hi'\nC='multi\nline'\necho ) oops\nD=1\n";
+        let status = run_script(&mut shell, "test", script, &Streams::inherit());
+        assert_eq!(status, crate::exec::STATUS_SYNTAX);
         assert_eq!(shell.vars.get("A"), Some("1"));
         assert_eq!(shell.vars.get("B"), Some("two"));
         assert_eq!(shell.vars.get("C"), Some("multi\nline"));
+        assert_eq!(shell.vars.get("D"), None);
         assert_eq!(shell.aliases.get("x").map(String::as_str), Some("echo hi"));
     }
 

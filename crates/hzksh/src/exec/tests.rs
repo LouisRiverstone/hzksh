@@ -142,7 +142,7 @@ fn aliases_apply() {
 #[test]
 fn parse_errors_fail_without_running() {
     let mut shell = shell();
-    assert_eq!(run_line(&mut shell, "echo a && ; echo b"), 1);
+    assert_eq!(run_line(&mut shell, "echo a && ; echo b"), STATUS_SYNTAX);
 }
 
 fn wait_for_jobs(shell: &mut Shell) {
