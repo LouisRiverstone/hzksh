@@ -337,7 +337,18 @@ impl Config {
     /// (on or off); `segments` every segment of the plugins that are on, or
     /// is empty to skip checking `[prompt] left` and `right`.
     pub fn problems(&self, plugins: &[&str], segments: &[&str]) -> Vec<Problem> {
-        let at = |section: &str, key: &str| locate(&self.source, section, key);
+        // A key set by its old name is found at the old name's line.
+        let at = |section: &str, key: &str| {
+            locate(&self.source, section, key).or_else(|| {
+                let (old_section, old_key, ..) =
+                    self.renamed
+                        .iter()
+                        .find(|(_, _, new_section, new_key, _)| {
+                            *new_section == section && *new_key == key
+                        })?;
+                locate(&self.source, old_section, old_key)
+            })
+        };
         let mut found: Vec<Problem> = self
             .unknown(plugins)
             .into_iter()
@@ -346,6 +357,15 @@ impl Config {
                 message,
             })
             .collect();
+        found.extend(self.renamed.iter().map(|(section, key, new_section, new_key, since)| {
+            Problem {
+                line: at(section, key),
+                message: format!(
+                    "`[{section}] {key}` is now `[{new_section}] {new_key}` (renamed in {since}); \
+                     it still works, and `hzksh config migrate` rewrites it"
+                ),
+            }
+        }));
         let wants = documented_wants();
         let check = |section: &str, key: &str, value: &Value| {
             let want = explicit(section, key)

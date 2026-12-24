@@ -14,6 +14,79 @@ pub const DEFAULT_CONFIG: &str = include_str!("../assets/config.default.toml");
 /// terminal session): they run only when `[plugins]` turns them on.
 pub const OFF_BY_DEFAULT: [&str; 2] = ["git_auto_fetch", "tmux"];
 
+/// A key that changed name: `(old section, old key, new section, new
+/// key, version of the change)`. The old name keeps working, with a note
+/// that names the new one, until a whole release has gone by with that
+/// note; only then may it leave this table. `hzksh config migrate`
+/// rewrites the file.
+pub type Renamed = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+);
+
+pub const RENAMED: [Renamed; 3] = [
+    ("prompt", "style", "prompt", "design", "0.7.0"),
+    (
+        "plugins.sys",
+        "duration_threshold_ms",
+        "plugins.duration",
+        "threshold_ms",
+        "0.2.0",
+    ),
+    (
+        "plugins.sys",
+        "time_format",
+        "plugins.time",
+        "format",
+        "0.2.0",
+    ),
+];
+
+/// The table at the dotted `section` (`plugins.sys`), when there is one.
+fn table_at<'a>(table: &'a mut toml::Table, section: &str) -> Option<&'a mut toml::Table> {
+    section.split('.').try_fold(table, |table, name| {
+        table.get_mut(name).and_then(toml::Value::as_table_mut)
+    })
+}
+
+/// The table at `section`, created when missing.
+fn table_or_new<'a>(table: &'a mut toml::Table, section: &str) -> Option<&'a mut toml::Table> {
+    section.split('.').try_fold(table, |table, name| {
+        table
+            .entry(name)
+            .or_insert_with(|| toml::Value::Table(toml::Table::new()))
+            .as_table_mut()
+    })
+}
+
+/// Moves each renamed key of `table` to its new name (when the new one is
+/// not set too) and returns the renames found. A section left empty by the
+/// move goes away, so `[plugins.sys]` does not read as a plugin.
+fn apply_renames(table: &mut toml::Table) -> Vec<Renamed> {
+    let mut found = Vec::new();
+    for renamed in RENAMED {
+        let (old_section, old_key, new_section, new_key, _) = renamed;
+        let Some(value) = table_at(table, old_section).and_then(|old| old.remove(old_key)) else {
+            continue;
+        };
+        found.push(renamed);
+        if let Some(new) = table_or_new(table, new_section) {
+            new.entry(new_key).or_insert(value);
+        }
+        let Some((parent, name)) = old_section.rsplit_once('.') else {
+            continue;
+        };
+        let empty = table_at(table, old_section).is_some_and(|old| old.is_empty());
+        if let Some(parent) = table_at(table, parent).filter(|_| empty) {
+            parent.remove(name);
+        }
+    }
+    found
+}
+
 #[derive(Debug, Default)]
 pub struct Config {
     pub table: toml::Table,
@@ -23,16 +96,21 @@ pub struct Config {
     plugin_configs: HashMap<String, PluginConfig>,
     /// The file's text, to name the line of each problem.
     pub(crate) source: String,
+    /// Keys the file sets by an old name (already moved to the new one).
+    pub renamed: Vec<Renamed>,
 }
 
 impl Config {
     /// Parses a config file's text. `[plugins] name = false` turns a plugin
     /// off; `[plugins.name]` passes it options (and may hold `enabled`).
     pub fn parse(text: &str) -> Result<Self, ShellError> {
-        let table: toml::Table = text
+        let mut table: toml::Table = text
             .parse()
             .map_err(|error: toml::de::Error| ShellError::new(CONFIG_INVALID, error.to_string()))?;
-        let mut config = Config::default();
+        let mut config = Config {
+            renamed: apply_renames(&mut table),
+            ..Config::default()
+        };
         let plugins = table.get("plugins").and_then(toml::Value::as_table);
         for (name, value) in plugins.into_iter().flatten() {
             match value {
@@ -281,6 +359,50 @@ pub fn config_dir(vars: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn old_key_names_still_work_with_a_note() {
+        let text = "[prompt]\nstyle = \"classic\"\n[plugins.sys]\nduration_threshold_ms = 500\n";
+        let config = Config::parse(text).unwrap();
+        let design = config.section("prompt").and_then(|p| p.get("design"));
+        assert_eq!(design.and_then(toml::Value::as_str), Some("classic"));
+        let duration = config
+            .plugin_configs()
+            .get("duration")
+            .map(|c| c.int("threshold_ms", 0));
+        assert_eq!(duration, Some(500));
+        assert!(!config.is_enabled("sys") || !config.plugin_configs().contains_key("sys"));
+        assert!(config.unknown_keys(&["duration", "time"]).is_empty());
+        let notes: Vec<String> = config
+            .problems(&["duration", "time"], &[])
+            .into_iter()
+            .map(|problem| format!("{:?} {}", problem.line, problem.message))
+            .collect();
+        assert_eq!(notes.len(), 2, "{notes:?}");
+        assert!(notes[0].starts_with("Some(2) `[prompt] style` is now `[prompt] design`"));
+    }
+
+    #[test]
+    fn every_key_a_release_documented_is_still_read() {
+        let known = documented_keys();
+        let history = include_str!("../tests/fixtures/documented-keys.txt");
+        for line in history.lines().filter(|line| !line.starts_with('#')) {
+            let mut words = line.split(' ');
+            let (Some(section), Some(key)) = (words.next(), words.next()) else {
+                continue;
+            };
+            let section = if section == "-" { "" } else { section };
+            let read = known
+                .get(section)
+                .is_some_and(|keys| keys.iter().any(|k| k == key));
+            let renamed = RENAMED.iter().any(|(s, k, ..)| *s == section && *k == key);
+            assert!(
+                read || renamed,
+                "`[{section}] {key}` ({line}) is neither read nor renamed"
+            );
+        }
+    }
 
     #[test]
     fn a_key_outside_its_section_names_the_section() {
@@ -363,7 +485,6 @@ mod tests {
             assert!(keys.iter().any(|k| k == key), "{section}.{key}");
         }
     }
-    use super::*;
 
     #[test]
     fn default_template_parses() {
