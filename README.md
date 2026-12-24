@@ -253,6 +253,11 @@ left behind after Windows slept.
 Ctrl+R, abbreviations, `z`, the palette), in a temporary folder with a history
 of its own; `next` goes to the next step and `exit` removes the folder.
 
+After that, the first prompt of each day shows one tip about something the
+history says you never used (`z`, the palette, `dsh` if you use docker),
+never the same one twice; `hzksh tips` lists them and `[ui] tips = false`
+turns them off.
+
 ## Updating
 
 Once a day, in the background, an interactive hzksh checks whether a newer
