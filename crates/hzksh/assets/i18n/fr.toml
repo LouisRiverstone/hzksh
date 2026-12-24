@@ -361,6 +361,15 @@ name = "français"
 "usage: winhost [PORT...]" = "usage : winhost [PORT...]"
 "Under WSL, prints the address of Windows as seen from Linux ($WINHOST); with ports, says whether something on Windows answers on each." = "Sous WSL, affiche l'adresse de Windows vue depuis Linux ($WINHOST) ; avec des ports, dit si quelque chose répond sur chacun côté Windows."
 "add `dnsTunneling=true` (or `networkingMode=mirrored`) under [wsl2] in %USERPROFILE%\\.wslconfig, then `wsl.exe --shutdown`" = "ajoutez `dnsTunneling=true` (ou `networkingMode=mirrored`) sous [wsl2] dans %USERPROFILE%\\.wslconfig, puis `wsl.exe --shutdown`"
+"Docker Desktop is installed but not reachable from this distribution: `docker` only complains" = "Docker Desktop est installé mais n'atteint pas cette distribution : `docker` ne fait que se plaindre"
+"start Docker Desktop and turn this distribution on in Settings → Resources → WSL integration" = "lancez Docker Desktop et activez cette distribution dans Settings → Resources → WSL integration"
+"Docker Desktop reaches this distribution" = "Docker Desktop atteint cette distribution"
+"git asks for passwords here, while Windows has the Git Credential Manager" = "git demande des mots de passe ici, alors que Windows a le Git Credential Manager"
+"the Windows drives are mounted without `metadata`: chmod has no effect on /mnt/c" = "les disques de Windows sont montés sans `metadata` : chmod n'a aucun effet sur /mnt/c"
+"add `options = \"metadata\"` under [automount] in /etc/wsl.conf, then `wsl.exe --shutdown`" = "ajoutez `options = \"metadata\"` sous [automount] dans /etc/wsl.conf, puis `wsl.exe --shutdown`"
+"git sees every file of this repository change mode, because /mnt/c has no modes" = "git voit le mode de chaque fichier de ce dépôt changer, car /mnt/c ne garde pas les modes"
+"core.autocrlf is true here: Linux tools write \\n and git shows whole files as changed" = "core.autocrlf vaut true ici : les outils Linux écrivent \\n et git montre des fichiers entiers comme modifiés"
+
 
 
 

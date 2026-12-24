@@ -364,4 +364,12 @@ whole = [
   "usage: winhost [PORT...]",
   "Under WSL, prints the address of Windows as seen from Linux ($WINHOST); with ports, says whether something on Windows answers on each.",
   "add `dnsTunneling=true` (or `networkingMode=mirrored`) under [wsl2] in %USERPROFILE%\\.wslconfig, then `wsl.exe --shutdown`",
+  "Docker Desktop is installed but not reachable from this distribution: `docker` only complains",
+  "start Docker Desktop and turn this distribution on in Settings → Resources → WSL integration",
+  "Docker Desktop reaches this distribution",
+  "git asks for passwords here, while Windows has the Git Credential Manager",
+  "the Windows drives are mounted without `metadata`: chmod has no effect on /mnt/c",
+  "add `options = \"metadata\"` under [automount] in /etc/wsl.conf, then `wsl.exe --shutdown`",
+  "git sees every file of this repository change mode, because /mnt/c has no modes",
+  "core.autocrlf is true here: Linux tools write \\n and git shows whole files as changed",
 ]

@@ -361,6 +361,15 @@ name = "简体中文"
 "usage: winhost [PORT...]" = "用法：winhost [PORT...]"
 "Under WSL, prints the address of Windows as seen from Linux ($WINHOST); with ports, says whether something on Windows answers on each." = "在 WSL 下，显示从 Linux 看到的 Windows 地址（$WINHOST）；给出端口时，说明 Windows 上每个端口是否有响应。"
 "add `dnsTunneling=true` (or `networkingMode=mirrored`) under [wsl2] in %USERPROFILE%\\.wslconfig, then `wsl.exe --shutdown`" = "在 %USERPROFILE%\\.wslconfig 的 [wsl2] 下添加 `dnsTunneling=true`（或 `networkingMode=mirrored`），然后运行 `wsl.exe --shutdown`"
+"Docker Desktop is installed but not reachable from this distribution: `docker` only complains" = "已安装 Docker Desktop，但当前发行版无法使用：`docker` 只会报错"
+"start Docker Desktop and turn this distribution on in Settings → Resources → WSL integration" = "启动 Docker Desktop，并在 Settings → Resources → WSL integration 中启用当前发行版"
+"Docker Desktop reaches this distribution" = "Docker Desktop 可在当前发行版中使用"
+"git asks for passwords here, while Windows has the Git Credential Manager" = "git 在这里会询问密码，而 Windows 上有 Git Credential Manager"
+"the Windows drives are mounted without `metadata`: chmod has no effect on /mnt/c" = "Windows 磁盘挂载时没有 `metadata`：chmod 在 /mnt/c 上无效"
+"add `options = \"metadata\"` under [automount] in /etc/wsl.conf, then `wsl.exe --shutdown`" = "在 /etc/wsl.conf 的 [automount] 下添加 `options = \"metadata\"`，然后运行 `wsl.exe --shutdown`"
+"git sees every file of this repository change mode, because /mnt/c has no modes" = "由于 /mnt/c 不保存权限，git 会认为此仓库所有文件的权限都变了"
+"core.autocrlf is true here: Linux tools write \\n and git shows whole files as changed" = "这里的 core.autocrlf 为 true：Linux 工具写入 \\n，git 会把整个文件显示为已修改"
+
 
 
 
