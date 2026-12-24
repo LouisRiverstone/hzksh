@@ -487,3 +487,20 @@ fn marks_take_cd_back_to_a_directory() {
     assert_eq!(run_line(&mut shell, "cd @api 2>/dev/null"), 1);
     let _ = std::fs::remove_dir_all(home);
 }
+
+#[test]
+fn with_gives_a_secret_to_one_command_only() {
+    let mut shell = shell();
+    shell.config = crate::config::Config::parse(
+        "[secrets]\nTEST_SECRET = \"printf value-1\"\nAUTO_SECRET = { command = \"printf auto\", for = [\"printenv\"] }\n",
+    )
+    .unwrap();
+    assert_eq!(
+        out(&mut shell, "with TEST_SECRET -- printenv TEST_SECRET"),
+        "value-1\n"
+    );
+    assert_eq!(out(&mut shell, "echo \"[${TEST_SECRET-}]\""), "[]\n");
+    assert_eq!(out(&mut shell, "printenv AUTO_SECRET"), "auto\n");
+    assert_eq!(run_line(&mut shell, "with MISSING -- true 2>/dev/null"), 1);
+    assert_eq!(run_line(&mut shell, "with TEST_SECRET 2>/dev/null"), 1);
+}

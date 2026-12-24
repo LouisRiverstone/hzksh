@@ -279,6 +279,22 @@ cd !$         # the last word of the last command
 !42  !-2      # entry 42 of fc -l, the one before the last
 echo !!:1     # one word of an event; also :$, :^ and :*</code></pre>
 
+<h2>Secrets on demand</h2>
+<p>An API key does not need to live in <code>.hzkshrc</code>. Name, under
+<code>[secrets]</code> in <code>config.toml</code>, the command that prints
+it: <code>pass</code>, <code>secret-tool lookup</code>, <code>op read</code>,
+<code>gh auth token</code>.</p>
+<pre><code>[secrets]
+OPENAI_API_KEY = "pass show openai"
+GITHUB_TOKEN = { command = "gh auth token", for = ["terraform"], keep = "1h" }</code></pre>
+<p><code>with OPENAI_API_KEY -- aider</code> gives the key to that one
+command. The commands in <code>for</code> get it every time they run, with
+no <code>with</code>. The value is read the first time it is needed and kept
+in memory for <code>keep</code> (15 minutes by default, <code>"0"</code>
+reads it every time). It never becomes a variable of the session, so
+<code>env</code>, <code>set</code>, <code>set -x</code> and the history
+never show it.</p>
+
 <h2>Marks</h2>
 <p>A mark is a name for a directory you go back to often.</p>
 <pre><code>mark api                       # this directory is now @api
