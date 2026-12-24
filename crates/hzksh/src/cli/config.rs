@@ -13,7 +13,7 @@ use crate::config::{Config, DEFAULT_CONFIG, config_dir};
 use crate::config_check::{describe, locate, tilde};
 use crate::shell::{Shell, Vars};
 
-const USAGE: &str = "usage: hzksh config get KEY | set KEY VALUE | unset KEY | edit | path | reset | schema [--print]";
+const USAGE: &str = "usage: hzksh config get KEY | set KEY VALUE | unset KEY | edit | path | reset | schema [--print] | migrate";
 const SCHEMA_LINE: &str = "#:schema ./config.schema.json";
 const CONFIG_REFUSED: &str = "CONFIG_REFUSED";
 
@@ -85,6 +85,93 @@ pub fn unset_in(source: &str, section: &str, key: &str) -> Option<String> {
         .map(|(_, line)| line.to_owned())
         .collect();
     Some(join(&lines))
+}
+
+/// `source` with every key of [`crate::config::RENAMED`] under its new
+/// name, and what changed. A key renamed in place keeps its line, value and
+/// comment; one that moves to another section is written under that
+/// section, and a section it leaves empty goes away.
+pub fn migrate_in(source: &str) -> (String, Vec<String>) {
+    let mut text = source.to_owned();
+    let mut changed = Vec::new();
+    for (section, key, new_section, new_key, _) in crate::config::RENAMED {
+        let Some(at) = locate(&text, section, key) else {
+            continue;
+        };
+        changed.push(format!("[{section}] {key} → [{new_section}] {new_key}"));
+        let taken = locate(&text, new_section, new_key).is_some();
+        if section == new_section && !taken {
+            let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+            let line = &lines[at - 1];
+            let indent = line.len() - line.trim_start().len();
+            let rest = line.trim_start()[key.len()..].to_owned();
+            lines[at - 1] = format!("{}{new_key}{rest}", &line[..indent]);
+            text = join(&lines);
+            continue;
+        }
+        let value = text
+            .parse::<toml::Table>()
+            .ok()
+            .and_then(|table| section_value(&table, section, key));
+        text = unset_in(&text, section, key).unwrap_or(text);
+        if let Some(value) = value.filter(|_| !taken) {
+            text = set_in(&text, new_section, new_key, &value).0;
+        }
+        text = without_empty_section(&text, section);
+    }
+    (text, changed)
+}
+
+/// `section.key` of a parsed config (`section` may be dotted).
+fn section_value(table: &toml::Table, section: &str, key: &str) -> Option<Value> {
+    section
+        .split('.')
+        .try_fold(table, |table, name| table.get(name)?.as_table())?
+        .get(key)
+        .cloned()
+}
+
+/// `source` without the header of `section` when nothing but blank and
+/// comment lines follow it before the next section.
+fn without_empty_section(source: &str, section: &str) -> String {
+    let Some(header) = locate(source, section, "") else {
+        return source.to_owned();
+    };
+    let lines: Vec<&str> = source.lines().collect();
+    let empty = lines[header..]
+        .iter()
+        .take_while(|line| !line.trim_start().starts_with('['))
+        .all(|line| line.trim().is_empty() || line.trim_start().starts_with('#'));
+    if !empty {
+        return source.to_owned();
+    }
+    let kept: Vec<String> = lines
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| index + 1 != header)
+        .map(|(_, line)| (*line).to_owned())
+        .collect();
+    join(&kept)
+}
+
+/// `hzksh config migrate`: writes the renamed keys under their new names.
+fn migrate() -> Result<(), ShellError> {
+    let path = file()?;
+    let Ok(source) = std::fs::read_to_string(&path) else {
+        println!("{} does not exist; nothing to migrate", shown(&path));
+        return Ok(());
+    };
+    let (text, changed) = migrate_in(&source);
+    if changed.is_empty() {
+        println!("{} already uses the current names", shown(&path));
+        return Ok(());
+    }
+    save(&path, &text)?;
+    for line in &changed {
+        println!("  {line}");
+    }
+    println!("{} migrated; the old file is config.toml.bak", shown(&path));
+    Ok(())
 }
 
 fn join(lines: &[String]) -> String {
@@ -341,6 +428,7 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
         ["edit"] => edit(compiled),
         ["schema"] => schema(false),
         ["schema", "--print"] => schema(true),
+        ["migrate"] => migrate(),
         ["reset"] => {
             let path = file()?;
             save(&path, DEFAULT_CONFIG)?;
@@ -406,5 +494,38 @@ mod tests {
         );
         let (_, set) = value_of(&config, "prompt", "add_newline").unwrap();
         assert!(!set);
+    }
+
+    #[test]
+    fn migrate_renames_in_place_and_moves_between_sections() {
+        let source = "[prompt]\nstyle = \"rails\"   # mine\nlines = 2\n\n\
+                      [plugins.sys]\nduration_threshold_ms = 500\ntime_format = \"%H:%M\"\n\n\
+                      [colors]\ntheme = \"x\"\n";
+        let (text, changed) = migrate_in(source);
+        assert_eq!(changed.len(), 3);
+        assert!(
+            text.contains("design = \"rails\"   # mine\nlines = 2"),
+            "{text}"
+        );
+        assert!(!text.contains("[plugins.sys]"), "{text}");
+        let table: toml::Table = text.parse().unwrap();
+        let get = |section: &str, key: &str| section_value(&table, section, key);
+        assert_eq!(
+            get("plugins.duration", "threshold_ms"),
+            Some(Value::Integer(500))
+        );
+        assert_eq!(
+            get("plugins.time", "format"),
+            Some(Value::String("%H:%M".into()))
+        );
+        assert_eq!(get("colors", "theme"), Some(Value::String("x".into())));
+        assert_eq!(migrate_in(&text).1, Vec::<String>::new());
+    }
+
+    #[test]
+    fn migrate_keeps_the_new_name_when_both_are_set() {
+        let (text, changed) = migrate_in("[prompt]\nstyle = \"a\"\ndesign = \"b\"\n");
+        assert_eq!(changed.len(), 1);
+        assert_eq!(text, "[prompt]\ndesign = \"b\"\n");
     }
 }
