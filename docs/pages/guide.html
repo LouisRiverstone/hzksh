@@ -214,8 +214,8 @@ pick goes in the line with its first blank selected, so what you type
 replaces the blank's default. Tab goes to the next blank, and after the last
 one to the end of the snippet. Once you change the text around the blanks,
 Tab completes again.</p>
-<pre><code>snip add drun 'docker run --rm -it {{image}} {{cmd:bash}}'
-snip add klogs 'kubectl -n {{ns:default}} logs -f {{pod}}'
+<pre><code>snip add drun 'docker run --rm -it &#123;&#123;image}} &#123;&#123;cmd:bash}}'
+snip add klogs 'kubectl -n &#123;&#123;ns:default}} logs -f &#123;&#123;pod}}'
 snip list                       # the project's too, marked
 snip rm klogs</code></pre>
 <p>They are kept in <code>~/.config/hzksh/snippets.toml</code>, which you
@@ -359,7 +359,7 @@ RUST_LOG = "debug"
 [prompt]
 right = ["rust"]            # added to your own segments
 [snippets]
-migrate = "cargo run --bin migrate -- {{direction:up}}"</code></pre>
+migrate = "cargo run --bin migrate -- &#123;&#123;direction:up}}"</code></pre>
 
 <h2>Functions and plugins in files</h2>
 <p>A function kept in <code>~/.config/hzksh/functions/&lt;name&gt;.sh</code>
