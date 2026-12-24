@@ -7,6 +7,7 @@ mod manifest;
 mod plugin;
 
 pub use plugin::TEMPLATE as PLUGIN_TEMPLATE;
+mod bug_report;
 pub mod complete;
 mod config;
 mod configure;
@@ -97,7 +98,13 @@ fn env() -> Result<Env, ShellError> {
 
 /// What `hzksh <command> --help` prints. Part of the stable surface: the
 /// snapshot in `tests/fixtures/cli-help.txt` changes only on purpose.
-pub const USAGES: [(&str, &str); 16] = [
+pub const USAGES: [(&str, &str); 17] = [
+    (
+        "bug-report",
+        "usage: hzksh bug-report\n\
+                prints the text of an issue: version, system, terminal, doctor, config with\n\
+                private values masked and the latest internal error; nothing is sent",
+    ),
     (
         "config",
         "usage: hzksh config get KEY | set KEY VALUE | unset KEY\n       \
@@ -177,7 +184,8 @@ pub const USAGES: [(&str, &str); 16] = [
 /// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
 /// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
-    const COMMANDS: [&str; 16] = [
+    const COMMANDS: [&str; 17] = [
+        "bug-report",
         "keys",
         "plugin",
         "rebuild",
@@ -240,6 +248,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "config" => config::run(&args[2..], compiled),
         "stats" => stats::run(&args[2..]),
         "record" => record::run(&args[2..]),
+        "bug-report" => bug_report::run(&args[2..]),
         _ => return None,
     };
     Some(match result {

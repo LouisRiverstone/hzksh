@@ -65,6 +65,36 @@ impl Check {
     }
 }
 
+/// Internal errors of the last week, from their reports.
+fn crash_check(vars: &dyn Fn(&str) -> Option<String>) -> Option<Check> {
+    let dir = crate::crash::dir(vars)?;
+    let week = std::time::Duration::from_secs(7 * 24 * 3600);
+    let recent: Vec<_> = crate::crash::recent(&dir)
+        .into_iter()
+        .filter(|(file, _)| {
+            file.metadata()
+                .and_then(|meta| meta.modified())
+                .ok()
+                .and_then(|time| time.elapsed().ok())
+                .is_some_and(|age| age < week)
+        })
+        .collect();
+    let (latest, message) = recent.first()?;
+    let count = match recent.len() {
+        1 => "1 internal error".to_owned(),
+        n => format!("{n} internal errors"),
+    };
+    let home = vars("HOME").map(std::path::PathBuf::from);
+    Some(Check::new(
+        Level::Warn,
+        format!("{count} in the last week; the latest: {message}"),
+        format!(
+            "report in {}\n`hzksh bug-report` writes the text of an issue with it",
+            crate::config_check::tilde(latest, home.as_deref())
+        ),
+    ))
+}
+
 fn config_check(file: Option<&Path>) -> Check {
     let Some(file) = file else {
         return Check::new(Level::Warn, "no config directory: HOME is not set", "");
@@ -292,6 +322,7 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
         .chain(scripts.iter().map(String::as_str))
         .collect();
     checks.extend(safety_checks(&shell, &vars));
+    checks.extend(crash_check(&vars));
     checks.push(font_check(IconMode::from_config(&config)));
     checks.push(color_check(&vars));
     let binary = crate::builtins::current_binary().ok();

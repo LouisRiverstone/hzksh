@@ -3,7 +3,8 @@
 //! deliberate change, `HZKSH_BLESS=1 cargo test --test cli` rewrites it.
 #![allow(clippy::unwrap_used)]
 
-const COMMANDS: [&str; 16] = [
+const COMMANDS: [&str; 17] = [
+    "bug-report",
     "config",
     "configure",
     "design",

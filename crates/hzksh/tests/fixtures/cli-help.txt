@@ -35,6 +35,12 @@ commands:
   profile [--all]          time plugins, rc and prompt segments
   plugin new|add|remove    manage plugins
   rebuild                  rebuild the binary with the plugins in config.toml
+  bug-report               the text of an issue to paste; nothing is sent
+
+$ hzksh bug-report --help
+usage: hzksh bug-report
+prints the text of an issue: version, system, terminal, doctor, config with
+private values masked and the latest internal error; nothing is sent
 
 $ hzksh config --help
 usage: hzksh config get KEY | set KEY VALUE | unset KEY
