@@ -173,6 +173,7 @@ name = "日本語"
 "~/.hzkshrc parses; {n} line(s) would run differently under sh rules" = "~/.hzkshrc は正しいですが、{n} 行が sh のルールでは違う動きになります"
 "hzksh: reindented {file}" = "hzksh: {file} をインデントし直しました"
 "left as is: the reindented text does not parse ({error})" = "そのままにしました: インデントし直した文が解析できません ({error})"
+"exit {code} after {took}" = "{took} 後に終了コード {code}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -439,6 +440,13 @@ name = "日本語"
 "~/.hzkshrc parses, and runs the same under sh rules" = "~/.hzkshrc は正しく、sh のルールでも同じように動きます"
 "~/.hzkshrc is not indented the way `hzksh fmt` writes it" = "~/.hzkshrc は `hzksh fmt` のインデントになっていません"
 "only if you source it from bash: hzksh lint ~/.hzkshrc" = "bash から読み込む場合のみ: hzksh lint ~/.hzkshrc"
+"running" = "実行中"
+"suspended" = "一時停止"
+"done" = "終了"
+"bring to the foreground" = "フォアグラウンドに戻す"
+"go on in the background" = "バックグラウンドで続行"
+"it is paused: `fg` brings it back, `bg` lets it go on in the background, `jobs` lists what is paused" = "一時停止しました: `fg` で戻し、`bg` でバックグラウンドで続行し、`jobs` で一覧を表示します"
+
 
 
 

@@ -25,7 +25,10 @@ into the binary.
   `&&` / `||`, `$(...)`, globs, brace expansion, `if` / `for` / `while` /
   `case`, `[[ ]]`, functions, arrays, `${var#pattern}` and the other
   parameter expansions, `$(( ))` arithmetic and job control (`&`, `Ctrl+Z`,
-  `fg`, `bg`). Scripts are checked against `/bin/sh` in CI.
+  `fg`, `bg`). `jobs` shows where each job started and how long it has run,
+  `fg` and `bg` without a number open a list when several jobs qualify, and a
+  background job that ends says so at the next prompt with its exit status and
+  duration. Scripts are checked against `/bin/sh` in CI.
 - **Native plugins.** Git aliases, `z`, `extract`, fzf bindings, sudo toggle,
   history substring search, per-directory history, nvm, clipboard helpers,
   completions for git, docker and npm/bun/pnpm/yarn, and about 60 prompt

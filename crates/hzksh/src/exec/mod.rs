@@ -1557,6 +1557,9 @@ struct ForegroundGroup {
     pgid: Option<Pid>,
     pids: Vec<Pid>,
     text: Vec<String>,
+    /// When its first process started: a job stopped with Ctrl+Z has run
+    /// since then.
+    started: Option<std::time::Instant>,
 }
 
 impl ForegroundGroup {
@@ -1574,6 +1577,7 @@ impl ForegroundGroup {
     }
 
     fn join_pid(&mut self, pid: Pid) {
+        self.started.get_or_insert_with(std::time::Instant::now);
         let pgid = *self.pgid.get_or_insert(pid);
         let _ = setpgid(pid, pgid);
         self.pids.push(pid);
@@ -1596,6 +1600,9 @@ fn wait_foreground(shell: &mut Shell, running: Vec<Running>, group: ForegroundGr
             .collect(),
         text: group.text.join(" | "),
         nohup: false,
+        dir: std::path::PathBuf::new(),
+        started: group.started.unwrap_or_else(std::time::Instant::now),
+        finished: None,
     };
     jobs::wait_job(&mut job);
     if let Some(control) = &shell.job_control {
@@ -1605,8 +1612,10 @@ fn wait_foreground(shell: &mut Shell, running: Vec<Running>, group: ForegroundGr
         let id = shell.jobs.add(pgid, group.pids, job.text.clone());
         if let Some(added) = shell.jobs.jobs.last_mut() {
             added.procs = job.procs.clone();
+            added.started = job.started;
         }
         let _ = writeln!(io::stderr(), "\n[{id}]  suspended  {}", job.text);
+        jobs::hint_once(shell);
         return jobs::STATUS_STOPPED;
     }
     let mut child_states = job.procs.iter().map(|(_, state)| *state);

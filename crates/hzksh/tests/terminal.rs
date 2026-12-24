@@ -247,6 +247,53 @@ fn ctrl_z_stops_and_fg_bg_resume() {
 }
 
 #[test]
+fn several_jobs_are_picked_and_say_where_and_how_long() {
+    let mut term = Term::start("jobpick");
+    term.send("sleep 41\r");
+    term.read(Duration::from_millis(500));
+    term.send("\x1a");
+    // The first Ctrl+Z says how to get the job back; the next does not.
+    term.wait_for("`fg` brings it back");
+    term.settle();
+    term.send("sleep 42\r");
+    term.read(Duration::from_millis(500));
+    term.send("\x1a");
+    let shown = term.wait_for("suspended  sleep 42");
+    assert!(!shown.contains("`fg` brings it back"), "{shown:?}");
+    term.settle();
+    term.read(Duration::from_millis(300));
+    assert!(
+        !term.seen.contains("`fg` brings it back"),
+        "{:?}",
+        term.seen
+    );
+    term.send("jobs\r");
+    // Each job with the folder it started in and how long it has run.
+    let dir = std::env::current_dir().unwrap();
+    term.wait_for("sleep 41");
+    term.wait_for(&dir.display().to_string());
+    term.settle();
+    // `bg` with two stopped jobs: a list, most recent first.
+    term.send("bg\r");
+    term.wait_for("go on in the background");
+    term.settle();
+    term.send("41");
+    term.read(Duration::from_millis(300));
+    term.send("\r");
+    term.wait_for("continued  sleep 41");
+    term.settle();
+    term.send("jobs -r\r");
+    term.wait_for("running");
+    term.wait_for("sleep 41");
+    term.settle();
+    term.send("kill %1 %2; kill -CONT %2; sleep 0.3; echo gone$((2+3))\r");
+    term.wait_for("gone5");
+    // The next prompt tells how each one ended.
+    term.send("\r");
+    term.wait_for("exit 143 after");
+}
+
+#[test]
 fn resizing_updates_columns() {
     let mut term = Term::start("resize");
     term.resize(123);

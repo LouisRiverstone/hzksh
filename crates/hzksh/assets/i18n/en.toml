@@ -174,6 +174,7 @@ messages = [
   "~/.hzkshrc parses; {n} line(s) would run differently under sh rules",
   "hzksh: reindented {file}",
   "left as is: the reindented text does not parse ({error})",
+  "exit {code} after {took}",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -442,4 +443,10 @@ whole = [
   "~/.hzkshrc parses, and runs the same under sh rules",
   "~/.hzkshrc is not indented the way `hzksh fmt` writes it",
   "only if you source it from bash: hzksh lint ~/.hzkshrc",
+  "running",
+  "suspended",
+  "done",
+  "bring to the foreground",
+  "go on in the background",
+  "it is paused: `fg` brings it back, `bg` lets it go on in the background, `jobs` lists what is paused",
 ]

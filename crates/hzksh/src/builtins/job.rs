@@ -1,6 +1,6 @@
 //! `jobs`, `fg`, `bg`, `wait`, `kill`, `disown`.
 
-use std::io::Write;
+use std::io::{IsTerminal, Write};
 
 use nix::sys::signal::{Signal, killpg};
 use nix::unistd::Pid;
@@ -44,6 +44,8 @@ pub fn jobs(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
                     None => shown,
                 }
             }
+            // At the terminal, where each job runs and for how long.
+            (false, false) if io.tty() => jobs::with_detail(format_job(job, color), job, color),
             (false, false) => format_job(job, color),
         };
         writeln!(io.stdout, "{line}").map_err(io_error)?;
@@ -51,10 +53,66 @@ pub fn jobs(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     Ok(0)
 }
 
+/// The job `fg` or `bg` without a number works on: the most recent one, or
+/// the one picked from a list when several qualify at the terminal.
+/// `Ok(None)`: the list was closed.
+fn chosen(
+    shell: &Shell,
+    args: &[String],
+    qualifies: impl Fn(&jobs::Job) -> bool,
+    title: &str,
+) -> Result<Option<usize>, ShellError> {
+    if spec(args).is_some() {
+        return shell.jobs.find(spec(args)).map(Some);
+    }
+    let candidates: Vec<usize> = (0..shell.jobs.jobs.len())
+        .filter(|index| qualifies(&shell.jobs.jobs[*index]))
+        .collect();
+    let at_terminal = std::io::stdin().is_terminal() && std::io::stderr().is_terminal();
+    if candidates.len() < 2 || !at_terminal {
+        return match candidates.last() {
+            Some(index) => Ok(Some(*index)),
+            None => shell.jobs.find(None).map(Some),
+        };
+    }
+    // Most recent first.
+    let items: Vec<hzksh_api::PickItem> = candidates
+        .iter()
+        .rev()
+        .map(|index| {
+            let job = &shell.jobs.jobs[*index];
+            hzksh_api::PickItem {
+                value: format!(
+                    "[{}]  {}  {}",
+                    job.id,
+                    crate::i18n::tr(job.describe()),
+                    job.text
+                ),
+                detail: jobs::job_detail(job),
+                tags: 0,
+            }
+        })
+        .collect();
+    let pick = hzksh_api::Pick {
+        title: crate::i18n::tr(title).into_owned(),
+        items: items.clone(),
+        ..hzksh_api::Pick::default()
+    };
+    let Some(value) =
+        crate::picker::run(pick, &shell.cwd).and_then(|values| values.into_iter().next())
+    else {
+        return Ok(None);
+    };
+    let position = items.iter().position(|item| item.value == value);
+    Ok(position.map(|at| candidates[candidates.len() - 1 - at]))
+}
+
 /// Resumes a job in the foreground and waits for it.
 pub fn fg(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     shell.jobs.poll();
-    let index = shell.jobs.find(spec(args))?;
+    let Some(index) = chosen(shell, args, |job| !job.is_done(), "bring to the foreground")? else {
+        return Ok(1);
+    };
     let Some(control) = &shell.job_control else {
         return Err(ShellError::new(
             JOB_CONTROL_DISABLED,
@@ -81,7 +139,15 @@ pub fn fg(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, She
 /// Resumes a stopped job in the background.
 pub fn bg(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     shell.jobs.poll();
-    let index = shell.jobs.find(spec(args))?;
+    let Some(index) = chosen(
+        shell,
+        args,
+        jobs::Job::is_stopped,
+        "go on in the background",
+    )?
+    else {
+        return Ok(1);
+    };
     let job = &mut shell.jobs.jobs[index];
     jobs::continue_job(job)?;
     writeln!(io.stderr, "[{}]  continued  {}", job.id, job.text).map_err(io_error)?;
