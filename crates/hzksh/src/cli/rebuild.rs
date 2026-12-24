@@ -6,7 +6,7 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use super::manifest::{self, Entry};
+use super::manifest::{self, Entry, Origin};
 use super::{Env, Source};
 use crate::ShellError;
 use crate::ui::{Detail, Steps};
@@ -32,6 +32,21 @@ pub fn generate(entries: &[Entry], source: &Source) -> (String, String) {
     for entry in entries {
         cargo.push_str(&format!("{} = {}\n", entry.name, entry.dependency()));
     }
+    // Every plugin builds against the shell's own API: one from git that
+    // names `hzksh-api` its own way would bring a second copy, whose
+    // `Plugin` is another trait.
+    for entry in entries {
+        let Origin::Git { url, .. } = &entry.origin else {
+            continue;
+        };
+        if matches!(source, Source::Git(core) if core == url) {
+            continue;
+        }
+        cargo.push_str(&format!(
+            "\n[patch.{url:?}]\nhzksh-api = {}\n",
+            source.dependency("hzksh-api")
+        ));
+    }
     cargo.push_str(
         "\n[profile.release]\nlto = \"fat\"\ncodegen-units = 1\nstrip = true\npanic = \"unwind\"\n",
     );
@@ -49,7 +64,7 @@ pub fn generate(entries: &[Entry], source: &Source) -> (String, String) {
     (cargo, main)
 }
 
-fn cargo_binary() -> Result<PathBuf, ShellError> {
+pub fn cargo_binary() -> Result<PathBuf, ShellError> {
     let path = std::env::var("PATH").unwrap_or_default();
     let in_path = hzksh_api::find_program(&path, "cargo");
     let home_cargo = std::env::var("CARGO_HOME")
@@ -121,6 +136,29 @@ fn compile(cargo: &Path, project: &Path, detail: &Detail) -> Result<(), ShellErr
     )))
 }
 
+/// The crates cargo names in `could not compile `NAME``, or in a failed
+/// fetch of their git source, from its output.
+pub fn broken_crates(output: &str, entries: &[Entry]) -> Vec<String> {
+    entries
+        .iter()
+        .filter(|entry| {
+            let quoted = format!("`{}`", entry.name);
+            // The generated `main.rs` fails on the plugin's line when it
+            // was written for another version of the API.
+            let call = format!("{}::plugins()", entry.ident());
+            output.lines().any(|line| {
+                let line = line.trim();
+                (line.starts_with("error: could not compile") && line.contains(&quoted))
+                    || (line.contains("failed to load source for dependency")
+                        && line.contains(&quoted))
+                    || (line.contains("failed to get") && line.contains(&quoted))
+                    || line.contains(&call)
+            })
+        })
+        .map(|entry| entry.name.clone())
+        .collect()
+}
+
 pub fn run(args: &[String], env: &Env) -> Result<(), ShellError> {
     let mut install_to = None;
     let mut rest = args.iter();
@@ -134,22 +172,58 @@ pub fn run(args: &[String], env: &Env) -> Result<(), ShellError> {
             }
         }
     }
-    let entries = manifest::load(&env.config_dir.join("plugins.toml"))?;
+    let mut entries = manifest::load(&env.config_dir.join("plugins.toml"))?;
     let project = env.data_dir.join("build");
     std::fs::create_dir_all(project.join("src"))
         .map_err(|e| failed(format!("{}: {e}", project.display())))?;
-    let (cargo_toml, main_rs) = generate(&entries, &env.source);
-    write_if_changed(&project.join("Cargo.toml"), &cargo_toml)?;
-    write_if_changed(&project.join("src/main.rs"), &main_rs)?;
-
     let cargo = cargo_binary()?;
     let config = crate::config::Config::load(&env.config_dir.join("config.toml")).0;
     let steps = Steps::for_stderr(&config);
-    let label = format!(
-        "compiling hzksh with {} plugin crate(s); the first build takes a few minutes",
-        entries.len()
-    );
-    steps.run(&label, |detail| compile(&cargo, &project, detail))?;
+    let mut left_out = Vec::new();
+    loop {
+        let (cargo_toml, main_rs) = generate(&entries, &env.source);
+        write_if_changed(&project.join("Cargo.toml"), &cargo_toml)?;
+        write_if_changed(&project.join("src/main.rs"), &main_rs)?;
+        let label = format!(
+            "compiling hzksh with {} plugin crate(s); the first build takes a few minutes",
+            entries.len()
+        );
+        let Err(error) = steps.run(&label, |detail| compile(&cargo, &project, detail)) else {
+            break;
+        };
+        // A plugin that does not build is left out, so the others still
+        // get in; the core failing stops everything.
+        let broken = broken_crates(&error.message, &entries);
+        if broken.is_empty() {
+            return Err(error);
+        }
+        for name in &broken {
+            let other_api = error
+                .message
+                .contains("multiple different versions of crate `hzksh_api`");
+            let why = match other_api {
+                true => {
+                    crate::i18n::tr("it was written for another version of hzksh-api").into_owned()
+                }
+                false => error
+                    .message
+                    .lines()
+                    .find(|line| {
+                        line.trim_start().starts_with("error")
+                            && !line.contains("could not compile")
+                    })
+                    .unwrap_or("it does not build")
+                    .trim()
+                    .to_owned(),
+            };
+            eprintln!(
+                "{}",
+                crate::i18n::tr(&format!("hzksh: left {name} out: {why}"))
+            );
+        }
+        entries.retain(|entry| !broken.contains(&entry.name));
+        left_out.extend(broken);
+    }
     let built = project.join("target/release/hzksh");
     let target = match install_to {
         Some(target) => target,
@@ -162,13 +236,21 @@ pub fn run(args: &[String], env: &Env) -> Result<(), ShellError> {
         "hzksh: installed {}; run `reload` in open shells to switch",
         target.display()
     );
+    if !left_out.is_empty() {
+        eprintln!(
+            "{}",
+            crate::i18n::tr(&format!(
+                "hzksh: built without {}: fix them or `hzksh plugin remove` them",
+                left_out.join(", ")
+            ))
+        );
+    }
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cli::manifest::Origin;
 
     #[test]
     fn generated_project_lists_every_plugin_crate() {
@@ -184,6 +266,43 @@ mod tests {
         assert!(main.contains("hzksh::run(plugins)"));
         let (_, empty) = generate(&[], &Source::Git("https://x".into()));
         assert!(!empty.contains("extend"));
+        let from_git = vec![Entry {
+            name: "hzk-clock".into(),
+            origin: Origin::Git {
+                url: "https://g/clock".into(),
+                reference: None,
+            },
+        }];
+        let (cargo, _) = generate(&from_git, &Source::Path("/src".into()));
+        assert!(
+            cargo.contains(
+                "[patch.\"https://g/clock\"]\nhzksh-api = { path = \"/src/crates/hzksh-api\" }"
+            ),
+            "{cargo}"
+        );
+    }
+
+    #[test]
+    fn a_crate_that_does_not_build_is_named() {
+        let entries = vec![
+            Entry {
+                name: "hzk-good".into(),
+                origin: Origin::Path("/g".into()),
+            },
+            Entry {
+                name: "hzk-bad".into(),
+                origin: Origin::Path("/b".into()),
+            },
+        ];
+        let output = "   Compiling hzk-bad v0.1.0\nerror[E0046]: not all trait items implemented\nerror: could not compile `hzk-bad` (lib) due to 1 previous error";
+        assert_eq!(broken_crates(output, &entries), vec!["hzk-bad".to_owned()]);
+        let other_api = "error[E0271]: type mismatch\n 5 |     plugins.extend(hzk_bad::plugins());\nerror: could not compile `hzksh-custom` (bin \"hzksh\")";
+        assert_eq!(
+            broken_crates(other_api, &entries),
+            vec!["hzk-bad".to_owned()]
+        );
+        let core = "error: could not compile `hzksh` (lib) due to 1 previous error";
+        assert!(broken_crates(core, &entries).is_empty());
     }
 
     #[test]

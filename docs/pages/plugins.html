@@ -7,11 +7,21 @@ built-in features use the same API.</p>
 <h2>Workflow</h2>
 <pre><code>hzksh plugin new hello        # scaffold ./hello with an example command
 hzksh plugin add ./hello      # or a git URL, with --branch, --tag or --rev
-hzksh plugin list
+hzksh plugin list             # the commit each plugin from git was built at
 hzksh rebuild                 # build and install hzksh with your plugins (needs cargo)
 reload                        # restart the shell on the new binary
+hzksh plugin update [hello]   # newer commits of plugins from git, then rebuild
 hzksh plugin remove hello</code></pre>
-<p><code>rebuild</code> keeps the current binary if the build fails.</p>
+<p><code>add</code> checks before writing anything: the directory or repository
+must exist and hold a crate that depends on <code>hzksh-api</code>. A plugin
+from git takes the crate's own name unless <code>--name</code> gives one.</p>
+<p><code>plugin list</code> says when a plugin's repository has a newer commit
+than the one built in.</p>
+<p><code>rebuild</code> keeps the current binary if the core fails to build. A
+plugin that does not build, for example one written for another version of
+<code>hzksh-api</code>, is left out with the reason, and the others still go
+in. Plugins from git always build against the shell's own
+<code>hzksh-api</code>.</p>
 
 <h2>What a plugin can register</h2>
 <p>In <code>init</code>, a plugin receives a <code>Registry</code> and its options

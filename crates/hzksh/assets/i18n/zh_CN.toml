@@ -161,6 +161,12 @@ name = "简体中文"
 "left out, a line looks like a secret: {name}" = "未同步，有一行像密钥：{name}"
 "copied the last output ({count} lines)" = "已复制上一条命令的输出（{count} 行）"
 "out: only {count} outputs kept" = "out：只保留了 {count} 条输出"
+"a newer commit exists: hzksh plugin update {name}" = "有更新的提交：hzksh plugin update {name}"
+"{name} is not a hzksh plugin: its Cargo.toml does not depend on hzksh-api" = "{name} 不是 hzksh 插件：它的 Cargo.toml 不依赖 hzksh-api"
+"{url}: no repository there, or it cannot be read ({why})" = "{url}：那里没有仓库，或无法读取（{why}）"
+"hzksh: left {name} out: {why}" = "hzksh：已排除 {name}：{why}"
+"hzksh: built without {names}: fix them or `hzksh plugin remove` them" = "hzksh：构建时未包含 {names}：请修复或执行 `hzksh plugin remove`"
+"{name} is not a plugin from git in plugins.toml" = "{name} 不是 plugins.toml 中来自 git 的插件"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -411,6 +417,12 @@ name = "简体中文"
 "the owner and the group do everything, the others read and run" = "所有者和组完全权限，其他人可读可执行"
 "only the owner reads and writes" = "只有所有者可读写"
 "only the owner, and the owner does everything" = "只有所有者，且拥有完全权限"
+"not built yet" = "尚未构建"
+"it was written for another version of hzksh-api" = "它是为另一个版本的 hzksh-api 编写的"
+"no plugin from git in plugins.toml" = "plugins.toml 中没有来自 git 的插件"
+
+
+
 
 
 

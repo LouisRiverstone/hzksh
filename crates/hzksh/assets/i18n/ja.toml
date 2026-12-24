@@ -161,6 +161,12 @@ name = "日本語"
 "left out, a line looks like a secret: {name}" = "同期対象外 (秘密情報らしき行がある): {name}"
 "copied the last output ({count} lines)" = "直前のコマンドの出力をコピーした ({count} 行)"
 "out: only {count} outputs kept" = "out: 保存されている出力は {count} 件だけ"
+"a newer commit exists: hzksh plugin update {name}" = "新しいコミットがあります: hzksh plugin update {name}"
+"{name} is not a hzksh plugin: its Cargo.toml does not depend on hzksh-api" = "{name} は hzksh のプラグインではありません: Cargo.toml が hzksh-api に依存していません"
+"{url}: no repository there, or it cannot be read ({why})" = "{url}: リポジトリがないか、読めません ({why})"
+"hzksh: left {name} out: {why}" = "hzksh: {name} を外しました: {why}"
+"hzksh: built without {names}: fix them or `hzksh plugin remove` them" = "hzksh: {names} なしでビルドしました: 修正するか `hzksh plugin remove` してください"
+"{name} is not a plugin from git in plugins.toml" = "{name} は plugins.toml の git プラグインではありません"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -411,6 +417,12 @@ name = "日本語"
 "the owner and the group do everything, the others read and run" = "所有者とグループは全権、他は読んで実行できる"
 "only the owner reads and writes" = "所有者だけが読み書きできる"
 "only the owner, and the owner does everything" = "所有者だけで、所有者は全権"
+"not built yet" = "未ビルド"
+"it was written for another version of hzksh-api" = "別のバージョンの hzksh-api 向けに書かれています"
+"no plugin from git in plugins.toml" = "plugins.toml に git のプラグインがありません"
+
+
+
 
 
 

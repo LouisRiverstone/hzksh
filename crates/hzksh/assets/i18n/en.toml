@@ -162,6 +162,12 @@ messages = [
   "left out, a line looks like a secret: {name}",
   "copied the last output ({count} lines)",
   "out: only {count} outputs kept",
+  "a newer commit exists: hzksh plugin update {name}",
+  "{name} is not a hzksh plugin: its Cargo.toml does not depend on hzksh-api",
+  "{url}: no repository there, or it cannot be read ({why})",
+  "hzksh: left {name} out: {why}",
+  "hzksh: built without {names}: fix them or `hzksh plugin remove` them",
+  "{name} is not a plugin from git in plugins.toml",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -414,4 +420,7 @@ whole = [
   "the owner and the group do everything, the others read and run",
   "only the owner reads and writes",
   "only the owner, and the owner does everything",
+  "not built yet",
+  "it was written for another version of hzksh-api",
+  "no plugin from git in plugins.toml",
 ]

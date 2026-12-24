@@ -763,7 +763,13 @@ hzksh plugin new hello        # scaffold ./hello with an example command
 hzksh plugin add ./hello      # or a git URL: --branch, --tag or --rev
 hzksh rebuild                 # build and install hzksh with it (needs cargo)
 reload                        # restart open shells on the new binary
+hzksh plugin update           # newer commits of plugins from git, then rebuild
 ```
+
+`plugin add` refuses a repository that does not exist or a crate that does not
+depend on `hzksh-api`. `plugin list` shows the commit each plugin from git was
+built at and says when there is a newer one. A plugin that fails to build is
+left out of `rebuild` with the reason, and the others still go in.
 
 ```rust
 use hzksh_api::{Command, Io, Plugin, PluginConfig, PluginError, Registry, Shell};
