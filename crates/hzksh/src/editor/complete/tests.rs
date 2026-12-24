@@ -345,6 +345,15 @@ fn kill_offers_processes_by_their_command_and_inserts_the_pid() {
         .spawn()
         .unwrap();
     let pid = child.id().to_string();
+    // Under load the child may not have run `exec` yet: until then its
+    // command line is the test binary's.
+    let cmdline = format!("/proc/{pid}/cmdline");
+    for _ in 0..200 {
+        if std::fs::read(&cmdline).is_ok_and(|bytes| bytes.starts_with(b"sleep")) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
     let completer = completer(std::env::temp_dir());
     let found = completer.items(&split("kill sleep 98765"));
     let _ = child.kill();

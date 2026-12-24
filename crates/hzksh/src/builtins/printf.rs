@@ -221,7 +221,7 @@ fn convert(
             let (decoded, stop) = escapes(arg, true);
             return Some((pad(spec, "", &decoded, false), stop));
         }
-        'q' => pad(spec, "", &super::quote(arg), false),
+        'q' => pad(spec, "", &backslash_quote(arg), false),
         'c' => pad(
             spec,
             "",
@@ -506,6 +506,61 @@ pub fn let_(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, Sh
     Ok(i32::from(last == 0))
 }
 
+/// `%q` as bash writes it, so script output compares: `a\ b\$c`, `''`,
+/// and `$'...'` when a control character or a raw byte is inside.
+fn backslash_quote(value: &str) -> String {
+    if value.is_empty() {
+        return "''".to_owned();
+    }
+    let raw = |c: char| crate::bytes::raw_byte(c);
+    if value.chars().any(|c| raw(c).is_some() || c.is_control()) {
+        let mut out = String::from("$'");
+        for c in value.chars() {
+            match (raw(c), c) {
+                (Some(byte), _) => out.push_str(&format!("\\{byte:03o}")),
+                (None, '\u{7}') => out.push_str("\\a"),
+                (None, '\u{8}') => out.push_str("\\b"),
+                (None, '\u{1b}') => out.push_str("\\E"),
+                (None, '\u{c}') => out.push_str("\\f"),
+                (None, '\n') => out.push_str("\\n"),
+                (None, '\r') => out.push_str("\\r"),
+                (None, '\t') => out.push_str("\\t"),
+                (None, '\u{b}') => out.push_str("\\v"),
+                (None, '\\' | '\'') => {
+                    out.push('\\');
+                    out.push(c);
+                }
+                (None, c) if c.is_control() => {
+                    let mut buffer = [0u8; 4];
+                    for byte in c.encode_utf8(&mut buffer).bytes() {
+                        out.push_str(&format!("\\{byte:03o}"));
+                    }
+                }
+                (None, c) => out.push(c),
+            }
+        }
+        out.push('\'');
+        return out;
+    }
+    let mut out = String::with_capacity(value.len() + 4);
+    let mut previous = None;
+    for c in value.chars() {
+        let escape = match c {
+            ' ' | '\'' | '"' | '\\' | '|' | '&' | ';' | '(' | ')' | '<' | '>' | '!' | '{' | '}'
+            | '*' | '[' | '?' | ']' | '^' | '$' | '`' | ',' => true,
+            '~' => matches!(previous, None | Some('=' | ':')),
+            '#' => previous.is_none(),
+            _ => false,
+        };
+        if escape {
+            out.push('\\');
+        }
+        out.push(c);
+        previous = Some(c);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -571,6 +626,6 @@ mod tests {
         assert_eq!(run("a\\tb\\x41\\101\\u00e9", &[]), "a\tbAAé");
         assert_eq!(run("%b|", &["x\\ny\\0101"]), "x\nyA|");
         assert_eq!(run("%b%s", &["stop\\chere", "never"]), "stop");
-        assert_eq!(run("%q", &["a b"]), "'a b'");
+        assert_eq!(run("%q", &["a b"]), "a\\ b");
     }
 }

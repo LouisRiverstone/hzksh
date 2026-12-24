@@ -875,8 +875,11 @@ fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellErr
         return Ok(Target::External(path));
     }
     let name = args[0].as_str();
+    // `-` and `...` are hzksh's own shorthands and work in scripts too; a
+    // bare folder needs `autocd`, which only the prompt turns on.
+    let shorthand = name == "-" || (name.len() >= 3 && name.chars().all(|c| c == '.'));
     if args.len() == 1
-        && shell.options.autocd
+        && (shell.options.autocd || shorthand)
         && let Some(target) = auto_cd_target(shell, name)
     {
         return Ok(Target::AutoCd(target));

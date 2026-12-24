@@ -387,8 +387,10 @@ z -e hz       # print the best match, stay here
 z -x          # forget the current directory</code></pre>
 <p><kbd>Alt+←</kbd> and <kbd>Alt+→</kbd> walk back and forward through visited
 directories, and <kbd>Alt+↑</kbd> goes to the parent directory.</p>
-<p>A directory typed alone changes to it (<code>shopt -u autocd</code> turns
-that off). <code>...</code> goes two levels up, <code>....</code> three, and
+<p>At the prompt, a directory typed alone changes to it (<code>shopt -u
+autocd</code> turns that off). In a script or <code>-c</code> it is an error with
+status 126, as in bash, unless the script runs <code>shopt -s autocd</code>.
+<code>...</code> goes two levels up, <code>....</code> three, and
 <code>-</code> back to the previous directory. <code>take dir</code> creates a
 directory and enters it; <code>take URL.git</code> clones a repository into it
 and <code>take URL.tar.gz</code> (or <code>.zip</code>) downloads and extracts
