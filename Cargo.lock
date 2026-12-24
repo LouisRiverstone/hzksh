@@ -1522,6 +1522,7 @@ dependencies = [
  "hzksh-plugin-history-substring-search",
  "hzksh-plugin-jsontools",
  "hzksh-plugin-magic-enter",
+ "hzksh-plugin-notes",
  "hzksh-plugin-nvm",
  "hzksh-plugin-per-directory-history",
  "hzksh-plugin-ssh-agent",
@@ -1843,6 +1844,13 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-magic-enter"
+version = "0.9.1"
+dependencies = [
+ "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-plugin-notes"
 version = "0.9.1"
 dependencies = [
  "hzksh-api",

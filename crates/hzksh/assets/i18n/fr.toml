@@ -188,6 +188,10 @@ name = "français"
 "`{command}` is from another system; here: `{instead}`" = "`{command}` vient d'un autre système ; ici : `{instead}`"
 "serving {shown_root}" = "sert {shown_root}"
 "serve: port {which} is taken" = "serve : le port {which} est pris"
+"{closed} done (`note all` shows them)" = "{closed} faites (`note all` les montre)"
+"{open} open" = "{open} ouvertes"
+"noted, {open} open" = "noté, {open} ouvertes"
+"{open} open notes here (`note` lists them)" = "{open} notes ouvertes ici (`note` les liste)"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Change de dossier : le dossier personnel sans argument, le précédent avec -, CDPATH pour les noms simples. -L garde les liens symboliques dans le chemin."
@@ -507,6 +511,9 @@ name = "français"
 "anyone on this network can read these files; --local keeps them to this machine" = "n'importe qui sur ce réseau peut lire ces fichiers ; --local les garde sur cette machine"
 "Ctrl+C stops" = "Ctrl+C arrête"
 "qr: the text is too long for a QR code" = "qr : le texte est trop long pour un QR code"
+"no notes for this project; `note TEXT` adds one" = "aucune note pour ce projet ; `note TEXTE` en ajoute une"
+"note: no open note has that number (`note` lists them)" = "note : aucune note ouverte n'a ce numéro (`note` les liste)"
+
 
 
 

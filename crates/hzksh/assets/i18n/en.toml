@@ -189,6 +189,10 @@ messages = [
   "`{command}` is from another system; here: `{instead}`",
   "serving {shown_root}",
   "serve: port {which} is taken",
+  "{closed} done (`note all` shows them)",
+  "{open} open",
+  "noted, {open} open",
+  "{open} open notes here (`note` lists them)",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -510,4 +514,6 @@ whole = [
   "anyone on this network can read these files; --local keeps them to this machine",
   "Ctrl+C stops",
   "qr: the text is too long for a QR code",
+  "no notes for this project; `note TEXT` adds one",
+  "note: no open note has that number (`note` lists them)",
 ]

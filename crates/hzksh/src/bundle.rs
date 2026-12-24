@@ -16,6 +16,7 @@ pub fn bundled_plugins() -> Vec<Box<dyn Plugin>> {
         Box::new(hzksh_plugin_extract::Extract),
         Box::new(hzksh_plugin_completions::Completions),
         Box::new(hzksh_plugin_z::Z),
+        Box::new(hzksh_plugin_notes::Notes),
         Box::new(hzksh_plugin_clipboard::Clipboard),
         Box::new(hzksh_plugin_clipboard::CopyBuffer),
         Box::new(hzksh_plugin_fzf::Fzf),
