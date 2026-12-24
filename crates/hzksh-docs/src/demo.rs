@@ -164,10 +164,14 @@ fn color(value: vt100::Color) -> Option<String> {
 }
 
 fn snapshot(screen: &vt100::Screen) -> Frame {
-    let mut rows = Vec::with_capacity(usize::from(ROWS));
-    for row in 0..ROWS {
+    snapshot_sized(screen, ROWS, COLS)
+}
+
+fn snapshot_sized(screen: &vt100::Screen, height: u16, width: u16) -> Frame {
+    let mut rows = Vec::with_capacity(usize::from(height));
+    for row in 0..height {
         let mut runs: Vec<Run> = Vec::new();
-        for col in 0..COLS {
+        for col in 0..width {
             let Some(cell) = screen.cell(row, col) else {
                 continue;
             };
@@ -358,6 +362,11 @@ fn escape(text: &str) -> String {
 }
 
 fn frame_svg(frame: &Frame, out: &mut String) {
+    frame_svg_in(frame, FOREGROUND, out);
+}
+
+/// A frame, with `foreground` for text that has no color of its own.
+fn frame_svg_in(frame: &Frame, foreground: &str, out: &mut String) {
     for (row, runs) in frame.rows.iter().enumerate() {
         let top = PADDING + row as f64 * LINE_HEIGHT;
         let baseline = top + LINE_HEIGHT * 0.72;
@@ -374,7 +383,7 @@ fn frame_svg(frame: &Frame, out: &mut String) {
             if text.is_empty() {
                 continue;
             }
-            let fill = run.fg.as_deref().unwrap_or(FOREGROUND);
+            let fill = run.fg.as_deref().unwrap_or(foreground);
             let weight = if run.bold {
                 r#" font-weight="600""#
             } else {
@@ -394,7 +403,7 @@ fn frame_svg(frame: &Frame, out: &mut String) {
         let y = PADDING + f64::from(row) * LINE_HEIGHT + 2.0;
         let _ = write!(
             out,
-            r#"<rect x="{x:.1}" y="{y:.1}" width="2" height="{:.1}" fill="{FOREGROUND}"/>"#,
+            r#"<rect x="{x:.1}" y="{y:.1}" width="2" height="{:.1}" fill="{foreground}"/>"#,
             LINE_HEIGHT - 4.0
         );
     }
@@ -432,6 +441,139 @@ fn svg(frames: &[(f64, Frame)]) -> String {
     out
 }
 
+/// The first `key = "#rrggbb"` of a theme file.
+fn theme_color(source: &str, key: &str) -> Option<String> {
+    source.lines().find_map(|line| {
+        let (name, value) = line.split_once('=')?;
+        (name.trim() == key)
+            .then(|| value.trim().trim_matches('"').to_owned())
+            .filter(|value| value.starts_with('#'))
+    })
+}
+
+/// `(name, background, foreground)` of every theme a picture is drawn of:
+/// the two bases, then the bundled themes, each in its own colors.
+pub fn themes() -> Vec<(String, String, String)> {
+    let light = ("#fafaf7".to_owned(), "#2a2d35".to_owned());
+    let dark = (BACKGROUND.to_owned(), FOREGROUND.to_owned());
+    let mut found = vec![
+        ("dark".to_owned(), dark.0.clone(), dark.1.clone()),
+        ("light".to_owned(), light.0.clone(), light.1.clone()),
+    ];
+    for (name, source) in hzksh::theme::BUILTIN {
+        let base = match source.contains("base = \"light\"") {
+            true => &light,
+            false => &dark,
+        };
+        found.push((
+            (*name).to_owned(),
+            theme_color(source, "background").unwrap_or_else(|| base.0.clone()),
+            theme_color(source, "foreground").unwrap_or_else(|| base.1.clone()),
+        ));
+    }
+    found
+}
+
+/// A still picture of `text` (a command's colored output), as wide as its
+/// longest line. It is read on a terminal wider than any sample, so no
+/// line wraps.
+fn still(text: &str, background: &str, foreground: &str, label: &str) -> String {
+    const READ_WIDTH: u16 = 240;
+    let cols = READ_WIDTH;
+    let text = text.trim_end_matches('\n');
+    let rows = u16::try_from(text.lines().count().max(1)).unwrap_or(1);
+    let (Some(height), Some(width)) = (
+        std::num::NonZeroU16::new(rows),
+        std::num::NonZeroU16::new(cols),
+    ) else {
+        return String::new();
+    };
+    let mut parser = vt100::Parser::new(height, width, 0);
+    parser.process(text.replace('\n', "\r\n").as_bytes());
+    let mut frame = snapshot_sized(parser.screen(), rows, cols);
+    frame.cursor = None;
+    // As wide as the longest line, not the whole terminal.
+    let used = frame
+        .rows
+        .iter()
+        .filter_map(|runs| runs.last())
+        .map(|run| run.col + u16::try_from(run.text.trim_end().chars().count()).unwrap_or(0))
+        .max()
+        .unwrap_or(cols)
+        .max(20);
+    let width = 2.0 * PADDING + f64::from(used) * CELL_WIDTH;
+    let height = 2.0 * PADDING + f64::from(rows) * LINE_HEIGHT;
+    let mut out = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width:.0}" height="{height:.0}" viewBox="0 0 {width:.0} {height:.0}" role="img" aria-label="{}"><style>text{{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:{FONT_SIZE}px;white-space:pre}}</style><rect width="100%" height="100%" rx="8" fill="{background}"/>"#,
+        escape(label)
+    );
+    frame_svg_in(&frame, foreground, &mut out);
+    out.push_str("</svg>\n");
+    out
+}
+
+/// `hzksh-docs shots <hzksh binary> <dir>`: a picture of every theme
+/// (`theme-<name>.svg`, from `hzksh theme show`) and every prompt design
+/// (`design-<name>.svg`, from `hzksh design show`), for the configuration
+/// page. Icons are the Unicode ones: a browser has no Nerd Font.
+pub fn shots(binary: &Path, out: &Path) -> Result<(), String> {
+    let home = std::env::temp_dir().join(format!("hzksh-shots-{}", std::process::id()));
+    std::fs::create_dir_all(home.join(".config/hzksh")).map_err(|e| e.to_string())?;
+    std::fs::write(
+        home.join(".config/hzksh/config.toml"),
+        "icons = \"unicode\"\n\n[update]\ncheck = false\n",
+    )
+    .map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let capture = |args: &[&str]| -> Result<String, String> {
+        let output = Command::new(binary)
+            .args(args)
+            .env("HOME", &home)
+            .env_remove("XDG_CONFIG_HOME")
+            .env_remove("NO_COLOR")
+            .env("COLUMNS", COLS.to_string())
+            .env("TERM", "xterm-256color")
+            .env("COLORTERM", "truecolor")
+            .env("LC_ALL", "C.UTF-8")
+            .output()
+            .map_err(|e| format!("{}: {e}", binary.display()))?;
+        match output.status.success() {
+            true => Ok(String::from_utf8_lossy(&output.stdout).into_owned()),
+            false => Err(format!(
+                "{} {}: {}",
+                binary.display(),
+                args.join(" "),
+                String::from_utf8_lossy(&output.stderr).trim()
+            )),
+        }
+    };
+    let mut written = 0;
+    for (name, background, foreground) in themes() {
+        let text = capture(&["theme", "show", &name])?;
+        // The first line is the theme's name, which the caption already says.
+        let text = text
+            .split_once('\n')
+            .map_or(text.as_str(), |(_, rest)| rest);
+        let label =
+            format!("The {name} theme: the prompt, highlighted commands, a list and the palette");
+        let file = out.join(format!("theme-{name}.svg"));
+        std::fs::write(&file, still(text, &background, &foreground, &label))
+            .map_err(|e| format!("{}: {e}", file.display()))?;
+        written += 1;
+    }
+    for name in hzksh::prompt::style::DESIGNS {
+        let text = capture(&["design", "show", name])?;
+        let label = format!("The {name} prompt design");
+        let file = out.join(format!("design-{name}.svg"));
+        std::fs::write(&file, still(&text, BACKGROUND, FOREGROUND, &label))
+            .map_err(|e| format!("{}: {e}", file.display()))?;
+        written += 1;
+    }
+    let _ = std::fs::remove_dir_all(&home);
+    println!("{written} pictures in {}", out.display());
+    Ok(())
+}
+
 pub fn run(binary: &Path, out: &Path) -> Result<(), String> {
     // The session starts in the demo home: a relative path would not resolve.
     let binary = binary
@@ -458,6 +600,38 @@ pub fn run(binary: &Path, out: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stills_are_as_wide_as_their_text_in_the_theme_colors() {
+        let svg = still(
+            "\x1b[31mred\x1b[0m line\nsecond\n",
+            "#fdf6e3",
+            "#586e75",
+            "a <b>",
+        );
+        let long = still(&"x".repeat(120), "#000", "#fff", "long");
+        // 120 columns kept on one line: 2 * 18 + 120 * 8.4.
+        assert!(long.contains(r#"width="1044""#), "{long}");
+        assert!(svg.contains(r##"fill="#fdf6e3""##));
+        assert!(
+            svg.contains(r##"fill="#586e75""##),
+            "uncolored text in the foreground"
+        );
+        assert!(svg.contains(">red</text>"));
+        assert!(svg.contains(r#"aria-label="a &lt;b&gt;""#));
+        // 20 columns at least: 2 * 18 + 20 * 8.4.
+        assert!(svg.contains(r#"width="204""#), "{svg}");
+        let themes = themes();
+        let solarized = themes
+            .iter()
+            .find(|(name, _, _)| name == "solarized-light")
+            .unwrap();
+        assert_eq!(
+            (solarized.1.as_str(), solarized.2.as_str()),
+            ("#fdf6e3", "#586e75")
+        );
+        assert_eq!(themes[0].0, "dark");
+    }
 
     #[test]
     fn palette_covers_the_cube_and_grays() {
