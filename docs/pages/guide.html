@@ -520,6 +520,14 @@ until you type the dot. A name Linux does not have runs its Windows program:
 <code>notepad notes.txt</code> runs <code>notepad.exe</code>, saying so the
 first time. <code>hzksh doctor</code> warns when a Windows command comes first
 in <code>PATH</code> and hides a Linux one of the same name.</p>
+<p>The distribution starts in the <code>C.UTF-8</code> locale whatever
+language Windows speaks. When neither <code>[ui] language</code> nor
+<code>LANG</code>/<code>LC_ALL</code> asks for one, the prompt and the
+<code>hzksh</code> commands speak the first
+display language of Windows (kept in <code>~/.local/share/hzksh/windows-language</code>,
+asked again by <code>hzksh doctor</code>). Scripts and <code>-c</code> keep
+the locale they were given, for the programs that read their output. The doctor also compares the time
+zone of Linux with Windows'.</p>
 <p>A Windows program gets the Linux paths you give it in Windows form:
 <code>notepad.exe ~/notes.txt</code> opens
 <code>\\wsl.localhost\&lt;distro&gt;\home\...\notes.txt</code>, and

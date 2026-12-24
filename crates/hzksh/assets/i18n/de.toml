@@ -139,6 +139,8 @@ name = "Deutsch"
 "memory for WSL: {limit}, set in .wslconfig ({total} seen)" = "Speicher für WSL: {limit}, in .wslconfig gesetzt ({total} sichtbar)"
 "memory for WSL: {total}, Windows' default (no memory = in .wslconfig)" = "Speicher für WSL: {total}, Windows' Vorgabe (kein memory = in .wslconfig)"
 "the Linux clock is {seconds}s off Windows' (usual after Windows sleeps): TLS, git and make fail" = "die Linux-Uhr weicht {seconds}s von Windows ab (üblich nach dem Ruhezustand): TLS, git und make schlagen fehl"
+"the time zone agrees with Windows ({offset})" = "die Zeitzone stimmt mit der von Windows überein ({offset})"
+"the Linux time zone ({linux}) is not Windows' ({zone}, {windows})" = "die Linux-Zeitzone ({linux}) ist nicht die von Windows ({zone}, {windows})"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Wechselt das Verzeichnis: ohne Argument ins Home-Verzeichnis, mit - ins vorherige, CDPATH für einfache Namen. -L behält symbolische Links im Pfad."
@@ -347,6 +349,8 @@ name = "Deutsch"
 "keep projects under ~ (move it with `mv`); Windows still opens them at \\\\wsl.localhost\\<distro>\\home\\..." = "Projekte unter ~ halten (mit `mv` verschieben); Windows öffnet sie weiter unter \\\\wsl.localhost\\<distro>\\home\\..."
 "the clock agrees with Windows" = "die Uhr stimmt mit der von Windows überein"
 "run `sudo hwclock -s`; if it does not help, `wsl.exe --shutdown` and open the terminal again" = "`sudo hwclock -s` ausführen; hilft das nicht, `wsl.exe --shutdown` und das Terminal neu öffnen"
+"pick yours from `timedatectl list-timezones` and run `sudo timedatectl set-timezone Region/City`" = "die eigene aus `timedatectl list-timezones` wählen und `sudo timedatectl set-timezone Region/Stadt` ausführen"
+
 
 
 

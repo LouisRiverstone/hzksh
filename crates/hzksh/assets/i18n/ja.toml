@@ -139,6 +139,8 @@ name = "日本語"
 "memory for WSL: {limit}, set in .wslconfig ({total} seen)" = "WSL のメモリー: {limit}、.wslconfig で設定 ({total} 認識)"
 "memory for WSL: {total}, Windows' default (no memory = in .wslconfig)" = "WSL のメモリー: {total}、Windows の既定値 (.wslconfig に memory = がない)"
 "the Linux clock is {seconds}s off Windows' (usual after Windows sleeps): TLS, git and make fail" = "Linux の時計が Windows と {seconds} 秒ずれている (Windows のスリープ後によくある): TLS、git、make が失敗する"
+"the time zone agrees with Windows ({offset})" = "タイムゾーンは Windows と合っている ({offset})"
+"the Linux time zone ({linux}) is not Windows' ({zone}, {windows})" = "Linux のタイムゾーン ({linux}) が Windows ({zone}、{windows}) と違う"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -347,6 +349,8 @@ name = "日本語"
 "keep projects under ~ (move it with `mv`); Windows still opens them at \\\\wsl.localhost\\<distro>\\home\\..." = "プロジェクトは ~ の下に置く (`mv` で移す)。Windows からは \\\\wsl.localhost\\<distro>\\home\\... で開ける"
 "the clock agrees with Windows" = "時計は Windows と合っている"
 "run `sudo hwclock -s`; if it does not help, `wsl.exe --shutdown` and open the terminal again" = "`sudo hwclock -s` を実行する。直らなければ `wsl.exe --shutdown` してターミナルを開き直す"
+"pick yours from `timedatectl list-timezones` and run `sudo timedatectl set-timezone Region/City`" = "`timedatectl list-timezones` から選び、`sudo timedatectl set-timezone Region/City` を実行する"
+
 
 
 

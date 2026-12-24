@@ -216,7 +216,8 @@ beside them; nothing else on the host changes. `--rc` also takes
 `~/.hzkshrc`, `--clean` removes the folder, and when a step fails the host's
 own shell opens instead.
 
-Under WSL, Windows programs come after the Linux commands in Tab and step
+Under WSL, hzksh speaks Windows' display language when Linux is left in
+`C.UTF-8`, and `hzksh doctor` compares the time zones. Windows programs come after the Linux commands in Tab and step
 aside for one of their name (`node`, not `node.exe`, until you type the dot);
 the Windows folders of `PATH` are read from a kept listing, so a missing
 command answers at once. `notepad` runs `notepad.exe` when Linux has none, and

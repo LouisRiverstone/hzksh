@@ -163,6 +163,64 @@ pub fn windows_light() -> Option<bool> {
     Some(value.trim() != "0x0")
 }
 
+/// The first display language of the Windows user (`pt-BR`).
+pub fn windows_language() -> Option<String> {
+    let lines = registry(
+        r"HKCU\Control Panel\International\User Profile",
+        &["/v", "Languages"],
+    );
+    let value = lines
+        .iter()
+        .find_map(|line| line.split("REG_MULTI_SZ").nth(1))?;
+    let first = value.trim().split("\\0").next()?.trim();
+    (!first.is_empty()).then(|| first.to_owned())
+}
+
+/// The language kept in `<data>/hzksh/windows-language`, asked to Windows
+/// the first time (`reg.exe` costs a few hundredths of a second, too much
+/// for every `hzksh -c`). `hzksh doctor` asks again.
+pub fn kept_windows_language(data: Option<&std::path::Path>, refresh: bool) -> Option<String> {
+    let file = data.map(|dir| dir.join("hzksh/windows-language"));
+    if !refresh
+        && let Some(text) = file
+            .as_ref()
+            .and_then(|file| std::fs::read_to_string(file).ok())
+    {
+        return Some(text.trim().to_owned()).filter(|text| !text.is_empty());
+    }
+    let language = windows_language()?;
+    if let Some(file) = file {
+        let _ = file.parent().map(std::fs::create_dir_all);
+        let _ = std::fs::write(file, &language);
+    }
+    Some(language)
+}
+
+/// Windows' offset from UTC right now, in minutes (`-180` in Brasília),
+/// and the name of its time zone.
+pub fn windows_utc_offset() -> Option<(i64, String)> {
+    let lines = registry(
+        r"HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation",
+        &[],
+    );
+    let field = |name: &str| {
+        lines.iter().find_map(|line| {
+            let (key, rest) = line.trim().split_once(char::is_whitespace)?;
+            (key == name).then(|| {
+                rest.split_whitespace()
+                    .skip(1)
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+        })
+    };
+    let bias = field("ActiveTimeBias")?;
+    let bias = u32::from_str_radix(bias.trim_start_matches("0x"), 16).ok()?;
+    // A DWORD: UTC+3 is a bias of -180, written as 0xffffff4c.
+    let bias = i64::from(bias as i32);
+    Some((-bias, field("TimeZoneKeyName").unwrap_or_default()))
+}
+
 /// The family a font file of the Nerd Fonts project belongs to:
 /// `GeistMonoNerdFontMono-Bold.otf` is `GeistMono Nerd Font Mono`.
 fn nerd_family(file: &str) -> Option<String> {

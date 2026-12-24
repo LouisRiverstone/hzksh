@@ -532,6 +532,9 @@ fn run_shell(raw: &[String], plugins: &'static [Box<dyn Plugin>]) -> ExitCode {
         }
     }
     let script = !interactive && !args.force_interactive;
+    if interactive || args.force_interactive {
+        crate::i18n::allow_windows_language();
+    }
     if let Some(config_file) = config_file.as_ref().filter(|_| !args.safe) {
         // A script starts without plugins: it loads them the first time a
         // name is neither a builtin, a function nor a program.
