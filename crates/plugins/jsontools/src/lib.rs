@@ -5,12 +5,18 @@
 //! - `is_json`: prints `true` or `false`; the exit status says the same.
 //! - `urlencode_json` / `urldecode_json`: percent-encode or decode the input
 //!   for a query string.
+//! - `json [-r] [-c] [PATH | keys | length] [FILE]`: a value out of the
+//!   document (`json .items[0].name < data.json`).
+//! - `table [-s SEP] [FILE]`: text, CSV or JSON lined up in columns.
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 use hzksh_api::ui::{Colors, Role};
 use hzksh_api::{Command, Io, Plugin, PluginConfig, PluginError, Registry, Shell};
 use serde_json::Value;
+
+mod query;
+mod table;
 
 const JSON_INVALID: &str = "JSON_INVALID";
 
@@ -25,6 +31,8 @@ impl Plugin for JsonTools {
         registry.command("is_json", Tool::Check);
         registry.command("urlencode_json", Tool::Encode);
         registry.command("urldecode_json", Tool::Decode);
+        registry.command("json", Query);
+        registry.command("table", Table);
         Ok(())
     }
 }
@@ -151,6 +159,151 @@ impl Command for Tool {
         };
         io.stdout.write_all(text.as_bytes())?;
         Ok(status)
+    }
+}
+
+fn usage(code: &'static str, text: &str) -> PluginError {
+    PluginError::new(code, text.to_owned())
+}
+
+/// The input: the file named, or standard input.
+fn input(
+    file: Option<&String>,
+    io: &mut Io<'_>,
+    shell: &dyn Shell,
+    name: &str,
+) -> Result<String, PluginError> {
+    let Some(file) = file else {
+        let mut text = String::new();
+        io.stdin.read_to_string(&mut text)?;
+        return Ok(text);
+    };
+    let path = shell.cwd().join(file);
+    std::fs::read_to_string(&path)
+        .map_err(|error| PluginError::new("JSON_FILE", format!("{name}: {file}: {error}")))
+}
+
+fn parse_json(text: &str, name: &str) -> Result<Value, PluginError> {
+    serde_json::from_str(text)
+        .map_err(|error| PluginError::new(JSON_INVALID, format!("{name}: invalid JSON: {error}")))
+}
+
+struct Query;
+
+impl Command for Query {
+    fn run(
+        &self,
+        args: &[String],
+        io: &mut Io<'_>,
+        shell: &mut dyn Shell,
+    ) -> Result<i32, PluginError> {
+        let mut raw = false;
+        let mut compact = false;
+        let mut words = Vec::new();
+        for arg in &args[1..] {
+            match arg.as_str() {
+                "-r" | "--raw" => raw = true,
+                "-c" | "--compact" => compact = true,
+                flag if flag.starts_with('-') && flag.len() > 1 => {
+                    return Err(usage(
+                        "JSON_USAGE",
+                        "usage: json [-r] [-c] [PATH | keys | length] [FILE]",
+                    ));
+                }
+                _ => words.push(arg),
+            }
+        }
+        let (what, file) = match words.as_slice() {
+            [] => (".", None),
+            [one] if one.starts_with(['.', '[']) || matches!(one.as_str(), "keys" | "length") => {
+                (one.as_str(), None)
+            }
+            [file] => (".", Some(*file)),
+            [what, file] => (what.as_str(), Some(*file)),
+            _ => {
+                return Err(usage(
+                    "JSON_USAGE",
+                    "usage: json [-r] [-c] [PATH | keys | length] [FILE]",
+                ));
+            }
+        };
+        let root = parse_json(&input(file, io, shell, "json")?, "json")?;
+        let values = match what {
+            "keys" => query::keys(&root)?,
+            "length" => vec![query::length(&root)?],
+            path => query::select(&root, &query::parse(path)?, path)?,
+        };
+        let colors = Colors::new(shell, io.color);
+        let mut out = String::new();
+        for value in &values {
+            match (value, raw || what == "keys") {
+                (Value::String(text), true) => {
+                    out.push_str(text);
+                    out.push('\n');
+                }
+                (value, _) if compact => {
+                    out.push_str(&value.to_string());
+                    out.push('\n');
+                }
+                (value, _) => {
+                    write_value(&mut out, value, 0, &colors);
+                    out.push('\n');
+                }
+            }
+        }
+        io.stdout.write_all(out.as_bytes())?;
+        // A path that reached nothing says so in the status, for `if`.
+        Ok(i32::from(
+            values.iter().all(Value::is_null) && !values.is_empty(),
+        ))
+    }
+}
+
+struct Table;
+
+impl Command for Table {
+    fn run(
+        &self,
+        args: &[String],
+        io: &mut Io<'_>,
+        shell: &mut dyn Shell,
+    ) -> Result<i32, PluginError> {
+        let table_usage = || {
+            usage(
+                "TABLE_USAGE",
+                "usage: table [-s SEPARATOR] [--no-header] [FILE]",
+            )
+        };
+        let mut separator = None;
+        let mut header = true;
+        let mut file = None;
+        let mut rest = args[1..].iter();
+        while let Some(arg) = rest.next() {
+            match arg.as_str() {
+                "-s" | "--separator" => {
+                    separator = Some(rest.next().ok_or_else(table_usage)?.clone())
+                }
+                "-H" | "--no-header" => header = false,
+                flag if flag.starts_with('-') && flag.len() > 1 => return Err(table_usage()),
+                _ if file.is_some() => return Err(table_usage()),
+                _ => file = Some(arg),
+            }
+        }
+        let text = input(file, io, shell, "table")?;
+        let trimmed = text.trim_start();
+        let rows = match trimmed.starts_with(['[', '{']) && separator.is_none() {
+            true => {
+                let value = parse_json(trimmed, "table")?;
+                // Header only when the JSON gave column names.
+                header &= matches!(&value, Value::Array(items) if !items.is_empty() && items.iter().all(Value::is_object));
+                table::from_json(&value)
+            }
+            false => table::from_text(&text, separator.as_deref()),
+        };
+        let colors = Colors::new(shell, io.color);
+        let out = table::render(&rows, header, &|cell| colors.paint(Role::Accent, cell));
+        io.stdout.write_all(out.as_bytes())?;
+        Ok(0)
     }
 }
 

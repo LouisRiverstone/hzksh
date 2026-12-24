@@ -596,7 +596,7 @@ fill = "·"
 | `clipboard` | `copypath` and `copyfile`. |
 | `copybuffer` | `Ctrl+O` copies the line being typed without running it. |
 | `bat` | When `bat` (or `batcat` on Debian and Ubuntu) is installed, `cat` runs it for syntax highlighting, line numbers and git marks. Into pipes and files the output stays plain. |
-| `jsontools` | `pp_json` prints JSON from stdin indented and colored (`curl -s url \| pp_json`); also `is_json`, `urlencode_json` and `urldecode_json`. |
+| `jsontools` | `pp_json` prints JSON from stdin indented and colored (`curl -s url \| pp_json`); `json .items[0].name file.json` takes a value out (`-r` raw text, `keys`, `length`, `[]` for every item); `table` lines up text, CSV (`-s ,`) or JSON in columns; also `is_json`, `urlencode_json` and `urldecode_json`. |
 | `encode64` | `encode64 text` (`e64`) and `decode64 text` (`d64`), from the arguments or stdin. |
 | `urltools` | `urlencode text` and `urldecode text`, from the arguments or stdin. |
 | `gitignore` | `gi rust,node > .gitignore` writes rules from templates built into the shell, without the network; `gi list` names them. |

@@ -310,6 +310,24 @@ reads it every time). It never becomes a variable of the session, so
 <code>env</code>, <code>set</code>, <code>set -x</code> and the history
 never show it.</p>
 
+<h2>JSON and tables</h2>
+<p><code>json</code> takes a value out of a JSON document, from a file or
+standard input, with no other program needed:</p>
+<pre><code>json .items[0].name data.json      # "first"
+curl -s api | json -r .items[].id  # every id, as plain text
+json keys package.json             # the keys, one per line
+json length &lt; list.json           # how many items</code></pre>
+<p>Paths read <code>.a.b</code>, <code>[0]</code>, <code>[-1]</code> for the
+last item, <code>[]</code> for every item and <code>.["a key"]</code> for keys
+with spaces. A path that reaches nothing prints <code>null</code> and exits
+with 1, so <code>if json .error reply.json; then</code> works. Output is
+colored with the theme; <code>-c</code> prints it on one line.</p>
+<p><code>table</code> lines up columns: words split by spaces
+(<code>ps -o pid,comm | table</code>), CSV with <code>-s ,</code> (quoted
+fields kept whole), or JSON, where an array of objects gives one column per
+key. Columns of numbers are aligned right; <code>--no-header</code> leaves the
+first row unpainted.</p>
+
 <h2>Reminders and commands for later</h2>
 <p><code>remind 10m stretch your legs</code> says so at the prompt when the
 time comes, and on the desktop the way <code>[plugins.bgnotify] method</code>
