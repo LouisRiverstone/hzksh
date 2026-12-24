@@ -316,3 +316,27 @@ fn deep_nesting_is_an_error_not_a_crash() {
     );
     survives("f() { echo $(f); }; f", "maximum nesting level");
 }
+
+/// Expansion pieces. No `$(`, backquote or `<(`: those would run whatever
+/// the pieces spell. Brace ranges stay small (`{1..3}`).
+const EXPAND: &[&str] = &[
+    "${", "}", "x", "y", "#", "##", "%", "%%", ":-", ":=", ":+", ":?", "-", "=", "+", "?", "/",
+    "//", "^", "^^", ",", ",,", "@", "*", "!", "[", "]", "0", "1", "-1", ":", "'", "\"", "\\", "$",
+    "$((", "))", "~", "{", "{1..3}", "{a,b}", "?", " ", "a", "é", "@Q", "@U", "#@", "!x", "$@",
+    "$#", "$?", "${#", "${!", "$'\\xff'", "$'", "\\n",
+];
+
+#[test]
+fn expansion_survives_random_input() {
+    fuzz("expand", 0x5151_aaaa_0f0f_7777, EXPAND, 24, |input| {
+        use hzksh::shell::{Shell, Vars};
+        let dir = std::env::temp_dir().join("hzksh-fuzz-expand");
+        let _ = std::fs::create_dir_all(&dir);
+        let mut shell = Shell::new(Vars::default(), dir);
+        hzksh::builtins::install(&mut shell);
+        shell.vars.set("x", "abc def");
+        let _ = hzksh::exec::run_line(&mut shell, "y=(1 two)");
+        // `:` runs nothing; its arguments are expanded all the same.
+        let _ = hzksh::exec::run_line(&mut shell, &format!(": {input}"));
+    });
+}
