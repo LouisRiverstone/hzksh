@@ -37,6 +37,8 @@ pub struct CompletionState {
     pub cursor_expansions: Vec<String>,
     /// `NO_COLOR` is set: the line is drawn without colors.
     pub plain: bool,
+    /// Directory marks and where they point, for `cd @<Tab>`.
+    pub marks: Vec<(String, PathBuf)>,
 }
 
 /// How path candidates look in the menu.
@@ -406,6 +408,26 @@ impl ShellCompleter {
             return items;
         }
         let dirs_only = matches!(words[0].as_str(), "cd" | "pushd" | "rmdir");
+        if let Some(prefix) = word
+            .strip_prefix('@')
+            .filter(|rest| dirs_only && !rest.contains('/'))
+        {
+            let home = state.home.as_deref();
+            return state
+                .marks
+                .iter()
+                .filter(|(name, _)| name.starts_with(prefix))
+                .map(|(name, dir)| Item {
+                    value: format!("@{name}"),
+                    display: format!("@{name}"),
+                    description: Some(crate::config_check::tilde(dir, home)),
+                    complete: true,
+                    verbatim: false,
+                    style: None,
+                    matched: (0..=prefix.chars().count()).collect(),
+                })
+                .collect();
+        }
         let look = PathLook::from_state(&state);
         paths(word, &state.cwd, state.home.as_deref(), dirs_only, &look)
     }

@@ -60,6 +60,15 @@ pub fn cd(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, She
             "cd: too many arguments (quote a directory with spaces)",
         ));
     }
+    // `cd @api/src`: a mark, unless a directory has that very name.
+    if let Some(word) = args.get(1).filter(|word| !shell.cwd.join(word).is_dir())
+        && let Some(found) = crate::marks::resolve(shell, word)
+    {
+        let dir =
+            found.map_err(|error| ShellError::new(error.code, format!("cd: {}", error.message)))?;
+        shell.change_dir(&dir, logical)?;
+        return Ok(0);
+    }
     if let Some(found) = args.get(1).and_then(|dir| in_cdpath(shell, dir)) {
         shell.change_dir(&found, logical)?;
         writeln!(io.stdout, "{}", shell.cwd.display()).map_err(io_error)?;

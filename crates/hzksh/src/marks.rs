@@ -1,0 +1,134 @@
+//! Directory marks: `mark NAME` keeps the current directory, `cd @NAME`
+//! (or `cd @NAME/sub`) goes back to it from anywhere. Kept in
+//! `marks.toml` next to the history.
+
+use std::path::{Path, PathBuf};
+
+use crate::ShellError;
+use crate::shell::Shell;
+
+pub const MARK_IO: &str = "MARK_IO";
+pub const MARK_NOT_FOUND: &str = "MARK_NOT_FOUND";
+
+/// Where marks are kept: `$XDG_DATA_HOME/hzksh/marks.toml`.
+pub fn file(shell: &Shell) -> Option<PathBuf> {
+    let data = shell
+        .var("XDG_DATA_HOME")
+        .filter(|dir| !dir.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            shell
+                .var("HOME")
+                .map(|home| Path::new(&home).join(".local/share"))
+        })?;
+    Some(data.join("hzksh/marks.toml"))
+}
+
+/// A mark name: letters, digits, `.`, `-` and `_`.
+pub fn valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '.' | '-' | '_'))
+}
+
+/// The marks in `path`, by name; none when it does not exist yet.
+pub fn load(path: &Path) -> Result<Vec<(String, PathBuf)>, ShellError> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => {
+            return Err(ShellError::new(
+                MARK_IO,
+                format!("{}: {error}", path.display()),
+            ));
+        }
+    };
+    let table: toml::Table = text.parse().map_err(|error: toml::de::Error| {
+        ShellError::new(MARK_IO, format!("{}: {}", path.display(), error.message()))
+    })?;
+    let mut marks: Vec<(String, PathBuf)> = table
+        .into_iter()
+        .filter_map(|(name, value)| Some((name, PathBuf::from(value.as_str()?))))
+        .collect();
+    marks.sort_unstable();
+    Ok(marks)
+}
+
+/// Writes `marks` to `path`, creating its directory.
+pub fn save(path: &Path, marks: &[(String, PathBuf)]) -> Result<(), ShellError> {
+    let io =
+        |error: std::io::Error| ShellError::new(MARK_IO, format!("{}: {error}", path.display()));
+    let table: toml::Table = marks
+        .iter()
+        .map(|(name, dir)| {
+            (
+                name.clone(),
+                toml::Value::String(dir.to_string_lossy().into_owned()),
+            )
+        })
+        .collect();
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(io)?;
+    }
+    std::fs::write(path, toml::to_string(&table).unwrap_or_default()).map_err(io)
+}
+
+/// `@NAME` or `@NAME/rest` as a directory: `None` when `word` is not a
+/// mark reference, an error when it names no mark.
+pub fn resolve(shell: &Shell, word: &str) -> Option<Result<PathBuf, ShellError>> {
+    let reference = word.strip_prefix('@')?;
+    let (name, rest) = reference.split_once('/').unwrap_or((reference, ""));
+    if !valid_name(name) {
+        return None;
+    }
+    let marks = match file(shell).map(|path| load(&path)) {
+        Some(Ok(marks)) => marks,
+        Some(Err(error)) => return Some(Err(error)),
+        None => Vec::new(),
+    };
+    let Some((_, dir)) = marks.into_iter().find(|(own, _)| own == name) else {
+        return Some(Err(ShellError::new(
+            MARK_NOT_FOUND,
+            format!("no such mark `@{name}`; `marks` lists them"),
+        )));
+    };
+    Some(Ok(match rest.is_empty() {
+        true => dir,
+        false => dir.join(rest),
+    }))
+}
+
+/// The names of the marks, for Tab after `cd @`.
+pub fn names(shell: &Shell) -> Vec<(String, PathBuf)> {
+    file(shell)
+        .and_then(|path| load(&path).ok())
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_are_plain_words() {
+        assert!(valid_name("api-v2.old_one"));
+        assert!(!valid_name(""));
+        assert!(!valid_name("a b"));
+        assert!(!valid_name("a/b"));
+    }
+
+    #[test]
+    fn marks_are_saved_and_read_back() {
+        let dir = std::env::temp_dir().join(format!("hzksh-marks-{}", std::process::id()));
+        let path = dir.join("marks.toml");
+        assert_eq!(load(&path).unwrap(), []);
+        let marks = vec![
+            ("api".to_owned(), PathBuf::from("/srv/api")),
+            ("notes".to_owned(), PathBuf::from("/home/me/my notes")),
+        ];
+        save(&path, &marks).unwrap();
+        assert_eq!(load(&path).unwrap(), marks);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

@@ -11,6 +11,7 @@ mod fix;
 pub mod flow;
 pub mod getopts;
 mod info;
+mod marks;
 pub mod snip;
 mod tools;
 mod trash;
@@ -51,7 +52,7 @@ pub fn help_entries() -> &'static [(&'static str, &'static str, &'static str)] {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 72] = [
+    let core: [(&'static str, crate::shell::Builtin); 75] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -115,6 +116,9 @@ pub fn install(shell: &mut Shell) {
         ("times", info::times),
         ("snip", snip::snip),
         ("explain", explain::explain),
+        ("mark", marks::mark),
+        ("marks", marks::list),
+        ("unmark", marks::unmark),
         ("complete", complete::complete),
         ("compgen", complete::compgen),
         ("logout", core::logout),
