@@ -29,16 +29,46 @@ fn git(cwd: &Path, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// Runs `git <base> <args>` through the shell, as the alias did.
-fn passthrough(shell: &mut dyn Shell, base: &str, args: &[String]) -> i32 {
-    let words: Vec<String> = args.iter().map(|arg| quote(arg)).collect();
-    shell.run(format!("git {base} {}", words.join(" ")).trim_end())
+/// Whether the command's output is the terminal (not a pipe or a file).
+fn to_terminal(io: &Io<'_>) -> bool {
+    let no_color = std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty());
+    io.color || (no_color && std::io::stdout().is_terminal())
 }
 
-/// Whether a picker can be drawn: the output is the terminal.
+/// Whether a picker can be drawn: input and output are the terminal.
 fn interactive(io: &Io<'_>) -> bool {
-    let no_color = std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty());
-    std::io::stdin().is_terminal() && (io.color || (no_color && std::io::stdout().is_terminal()))
+    std::io::stdin().is_terminal() && to_terminal(io)
+}
+
+/// Runs `git <base> <args>`, as the alias did. On the terminal it runs
+/// through the shell (pager and colors as usual); into a pipe or a file it
+/// writes to the command's own output, so `glog | head` reads it.
+fn passthrough(
+    shell: &mut dyn Shell,
+    io: &mut Io<'_>,
+    base: &[&str],
+    args: &[String],
+) -> Result<i32, PluginError> {
+    if to_terminal(io) {
+        let words: Vec<String> = base
+            .iter()
+            .map(|word| (*word).to_owned())
+            .chain(args.iter().map(|arg| quote(arg)))
+            .collect();
+        return Ok(shell.run(&format!("git {}", words.join(" "))));
+    }
+    let output = std::process::Command::new("git")
+        .args(base)
+        .args(args)
+        .current_dir(shell.cwd())
+        .env_clear()
+        .envs(shell.env())
+        .stdin(std::process::Stdio::null())
+        .output()
+        .map_err(io_error)?;
+    io.stdout.write_all(&output.stdout).map_err(io_error)?;
+    io.stderr.write_all(&output.stderr).map_err(io_error)?;
+    Ok(output.status.code().unwrap_or(1))
 }
 
 fn not_a_repo(io: &mut Io<'_>, name: &str) -> Result<i32, PluginError> {
@@ -82,7 +112,7 @@ impl Command for Switch {
         shell: &mut dyn Shell,
     ) -> Result<i32, PluginError> {
         if args.len() > 1 || !interactive(io) {
-            return Ok(passthrough(shell, "switch", &args[1..]));
+            return passthrough(shell, io, &["switch"], &args[1..]);
         }
         let Some(listing) = branch_listing(shell.cwd()) else {
             return not_a_repo(io, "gsw");
@@ -150,11 +180,12 @@ impl Command for Log {
         shell: &mut dyn Shell,
     ) -> Result<i32, PluginError> {
         if args.len() > 1 || !interactive(io) {
-            return Ok(passthrough(
+            return passthrough(
                 shell,
-                "log --oneline --decorate --graph",
+                io,
+                &["log", "--oneline", "--decorate", "--graph"],
                 &args[1..],
-            ));
+            );
         }
         let Some(listing) = git(
             shell.cwd(),
@@ -229,7 +260,7 @@ impl Command for Stash {
         shell: &mut dyn Shell,
     ) -> Result<i32, PluginError> {
         if args.len() > 1 || !interactive(io) {
-            return Ok(passthrough(shell, "stash", &args[1..]));
+            return passthrough(shell, io, &["stash"], &args[1..]);
         }
         let Some(listing) = git(
             shell.cwd(),

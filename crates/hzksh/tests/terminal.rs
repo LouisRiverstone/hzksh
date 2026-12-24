@@ -627,4 +627,9 @@ fn git_commands_pick_branches_commits_and_stashes() {
     }
     term.send("\r");
     term.wait_for("+two");
+    // Into a pipe they print, as the aliases did, instead of picking.
+    term.run(
+        "glog | grep -c first-commit; echo piped$((1+1))",
+        "1\r\npiped2",
+    );
 }
