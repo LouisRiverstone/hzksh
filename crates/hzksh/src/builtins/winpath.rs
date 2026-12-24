@@ -92,3 +92,41 @@ pub fn wtsplit(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32,
 pub fn wttab(shell: &mut Shell, _: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
     open_in_terminal(shell, "wttab", &["new-tab"])
 }
+
+/// `winhost [PORT...]`: the address of Windows as seen from WSL and, for
+/// each port, whether something on Windows answers there.
+pub fn winhost(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    distro(shell, "winhost")?;
+    let data = hzksh_api::paths::data_home(&|name| shell.var(name));
+    let host = crate::wsl::windows_host(data.as_deref())
+        .ok_or_else(|| ShellError::new("WINHOST_UNKNOWN", "winhost: no route to Windows"))?;
+    if args.len() < 2 {
+        writeln!(io.stdout, "{host}").map_err(io_error)?;
+        return Ok(0);
+    }
+    let mut status = 0;
+    for port in &args[1..] {
+        let number: u16 = port
+            .parse()
+            .map_err(|_| ShellError::new("WINHOST_USAGE", "usage: winhost [PORT...]"))?;
+        let address: std::net::SocketAddr = format!("{host}:{number}").parse().map_err(|_| {
+            ShellError::new("WINHOST_UNKNOWN", format!("winhost: bad address {host}"))
+        })?;
+        let line = match std::net::TcpStream::connect_timeout(
+            &address,
+            std::time::Duration::from_secs(2),
+        ) {
+            Ok(_) => crate::i18n::tr(&format!("{host}:{number} answers")).into_owned(),
+            Err(error) if error.kind() == std::io::ErrorKind::ConnectionRefused => {
+                status = 1;
+                crate::i18n::tr(&format!("{host}:{number}: nothing listens there on Windows, or it listens only on its own localhost (bind it to 0.0.0.0, or use networkingMode=mirrored)")).into_owned()
+            }
+            Err(_) => {
+                status = 1;
+                crate::i18n::tr(&format!("{host}:{number}: no answer; the Windows firewall may block WSL (an inbound rule for the \"vEthernet (WSL)\" interface lets it in)")).into_owned()
+            }
+        };
+        writeln!(io.stdout, "{line}").map_err(io_error)?;
+    }
+    Ok(status)
+}

@@ -575,6 +575,13 @@ as <code>ipconfig</code>, <code>netstat</code>, <code>ping</code> and
 <code>cmd /c</code> write in the console code page of Windows (850 or 437),
 which shows accents as <code>�</code>; their output is turned into UTF-8, and
 <code>\r\n</code> into <code>\n</code> when it goes to a pipe or a file.</p>
+<p><code>$WINHOST</code> holds the address of Windows as seen from Linux:
+the NAT gateway, or <code>127.0.0.1</code> with
+<code>networkingMode=mirrored</code>. <code>curl $WINHOST:8080</code> reaches a
+server running on Windows; <code>winhost 8080</code> says whether something
+answers there and, when not, whether the firewall or the bind address is to
+blame. <code>hzksh doctor</code> shows the network mode and checks that names
+resolve, which a VPN on Windows often breaks.</p>
 <p>A script saved on Windows ends its lines in <code>\r\n</code>, and its
 first line then names a program that does not exist. Running it says so, and
 at the prompt offers to change its line endings.</p>

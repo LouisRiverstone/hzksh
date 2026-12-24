@@ -278,6 +278,16 @@ fn wsl_health(vars: &dyn Fn(&str) -> Option<String>) -> Vec<Check> {
             "",
         ));
     }
+    if two {
+        let mode = crate::wsl::networking_mode(data.as_deref()).unwrap_or_else(|| "nat".to_owned());
+        let host = crate::wsl::windows_host(data.as_deref()).unwrap_or_default();
+        checks.push(Check::new(
+            Level::Ok,
+            format!("network: {mode}, Windows at {host}"),
+            "",
+        ));
+    }
+    checks.push(dns_check());
     // Asked again here, in case Windows' language changed.
     let _ = crate::wsl::kept_windows_language(data.as_deref(), true);
     if let Some((windows, zone)) = crate::wsl::windows_utc_offset() {
@@ -310,6 +320,37 @@ fn wsl_health(vars: &dyn Fn(&str) -> Option<String>) -> Vec<Check> {
         });
     }
     checks
+}
+
+/// Whether names resolve, within a few seconds: a VPN on Windows often
+/// leaves WSL's resolver pointing nowhere.
+fn dns_check() -> Check {
+    use std::net::ToSocketAddrs;
+    let (send, answer) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = send.send(
+            ("github.com", 443)
+                .to_socket_addrs()
+                .map(|mut found| found.next().is_some()),
+        );
+    });
+    let server = std::fs::read_to_string("/etc/resolv.conf")
+        .ok()
+        .and_then(|text| {
+            text.lines().find_map(|line| {
+                line.strip_prefix("nameserver")
+                    .map(|server| server.trim().to_owned())
+            })
+        })
+        .unwrap_or_default();
+    match answer.recv_timeout(std::time::Duration::from_secs(4)) {
+        Ok(Ok(true)) => Check::new(Level::Ok, format!("names resolve (DNS {server})"), ""),
+        _ => Check::new(
+            Level::Warn,
+            format!("names do not resolve through {server}: often a VPN on Windows"),
+            "add `dnsTunneling=true` (or `networkingMode=mirrored`) under [wsl2] in %USERPROFILE%\\.wslconfig, then `wsl.exe --shutdown`",
+        ),
+    }
 }
 
 /// Windows Terminal draws with the fonts Windows has, not Linux's.

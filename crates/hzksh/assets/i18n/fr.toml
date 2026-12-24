@@ -142,6 +142,12 @@ name = "français"
 "the time zone agrees with Windows ({offset})" = "le fuseau horaire est le même que celui de Windows ({offset})"
 "the Linux time zone ({linux}) is not Windows' ({zone}, {windows})" = "le fuseau horaire de Linux ({linux}) n'est pas celui de Windows ({zone}, {windows})"
 "{path}: needs {interpreter}, which is not in PATH" = "{path} : a besoin de {interpreter}, qui n'est pas dans PATH"
+"{host}:{number} answers" = "{host}:{number} répond"
+"{host}:{number}: nothing listens there on Windows, or it listens only on its own localhost (bind it to 0.0.0.0, or use networkingMode=mirrored)" = "{host}:{number} : rien n'écoute là sous Windows, ou seulement sur son propre localhost (utilisez 0.0.0.0, ou networkingMode=mirrored)"
+"{host}:{number}: no answer; the Windows firewall may block WSL (an inbound rule for the \"vEthernet (WSL)\" interface lets it in)" = "{host}:{number} : pas de réponse ; le pare-feu de Windows bloque peut-être WSL (une règle entrante pour l'interface « vEthernet (WSL) » le laisse passer)"
+"network: {mode}, Windows at {host}" = "réseau : {mode}, Windows à {host}"
+"names resolve (DNS {server})" = "les noms se résolvent (DNS {server})"
+"names do not resolve through {server}: often a VPN on Windows" = "les noms ne se résolvent pas via {server} : souvent un VPN sous Windows"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Change de dossier : le dossier personnel sans argument, le précédent avec -, CDPATH pour les noms simples. -L garde les liens symboliques dans le chemin."
@@ -351,6 +357,11 @@ name = "français"
 "the clock agrees with Windows" = "l'horloge est d'accord avec celle de Windows"
 "run `sudo hwclock -s`; if it does not help, `wsl.exe --shutdown` and open the terminal again" = "lancez `sudo hwclock -s` ; si cela ne suffit pas, `wsl.exe --shutdown` et rouvrez le terminal"
 "pick yours from `timedatectl list-timezones` and run `sudo timedatectl set-timezone Region/City`" = "choisissez le vôtre dans `timedatectl list-timezones` et lancez `sudo timedatectl set-timezone Region/Ville`"
+"winhost: no route to Windows" = "winhost : aucune route vers Windows"
+"usage: winhost [PORT...]" = "usage : winhost [PORT...]"
+"Under WSL, prints the address of Windows as seen from Linux ($WINHOST); with ports, says whether something on Windows answers on each." = "Sous WSL, affiche l'adresse de Windows vue depuis Linux ($WINHOST) ; avec des ports, dit si quelque chose répond sur chacun côté Windows."
+"add `dnsTunneling=true` (or `networkingMode=mirrored`) under [wsl2] in %USERPROFILE%\\.wslconfig, then `wsl.exe --shutdown`" = "ajoutez `dnsTunneling=true` (ou `networkingMode=mirrored`) sous [wsl2] dans %USERPROFILE%\\.wslconfig, puis `wsl.exe --shutdown`"
+
 
 
 

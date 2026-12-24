@@ -55,7 +55,7 @@ pub fn help_entries() -> &'static [(&'static str, &'static str, &'static str)] {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 83] = [
+    let core: [(&'static str, crate::shell::Builtin); 84] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -129,6 +129,7 @@ pub fn install(shell: &mut Shell) {
         ("linpath", winpath::linpath),
         ("wtsplit", winpath::wtsplit),
         ("wttab", winpath::wttab),
+        ("winhost", winpath::winhost),
         // Run by the executor (`crate::vault::inject`); here for `type` and `help`.
         ("with", |_, _, _| {
             Err(crate::ShellError::new(

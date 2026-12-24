@@ -142,6 +142,12 @@ name = "简体中文"
 "the time zone agrees with Windows ({offset})" = "时区与 Windows 一致（{offset}）"
 "the Linux time zone ({linux}) is not Windows' ({zone}, {windows})" = "Linux 时区（{linux}）与 Windows 不同（{zone}，{windows}）"
 "{path}: needs {interpreter}, which is not in PATH" = "{path}：需要 {interpreter}，但它不在 PATH 中"
+"{host}:{number} answers" = "{host}:{number} 有响应"
+"{host}:{number}: nothing listens there on Windows, or it listens only on its own localhost (bind it to 0.0.0.0, or use networkingMode=mirrored)" = "{host}:{number}：Windows 上没有程序监听，或只监听它自己的 localhost（绑定到 0.0.0.0，或使用 networkingMode=mirrored）"
+"{host}:{number}: no answer; the Windows firewall may block WSL (an inbound rule for the \"vEthernet (WSL)\" interface lets it in)" = "{host}:{number}：无响应；Windows 防火墙可能拦截了 WSL（为 \"vEthernet (WSL)\" 接口添加入站规则即可放行）"
+"network: {mode}, Windows at {host}" = "网络：{mode}，Windows 位于 {host}"
+"names resolve (DNS {server})" = "域名可以解析（DNS {server}）"
+"names do not resolve through {server}: often a VPN on Windows" = "无法通过 {server} 解析域名：通常是 Windows 上的 VPN 导致"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -351,6 +357,11 @@ name = "简体中文"
 "the clock agrees with Windows" = "时钟与 Windows 一致"
 "run `sudo hwclock -s`; if it does not help, `wsl.exe --shutdown` and open the terminal again" = "运行 `sudo hwclock -s`；若无效，运行 `wsl.exe --shutdown` 并重新打开终端"
 "pick yours from `timedatectl list-timezones` and run `sudo timedatectl set-timezone Region/City`" = "从 `timedatectl list-timezones` 中选出你的时区，然后运行 `sudo timedatectl set-timezone Region/City`"
+"winhost: no route to Windows" = "winhost：没有到 Windows 的路由"
+"usage: winhost [PORT...]" = "用法：winhost [PORT...]"
+"Under WSL, prints the address of Windows as seen from Linux ($WINHOST); with ports, says whether something on Windows answers on each." = "在 WSL 下，显示从 Linux 看到的 Windows 地址（$WINHOST）；给出端口时，说明 Windows 上每个端口是否有响应。"
+"add `dnsTunneling=true` (or `networkingMode=mirrored`) under [wsl2] in %USERPROFILE%\\.wslconfig, then `wsl.exe --shutdown`" = "在 %USERPROFILE%\\.wslconfig 的 [wsl2] 下添加 `dnsTunneling=true`（或 `networkingMode=mirrored`），然后运行 `wsl.exe --shutdown`"
+
 
 
 
