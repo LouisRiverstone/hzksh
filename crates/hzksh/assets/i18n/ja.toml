@@ -148,6 +148,10 @@ name = "日本語"
 "network: {mode}, Windows at {host}" = "ネットワーク: {mode}、Windows は {host}"
 "names resolve (DNS {server})" = "名前解決できる (DNS {server})"
 "names do not resolve through {server}: often a VPN on Windows" = "{server} で名前解決できない。Windows の VPN が原因のことが多い"
+"the WSL disk is {percent}% full ({used} of {total})" = "WSL のディスクが {percent}% 使用されている ({total} 中 {used})"
+"the virtual disk takes {size} on Windows for {used} used here: it does not shrink by itself" = "仮想ディスクは Windows 上で {size} を占めるが、ここで使っているのは {used}。自動では縮まない"
+"from PowerShell: `wsl.exe --shutdown`, then `wsl.exe --manage {distro} --set-sparse true` (from then on it gives freed space back to Windows)" = "PowerShell で `wsl.exe --shutdown` の後に `wsl.exe --manage {distro} --set-sparse true` を実行する (以後、空いた領域を Windows に返す)"
+"virtual disk: {size} on Windows, {used} used" = "仮想ディスク: Windows 上で {size}、使用 {used}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -369,6 +373,15 @@ name = "日本語"
 "add `options = \"metadata\"` under [automount] in /etc/wsl.conf, then `wsl.exe --shutdown`" = "/etc/wsl.conf の [automount] に `options = \"metadata\"` を追加し、`wsl.exe --shutdown` を実行する"
 "git sees every file of this repository change mode, because /mnt/c has no modes" = "/mnt/c はモードを持たないため、git はこのリポジトリの全ファイルのモード変更を検出する"
 "core.autocrlf is true here: Linux tools write \\n and git shows whole files as changed" = "ここでは core.autocrlf が true。Linux のツールは \\n を書くので、git はファイル全体を変更扱いにする"
+"`du -xh / | sort -h | tail` shows what takes the space" = "`du -xh / | sort -h | tail` で何が容量を使っているか分かる"
+"path, converted" = "パス、変換する"
+"list of paths, converted" = "パスのリスト、変換する"
+"only from Linux to Windows" = "Linux から Windows へのみ"
+"only from Windows to Linux" = "Windows から Linux へのみ"
+"(unset)" = "(未設定)"
+"usage: wslenv [list | add NAME[/FLAGS]... | rm NAME...]" = "使い方: wslenv [list | add NAME[/FLAGS]... | rm NAME...]"
+"Under WSL, lists or changes WSLENV, the variables passed between Linux and Windows programs. Flags: p converts a path, l a list of paths, u only to Windows, w only from Windows. Put the line in .hzkshrc to keep it." = "WSL で、Linux と Windows プログラムの間で受け渡す変数 WSLENV を一覧・変更する。フラグ: p はパスを変換、l はパスのリストを変換、u は Windows へのみ、w は Windows からのみ。残すには .hzkshrc に書く。"
+
 
 
 

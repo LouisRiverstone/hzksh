@@ -248,6 +248,9 @@ fn wsl_health(vars: &dyn Fn(&str) -> Option<String>) -> Vec<Check> {
         ));
     }
     checks.extend(dev_tools(&cwd, on_windows_disk));
+    checks.extend(disk_checks(
+        vars("WSL_DISTRO_NAME").unwrap_or_default().as_str(),
+    ));
     let data = hzksh_api::paths::data_home(vars);
     if two {
         let limit = crate::wsl::user_folder(data.as_deref())
@@ -319,6 +322,55 @@ fn wsl_health(vars: &dyn Fn(&str) -> Option<String>) -> Vec<Check> {
                 "run `sudo hwclock -s`; if it does not help, `wsl.exe --shutdown` and open the terminal again",
             ),
         });
+    }
+    checks
+}
+
+/// How full the distribution's disk is, and how much more its virtual disk
+/// takes on Windows: an ext4.vhdx grows as files are written and does not
+/// shrink when they are deleted.
+fn disk_checks(distro: &str) -> Vec<Check> {
+    let mut checks = Vec::new();
+    let Ok(stat) = nix::sys::statvfs::statvfs("/") else {
+        return checks;
+    };
+    let block = stat.fragment_size();
+    let total = stat.blocks() * block;
+    let used = total.saturating_sub(stat.blocks_free() * block);
+    let gb = |bytes: u64| format!("{:.1} GB", bytes as f64 / 1e9);
+    if total > 0 && used * 10 > total * 9 {
+        checks.push(Check::new(
+            Level::Warn,
+            format!(
+                "the WSL disk is {}% full ({} of {})",
+                used * 100 / total,
+                gb(used),
+                gb(total)
+            ),
+            "`du -xh / | sort -h | tail` shows what takes the space",
+        ));
+    }
+    let Some(disk) = crate::wsl::distro_disk(distro) else {
+        return checks;
+    };
+    let Ok(meta) = disk.metadata() else {
+        return checks;
+    };
+    let size = std::os::unix::fs::MetadataExt::blocks(&meta) * 512;
+    let slack = size.saturating_sub(used);
+    if slack > 10_000_000_000 && slack * 4 > used {
+        checks.push(Check::new(
+            Level::Warn,
+            format!("the virtual disk takes {} on Windows for {} used here: it does not shrink by itself", gb(size), gb(used)),
+            format!("from PowerShell: `wsl.exe --shutdown`, then `wsl.exe --manage {distro} --set-sparse true` (from then on it gives freed space back to Windows)"),
+        ));
+    }
+    if slack <= 10_000_000_000 || slack * 4 <= used {
+        checks.push(Check::new(
+            Level::Ok,
+            format!("virtual disk: {} on Windows, {} used", gb(size), gb(used)),
+            "",
+        ));
     }
     checks
 }

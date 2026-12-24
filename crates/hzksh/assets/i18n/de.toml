@@ -148,6 +148,10 @@ name = "Deutsch"
 "network: {mode}, Windows at {host}" = "Netzwerk: {mode}, Windows unter {host}"
 "names resolve (DNS {server})" = "Namen werden aufgelöst (DNS {server})"
 "names do not resolve through {server}: often a VPN on Windows" = "Namen werden über {server} nicht aufgelöst: oft ein VPN unter Windows"
+"the WSL disk is {percent}% full ({used} of {total})" = "die WSL-Festplatte ist zu {percent} % voll ({used} von {total})"
+"the virtual disk takes {size} on Windows for {used} used here: it does not shrink by itself" = "die virtuelle Festplatte belegt unter Windows {size} für hier genutzte {used}: sie schrumpft nicht von selbst"
+"from PowerShell: `wsl.exe --shutdown`, then `wsl.exe --manage {distro} --set-sparse true` (from then on it gives freed space back to Windows)" = "in PowerShell: `wsl.exe --shutdown`, dann `wsl.exe --manage {distro} --set-sparse true` (danach gibt sie freien Platz an Windows zurück)"
+"virtual disk: {size} on Windows, {used} used" = "virtuelle Festplatte: {size} unter Windows, {used} genutzt"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Wechselt das Verzeichnis: ohne Argument ins Home-Verzeichnis, mit - ins vorherige, CDPATH für einfache Namen. -L behält symbolische Links im Pfad."
@@ -369,6 +373,15 @@ name = "Deutsch"
 "add `options = \"metadata\"` under [automount] in /etc/wsl.conf, then `wsl.exe --shutdown`" = "`options = \"metadata\"` unter [automount] in /etc/wsl.conf eintragen, dann `wsl.exe --shutdown`"
 "git sees every file of this repository change mode, because /mnt/c has no modes" = "git sieht bei jeder Datei dieses Repositorys einen Moduswechsel, weil /mnt/c keine Modi kennt"
 "core.autocrlf is true here: Linux tools write \\n and git shows whole files as changed" = "core.autocrlf ist hier true: Linux-Werkzeuge schreiben \\n und git zeigt ganze Dateien als geändert"
+"`du -xh / | sort -h | tail` shows what takes the space" = "`du -xh / | sort -h | tail` zeigt, was den Platz belegt"
+"path, converted" = "Pfad, umgewandelt"
+"list of paths, converted" = "Pfadliste, umgewandelt"
+"only from Linux to Windows" = "nur von Linux nach Windows"
+"only from Windows to Linux" = "nur von Windows nach Linux"
+"(unset)" = "(nicht gesetzt)"
+"usage: wslenv [list | add NAME[/FLAGS]... | rm NAME...]" = "Verwendung: wslenv [list | add NAME[/FLAGS]... | rm NAME...]"
+"Under WSL, lists or changes WSLENV, the variables passed between Linux and Windows programs. Flags: p converts a path, l a list of paths, u only to Windows, w only from Windows. Put the line in .hzkshrc to keep it." = "Unter WSL WSLENV anzeigen oder ändern, die Variablen zwischen Linux und Windows-Programmen. Flags: p wandelt einen Pfad um, l eine Pfadliste, u nur zu Windows, w nur von Windows. Die Zeile in .hzkshrc behält es."
+
 
 
 

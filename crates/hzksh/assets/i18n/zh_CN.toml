@@ -148,6 +148,10 @@ name = "简体中文"
 "network: {mode}, Windows at {host}" = "网络：{mode}，Windows 位于 {host}"
 "names resolve (DNS {server})" = "域名可以解析（DNS {server}）"
 "names do not resolve through {server}: often a VPN on Windows" = "无法通过 {server} 解析域名：通常是 Windows 上的 VPN 导致"
+"the WSL disk is {percent}% full ({used} of {total})" = "WSL 磁盘已用 {percent}%（{used} / {total}）"
+"the virtual disk takes {size} on Windows for {used} used here: it does not shrink by itself" = "虚拟磁盘在 Windows 上占用 {size}，这里实际只用了 {used}：它不会自动缩小"
+"from PowerShell: `wsl.exe --shutdown`, then `wsl.exe --manage {distro} --set-sparse true` (from then on it gives freed space back to Windows)" = "在 PowerShell 中先运行 `wsl.exe --shutdown`，再运行 `wsl.exe --manage {distro} --set-sparse true`（此后会把释放的空间还给 Windows）"
+"virtual disk: {size} on Windows, {used} used" = "虚拟磁盘：Windows 上 {size}，已用 {used}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -369,6 +373,15 @@ name = "简体中文"
 "add `options = \"metadata\"` under [automount] in /etc/wsl.conf, then `wsl.exe --shutdown`" = "在 /etc/wsl.conf 的 [automount] 下添加 `options = \"metadata\"`，然后运行 `wsl.exe --shutdown`"
 "git sees every file of this repository change mode, because /mnt/c has no modes" = "由于 /mnt/c 不保存权限，git 会认为此仓库所有文件的权限都变了"
 "core.autocrlf is true here: Linux tools write \\n and git shows whole files as changed" = "这里的 core.autocrlf 为 true：Linux 工具写入 \\n，git 会把整个文件显示为已修改"
+"`du -xh / | sort -h | tail` shows what takes the space" = "`du -xh / | sort -h | tail` 可以看到占用空间的内容"
+"path, converted" = "路径，会转换"
+"list of paths, converted" = "路径列表，会转换"
+"only from Linux to Windows" = "仅从 Linux 到 Windows"
+"only from Windows to Linux" = "仅从 Windows 到 Linux"
+"(unset)" = "（未设置）"
+"usage: wslenv [list | add NAME[/FLAGS]... | rm NAME...]" = "用法：wslenv [list | add NAME[/FLAGS]... | rm NAME...]"
+"Under WSL, lists or changes WSLENV, the variables passed between Linux and Windows programs. Flags: p converts a path, l a list of paths, u only to Windows, w only from Windows. Put the line in .hzkshrc to keep it." = "在 WSL 下，列出或修改 WSLENV，即在 Linux 与 Windows 程序之间传递的变量。标志：p 转换路径，l 转换路径列表，u 仅传给 Windows，w 仅从 Windows 传入。写进 .hzkshrc 可保留。"
+
 
 
 

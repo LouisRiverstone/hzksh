@@ -130,3 +130,69 @@ pub fn winhost(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
     }
     Ok(status)
 }
+
+/// `wslenv [list | add NAME[/FLAGS]... | rm NAME...]`: which variables
+/// cross between Linux and Windows programs, in this session.
+pub fn wslenv(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    distro(shell, "wslenv")?;
+    let usage = || {
+        ShellError::new(
+            "WSLENV_USAGE",
+            "usage: wslenv [list | add NAME[/FLAGS]... | rm NAME...]",
+        )
+    };
+    let mut entries = crate::wsl::wslenv_entries(&shell.var("WSLENV").unwrap_or_default());
+    let action = args.get(1).map(String::as_str).unwrap_or("list");
+    let names = args.get(2..).unwrap_or_default();
+    match action {
+        "list" => {
+            for (name, flags) in &entries {
+                let meaning: Vec<String> = flags
+                    .chars()
+                    .filter_map(|flag| match flag {
+                        'p' => Some("path, converted"),
+                        'l' => Some("list of paths, converted"),
+                        'u' => Some("only from Linux to Windows"),
+                        'w' => Some("only from Windows to Linux"),
+                        _ => None,
+                    })
+                    .map(|text| crate::i18n::tr(text).into_owned())
+                    .collect();
+                let set = shell.var(name).is_some();
+                let mark = match set {
+                    true => String::new(),
+                    false => format!(" {}", crate::i18n::tr("(unset)")),
+                };
+                writeln!(
+                    io.stdout,
+                    "{name}{mark}{}{}",
+                    if meaning.is_empty() { "" } else { "  " },
+                    meaning.join(", ")
+                )
+                .map_err(io_error)?;
+            }
+            return Ok(0);
+        }
+        "add" if !names.is_empty() => {
+            for name in names {
+                let (bare, flags) = name.split_once('/').unwrap_or((name, ""));
+                if bare.is_empty() || !flags.chars().all(|flag| "pluw".contains(flag)) {
+                    return Err(usage());
+                }
+                entries.retain(|(existing, _)| existing != bare);
+                entries.push((bare.to_owned(), flags.to_owned()));
+            }
+        }
+        "rm" if !names.is_empty() => entries.retain(|(name, _)| !names.contains(name)),
+        _ => return Err(usage()),
+    }
+    let value: Vec<String> = entries
+        .iter()
+        .map(|(name, flags)| match flags.is_empty() {
+            true => name.clone(),
+            false => format!("{name}/{flags}"),
+        })
+        .collect();
+    shell.vars.export("WSLENV", Some(&value.join(":")));
+    Ok(0)
+}

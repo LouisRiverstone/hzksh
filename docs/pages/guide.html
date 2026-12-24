@@ -590,6 +590,17 @@ without <code>metadata</code> (where <code>chmod</code> does nothing), and, in a
 repository on <code>/mnt/c</code>, <code>core.fileMode</code> and
 <code>core.autocrlf</code> settings that show every file as changed. Each
 warning comes with the command or setting that fixes it.</p>
+<p>The distribution lives in an <code>ext4.vhdx</code> on Windows that grows as
+files are written and does not shrink when they are deleted. The doctor
+compares its size with the space really used, shows the
+<code>wsl.exe --manage &lt;distro&gt; --set-sparse true</code> that gives the
+space back, and warns when the disk passes 90%.</p>
+<p><code>WSLENV</code> decides which variables cross between Linux and Windows
+programs. <code>wslenv</code> lists them; <code>wslenv add PROJ/p</code> passes
+<code>$PROJ</code> converted as a path, <code>/l</code> a list of paths,
+<code>/u</code> only to Windows, <code>/w</code> only from it; <code>wslenv rm
+PROJ</code> takes one out. It changes the session; the same line in
+<code>.hzkshrc</code> keeps it.</p>
 <p>A script saved on Windows ends its lines in <code>\r\n</code>, and its
 first line then names a program that does not exist. Running it says so, and
 at the prompt offers to change its line endings.</p>
