@@ -636,6 +636,18 @@ fn run_host_command(
         insert_last_argument(shell, editor);
         return HostOutcome::Continue;
     }
+    if kind == "whatis" {
+        let line = editor.current_buffer_contents().to_owned();
+        let cursor = editor.current_insertion_point();
+        if let Some(name) = command_at(&line, cursor) {
+            println!();
+            let summary = crate::builtins::summary(&name)
+                .or_else(|| hzksh_plugin_completions::help::summary(&name, &shell.cwd))
+                .unwrap_or_else(|| crate::i18n::tr("no summary: it has no man page").into_owned());
+            println!("{name}: {summary}");
+        }
+        return HostOutcome::Continue;
+    }
     if kind == "snippet" {
         insert_snippet(shell, editor, snippet);
         return HostOutcome::Continue;
@@ -919,12 +931,14 @@ fn all_bindings(shell: &Shell) -> Vec<(Key, String)> {
         "alt-backspace",
         "alt-enter",
         "alt-s",
+        "alt-w",
     ]
     .into_iter()
     .filter_map(|text| {
         let kind = match text {
             "alt-e" => "edit",
             "alt-s" => "snippet",
+            "alt-w" => "whatis",
             "alt-." => "lastarg",
             "ctrl-z" => "ctrlz",
             "alt-backspace" => "pathback",

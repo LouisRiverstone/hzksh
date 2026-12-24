@@ -11,7 +11,7 @@ mod bash;
 mod cargo;
 mod docker;
 mod git;
-mod help;
+pub mod help;
 mod kubectl;
 mod make;
 mod node;

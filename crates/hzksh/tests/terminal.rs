@@ -515,3 +515,16 @@ fn a_snippet_is_filled_in_blank_by_blank() {
     term.send(" tab$((2+2))\r");
     term.wait_for("tab4");
 }
+
+/// Alt+W shows the summary of the command under the cursor and keeps the
+/// line as it was.
+#[test]
+fn alt_w_says_what_the_command_does() {
+    let mut term = Term::start("whatis");
+    term.send("cd /tmp");
+    term.read(Duration::from_millis(300));
+    term.send("\x1bw");
+    term.wait_for("cd: Changes the directory");
+    term.send(" && echo here$((1+1))\r");
+    term.wait_for("here2");
+}

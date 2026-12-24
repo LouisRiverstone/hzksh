@@ -5,6 +5,7 @@ mod complete;
 mod core;
 mod declare;
 mod dirs;
+mod explain;
 mod fc;
 mod fix;
 pub mod flow;
@@ -38,6 +39,11 @@ pub fn io_error(error: io::Error) -> ShellError {
     ShellError::new(BUILTIN_IO, error.to_string())
 }
 
+/// The first sentence of a builtin's `help`, translated (Alt+W).
+pub fn summary(name: &str) -> Option<String> {
+    explain::builtin_summary(name)
+}
+
 /// `(name, usage, description)` of every builtin, as `help` prints them.
 pub fn help_entries() -> &'static [(&'static str, &'static str, &'static str)] {
     info::HELP
@@ -45,7 +51,7 @@ pub fn help_entries() -> &'static [(&'static str, &'static str, &'static str)] {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 71] = [
+    let core: [(&'static str, crate::shell::Builtin); 72] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -108,6 +114,7 @@ pub fn install(shell: &mut Shell) {
         ("caller", info::caller),
         ("times", info::times),
         ("snip", snip::snip),
+        ("explain", explain::explain),
         ("complete", complete::complete),
         ("compgen", complete::compgen),
         ("logout", core::logout),

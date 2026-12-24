@@ -208,6 +208,17 @@ followed by a letter marks the cursor, so <code>printf %s</code> and
 <code>esc</code>, <code>backspace</code>, <code>delete</code> or
 <code>f1</code>…<code>f12</code>.</p>
 
+<h3>What a line does</h3>
+<p><code>explain</code> goes through a command line part by part: each
+option with its description from the man page or <code>--help</code>
+installed (<code>-xzf</code> read as <code>-x -z -f</code>, a subcommand's
+options from its own page, like <code>git-push</code>), what pipes and
+redirections do, and why the shell would ask before running it. Nothing is
+fetched from the network. Alt+W shows the one-line summary of the command
+under the cursor.</p>
+<pre><code>explain tar -xzf a.tgz -C /tmp
+explain 'grep -rn TODO . 2&gt;/dev/null | sort -u &gt; todo.txt'</code></pre>
+
 <h3>Snippets</h3>
 <p>A snippet is a saved command with blanks. Alt+S lists them; the one you
 pick goes in the line with its first blank selected, so what you type
