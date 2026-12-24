@@ -400,7 +400,8 @@ marked: the prompt draws without them and fills them in when they are ready.
 <tr><td><code>hzksh doctor</code></td><td>Checks the setup and says how to fix each problem, internal errors of the last week included.</td></tr>
 <tr><td><code>hzksh bug-report</code></td><td>Prints the text of an issue: version, system, terminal, what <code>doctor</code> says, your <code>config.toml</code> with values that look private masked, and the latest internal error. Your home directory shows as <code>~</code>. Nothing is sent: read it, then paste it.</td></tr>
 <tr><td><code>hzksh set-default</code></td><td>Registers hzksh in <code>/etc/shells</code> and makes it your login shell.</td></tr>
-<tr><td><code>hzksh update</code>, <code>--check</code></td><td>Installs the latest release, or only reports it.</td></tr>
+<tr><td><code>hzksh update</code>, <code>--check</code></td><td>Installs the latest release, or only reports it. The binary it replaces is kept in <code>~/.local/state/hzksh/previous</code>. Open shells go on running the version they started with; <code>reload</code> switches them.</td></tr>
+<tr><td><code>hzksh update --rollback</code></td><td>Puts back the version the last update replaced, and keeps the newer one: running it again goes forward. Not offered again at the next start. A binary from a distro package goes back with the package manager.</td></tr>
 <tr><td><code>hzksh profile</code>, <code>--all</code></td><td>How long each plugin and segment takes.</td></tr>
 <tr><td><code>hzksh plugin new|add|list|remove</code>, <code>hzksh rebuild</code></td><td>Your own plugins; see <a href="plugins.html">Writing plugins</a>.</td></tr>
 </table>

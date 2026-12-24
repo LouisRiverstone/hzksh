@@ -207,6 +207,7 @@ answer no, it doesn't ask about that version again.
 |---|---|
 | `hzksh update` | Updates right away. |
 | `hzksh update --check` | Only reports whether an update is available. |
+| `hzksh update --rollback` | Puts back the version the last update replaced. |
 
 To turn the check off, add this to `config.toml`:
 

@@ -18,7 +18,7 @@ options:
   -h, --help               print this help
 
 commands:
-  update [--check]         install the latest release
+  update [--check]         install the latest release (--rollback: the one before)
   set-default              make hzksh your login shell (adds it to /etc/shells)
   uninstall [--purge]      give back the login shell and remove hzksh (--yes: no questions)
   doctor [--script F]      check font, colors, login shell, config, plugins; --script: lines of F that differ under sh
@@ -108,5 +108,6 @@ usage: hzksh uninstall [--purge] [--yes]
 gives back the login shell and removes hzksh; --purge also removes config and history
 
 $ hzksh update --help
-usage: hzksh update [--check]
-installs the latest release; --check only says whether there is one
+usage: hzksh update [--check | --rollback]
+installs the latest release, keeping the current one; --check only says whether there is one;
+--rollback puts back the version the last update replaced
