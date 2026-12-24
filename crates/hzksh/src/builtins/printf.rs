@@ -81,7 +81,12 @@ fn escapes(text: &str, in_b: bool) -> (String, bool) {
             value = value * radix + digit;
             digits += 1;
         }
-        match char::from_u32(value) {
+        // `\xHH` and octal escapes are bytes; `\u` and `\U` are characters.
+        let decoded = match (next == 'x' || radix == 8, u8::try_from(value)) {
+            (true, Ok(byte)) => Some(crate::bytes::raw_char(byte)),
+            _ => char::from_u32(value),
+        };
+        match decoded {
             Some(decoded) if radix == 8 || digits > 0 => out.push(decoded),
             _ => {
                 out.push('\\');

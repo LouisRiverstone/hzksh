@@ -161,6 +161,10 @@ pub fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for (i, c) in text.char_indices() {
         let tilde_home = c == '~' && i == 0;
+        if let Some(byte) = crate::bytes::raw_byte(c) {
+            out.push_str(&format!("$'\\x{byte:02x}'"));
+            continue;
+        }
         if !tilde_home && " \t'\"\\$`!&|;()<>*?[]{}#".contains(c) {
             out.push('\\');
         }
@@ -233,12 +237,7 @@ pub fn paths(
     let show_hidden = prefix.starts_with('.');
     let mut found: Vec<(String, bool)> = entries
         .flatten()
-        .map(|e| {
-            (
-                e.file_name().to_string_lossy().into_owned(),
-                e.path().is_dir(),
-            )
-        })
+        .map(|e| (crate::bytes::from_os(&e.file_name()), e.path().is_dir()))
         .filter(|(name, is_dir)| (show_hidden || !name.starts_with('.')) && (*is_dir || !dirs_only))
         .collect();
     found.sort();
@@ -299,7 +298,7 @@ impl ShellCompleter {
                     (false, _) => (None, KIND_COMMAND),
                 };
                 let item = Item {
-                    display: name.clone(),
+                    display: crate::bytes::visible(&name).into_owned(),
                     value: name,
                     description,
                     complete: true,

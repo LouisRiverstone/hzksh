@@ -684,7 +684,13 @@ impl Lexer {
             }
             _ => None,
         };
-        match code.and_then(char::from_u32) {
+        // `\xHH` and `\NNN` are bytes; `\u` and `\U` are characters.
+        let byte = c == 'x' || c.is_digit(8);
+        let decoded = code.and_then(|code| match (byte, u8::try_from(code)) {
+            (true, Ok(value)) => Some(crate::bytes::raw_char(value)),
+            _ => char::from_u32(code),
+        });
+        match decoded {
             Some(decoded) => text.push(decoded),
             // Unknown escapes stay as written.
             None => {

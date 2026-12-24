@@ -133,12 +133,12 @@ pub struct Vars {
 impl Vars {
     /// Starts from the process environment, everything exported.
     pub fn from_env() -> Self {
-        let map = std::env::vars()
+        let map = std::env::vars_os()
             .map(|(name, value)| {
                 (
-                    name,
+                    crate::bytes::from_os(&name),
                     Var {
-                        value,
+                        value: crate::bytes::from_os(&value),
                         exported: true,
                         ..Var::default()
                     },

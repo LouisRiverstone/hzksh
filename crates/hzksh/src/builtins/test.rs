@@ -92,7 +92,10 @@ fn binary(cwd: &Path, left: &str, op: &str, right: &str) -> Result<bool, ShellEr
         "-ge" => int(left)? >= int(right)?,
         "-nt" => modified(left)? > modified(right)?,
         "-ot" => modified(left)? < modified(right)?,
-        "-ef" => same_file(&cwd.join(left), &cwd.join(right)),
+        "-ef" => same_file(
+            &cwd.join(crate::bytes::path(left)),
+            &cwd.join(crate::bytes::path(right)),
+        ),
         _ => return Err(syntax(format!("unknown operator {op}"))),
     };
     Ok(result)
@@ -161,7 +164,7 @@ fn unary(cwd: &Path, op: &str, operand: &str, is_set: IsSet<'_>) -> Result<bool,
         _ if operand.is_empty() => file_test(op, Path::new(""))
             .map(|_| false)
             .ok_or_else(|| syntax(format!("unknown condition {op}"))),
-        _ => file_test(op, &cwd.join(operand))
+        _ => file_test(op, &cwd.join(crate::bytes::path(operand)))
             .ok_or_else(|| syntax(format!("unknown condition {op}"))),
     }
 }

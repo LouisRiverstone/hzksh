@@ -43,7 +43,7 @@ fn unary(shell: &mut Shell, op: &str, word: &Word) -> Result<bool, ShellError> {
         "-v" => Ok(crate::exec::is_set(shell, &value)),
         "-t" => Ok(is_terminal(&value)),
         _ if value.is_empty() => Ok(false),
-        _ => Ok(file_test(op, &shell.cwd.join(&value)).unwrap_or(false)),
+        _ => Ok(file_test(op, &shell.cwd.join(crate::bytes::path(&value))).unwrap_or(false)),
     }
 }
 
@@ -82,7 +82,10 @@ fn binary(shell: &mut Shell, left: &Word, op: &str, right: &Word) -> Result<bool
         }
         "-nt" | "-ot" | "-ef" => {
             let (a, b) = (text(shell, left)?, text(shell, right)?);
-            let (a, b) = (shell.cwd.join(a), shell.cwd.join(b));
+            let (a, b) = (
+                shell.cwd.join(crate::bytes::path(&a)),
+                shell.cwd.join(crate::bytes::path(&b)),
+            );
             Ok(match op {
                 "-nt" => modified_at(&a) > modified_at(&b),
                 "-ot" => modified_at(&a) < modified_at(&b),
