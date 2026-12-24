@@ -381,8 +381,9 @@ impl Config {
             })
         };
         found.extend(self.custom_problems());
+        found.extend(self.secret_problems());
         for (name, value) in &self.table {
-            if name == "segments" {
+            if name == "segments" || name == "secrets" {
                 continue;
             }
             let Some(table) = value.as_table() else {
@@ -422,6 +423,23 @@ impl Config {
         found.sort_by_key(|problem| problem.line.unwrap_or(usize::MAX));
         found.dedup();
         found
+    }
+
+    /// What is wrong in `[secrets]`: entries with no command, unknown keys.
+    fn secret_problems(&self) -> Vec<Problem> {
+        let Some(secrets) = self.section("secrets") else {
+            return Vec::new();
+        };
+        secrets
+            .iter()
+            .filter_map(|(name, value)| {
+                let why = crate::vault::entry(value).err()?;
+                Some(Problem {
+                    line: locate(&self.source, "secrets", name),
+                    message: format!("`secrets.{name}` {why}"),
+                })
+            })
+            .collect()
     }
 
     /// The names of the `[segments.custom]` tables.
@@ -764,6 +782,22 @@ mod tests {
         assert!(text.contains(r#""safety": {"type": "object", "properties": {"#));
         assert!(text.contains(r#""lines": {"enum": [1, 2]"#));
         assert!(text.contains(r#""right": {"type": "array""#));
+    }
+
+    #[test]
+    fn secrets_are_checked_by_their_own_rules() {
+        let config = Config::parse(
+            "[secrets]\nGOOD = \"pass show x\"\nNO_COMMAND = { keep = \"1h\" }\nTYPO = { command = \"x\", fro = [] }\n",
+        )
+        .unwrap();
+        let messages: Vec<String> = config
+            .problems(&[], &[])
+            .into_iter()
+            .map(|problem| problem.message)
+            .collect();
+        assert_eq!(messages.len(), 2, "{messages:?}");
+        assert!(messages[0].starts_with("`secrets.NO_COMMAND` has no `command`"));
+        assert!(messages[1].contains("unknown key `fro`"));
     }
 
     #[test]

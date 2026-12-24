@@ -79,6 +79,12 @@
 # ignore = ["vault write"]    # regular expressions; these lines are not kept
                               # (tokens, passwords and keys never are)
 
+# [secrets]                   # keys read when a command needs them, never kept in a file
+# OPENAI_API_KEY = "pass show openai"           # `with OPENAI_API_KEY -- cmd` gives it to cmd
+# GITHUB_TOKEN = { command = "gh auth token", for = ["terraform"], keep = "1h" }
+#                             # `for`: these commands get it without `with`
+#                             # `keep`: how long the value stays in memory (default 15m, "0" never)
+
 [editor]
 # mode = "emacs"              # or "vi": Esc for normal mode, i/a to insert
 

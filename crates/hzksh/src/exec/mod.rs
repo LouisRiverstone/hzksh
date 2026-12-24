@@ -969,6 +969,13 @@ fn prepare(
             streams,
         });
     };
+    // `with NAME -- cmd` and `[secrets] for`: after the trace, so `set -x`
+    // never prints a secret.
+    let mut assignments = assignments;
+    match crate::vault::inject(shell, &mut args) {
+        Ok(secrets) => assignments.extend(secrets),
+        Err(error) => return Err((error, streams)),
+    }
     match resolve(shell, &mut args) {
         Ok(target) => Ok(Stage {
             target,

@@ -509,6 +509,8 @@ pub struct Shell {
     pub cwd: PathBuf,
     pub last_status: i32,
     pub path_cache: PathCache,
+    /// Secret values read for `with` and `[secrets] for` (memory only).
+    pub vault: crate::vault::Cache,
     /// Set by `exit`: the REPL stops after the current line.
     pub exit_requested: Option<i32>,
     pub jobs: JobTable,
@@ -669,6 +671,7 @@ impl Shell {
             cwd,
             last_status: 0,
             path_cache: PathCache::default(),
+            vault: crate::vault::Cache::default(),
             exit_requested: None,
             jobs: JobTable::default(),
             job_control: None,

@@ -279,8 +279,9 @@ impl Config {
             .filter(|s| !s.contains('.'))
             .collect();
         for (key, value) in &self.table {
-            // Checked by `custom_problems`: its tables are named by the user.
-            if key == "segments" {
+            // Checked by `custom_problems` and `secret_problems`: their
+            // keys are named by the user.
+            if key == "segments" || key == "secrets" {
                 continue;
             }
             let Some(table) = value.as_table() else {

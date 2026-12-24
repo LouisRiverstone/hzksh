@@ -106,6 +106,7 @@ name = "简体中文"
 "it changes infrastructure with {tool}; the shell asks when the target looks like production" = "用 {tool} 修改基础设施；目标看起来像生产环境时 shell 会询问"
 "no such mark `@{name}`; `marks` lists them" = "没有标记 `@{name}`；`marks` 会列出所有标记"
 "mark: `{name}`: a mark name has only letters, digits, `.`, `-` and `_`" = "mark：`{name}`：标记名只能包含字母、数字、`.`、`-` 和 `_`"
+"no secret named {name}: add it under [secrets] in config.toml" = "没有名为 {name} 的密钥：请在 config.toml 的 [secrets] 中添加"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -241,6 +242,8 @@ name = "简体中文"
 "Marks the current directory (named after it by default), so cd @name goes back to it from anywhere; cd @name/sub goes inside it." = "标记当前目录（默认用目录名），之后 cd @name 可从任何地方回到这里；cd @name/sub 进入其中。"
 "Lists the marks and their directories." = "列出标记及其目录。"
 "Removes marks." = "删除标记。"
+"Runs the command with the secrets named in [secrets] of config.toml, read when needed and kept in memory only: the session's variables, env, set and the history never see them." = "用 config.toml 的 [secrets] 中指定的密钥运行命令，需要时才读取，只保存在内存中：会话变量、env、set 和历史记录都看不到它们。"
+
 
 
 

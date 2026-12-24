@@ -106,6 +106,7 @@ name = "italiano"
 "it changes infrastructure with {tool}; the shell asks when the target looks like production" = "modifica l'infrastruttura con {tool}; la shell chiede quando la destinazione sembra produzione"
 "no such mark `@{name}`; `marks` lists them" = "nessun segno `@{name}`; `marks` li elenca"
 "mark: `{name}`: a mark name has only letters, digits, `.`, `-` and `_`" = "mark: `{name}`: il nome di un segno ha solo lettere, cifre, `.`, `-` e `_`"
+"no secret named {name}: add it under [secrets] in config.toml" = "nessun segreto chiamato {name}: aggiungilo in [secrets] di config.toml"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia directory: la home senza argomenti, la precedente con -, CDPATH per i nomi semplici. -L mantiene i link simbolici nel percorso."
@@ -241,6 +242,8 @@ name = "italiano"
 "Marks the current directory (named after it by default), so cd @name goes back to it from anywhere; cd @name/sub goes inside it." = "Segna la directory corrente (per impostazione predefinita con il suo nome), così cd @name ci torna da ovunque; cd @name/sub entra al suo interno."
 "Lists the marks and their directories." = "Elenca i segni e le loro directory."
 "Removes marks." = "Rimuove segni."
+"Runs the command with the secrets named in [secrets] of config.toml, read when needed and kept in memory only: the session's variables, env, set and the history never see them." = "Esegue il comando con i segreti indicati in [secrets] di config.toml, letti quando servono e tenuti solo in memoria: le variabili della sessione, env, set e la cronologia non li vedono mai."
+
 
 
 

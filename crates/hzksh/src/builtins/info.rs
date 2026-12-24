@@ -328,6 +328,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
     ("marks", "marks", "Lists the marks and their directories."),
     ("unmark", "unmark name...", "Removes marks."),
     (
+        "with",
+        "with NAME... -- command [args...]",
+        "Runs the command with the secrets named in [secrets] of config.toml, read when needed and kept in memory only: the session's variables, env, set and the history never see them.",
+    ),
+    (
         "times",
         "times",
         "Prints the user and system time used by the shell and by the commands it ran.",

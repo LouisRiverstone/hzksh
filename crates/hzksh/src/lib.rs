@@ -33,6 +33,7 @@ mod startup;
 pub mod terminal;
 pub mod theme;
 pub mod ui;
+pub mod vault;
 
 /// Source of the `src/lib.rs` that `hzksh plugin new` writes (`{name}` and
 /// `{command}` are filled in).
