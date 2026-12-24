@@ -540,6 +540,38 @@ esac"#,
     term.wait_for("RAN kubectl logs -f --tail 200 api-1");
 }
 
+/// With the output kept, an error with an obvious next step gets it in one
+/// line, at most three times; a command from another system needs no kept
+/// output.
+#[test]
+fn errors_with_a_next_step_get_a_hint_three_times() {
+    let name = "hints";
+    let xdg = Term::home_for(name).join("xdg");
+    std::fs::create_dir_all(xdg.join("hzksh")).unwrap();
+    std::fs::write(
+        xdg.join("hzksh/config.toml"),
+        "[update]\ncheck = false\n[prompt]\nadd_newline = false\ntransient = false\n\
+         [terminal]\nkeep_output = true\n",
+    )
+    .unwrap();
+    let mut term = Term::start_with(name, &[("XDG_CONFIG_HOME", xdg.to_str().unwrap())]);
+    term.wait_for("❯");
+    term.settle();
+    let fail = "sh -c 'echo \"listen EADDRINUSE: address already in use :::3000\" >&2; exit 1'";
+    for _ in 0..3 {
+        term.send(&format!("{fail}\r"));
+        term.wait_for("shows what holds it");
+        term.settle();
+        term.seen.clear();
+    }
+    term.send(&format!("{fail}; echo done$((1+1))\r"));
+    term.wait_for("done2");
+    term.settle();
+    assert!(!term.seen.contains("shows what holds it"), "a fourth hint");
+    term.send("cls\r");
+    term.wait_for("from another system");
+}
+
 #[test]
 fn resizing_updates_columns() {
     let mut term = Term::start("resize");

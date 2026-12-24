@@ -321,6 +321,8 @@
 #                             # pt_BR, es, fr, de, it, ja or zh_CN
 # screen_reader = false       # one-line prompt, no icons, no motion; unset, on
 #                             # when the desktop sets ACCESSIBILITY_ENABLED=1
+# hints = true                # after some errors, one line with the next step
+#                             # (each at most 3 times)
 #
 # [ui.effects]                # each prompt effect on its own; motion = false turns all off
 # intro = true                # the first prompt of a session appears from left to right
