@@ -41,6 +41,11 @@ const PAGES: &[(&str, &str, &str)] = &[
         "Writing plugins",
         include_str!("../../../docs/pages/plugins.html"),
     ),
+    (
+        "contributing.html",
+        "Opening a pull request",
+        include_str!("../../../docs/pages/contributing.html"),
+    ),
 ];
 
 fn escape(text: &str) -> String {
