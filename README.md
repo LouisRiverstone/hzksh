@@ -892,8 +892,12 @@ The repository has the following layout:
 | `crates/plugins/*` | The built-in plugins and segments. |
 | `packaging/` | Release packaging: nfpm config, `/etc/shells` scripts and the PKGBUILD. |
 
-To release a version, set it in `Cargo.toml`, merge, and tag the merge
-`vX.Y.Z`. Then either push the tag and let the `release` workflow build and
+To release a version, run `scripts/bump.sh X.Y.Z` (the version in
+`Cargo.toml`, `Cargo.lock` and the README's install commands), merge that as
+`chore: release X.Y.Z`, and tag the merge `vX.Y.Z`. `scripts/release.sh`
+also puts the version in the README when it was forgotten, and refuses to
+publish until that change is committed. The docs site's "What changed" page
+lists each release's pull requests from the merge commits. Then either push the tag and let the `release` workflow build and
 publish, or build on your own machine:
 
 ```sh

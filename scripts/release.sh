@@ -48,6 +48,14 @@ key="${HZKSH_SIGNING_KEY:-$HOME/.config/hzksh-release/minisign.key}"
 
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
 tag="v$version"
+# The README's install commands name this version.
+readme_status=0
+scripts/bump.sh --readme "$version" || readme_status=$?
+case "$readme_status" in
+    0) ;;
+    3) $publish && fail "README.md named another version and now names $version: commit it first" ;;
+    *) fail "scripts/bump.sh --readme $version failed" ;;
+esac
 if $publish; then
     [ -z "$(git status --porcelain)" ] || fail "the working tree has changes"
     [ "$(git rev-parse "$tag^{commit}" 2>/dev/null)" = "$(git rev-parse HEAD)" ] ||

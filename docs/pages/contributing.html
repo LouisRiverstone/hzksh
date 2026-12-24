@@ -116,6 +116,10 @@ What a reviewer might expect here and is left for later.</code></pre>
   <code>[skip ci]</code>, so the merge does not start paid runs.</li>
   <li>The branch is deleted after the merge, and the roadmap item is ticked
   with the pull request number: <code>- [x] **135. Project tasks** (#190)</code>.</li>
-  <li>Releases are separate: <code>scripts/release.sh</code> builds and signs
-  them locally, and a release is published only with the owner's go-ahead.</li>
+  <li>Releases are separate: <code>scripts/bump.sh X.Y.Z</code> starts one
+  (a <code>chore: release X.Y.Z</code> pull request), <code>scripts/release.sh</code>
+  builds and signs it locally, and a release is published only with the
+  owner's go-ahead. The merge commit's title is the pull request's title, so
+  it is what the <a href="changes.html">What changed</a> page shows: write it
+  for the person who uses the shell.</li>
 </ul>
