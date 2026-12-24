@@ -141,6 +141,7 @@ name = "日本語"
 "the Linux clock is {seconds}s off Windows' (usual after Windows sleeps): TLS, git and make fail" = "Linux の時計が Windows と {seconds} 秒ずれている (Windows のスリープ後によくある): TLS、git、make が失敗する"
 "the time zone agrees with Windows ({offset})" = "タイムゾーンは Windows と合っている ({offset})"
 "the Linux time zone ({linux}) is not Windows' ({zone}, {windows})" = "Linux のタイムゾーン ({linux}) が Windows ({zone}、{windows}) と違う"
+"{path}: needs {interpreter}, which is not in PATH" = "{path}: {interpreter} が必要だが PATH にない"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"

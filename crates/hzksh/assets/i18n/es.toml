@@ -141,6 +141,7 @@ name = "español"
 "the Linux clock is {seconds}s off Windows' (usual after Windows sleeps): TLS, git and make fail" = "el reloj de Linux difiere {seconds}s del de Windows (habitual tras suspender Windows): TLS, git y make fallan"
 "the time zone agrees with Windows ({offset})" = "la zona horaria coincide con la de Windows ({offset})"
 "the Linux time zone ({linux}) is not Windows' ({zone}, {windows})" = "la zona horaria de Linux ({linux}) no es la de Windows ({zone}, {windows})"
+"{path}: needs {interpreter}, which is not in PATH" = "{path}: necesita {interpreter}, que no está en PATH"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia de directorio: el home sin argumento, el anterior con -, CDPATH para nombres simples. -L conserva los enlaces simbólicos en la ruta."

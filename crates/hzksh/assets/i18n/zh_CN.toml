@@ -141,6 +141,7 @@ name = "简体中文"
 "the Linux clock is {seconds}s off Windows' (usual after Windows sleeps): TLS, git and make fail" = "Linux 时钟与 Windows 相差 {seconds} 秒（Windows 休眠后常见）：TLS、git 和 make 会失败"
 "the time zone agrees with Windows ({offset})" = "时区与 Windows 一致（{offset}）"
 "the Linux time zone ({linux}) is not Windows' ({zone}, {windows})" = "Linux 时区（{linux}）与 Windows 不同（{zone}，{windows}）"
+"{path}: needs {interpreter}, which is not in PATH" = "{path}：需要 {interpreter}，但它不在 PATH 中"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
