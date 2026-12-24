@@ -610,7 +610,12 @@ fn run_plugin_binding(shell: &mut Shell, editor: &mut Reedline, index: usize) ->
     }
 }
 
-fn run_host_command(shell: &mut Shell, editor: &mut Reedline, command: &str) -> HostOutcome {
+fn run_host_command(
+    shell: &mut Shell,
+    editor: &mut Reedline,
+    command: &str,
+    snippet: &editor::snippet::Slot,
+) -> HostOutcome {
     let Some((kind, index)) = command
         .strip_prefix(HOST_PREFIX)
         .and_then(|rest| rest.split_once(':'))
@@ -629,6 +634,10 @@ fn run_host_command(shell: &mut Shell, editor: &mut Reedline, command: &str) -> 
     }
     if kind == "lastarg" {
         insert_last_argument(shell, editor);
+        return HostOutcome::Continue;
+    }
+    if kind == "snippet" {
+        insert_snippet(shell, editor, snippet);
         return HostOutcome::Continue;
     }
     if kind == "pathback" {
@@ -698,6 +707,68 @@ struct LastArgument {
 
 thread_local! {
     static LAST_ARGUMENT: RefCell<Option<LastArgument>> = const { RefCell::new(None) };
+}
+
+/// Alt+S: picks a snippet and puts it at the cursor with its first blank
+/// selected; Tab walks the rest (see [`crate::snippets`]).
+fn insert_snippet(shell: &Shell, editor: &mut Reedline, slot: &editor::snippet::Slot) {
+    let found = match crate::builtins::snip::all(shell) {
+        Ok(found) => found,
+        Err(error) => {
+            println!();
+            error.print();
+            return;
+        }
+    };
+    if found.is_empty() {
+        println!();
+        crate::ShellError::new(
+            "SNIP_NONE",
+            "no snippets yet: save one with `snip add NAME TEMPLATE`",
+        )
+        .print();
+        return;
+    }
+    let items = found
+        .iter()
+        .map(|(name, template, _)| hzksh_api::PickItem {
+            value: name.clone(),
+            detail: template.clone(),
+            tags: 0,
+        })
+        .collect();
+    let pick = hzksh_api::Pick {
+        title: "snippet".to_owned(),
+        items,
+        ..hzksh_api::Pick::default()
+    };
+    let Some(name) =
+        crate::picker::run(pick, &shell.cwd).and_then(|names| names.into_iter().next())
+    else {
+        return;
+    };
+    let Some((_, template, _)) = found.iter().find(|(own, _, _)| *own == name) else {
+        return;
+    };
+    let template = crate::snippets::Template::parse(template);
+    let line = editor.current_buffer_contents().to_owned();
+    let cursor = editor.current_insertion_point();
+    let (new_line, (start, end), session) = crate::snippets::insert(&line, cursor, &template);
+    let inserted = &new_line[cursor..new_line.len() - (line.len() - cursor)];
+    editor.run_edit_commands(&[
+        EditCommand::InsertString(inserted.to_owned()),
+        EditCommand::MoveToPosition {
+            position: start,
+            select: false,
+        },
+        EditCommand::MoveToPosition {
+            position: end,
+            select: true,
+        },
+    ]);
+    if let Ok(mut slot) = slot.lock() {
+        *slot = session;
+    }
 }
 
 /// Alt+.: types the last argument of the previous command at the cursor;
@@ -847,11 +918,13 @@ fn all_bindings(shell: &Shell) -> Vec<(Key, String)> {
         "ctrl-z",
         "alt-backspace",
         "alt-enter",
+        "alt-s",
     ]
     .into_iter()
     .filter_map(|text| {
         let kind = match text {
             "alt-e" => "edit",
+            "alt-s" => "snippet",
             "alt-." => "lastarg",
             "ctrl-z" => "ctrlz",
             "alt-backspace" => "pathback",
@@ -914,6 +987,7 @@ fn interactive(shell: &mut Shell) -> i32 {
         plugins: Arc::clone(&shell.plugins),
         typed: Arc::default(),
         theme: Arc::new(RwLock::new(Theme::from_config(&shell.config))),
+        snippet: Arc::default(),
     };
     let home = shell.var("HOME");
     let history = editor::history_path(home.as_deref());
@@ -1041,7 +1115,14 @@ fn interactive(shell: &mut Shell) -> i32 {
         let Some((_, _, prompt)) = &last_prompt else {
             return shell.last_status;
         };
-        match editor.read_line(prompt) {
+        let read = editor.read_line(prompt);
+        if !matches!(read, Ok(Signal::HostCommand(_)))
+            && let Ok(mut slot) = shared.snippet.lock()
+        {
+            // The line ran or was dropped: its snippet is done.
+            *slot = None;
+        }
+        match read {
             Ok(Signal::Success(line)) => {
                 execute(shell, &mut editor, &line);
                 engine.command_ran = true;
@@ -1049,7 +1130,7 @@ fn interactive(shell: &mut Shell) -> i32 {
             Ok(Signal::HostCommand(command)) => {
                 resumed = true;
                 accept_next = matches!(
-                    run_host_command(shell, &mut editor, &command),
+                    run_host_command(shell, &mut editor, &command, &shared.snippet),
                     HostOutcome::Accept
                 );
             }

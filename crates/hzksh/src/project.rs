@@ -46,6 +46,8 @@ pub struct Projects {
     /// Extra prompt segments, left and right.
     pub left: Vec<String>,
     pub right: Vec<String>,
+    /// The project's `[snippets]`.
+    pub snippets: Vec<(String, String)>,
     /// Answers given this session ("yes" or "no" to one project).
     answered: HashMap<PathBuf, bool>,
 }
@@ -65,6 +67,8 @@ pub struct Settings {
     pub env: Vec<(String, String)>,
     pub left: Vec<String>,
     pub right: Vec<String>,
+    /// `[snippets]`: name and template, offered by Alt+S with the saved ones.
+    pub snippets: Vec<(String, String)>,
 }
 
 fn pairs(table: &toml::Table, section: &str) -> Vec<(String, String)> {
@@ -119,6 +123,7 @@ pub fn parse(text: &str, file: &str) -> Result<Settings, ShellError> {
             .collect(),
         left: names(&table, "left"),
         right: names(&table, "right"),
+        snippets: pairs(&table, "snippets"),
     })
 }
 
@@ -239,6 +244,7 @@ fn apply(shell: &mut Shell, settings: Settings) -> Vec<Before> {
     }
     shell.projects.left = settings.left;
     shell.projects.right = settings.right;
+    shell.projects.snippets = settings.snippets;
     before
 }
 
@@ -269,6 +275,7 @@ fn undo(shell: &mut Shell, before: Vec<Before>) {
     }
     shell.projects.left.clear();
     shell.projects.right.clear();
+    shell.projects.snippets.clear();
 }
 
 /// Called before each prompt: on entering a project its `.hzksh.toml`
@@ -316,7 +323,7 @@ mod tests {
     fn settings_are_read_by_section() {
         let text = "[aliases]\nt = \"cargo test\"\n[abbr]\ngb = \"git branch\"\n\
                     [env]\nRUST_LOG = \"debug\"\nLEVEL = 3\n\"bad name\" = \"x\"\n\
-                    [prompt]\nright = [\"rust\"]\n";
+                    [prompt]\nright = [\"rust\"]\n[snippets]\nm = \"migrate {{dir:up}}\"\n";
         let settings = parse(text, "p").unwrap();
         assert_eq!(settings.aliases, [("t".into(), "cargo test".into())]);
         assert_eq!(settings.abbreviations, [("gb".into(), "git branch".into())]);
@@ -328,6 +335,10 @@ mod tests {
             ]
         );
         assert_eq!(settings.right, ["rust"]);
+        assert_eq!(
+            settings.snippets,
+            [("m".into(), "migrate {{dir:up}}".into())]
+        );
         assert!(parse("[aliases\n", "p").is_err());
     }
 

@@ -59,6 +59,7 @@ name = "español"
 "install with" = "instálalo con"
 "usage:" = "uso:"
 "configure: run it in a terminal" = "configure: ejecútalo en una terminal"
+"no snippets yet: save one with `snip add NAME TEMPLATE`" = "todavía no hay snippets: guarda uno con `snip add NAME TEMPLATE`"
 
 [messages]
 "missing `{word}` to close the `{block}`" = "falta `{word}` para cerrar el `{block}`"
@@ -86,6 +87,8 @@ name = "español"
 "Save to {file}?" = "¿Guardar en {file}?"
 "saved; the old file is {file}.bak" = "guardado; el archivo anterior es {file}.bak"
 "configure: nothing saved, the result would be invalid: {error}" = "configure: no se guardó nada, el resultado no sería válido: {error}"
+"snip: `{name}`: a name has no spaces" = "snip: `{name}`: un nombre no lleva espacios"
+"snip: `{name}`: no such snippet" = "snip: `{name}`: no existe ese snippet"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia de directorio: el home sin argumento, el anterior con -, CDPATH para nombres simples. -L conserva los enlaces simbólicos en la ruta."
@@ -184,3 +187,5 @@ name = "español"
 "Brings a job to the foreground." = "Trae un trabajo al primer plano."
 "Resumes a stopped job in the background." = "Reanuda en segundo plano un trabajo detenido."
 "Lists the directory stack." = "Lista la pila de directorios."
+"Saves commands with blanks ({{name}} or {{name:default}}), lists them with the project's, or removes them. Alt+S puts one in the line; Tab goes to its next blank." = "Guarda comandos con huecos ({{name}} o {{name:default}}), los lista junto con los del proyecto o los elimina. Alt+S pone uno en la línea; Tab pasa al siguiente hueco."
+

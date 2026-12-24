@@ -44,6 +44,10 @@ pub const SHELL_KEYS: &[(&str, &str)] = &[
     ),
     ("alt-backspace", "delete one piece of a path"),
     (
+        "alt-s",
+        "pick a snippet (`snip`); Tab goes to its next blank",
+    ),
+    (
         "ctrl-w",
         "delete the word before the cursor, up to the space",
     ),

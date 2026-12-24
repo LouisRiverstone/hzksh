@@ -59,6 +59,7 @@ phrases = [
   "install with",
   "usage:",
   "configure: run it in a terminal",
+  "no snippets yet: save one with `snip add NAME TEMPLATE`",
 ]
 
 messages = [
@@ -87,6 +88,8 @@ messages = [
   "Save to {file}?",
   "saved; the old file is {file}.bak",
   "configure: nothing saved, the result would be invalid: {error}",
+  "snip: `{name}`: a name has no spaces",
+  "snip: `{name}`: no such snippet",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -187,4 +190,5 @@ whole = [
   "Brings a job to the foreground.",
   "Resumes a stopped job in the background.",
   "Lists the directory stack.",
+  "Saves commands with blanks ({{name}} or {{name:default}}), lists them with the project's, or removes them. Alt+S puts one in the line; Tab goes to its next blank.",
 ]

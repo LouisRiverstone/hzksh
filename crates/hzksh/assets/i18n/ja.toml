@@ -59,6 +59,7 @@ name = "日本語"
 "install with" = "インストール:"
 "usage:" = "使い方:"
 "configure: run it in a terminal" = "configure: 端末で実行してください"
+"no snippets yet: save one with `snip add NAME TEMPLATE`" = "snippet がまだない: `snip add NAME TEMPLATE` で保存する"
 
 [messages]
 "missing `{word}` to close the `{block}`" = "`{block}` を閉じる `{word}` がありません"
@@ -86,6 +87,8 @@ name = "日本語"
 "Save to {file}?" = "{file} に保存しますか?"
 "saved; the old file is {file}.bak" = "保存した。元のファイルは {file}.bak"
 "configure: nothing saved, the result would be invalid: {error}" = "configure: 保存しなかった。結果が無効になる: {error}"
+"snip: `{name}`: a name has no spaces" = "snip: `{name}`: 名前に空白は使えない"
+"snip: `{name}`: no such snippet" = "snip: `{name}`: その snippet はない"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -184,3 +187,5 @@ name = "日本語"
 "Brings a job to the foreground." = "ジョブをフォアグラウンドに戻す。"
 "Resumes a stopped job in the background." = "停止中のジョブをバックグラウンドで再開する。"
 "Lists the directory stack." = "ディレクトリスタックを一覧表示する。"
+"Saves commands with blanks ({{name}} or {{name:default}}), lists them with the project's, or removes them. Alt+S puts one in the line; Tab goes to its next blank." = "空欄 ({{name}} または {{name:default}}) 付きのコマンドを保存し、プロジェクトのものと合わせて一覧表示または削除する。Alt+S で行に入れ、Tab で次の空欄に移る。"
+

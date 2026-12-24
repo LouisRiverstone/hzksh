@@ -27,6 +27,7 @@ pub mod repl;
 pub mod safety;
 pub mod secrets;
 pub mod shell;
+pub mod snippets;
 mod startup;
 pub mod terminal;
 pub mod theme;

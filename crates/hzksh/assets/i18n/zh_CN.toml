@@ -59,6 +59,7 @@ name = "简体中文"
 "install with" = "安装命令："
 "usage:" = "用法："
 "configure: run it in a terminal" = "configure：请在终端中运行"
+"no snippets yet: save one with `snip add NAME TEMPLATE`" = "还没有 snippet：用 `snip add NAME TEMPLATE` 保存一条"
 
 [messages]
 "missing `{word}` to close the `{block}`" = "缺少 `{word}` 来结束 `{block}`"
@@ -86,6 +87,8 @@ name = "简体中文"
 "Save to {file}?" = "保存到 {file}？"
 "saved; the old file is {file}.bak" = "已保存；旧文件为 {file}.bak"
 "configure: nothing saved, the result would be invalid: {error}" = "configure：未保存，结果将无效：{error}"
+"snip: `{name}`: a name has no spaces" = "snip：`{name}`：名称不能有空格"
+"snip: `{name}`: no such snippet" = "snip：`{name}`：没有这个 snippet"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -184,3 +187,5 @@ name = "简体中文"
 "Brings a job to the foreground." = "把作业调到前台。"
 "Resumes a stopped job in the background." = "在后台继续运行已停止的作业。"
 "Lists the directory stack." = "列出目录栈。"
+"Saves commands with blanks ({{name}} or {{name:default}}), lists them with the project's, or removes them. Alt+S puts one in the line; Tab goes to its next blank." = "保存带空位 ({{name}} 或 {{name:default}}) 的命令，连同项目中的一起列出，或删除它们。Alt+S 把一条放进命令行；Tab 跳到下一个空位。"
+

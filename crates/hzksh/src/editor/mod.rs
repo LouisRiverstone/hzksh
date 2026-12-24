@@ -7,6 +7,7 @@ pub mod history_expand;
 pub mod indent;
 pub mod keys;
 pub mod learned;
+pub mod snippet;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
@@ -86,6 +87,8 @@ pub struct EditorShared {
     pub plugins: Arc<PluginHost>,
     pub typed: crate::prompt::TypedCommands,
     pub theme: Arc<RwLock<crate::theme::Theme>>,
+    /// The snippet Alt+S put in the line, for Tab.
+    pub snippet: snippet::Slot,
 }
 
 pub fn history_path(home: Option<&str>) -> Option<PathBuf> {
@@ -198,9 +201,12 @@ fn add_shell_keys(keys: &mut Keybindings, bindings: &[(Key, String)], keep_esc: 
     keys.add_binding(
         KeyModifiers::NONE,
         KeyCode::Tab,
-        ReedlineEvent::UntilFound(vec![
-            ReedlineEvent::Menu(COMPLETION_MENU.to_owned()),
-            ReedlineEvent::MenuNext,
+        ReedlineEvent::Multiple(vec![
+            ReedlineEvent::Menu(snippet::SNIPPET_MENU.to_owned()),
+            ReedlineEvent::UntilFound(vec![
+                ReedlineEvent::Menu(COMPLETION_MENU.to_owned()),
+                ReedlineEvent::MenuNext,
+            ]),
         ]),
     );
     keys.add_binding(
@@ -470,6 +476,9 @@ pub fn build(
             state: Arc::clone(&shared.completion),
             plugins: Arc::clone(&shared.plugins),
         }))
+        .with_menu(ReedlineMenu::EngineCompleter(Box::new(
+            snippet::NextBlank::new(Arc::clone(&shared.snippet)),
+        )))
         .with_menu(completion_menu(&theme))
         .with_menu(ReedlineMenu::EngineCompleter(Box::new(AbbrCursor::new(
             Arc::clone(&shared.completion),

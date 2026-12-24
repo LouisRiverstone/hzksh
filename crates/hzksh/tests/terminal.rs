@@ -484,3 +484,34 @@ fn enter_inside_a_block_indents_the_next_line() {
         assert!(lines.contains(&expected), "{expected:?} not in {lines:?}");
     }
 }
+
+/// Alt+S puts a snippet in the line with its first blank selected; Tab goes
+/// to the next one with its default selected, then past the snippet.
+#[test]
+fn a_snippet_is_filled_in_blank_by_blank() {
+    let mut term = Term::start("snippet");
+    term.run(
+        "snip add greet 'echo {{a}}-{{b:two}}-end'; echo saved$((1+1))",
+        "saved2",
+    );
+    // One key at a time: a burst would arrive as a paste.
+    let keys = |term: &mut Term, keys: &str| {
+        term.send(keys);
+        term.read(Duration::from_millis(300));
+    };
+    keys(&mut term, "\x1bs");
+    term.wait_for("greet");
+    keys(&mut term, "\r");
+    keys(&mut term, "one");
+    keys(&mut term, "\t");
+    keys(&mut term, "2");
+    keys(&mut term, "\t");
+    keys(&mut term, "X");
+    term.send("\r");
+    term.wait_for("one-2-endX");
+    // With no snippet in the line Tab completes as before.
+    term.send("ech\t");
+    term.read(Duration::from_millis(300));
+    term.send(" tab$((2+2))\r");
+    term.wait_for("tab4");
+}

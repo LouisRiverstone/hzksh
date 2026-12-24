@@ -59,6 +59,7 @@ name = "Deutsch"
 "install with" = "installieren mit"
 "usage:" = "Aufruf:"
 "configure: run it in a terminal" = "configure: in einem Terminal ausführen"
+"no snippets yet: save one with `snip add NAME TEMPLATE`" = "noch keine Snippets: speichere eins mit `snip add NAME TEMPLATE`"
 
 [messages]
 "missing `{word}` to close the `{block}`" = "`{word}` fehlt, um das `{block}` zu schließen"
@@ -86,6 +87,8 @@ name = "Deutsch"
 "Save to {file}?" = "In {file} speichern?"
 "saved; the old file is {file}.bak" = "gespeichert; die alte Datei ist {file}.bak"
 "configure: nothing saved, the result would be invalid: {error}" = "configure: nichts gespeichert, das Ergebnis wäre ungültig: {error}"
+"snip: `{name}`: a name has no spaces" = "snip: `{name}`: ein Name hat keine Leerzeichen"
+"snip: `{name}`: no such snippet" = "snip: `{name}`: kein solches Snippet"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Wechselt das Verzeichnis: ohne Argument ins Home-Verzeichnis, mit - ins vorherige, CDPATH für einfache Namen. -L behält symbolische Links im Pfad."
@@ -184,3 +187,5 @@ name = "Deutsch"
 "Brings a job to the foreground." = "Holt einen Job in den Vordergrund."
 "Resumes a stopped job in the background." = "Setzt einen gestoppten Job im Hintergrund fort."
 "Lists the directory stack." = "Listet den Verzeichnisstapel."
+"Saves commands with blanks ({{name}} or {{name:default}}), lists them with the project's, or removes them. Alt+S puts one in the line; Tab goes to its next blank." = "Speichert Befehle mit Lücken ({{name}} oder {{name:default}}), listet sie zusammen mit denen des Projekts oder entfernt sie. Alt+S setzt einen in die Zeile; Tab springt zur nächsten Lücke."
+

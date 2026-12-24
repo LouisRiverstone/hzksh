@@ -59,6 +59,7 @@ name = "italiano"
 "install with" = "installalo con"
 "usage:" = "uso:"
 "configure: run it in a terminal" = "configure: eseguilo in un terminale"
+"no snippets yet: save one with `snip add NAME TEMPLATE`" = "ancora nessuno snippet: salvane uno con `snip add NAME TEMPLATE`"
 
 [messages]
 "missing `{word}` to close the `{block}`" = "manca `{word}` per chiudere il `{block}`"
@@ -86,6 +87,8 @@ name = "italiano"
 "Save to {file}?" = "Salvare in {file}?"
 "saved; the old file is {file}.bak" = "salvato; il vecchio file è {file}.bak"
 "configure: nothing saved, the result would be invalid: {error}" = "configure: niente salvato, il risultato non sarebbe valido: {error}"
+"snip: `{name}`: a name has no spaces" = "snip: `{name}`: un nome non ha spazi"
+"snip: `{name}`: no such snippet" = "snip: `{name}`: snippet inesistente"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia directory: la home senza argomenti, la precedente con -, CDPATH per i nomi semplici. -L mantiene i link simbolici nel percorso."
@@ -184,3 +187,5 @@ name = "italiano"
 "Brings a job to the foreground." = "Porta un job in primo piano."
 "Resumes a stopped job in the background." = "Riprende in background un job fermato."
 "Lists the directory stack." = "Elenca la pila delle directory."
+"Saves commands with blanks ({{name}} or {{name:default}}), lists them with the project's, or removes them. Alt+S puts one in the line; Tab goes to its next blank." = "Salva comandi con spazi da riempire ({{name}} o {{name:default}}), li elenca insieme a quelli del progetto o li rimuove. Alt+S ne mette uno nella riga; Tab passa allo spazio successivo."
+

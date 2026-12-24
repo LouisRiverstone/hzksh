@@ -208,6 +208,20 @@ followed by a letter marks the cursor, so <code>printf %s</code> and
 <code>esc</code>, <code>backspace</code>, <code>delete</code> or
 <code>f1</code>…<code>f12</code>.</p>
 
+<h3>Snippets</h3>
+<p>A snippet is a saved command with blanks. Alt+S lists them; the one you
+pick goes in the line with its first blank selected, so what you type
+replaces the blank's default. Tab goes to the next blank, and after the last
+one to the end of the snippet. Once you change the text around the blanks,
+Tab completes again.</p>
+<pre><code>snip add drun 'docker run --rm -it {{image}} {{cmd:bash}}'
+snip add klogs 'kubectl -n {{ns:default}} logs -f {{pod}}'
+snip list                       # the project's too, marked
+snip rm klogs</code></pre>
+<p>They are kept in <code>~/.config/hzksh/snippets.toml</code>, which you
+can also edit by hand. A project adds its own under <code>[snippets]</code>
+in its <code>.hzksh.toml</code>; with the same name, the project's wins.</p>
+
 <h2>History</h2>
 <p>History is kept in SQLite at <code>~/.local/share/hzksh/history.db</code>,
 with each command's directory, exit status and duration.</p>
@@ -343,7 +357,9 @@ gb = "git branch"
 [env]
 RUST_LOG = "debug"
 [prompt]
-right = ["rust"]            # added to your own segments</code></pre>
+right = ["rust"]            # added to your own segments
+[snippets]
+migrate = "cargo run --bin migrate -- {{direction:up}}"</code></pre>
 
 <h2>Functions and plugins in files</h2>
 <p>A function kept in <code>~/.config/hzksh/functions/&lt;name&gt;.sh</code>
