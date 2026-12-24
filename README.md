@@ -308,6 +308,18 @@ typing:
 Turn any of them off in `[ui.effects]`, for example `error_shake = false`;
 `[ui] motion = false` turns them all off.
 
+## When something goes wrong
+
+`hzksh doctor` checks the setup and says how to fix each problem. When the
+shell itself fails, it leaves a report in `~/.local/state/hzksh/crash`, and
+`hzksh bug-report` prints the text of an issue (version, system, terminal,
+what `doctor` says, your config with private values masked and the latest
+internal error) for you to read and paste; nothing is sent.
+
+After an update renames a config key, the old name keeps working with a note
+at startup; `hzksh config migrate` rewrites it under the new name, keeping
+your comments, and saves the old file as `config.toml.bak`.
+
 ## Uninstalling
 
 ```sh

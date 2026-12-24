@@ -430,7 +430,7 @@ fn first_sentence(description: &str) -> &str {
 }
 
 /// Names that are the same builtin as another entry.
-fn canonical(name: &str) -> &str {
+pub(crate) fn canonical(name: &str) -> &str {
     match name {
         "[" => "test",
         "." => "source",
