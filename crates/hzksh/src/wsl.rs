@@ -468,10 +468,21 @@ pub fn networking_mode(data: Option<&std::path::Path>) -> Option<String> {
     ini_value(&text, "wsl2", "networkingMode").map(|mode| mode.to_ascii_lowercase())
 }
 
+/// The networking mode kept in `<data>/hzksh/wsl-networking`, read from
+/// `.wslconfig` the first time: that file is on the Windows disk, where
+/// even finding it missing costs a few tenths of a millisecond, too much
+/// for every shell that starts. `hzksh doctor` reads it again.
+pub fn kept_networking_mode(data: Option<&std::path::Path>, refresh: bool) -> String {
+    kept(data, "wsl-networking", refresh, || {
+        Some(networking_mode(data).unwrap_or_else(|| "nat".to_owned()))
+    })
+    .unwrap_or_else(|| "nat".to_owned())
+}
+
 /// The address of Windows as seen from here: `127.0.0.1` in mirrored mode,
 /// else the NAT gateway.
 pub fn windows_host(data: Option<&std::path::Path>) -> Option<String> {
-    if networking_mode(data).as_deref() == Some("mirrored") {
+    if kept_networking_mode(data, false) == "mirrored" {
         return Some("127.0.0.1".to_owned());
     }
     let table = std::fs::read_to_string("/proc/net/route").ok()?;
@@ -784,6 +795,32 @@ fn quoted(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_networking_mode_is_kept_until_doctor_reads_it_again() {
+        let root = std::env::temp_dir().join(format!("hzksh-wsl-mode-{}", std::process::id()));
+        let windows = root.join("windows");
+        let data = root.join("data");
+        std::fs::create_dir_all(data.join("hzksh")).unwrap();
+        std::fs::create_dir_all(&windows).unwrap();
+        std::fs::write(
+            data.join("hzksh/windows-home"),
+            windows.to_string_lossy().as_bytes(),
+        )
+        .unwrap();
+        std::fs::write(
+            windows.join(".wslconfig"),
+            "[wsl2]\nnetworkingMode=mirrored\n",
+        )
+        .unwrap();
+        assert_eq!(kept_networking_mode(Some(&data), false), "mirrored");
+        std::fs::write(windows.join(".wslconfig"), "[wsl2]\n").unwrap();
+        assert_eq!(kept_networking_mode(Some(&data), false), "mirrored");
+        assert_eq!(kept_networking_mode(Some(&data), true), "nat");
+        assert_eq!(kept_networking_mode(Some(&data), false), "nat");
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
     #[test]
     fn each_distribution_has_its_disk() {
         let lines: Vec<String> = [
