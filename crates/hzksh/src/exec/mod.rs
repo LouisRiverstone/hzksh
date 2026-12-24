@@ -12,7 +12,7 @@ use std::io::IsTerminal;
 use std::io::{self, Read, Write};
 use std::os::fd::{OwnedFd, RawFd};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command as Process};
 use std::sync::Arc;
 
@@ -884,6 +884,14 @@ fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellErr
     // A path names one file: say what is wrong with it, not "not found".
     if name.contains('/') {
         let path = shell.cwd.join(crate::bytes::path(name));
+        // Under WSL a Windows script runs through its interpreter, executable
+        // bit or not.
+        if path.is_file()
+            && crate::wsl::script_interpreter(&path).is_some()
+            && crate::wsl::distro(&|var| shell.vars.get(var).map(str::to_owned)).is_some()
+        {
+            return Ok(Target::External(path));
+        }
         let why = match path.metadata() {
             Ok(meta) if meta.is_dir() => "is a directory",
             Ok(_) => "permission denied (not executable; run it with `sh` or `chmod +x` it)",
@@ -1088,6 +1096,81 @@ fn crlf_message(shell: &Shell, name: &str, path: &std::path::Path, line: &str) -
 
 /// Starts an external command. With job control, the child joins `pgid`
 /// (or leads a new group) and takes the terminal.
+/// Under WSL, what really starts for `path`: a Windows program gets
+/// Windows paths; a `.ps1`, `.bat` or `.cmd` script runs through its
+/// interpreter; `cmd.exe` gets the Linux folder through `pushd` (it cannot
+/// start in one); and a console tool runs inside `hzksh --windows-console`,
+/// which turns its code page into UTF-8.
+fn windows_launch(
+    shell: &Shell,
+    path: &Path,
+    args: &[String],
+    distro: &str,
+) -> Result<(PathBuf, Vec<String>, PathBuf), ShellError> {
+    let mut cwd = shell.cwd.clone();
+    let here = hzksh_api::paths::to_windows(&shell.cwd.to_string_lossy(), distro);
+    let (mut program, mut args) = match crate::wsl::script_interpreter(path) {
+        Some((interpreter, flags)) => {
+            let found =
+                hzksh_api::find_program(shell.vars.get("PATH").unwrap_or_default(), interpreter)
+                    .ok_or_else(|| {
+                        ShellError::new(
+                            CMD_NOT_FOUND,
+                            format!(
+                                "{}: needs {interpreter}, which is not in PATH",
+                                path.display()
+                            ),
+                        )
+                    })?;
+            let script = hzksh_api::paths::to_windows(&path.to_string_lossy(), distro)
+                .unwrap_or_else(|| path.to_string_lossy().into_owned());
+            let mut full: Vec<String> = flags.iter().map(|flag| (*flag).to_owned()).collect();
+            if interpreter == "cmd.exe"
+                && !crate::wsl::on_windows_drive(&shell.cwd)
+                && let Some(here) = &here
+            {
+                full.extend(["pushd".to_owned(), here.clone(), "&&".to_owned()]);
+            }
+            full.push(script);
+            full.extend(crate::wsl::windows_args(args, distro));
+            (found, full)
+        }
+        None if crate::wsl::is_windows_program(path) => {
+            (path.to_path_buf(), crate::wsl::windows_args(args, distro))
+        }
+        None => return Ok((path.to_path_buf(), args.to_vec(), cwd)),
+    };
+    let is_cmd = program
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("cmd.exe"));
+    if is_cmd && !crate::wsl::on_windows_drive(&shell.cwd) {
+        // cmd.exe warns and falls back to C:\Windows in a Linux folder.
+        cwd = PathBuf::from("/mnt/c");
+        if args.is_empty()
+            && let Some(here) = &here
+        {
+            args = vec!["/k".to_owned(), "pushd".to_owned(), here.clone()];
+        }
+    }
+    if crate::wsl::converts_output(&program, &args) {
+        let data = hzksh_api::paths::data_home(&|name| shell.vars.get(name).map(str::to_owned));
+        if let (Some(page), Ok(me)) = (
+            crate::wsl::kept_code_page(data.as_deref()),
+            std::env::current_exe(),
+        ) {
+            let mut wrapped = vec![
+                "--windows-console".to_owned(),
+                page,
+                program.to_string_lossy().into_owned(),
+            ];
+            wrapped.append(&mut args);
+            args = wrapped;
+            program = me;
+        }
+    }
+    Ok((program, args, cwd))
+}
+
 fn spawn(shell: &Shell, stage: Stage, pgid: Option<Pid>) -> Result<Child, (ShellError, Io)> {
     let Target::External(path) = &stage.target else {
         return Err((
@@ -1100,14 +1183,14 @@ fn spawn(shell: &Shell, stage: Stage, pgid: Option<Pid>) -> Result<Child, (Shell
     let _extra = stage.streams.1;
     let [stdin, stdout, stderr] = stage.streams.0;
     let error_stream = stderr.try_clone().unwrap_or(Io::Inherit);
-    let mut process = Process::new(path);
-    redirect::pass_fds(&mut process, child_fds);
-    // A Windows program under WSL gets Windows paths.
     let distro = crate::wsl::distro(&|name| shell.vars.get(name).map(str::to_owned));
-    let args = match distro.filter(|_| crate::wsl::is_windows_program(path)) {
-        Some(distro) => crate::wsl::windows_args(&stage.args[1..], &distro),
-        None => stage.args[1..].to_vec(),
+    let (program, args, cwd) = match &distro {
+        Some(distro) => windows_launch(shell, path, &stage.args[1..], distro)
+            .map_err(|error| (error, error_stream.try_clone().unwrap_or(Io::Inherit)))?,
+        None => (path.clone(), stage.args[1..].to_vec(), shell.cwd.clone()),
     };
+    let mut process = Process::new(&program);
+    redirect::pass_fds(&mut process, child_fds);
     process
         .arg0(crate::bytes::os(&stage.args[0]))
         .args(args.iter().map(|arg| crate::bytes::os(arg)))
@@ -1120,7 +1203,7 @@ fn spawn(shell: &Shell, stage: Stage, pgid: Option<Pid>) -> Result<Child, (Shell
                 .filter_map(Assigned::plain)
                 .map(raw_pair),
         )
-        .current_dir(&shell.cwd)
+        .current_dir(&cwd)
         .stdin(stdin.into_stdio())
         .stdout(stdout.into_stdio())
         .stderr(stderr.into_stdio());

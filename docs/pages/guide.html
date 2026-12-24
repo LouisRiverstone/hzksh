@@ -565,6 +565,16 @@ every session shares it. <code>hzksh doctor</code> has a WSL part: WSL 1 or
 2, systemd, interop, <code>appendWindowsPath</code>, a repository on the
 Windows disk, the memory WSL may use and a clock left behind after Windows
 slept, with the command that fixes each.</p>
+<p><code>./build.ps1</code> runs through <code>powershell.exe -File</code> and
+<code>./setup.bat</code> or <code>.cmd</code> through <code>cmd.exe /c</code>,
+executable bit or not. <code>cmd.exe</code> cannot start in a Linux folder,
+so hzksh starts it on <code>C:</code> and goes back to your folder with
+<code>pushd</code> (it shows as a <code>Z:</code> drive while cmd runs), for
+scripts and for an interactive <code>cmd.exe</code> alike. Console tools such
+as <code>ipconfig</code>, <code>netstat</code>, <code>ping</code> and
+<code>cmd /c</code> write in the console code page of Windows (850 or 437),
+which shows accents as <code>�</code>; their output is turned into UTF-8, and
+<code>\r\n</code> into <code>\n</code> when it goes to a pipe or a file.</p>
 <p>A script saved on Windows ends its lines in <code>\r\n</code>, and its
 first line then names a program that does not exist. Running it says so, and
 at the prompt offers to change its line endings.</p>

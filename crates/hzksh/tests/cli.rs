@@ -188,3 +188,21 @@ fn ssh_takes_the_shell_and_config_to_the_host_cache() {
     assert_eq!(log.lines().last(), Some("ssh myhost"));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// `--windows-console` turns a console code page into UTF-8, drops the
+/// `\r` of `\r\n` in a pipe, and ends with the program's status.
+#[test]
+fn windows_console_output_comes_back_as_utf8() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args([
+            "--windows-console",
+            "850",
+            "/bin/sh",
+            "-c",
+            r"printf 'conex\306o\r\n'; exit 4",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "conexão\n");
+    assert_eq!(output.status.code(), Some(4));
+}

@@ -142,6 +142,7 @@ messages = [
   "the Linux clock is {seconds}s off Windows' (usual after Windows sleeps): TLS, git and make fail",
   "the time zone agrees with Windows ({offset})",
   "the Linux time zone ({linux}) is not Windows' ({zone}, {windows})",
+  "{path}: needs {interpreter}, which is not in PATH",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.

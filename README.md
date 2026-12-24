@@ -225,7 +225,10 @@ a Windows program gets Linux paths in Windows form (`\\wsl.localhost\...`).
 `cd @downloads`, `@desktop`, `@documents` and `@winhome` go to the Windows
 folders; `winpath` and `linpath` convert paths, and Alt+Shift+C copies the
 current folder as Windows writes it. A script saved with Windows line endings
-says so, and offers to fix them.
+says so, and offers to fix them. `.ps1`, `.bat` and `.cmd` scripts run
+through their interpreter, `cmd.exe` opens in the current Linux folder, and
+the output of Windows console tools (`ipconfig`, `netstat`, `cmd /c`) comes
+out in UTF-8, accents included.
 `hzksh wsl profile` adds a Windows Terminal profile for hzksh (with the Nerd
 Font Windows has), `wtsplit` and `wttab` open a pane or a tab in the current
 folder, and `theme = "auto"` follows Windows' light or dark mode when the

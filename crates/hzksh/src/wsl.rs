@@ -163,6 +163,222 @@ pub fn windows_light() -> Option<bool> {
     Some(value.trim() != "0x0")
 }
 
+/// The upper half (bytes 128 to 255) of the code pages Windows consoles
+/// write in Western Europe and the Americas.
+const CP850: &str = "\u{c7}\u{fc}\u{e9}\u{e2}\u{e4}\u{e0}\u{e5}\u{e7}\u{ea}\u{eb}\u{e8}\u{ef}\u{ee}\u{ec}\u{c4}\u{c5}\u{c9}\u{e6}\u{c6}\u{f4}\u{f6}\u{f2}\u{fb}\u{f9}\u{ff}\u{d6}\u{dc}\u{f8}\u{a3}\u{d8}\u{d7}\u{192}\u{e1}\u{ed}\u{f3}\u{fa}\u{f1}\u{d1}\u{aa}\u{ba}\u{bf}\u{ae}\u{ac}\u{bd}\u{bc}\u{a1}\u{ab}\u{bb}\u{2591}\u{2592}\u{2593}\u{2502}\u{2524}\u{c1}\u{c2}\u{c0}\u{a9}\u{2563}\u{2551}\u{2557}\u{255d}\u{a2}\u{a5}\u{2510}\u{2514}\u{2534}\u{252c}\u{251c}\u{2500}\u{253c}\u{e3}\u{c3}\u{255a}\u{2554}\u{2569}\u{2566}\u{2560}\u{2550}\u{256c}\u{a4}\u{f0}\u{d0}\u{ca}\u{cb}\u{c8}\u{131}\u{cd}\u{ce}\u{cf}\u{2518}\u{250c}\u{2588}\u{2584}\u{a6}\u{cc}\u{2580}\u{d3}\u{df}\u{d4}\u{d2}\u{f5}\u{d5}\u{b5}\u{fe}\u{de}\u{da}\u{db}\u{d9}\u{fd}\u{dd}\u{af}\u{b4}\u{ad}\u{b1}\u{2017}\u{be}\u{b6}\u{a7}\u{f7}\u{b8}\u{b0}\u{a8}\u{b7}\u{b9}\u{b3}\u{b2}\u{25a0}\u{a0}";
+const CP437: &str = "\u{c7}\u{fc}\u{e9}\u{e2}\u{e4}\u{e0}\u{e5}\u{e7}\u{ea}\u{eb}\u{e8}\u{ef}\u{ee}\u{ec}\u{c4}\u{c5}\u{c9}\u{e6}\u{c6}\u{f4}\u{f6}\u{f2}\u{fb}\u{f9}\u{ff}\u{d6}\u{dc}\u{a2}\u{a3}\u{a5}\u{20a7}\u{192}\u{e1}\u{ed}\u{f3}\u{fa}\u{f1}\u{d1}\u{aa}\u{ba}\u{bf}\u{2310}\u{ac}\u{bd}\u{bc}\u{a1}\u{ab}\u{bb}\u{2591}\u{2592}\u{2593}\u{2502}\u{2524}\u{2561}\u{2562}\u{2556}\u{2555}\u{2563}\u{2551}\u{2557}\u{255d}\u{255c}\u{255b}\u{2510}\u{2514}\u{2534}\u{252c}\u{251c}\u{2500}\u{253c}\u{255e}\u{255f}\u{255a}\u{2554}\u{2569}\u{2566}\u{2560}\u{2550}\u{256c}\u{2567}\u{2568}\u{2564}\u{2565}\u{2559}\u{2558}\u{2552}\u{2553}\u{256b}\u{256a}\u{2518}\u{250c}\u{2588}\u{2584}\u{258c}\u{2590}\u{2580}\u{3b1}\u{df}\u{393}\u{3c0}\u{3a3}\u{3c3}\u{b5}\u{3c4}\u{3a6}\u{398}\u{3a9}\u{3b4}\u{221e}\u{3c6}\u{3b5}\u{2229}\u{2261}\u{b1}\u{2265}\u{2264}\u{2320}\u{2321}\u{f7}\u{2248}\u{b0}\u{2219}\u{b7}\u{221a}\u{207f}\u{b2}\u{25a0}\u{a0}";
+
+/// Windows console programs that only print: their output is converted.
+/// The shells (`cmd` with no `/c`, `powershell`) keep the console.
+const CONSOLE_TOOLS: [&str; 28] = [
+    "arp",
+    "attrib",
+    "certutil",
+    "driverquery",
+    "findstr",
+    "getmac",
+    "hostname",
+    "icacls",
+    "ipconfig",
+    "net",
+    "netsh",
+    "netstat",
+    "nslookup",
+    "pathping",
+    "ping",
+    "reg",
+    "robocopy",
+    "route",
+    "sc",
+    "schtasks",
+    "systeminfo",
+    "taskkill",
+    "tasklist",
+    "tracert",
+    "where",
+    "whoami",
+    "wmic",
+    "xcopy",
+];
+
+fn upper_half(page: &str) -> Option<Vec<char>> {
+    match page {
+        "850" => Some(CP850.chars().collect()),
+        "437" => Some(CP437.chars().collect()),
+        _ => None,
+    }
+}
+
+/// Text in `page` as UTF-8, and `\r\n` as `\n` when it goes to a file or a
+/// pipe rather than a terminal.
+pub fn from_code_page(bytes: &[u8], table: &[char], unix_lines: bool) -> Vec<u8> {
+    let mut out = Vec::with_capacity(bytes.len() + bytes.len() / 8);
+    let mut buffer = [0u8; 4];
+    for (at, byte) in bytes.iter().enumerate() {
+        if unix_lines && *byte == b'\r' && bytes.get(at + 1) == Some(&b'\n') {
+            continue;
+        }
+        match byte
+            .checked_sub(128)
+            .and_then(|index| table.get(usize::from(index)))
+        {
+            Some(c) => out.extend_from_slice(c.encode_utf8(&mut buffer).as_bytes()),
+            None => out.push(*byte),
+        }
+    }
+    out
+}
+
+/// The program, when it is a console tool whose output is converted:
+/// `cmd.exe` only with `/c` (a command, not the prompt).
+pub fn converts_output(path: &std::path::Path, args: &[String]) -> bool {
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    let stem = name.strip_suffix(".exe").unwrap_or(&name);
+    match stem {
+        "cmd" => args.iter().any(|arg| arg.eq_ignore_ascii_case("/c")),
+        _ => CONSOLE_TOOLS.contains(&stem),
+    }
+}
+
+/// The console code page of Windows (`850`), kept like the language.
+pub fn kept_code_page(data: Option<&std::path::Path>) -> Option<String> {
+    kept(data, "windows-code-page", false, || {
+        let lines = registry(
+            r"HKLM\SYSTEM\CurrentControlSet\Control\Nls\CodePage",
+            &["/v", "OEMCP"],
+        );
+        lines
+            .iter()
+            .find_map(|line| line.split("REG_SZ").nth(1))
+            .map(|page| page.trim().to_owned())
+    })
+}
+
+/// A value asked to Windows once and kept in `<data>/hzksh/<name>`.
+fn kept(
+    data: Option<&std::path::Path>,
+    name: &str,
+    refresh: bool,
+    ask: impl FnOnce() -> Option<String>,
+) -> Option<String> {
+    let file = data.map(|dir| dir.join("hzksh").join(name));
+    if !refresh
+        && let Some(text) = file
+            .as_ref()
+            .and_then(|file| std::fs::read_to_string(file).ok())
+    {
+        return Some(text.trim().to_owned()).filter(|text| !text.is_empty());
+    }
+    let value = ask()?;
+    if let Some(file) = file {
+        let _ = file.parent().map(std::fs::create_dir_all);
+        let _ = std::fs::write(file, &value);
+    }
+    Some(value)
+}
+
+/// `hzksh --windows-console PAGE PROGRAM [ARGS...]`: runs the program with
+/// its output and errors converted from the console code page, and ends
+/// with its status.
+pub fn console_filter(args: &[String]) -> std::process::ExitCode {
+    use std::io::{Read, Write};
+    use std::os::unix::process::ExitStatusExt;
+    let [page, program, rest @ ..] = args else {
+        return std::process::ExitCode::from(2);
+    };
+    let table = upper_half(page).unwrap_or_default();
+    let spawned = std::process::Command::new(program)
+        .args(rest)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn();
+    let mut child = match spawned {
+        Ok(child) => child,
+        Err(error) => {
+            eprintln!("hzksh: {program}: {error}");
+            return std::process::ExitCode::from(127);
+        }
+    };
+    let copy = |mut from: Box<dyn Read + Send>,
+                to_terminal: bool,
+                mut to: Box<dyn Write + Send>,
+                table: Vec<char>| {
+        std::thread::spawn(move || {
+            let mut buffer = [0u8; 8192];
+            while let Ok(read) = from.read(&mut buffer) {
+                if read == 0 {
+                    break;
+                }
+                let text = from_code_page(&buffer[..read], &table, !to_terminal);
+                if to.write_all(&text).and_then(|()| to.flush()).is_err() {
+                    break;
+                }
+            }
+        })
+    };
+    let out_tty = std::io::IsTerminal::is_terminal(&std::io::stdout());
+    let err_tty = std::io::IsTerminal::is_terminal(&std::io::stderr());
+    let threads = [
+        child.stdout.take().map(|out| {
+            copy(
+                Box::new(out),
+                out_tty,
+                Box::new(std::io::stdout()),
+                table.clone(),
+            )
+        }),
+        child.stderr.take().map(|err| {
+            copy(
+                Box::new(err),
+                err_tty,
+                Box::new(std::io::stderr()),
+                table.clone(),
+            )
+        }),
+    ];
+    let status = child.wait();
+    for thread in threads.into_iter().flatten() {
+        let _ = thread.join();
+    }
+    let code = match status {
+        Ok(status) => status
+            .code()
+            .unwrap_or_else(|| 128 + status.signal().unwrap_or(0)),
+        Err(_) => 1,
+    };
+    std::process::ExitCode::from(u8::try_from(code).unwrap_or(1))
+}
+
+/// How a Windows script runs: `powershell.exe -File` for `.ps1`,
+/// `cmd.exe /c` for `.bat` and `.cmd`. None for anything else.
+pub fn script_interpreter(
+    path: &std::path::Path,
+) -> Option<(&'static str, &'static [&'static str])> {
+    let extension = path.extension()?.to_string_lossy().to_ascii_lowercase();
+    match extension.as_str() {
+        "ps1" => Some((
+            "powershell.exe",
+            &["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"],
+        )),
+        "bat" | "cmd" => Some(("cmd.exe", &["/d", "/c"])),
+        _ => None,
+    }
+}
+
+/// A folder on a Windows drive (`/mnt/c/...`), where `cmd.exe` can start.
+pub fn on_windows_drive(dir: &std::path::Path) -> bool {
+    dir.to_str()
+        .and_then(|text| text.strip_prefix("/mnt/"))
+        .is_some_and(|rest| {
+            let mut chars = rest.chars();
+            chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+                && chars.next().is_none_or(|c| c == '/')
+        })
+}
+
 /// The first display language of the Windows user (`pt-BR`).
 pub fn windows_language() -> Option<String> {
     let lines = registry(
@@ -180,20 +396,7 @@ pub fn windows_language() -> Option<String> {
 /// the first time (`reg.exe` costs a few hundredths of a second, too much
 /// for every `hzksh -c`). `hzksh doctor` asks again.
 pub fn kept_windows_language(data: Option<&std::path::Path>, refresh: bool) -> Option<String> {
-    let file = data.map(|dir| dir.join("hzksh/windows-language"));
-    if !refresh
-        && let Some(text) = file
-            .as_ref()
-            .and_then(|file| std::fs::read_to_string(file).ok())
-    {
-        return Some(text.trim().to_owned()).filter(|text| !text.is_empty());
-    }
-    let language = windows_language()?;
-    if let Some(file) = file {
-        let _ = file.parent().map(std::fs::create_dir_all);
-        let _ = std::fs::write(file, &language);
-    }
-    Some(language)
+    kept(data, "windows-language", refresh, windows_language)
 }
 
 /// Windows' offset from UTC right now, in minutes (`-180` in Brasília),
@@ -482,6 +685,42 @@ fn quoted(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn console_text_comes_back_as_utf8() {
+        let table = upper_half("850").unwrap();
+        // "específico de conexão" as ipconfig writes it.
+        let bytes = b"espec\xa1fico de conex\xc6o\r\n";
+        assert_eq!(
+            String::from_utf8(from_code_page(bytes, &table, true)).unwrap(),
+            "específico de conexão\n"
+        );
+        assert_eq!(
+            String::from_utf8(from_code_page(bytes, &table, false)).unwrap(),
+            "específico de conexão\r\n"
+        );
+        assert_eq!(upper_half("437").unwrap()[0x82 - 128], 'é');
+        assert!(converts_output(
+            std::path::Path::new("/mnt/c/Windows/System32/ipconfig.exe"),
+            &[]
+        ));
+        assert!(converts_output(
+            std::path::Path::new("/x/cmd.exe"),
+            &["/C".to_owned(), "dir".to_owned()]
+        ));
+        assert!(!converts_output(std::path::Path::new("/x/cmd.exe"), &[]));
+        assert!(!converts_output(
+            std::path::Path::new("/x/powershell.exe"),
+            &[]
+        ));
+        assert_eq!(
+            script_interpreter(std::path::Path::new("/a/b.PS1")).map(|(p, _)| p),
+            Some("powershell.exe")
+        );
+        assert_eq!(script_interpreter(std::path::Path::new("/a/b.sh")), None);
+        assert!(on_windows_drive(std::path::Path::new("/mnt/c/Users")));
+        assert!(!on_windows_drive(std::path::Path::new("/mnt/wslg")));
+    }
+
     #[test]
     fn windows_tables_and_ini_files_read_right() {
         assert_eq!(
