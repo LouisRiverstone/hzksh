@@ -166,24 +166,36 @@ fn wsl_checks(vars: &dyn Fn(&str) -> Option<String>) -> Vec<Check> {
     let linux_has =
         |dir: &str, name: &str| crate::exec::path_hash::is_executable(&Path::new(dir).join(name));
     let found = crate::wsl_path::shadowed(&path, &listing, &linux_has);
+    let mut checks = Vec::new();
     if found.is_empty() {
-        return vec![Check::new(
+        checks.push(Check::new(
             Level::Ok,
             "no Windows command hides a Linux one in PATH",
             "",
-        )];
+        ));
+        return checks;
     }
-    found
-        .into_iter()
-        .take(10)
+    checks.extend(found.into_iter().take(10)
         .map(|(name, windows, linux)| {
             Check::new(
                 Level::Warn,
                 format!("`{name}` runs {windows}, which comes before {linux} in PATH"),
                 "put the Linux folders first in PATH, or set appendWindowsPath = false under [interop] in /etc/wsl.conf",
             )
-        })
-        .collect()
+        }));
+    checks
+}
+
+/// Windows Terminal draws with the fonts Windows has, not Linux's.
+fn nerd_font_check() -> Check {
+    match crate::wsl::nerd_fonts().into_iter().next() {
+        Some(family) => Check::new(Level::Ok, format!("Nerd Font on Windows: {family}"), ""),
+        None => Check::new(
+            Level::Warn,
+            "no Nerd Font installed on Windows, where Windows Terminal looks for fonts: icons show as boxes",
+            "download one from nerdfonts.com, open its .ttf files in Windows and press Install, then run `hzksh wsl profile`",
+        ),
+    }
 }
 
 fn nerd_fonts() -> Option<Vec<String>> {
@@ -209,6 +221,10 @@ fn font_check(icons: IconMode) -> Check {
             "",
         );
     }
+    // Under WSL the terminal is a Windows program: Windows' fonts count.
+    if crate::wsl_path::active() {
+        return nerd_font_check();
+    }
     let sample = "\u{e0a0} \u{f07b} \u{e7a8} \u{e718} \u{f308}";
     let fix = format!(
         "these should be a branch, a folder, Rust, Node and Docker: {sample}\n\
@@ -219,7 +235,7 @@ fn font_check(icons: IconMode) -> Check {
             let shown = fonts.iter().take(3).cloned().collect::<Vec<_>>().join(", ");
             Check::new(Level::Ok, format!("Nerd Font installed: {shown}"), "")
         }
-        // Under WSL or over ssh the terminal's fonts live elsewhere.
+        // Over ssh the terminal's fonts live elsewhere.
         _ => Check::new(Level::Warn, "no Nerd Font found on this system", fix),
     }
 }

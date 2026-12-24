@@ -127,6 +127,12 @@ name = "português (Brasil)"
 "{shown}: line endings changed; run it again" = "{shown}: quebras de linha trocadas; rode de novo"
 "linpath: `{path}` is not a Windows path of this machine (C:\\... or \\\\wsl.localhost\\{distro}\\...)" = "linpath: `{path}` não é um caminho do Windows desta máquina (C:\\... ou \\\\wsl.localhost\\{distro}\\...)"
 "saved the image as {file}" = "imagem salva como {file}"
+"wrote {shown}" = "gravado {shown}"
+"removed {shown}" = "removido {shown}"
+"font: {face}" = "fonte: {face}"
+"open Windows Terminal again: \"hzksh ({distro})\" is in its list of profiles" = "abra o Windows Terminal de novo: \"hzksh ({distro})\" está na lista de perfis"
+"Nerd Font on Windows: {family}" = "Nerd Font no Windows: {family}"
+"{name}: wt.exe not found; Windows Terminal is not installed, or Windows folders are not in PATH" = "{name}: wt.exe não encontrado; o Windows Terminal não está instalado, ou as pastas do Windows não estão no PATH"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Muda o diretório: a home sem argumento, o anterior com -, CDPATH para nomes simples. -L mantém os links simbólicos no caminho."
@@ -314,6 +320,16 @@ name = "português (Brasil)"
 "pasteimg: the clipboard holds no image" = "pasteimg: a área de transferência não tem imagem"
 "no clipboard to read from" = "nenhuma área de transferência para ler"
 "pasteimg: powershell.exe did not answer" = "pasteimg: o powershell.exe não respondeu"
+"Under WSL, splits the Windows Terminal window and opens hzksh in the current folder; -H one above the other, -V side by side." = "No WSL, divide a janela do Windows Terminal e abre o hzksh na pasta atual; -H um sobre o outro, -V lado a lado."
+"Under WSL, opens a Windows Terminal tab with hzksh in the current folder." = "No WSL, abre uma aba do Windows Terminal com o hzksh na pasta atual."
+"wtsplit: only under WSL" = "wtsplit: só no WSL"
+"wttab: only under WSL" = "wttab: só no WSL"
+"hzksh wsl: only under WSL" = "hzksh wsl: só no WSL"
+"hzksh wsl: could not find the Windows user folder" = "hzksh wsl: não achei a pasta do usuário do Windows"
+"no Nerd Font is installed on Windows: icons show as boxes until one is (see hzksh doctor)" = "nenhuma Nerd Font instalada no Windows: os ícones aparecem como quadrados até instalar uma (veja hzksh doctor)"
+"no Nerd Font installed on Windows, where Windows Terminal looks for fonts: icons show as boxes" = "nenhuma Nerd Font instalada no Windows, que é onde o Windows Terminal procura fontes: os ícones aparecem como quadrados"
+"download one from nerdfonts.com, open its .ttf files in Windows and press Install, then run `hzksh wsl profile`" = "baixe uma em nerdfonts.com, abra os .ttf no Windows e clique em Instalar, depois rode `hzksh wsl profile`"
+
 
 
 

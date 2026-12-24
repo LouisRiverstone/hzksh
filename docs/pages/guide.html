@@ -538,6 +538,15 @@ on it. They read through <code>win32yank.exe</code> when it is installed, else
 through one <code>powershell.exe</code> started the first time and kept open
 for the session: the first paste takes a quarter of a second, the next ones
 a few hundredths.</p>
+<p><code>hzksh wsl profile</code> adds a Windows Terminal profile that opens
+hzksh in this distribution, with the first Nerd Font Windows has (or
+<code>--font 'Name'</code>); <code>--remove</code> takes it away. It is a
+fragment file, so your own <code>settings.json</code> is left alone.
+<code>wtsplit</code> (<code>-H</code>, <code>-V</code>) and <code>wttab</code>
+open a pane or a tab in the current folder. Windows Terminal draws with the
+fonts installed on Windows, so that is where <code>hzksh doctor</code> looks
+for a Nerd Font. With <code>theme = "auto"</code>, a terminal that does not
+tell its background gets the theme of Windows' light or dark mode.</p>
 <p>A script saved on Windows ends its lines in <code>\r\n</code>, and its
 first line then names a program that does not exist. Running it says so, and
 at the prompt offers to change its line endings.</p>

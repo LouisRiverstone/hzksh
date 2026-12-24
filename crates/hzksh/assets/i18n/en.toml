@@ -128,6 +128,12 @@ messages = [
   "{shown}: line endings changed; run it again",
   "linpath: `{path}` is not a Windows path of this machine (C:\\... or \\\\wsl.localhost\\{distro}\\...)",
   "saved the image as {file}",
+  "wrote {shown}",
+  "removed {shown}",
+  "font: {face}",
+  "open Windows Terminal again: \"hzksh ({distro})\" is in its list of profiles",
+  "Nerd Font on Windows: {family}",
+  "{name}: wt.exe not found; Windows Terminal is not installed, or Windows folders are not in PATH",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -317,4 +323,13 @@ whole = [
   "pasteimg: the clipboard holds no image",
   "no clipboard to read from",
   "pasteimg: powershell.exe did not answer",
+  "Under WSL, splits the Windows Terminal window and opens hzksh in the current folder; -H one above the other, -V side by side.",
+  "Under WSL, opens a Windows Terminal tab with hzksh in the current folder.",
+  "wtsplit: only under WSL",
+  "wttab: only under WSL",
+  "hzksh wsl: only under WSL",
+  "hzksh wsl: could not find the Windows user folder",
+  "no Nerd Font is installed on Windows: icons show as boxes until one is (see hzksh doctor)",
+  "no Nerd Font installed on Windows, where Windows Terminal looks for fonts: icons show as boxes",
+  "download one from nerdfonts.com, open its .ttf files in Windows and press Install, then run `hzksh wsl profile`",
 ]

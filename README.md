@@ -225,6 +225,10 @@ a Windows program gets Linux paths in Windows form (`\\wsl.localhost\...`).
 folders; `winpath` and `linpath` convert paths, and Alt+Shift+C copies the
 current folder as Windows writes it. A script saved with Windows line endings
 says so, and offers to fix them.
+`hzksh wsl profile` adds a Windows Terminal profile for hzksh (with the Nerd
+Font Windows has), `wtsplit` and `wttab` open a pane or a tab in the current
+folder, and `theme = "auto"` follows Windows' light or dark mode when the
+terminal does not tell its background.
 
 `hzksh tour` is a five-minute lesson in a practice shell (suggestions, Tab,
 Ctrl+R, abbreviations, `z`, the palette), in a temporary folder with a history

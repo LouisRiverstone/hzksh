@@ -49,3 +49,46 @@ pub fn linpath(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
     }
     Ok(0)
 }
+
+/// `wtsplit [-H|-V]` and `wttab`: a Windows Terminal pane or tab running
+/// hzksh in this distribution, in the current folder.
+fn open_in_terminal(shell: &Shell, name: &str, action: &[&str]) -> Result<i32, ShellError> {
+    let distro = distro(shell, name)?;
+    let path = shell.var("PATH").unwrap_or_default();
+    let wt = hzksh_api::find_program(&path, "wt.exe").ok_or_else(|| {
+        ShellError::new(
+            "WT_NOT_FOUND",
+            format!("{name}: wt.exe not found; Windows Terminal is not installed, or Windows folders are not in PATH"),
+        )
+    })?;
+    let exe = std::env::current_exe().map_err(io_error)?;
+    // `;` separates Windows Terminal's own commands.
+    let here = shell.cwd.to_string_lossy().replace(';', "\\;");
+    let mut command = std::process::Command::new(wt);
+    command
+        .args(["-w", "0"])
+        .args(action)
+        .args(["wsl.exe", "-d", &distro, "--cd", &here, "-e"])
+        .arg(exe)
+        .arg("-l")
+        .stdin(std::process::Stdio::null());
+    if std::path::Path::new("/mnt/c").is_dir() {
+        command.current_dir("/mnt/c");
+    }
+    let status = command.status().map_err(io_error)?;
+    Ok(status.code().unwrap_or(1))
+}
+
+pub fn wtsplit(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+    let action: &[&str] = match args.get(1).map(String::as_str) {
+        None => &["split-pane"],
+        Some("-H") => &["split-pane", "-H"],
+        Some("-V") => &["split-pane", "-V"],
+        Some(_) => return Err(ShellError::new("WTSPLIT_USAGE", "usage: wtsplit [-H | -V]")),
+    };
+    open_in_terminal(shell, "wtsplit", action)
+}
+
+pub fn wttab(shell: &mut Shell, _: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+    open_in_terminal(shell, "wttab", &["new-tab"])
+}
