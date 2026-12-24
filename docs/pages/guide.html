@@ -102,6 +102,21 @@ recent first. A background job that ends shows at the next prompt with its exit
 status and how long it took: <code>[1]  done  make  ~/proj  exit 0 after
 3m10s</code>.</p>
 
+<h2 id="pictures">Pictures in the terminal</h2>
+<p><code>imgcat photo.png</code> draws a PNG or JPEG in the terminal, fitted to
+its width (<code>--width 40</code> for fewer columns). It uses what the terminal
+understands: the kitty protocol (kitty, Ghostty), iTerm2's (iTerm2, WezTerm) or
+sixel (Windows Terminal 1.22 and later, foot, xterm, mlterm, asked of the
+terminal when nothing else tells). Inside tmux, piped, or in a terminal that
+draws none of them, each picture is one line:
+<code>[image 800×600, PNG, 120 KB]</code>; GIF, WebP and BMP get that line too.
+<code>HZKSH_IMAGES=kitty</code>, <code>iterm</code>, <code>sixel</code> or
+<code>off</code> picks by hand.</p>
+<p>In the shell's own file list (<kbd>Ctrl+T</kbd> without <code>fzf</code>,
+on a terminal 100 columns or wider), the preview draws the selected picture
+the same way, and a PDF's first page when <code>pdftoppm</code> is
+installed.</p>
+
 <h2 id="sync">The same config on every computer</h2>
 <p><code>hzksh sync init URL</code> takes a new, empty git repository (a private
 one on any host) and keeps in it <code>config.toml</code>,

@@ -10,6 +10,7 @@ mod fc;
 mod fix;
 pub mod flow;
 pub mod getopts;
+mod imgcat;
 mod info;
 pub mod later;
 mod marks;
@@ -56,7 +57,7 @@ pub fn help_entries() -> &'static [(&'static str, &'static str, &'static str)] {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 86] = [
+    let core: [(&'static str, crate::shell::Builtin); 87] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -133,6 +134,7 @@ pub fn install(shell: &mut Shell) {
         ("winhost", winpath::winhost),
         ("wslenv", winpath::wslenv),
         ("out", out::out),
+        ("imgcat", imgcat::imgcat),
         // Run by the executor (`crate::vault::inject`); here for `type` and `help`.
         ("with", |_, _, _| {
             Err(crate::ShellError::new(

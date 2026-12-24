@@ -446,6 +446,11 @@ name = "italiano"
 "bring to the foreground" = "portare in primo piano"
 "go on in the background" = "continuare in background"
 "it is paused: `fg` brings it back, `bg` lets it go on in the background, `jobs` lists what is paused" = "è in pausa: `fg` lo riporta indietro, `bg` lo fa continuare in background, `jobs` elenca ciò che è in pausa"
+"image" = "immagine"
+"not a picture" = "non è un'immagine"
+"Draws pictures in the terminal (kitty, iTerm2 and WezTerm, or sixel in Windows Terminal, foot and xterm). Where the terminal cannot draw them, or piped, prints one line instead: [image 800×600, PNG, 120 KB]. HZKSH_IMAGES=kitty, iterm, sixel or off picks the way by hand." = "Disegna immagini nel terminale (kitty, iTerm2 e WezTerm, o sixel in Windows Terminal, foot e xterm). Dove il terminale non può disegnarle, o in una pipe, scrive invece una riga: [immagine 800×600, PNG, 120 KB]. HZKSH_IMAGES=kitty, iterm, sixel o off sceglie il modo a mano."
+
+
 
 
 

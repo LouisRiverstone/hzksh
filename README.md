@@ -626,7 +626,7 @@ fill = "·"
 | `common-aliases` | `l`, `la`, `ll`, and interactive `rm` / `cp` / `mv`. |
 | `z` | `z foo` jumps to the most frecent directory matching `foo`. |
 | `extract` | `extract file.tar.gz` unpacks tar, gz, bz2, xz, zst, zip and more. |
-| `fzf` | `Ctrl+R` searches history, `Ctrl+T` picks files, `Alt+C` changes directory: with `fzf` when installed, else with the shell's own picker (filters, preview). |
+| `fzf` | `Ctrl+R` searches history, `Ctrl+T` picks files, `Alt+C` changes directory: with `fzf` when installed, else with the shell's own picker (filters, a preview that also draws pictures). |
 | `sudo` | `Esc Esc` adds or removes `sudo` at the start of the line. |
 | `dirhistory` | `Alt+←` / `Alt+→` move back and forward through visited directories, and `Alt+↑` goes to the parent directory. |
 | `history-substring-search` | `↑` / `↓` search history for what is typed. |
@@ -665,7 +665,7 @@ plain names), `pwd` (`-P`), `echo`, `export`, `unset`, `alias`, `unalias`, `abbr
 `source` / `.`, `test` / `[` (with `-a`, `-o`, `!` and parentheses), `type` (`-a`, `-t`), `command` (`-v`, `-V`),
 `hash`, `rehash`, `reload`, `jobs`, `fg`, `bg`, `wait` (`-n` for the
 first to end), `kill` (`%1`),
-`disown`, `pushd`, `popd`, `dirs`, `read` (`-r`, `-a`, `-p`, `-d`, `-s`,
+`imgcat` (pictures in the terminal: kitty, iTerm2, sixel), `disown`, `pushd`, `popd`, `dirs`, `read` (`-r`, `-a`, `-p`, `-d`, `-s`,
 `-n`/`-N` characters, `-t` seconds), `mapfile` / `readarray` (`-t`, `-d`), `local`, `declare` / `typeset` (`-a`, `-A`,
 `-i`, `-x`, `-r`, `-p`, `-l` / `-u` to lower or upper case values, `-n` for
 a reference to another variable), `readonly`, `printf` (`-v name` stores

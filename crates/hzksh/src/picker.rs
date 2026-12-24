@@ -57,10 +57,12 @@ fn session(state: &mut State, colors: &Colors, cwd: &Path) -> Option<Vec<String>
     let _ = queue!(out, cursor::MoveUp(height), cursor::Hide);
     let _ = out.flush();
     let (_, top) = cursor::position().ok()?;
+    let mut pictures = Pictures::default();
     let answer = loop {
         let frame = draw(state, colors, cwd, columns, height);
         let _ = queue!(out, cursor::MoveTo(0, top + 1));
         let _ = out.write_all(frame.as_bytes());
+        pictures.show(&mut out, state, cwd, columns, height, top);
         let _ = out.flush();
         match event::read() {
             Ok(Event::Key(key)) if key.kind != KeyEventKind::Release => match state.key(key) {
@@ -72,6 +74,9 @@ fn session(state: &mut State, colors: &Colors, cwd: &Path) -> Option<Vec<String>
             Err(_) => break None,
         }
     };
+    if let Some(protocol) = pictures.protocol {
+        let _ = out.write_all(crate::images::clear(protocol).as_bytes());
+    }
     let _ = queue!(
         out,
         cursor::MoveTo(0, top + 1),
@@ -81,6 +86,85 @@ fn session(state: &mut State, colors: &Colors, cwd: &Path) -> Option<Vec<String>
     );
     let _ = out.flush();
     answer
+}
+
+/// The picture of the selected file in the preview, drawn over the
+/// preview's blank lines after each frame. The protocol is asked of the
+/// terminal the first time a picture is selected; each file's escape
+/// sequence is kept, so moving back to it does not decode it again.
+#[derive(Default)]
+struct Pictures {
+    protocol: Option<crate::images::Protocol>,
+    drawn: std::collections::HashMap<std::path::PathBuf, Option<String>>,
+}
+
+impl Pictures {
+    fn show(
+        &mut self,
+        out: &mut impl Write,
+        state: &State,
+        cwd: &Path,
+        columns: u16,
+        height: u16,
+        top: u16,
+    ) {
+        use crate::images::Protocol;
+        if !state.preview || columns < PREVIEW_MIN_WIDTH {
+            return;
+        }
+        if let Some(protocol) = self.protocol {
+            let _ = out.write_all(crate::images::clear(protocol).as_bytes());
+        }
+        let Some(found) = state.matches.get(state.selected) else {
+            return;
+        };
+        let path = cwd.join(&state.entries[found.index].item.value);
+        if !is_picture(&path) {
+            return;
+        }
+        let protocol = *self
+            .protocol
+            .get_or_insert_with(|| crate::images::protocol(&|name| std::env::var(name).ok(), true));
+        if protocol == Protocol::None {
+            return;
+        }
+        let list_width = usize::from(columns) / 2;
+        let width = usize::from(columns).saturating_sub(list_width + 3);
+        // Under the line that names the picture, above the keys line.
+        let rows = usize::from(height).saturating_sub(4).max(1);
+        let sequence = self.drawn.entry(path.clone()).or_insert_with(|| {
+            let bytes = picture_bytes(&path)?;
+            crate::images::draw(protocol, &bytes, width, rows)
+        });
+        let Some(sequence) = sequence else {
+            return;
+        };
+        let column = u16::try_from(list_width + 2).unwrap_or(u16::MAX);
+        let _ = queue!(out, cursor::MoveTo(column, top + 3));
+        let _ = out.write_all(sequence.as_bytes());
+    }
+}
+
+fn is_picture(path: &Path) -> bool {
+    let extension = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    matches!(
+        extension.as_str(),
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "pdf"
+    )
+}
+
+/// The bytes to draw: the file itself, or a PDF's first page.
+fn picture_bytes(path: &Path) -> Option<Vec<u8>> {
+    let is_pdf = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+    match is_pdf {
+        true => crate::images::pdf_page(path),
+        false => std::fs::read(path).ok(),
+    }
 }
 
 struct Entry {
@@ -621,6 +705,23 @@ fn preview_of(path: &Path, rows: usize) -> Vec<String> {
     let mut bytes = vec![0; PREVIEW_BYTES];
     let read = std::io::Read::read(&mut file, &mut bytes).unwrap_or(0);
     bytes.truncate(read);
+    // A picture: what it is, and the picture itself under it when the
+    // terminal draws pictures.
+    if bytes.starts_with(b"\xFF\xD8") && crate::images::info(&bytes).is_none() {
+        // A JPEG's size can come after a large EXIF block.
+        let mut more = Vec::new();
+        let _ =
+            std::io::Read::read_to_end(&mut std::io::Read::take(&mut file, 512 * 1024), &mut more);
+        bytes.extend(more);
+    }
+    if let Some(info) = crate::images::info(&bytes) {
+        let size = file.metadata().map(|m| m.len()).unwrap_or(0);
+        return vec![crate::images::describe(&info, size)];
+    }
+    if bytes.starts_with(b"%PDF") {
+        let size = file.metadata().map(|m| m.len()).unwrap_or(0);
+        return vec![format!("[PDF, {}]", crate::images::size_text(size))];
+    }
     if bytes.contains(&0) {
         return vec!["binary file".to_owned()];
     }

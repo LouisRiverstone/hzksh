@@ -19,6 +19,7 @@ pub mod exec;
 pub mod fmt;
 pub mod guard;
 pub mod i18n;
+pub mod images;
 pub mod marks;
 pub mod palette;
 pub mod parse;
