@@ -71,9 +71,12 @@ fn windows() -> Option<Windows> {
 pub fn run(args: &[String]) -> Result<(), ShellError> {
     let mut roots = Vec::new();
     let mut dry_run = false;
+    // From `[clean] remind`, in the background: only the total is kept.
+    let mut remember = false;
     for arg in args {
         match arg.as_str() {
             "--dry-run" => dry_run = true,
+            "--remember" => remember = true,
             flag if flag.starts_with('-') => {
                 let usage = super::USAGES
                     .iter()
@@ -119,6 +122,22 @@ pub fn run(args: &[String]) -> Result<(), ShellError> {
         .filter_map(|windows| windows.local_app_data.as_ref().map(|dir| dir.join("Temp")))
         .collect();
     let cwd = scan.cwd.clone();
+    if remember {
+        let file = crate::clean::memory_file(&var);
+        let found = scan.run();
+        if let Some(file) = file {
+            let mut memory = crate::clean::Memory::read(&file);
+            memory.scanned = now_seconds();
+            memory.bytes = found
+                .items
+                .iter()
+                .filter(|item| item.freeable())
+                .map(|item| item.bytes)
+                .sum();
+            memory.write(&file);
+        }
+        return Ok(());
+    }
     let interactive = std::io::IsTerminal::is_terminal(&std::io::stderr());
     if interactive {
         eprint!("{}", tr("measuring… (folders, caches, Docker)"));
@@ -177,6 +196,63 @@ pub fn run(args: &[String]) -> Result<(), ShellError> {
         );
     }
     Ok(())
+}
+
+fn now_seconds() -> u64 {
+    SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |time| time.as_secs())
+}
+
+/// At the start of an interactive session, with `[clean] remind` set: the
+/// line about what the last measure found, once, and a new measure in the
+/// background (at the lowest priority) when the last one is older than the
+/// period.
+pub fn remind(config: &Config, var: &dyn Fn(&str) -> Option<String>) {
+    let Some(period) = config
+        .section("clean")
+        .and_then(|table| table.get("remind"))
+        .and_then(toml::Value::as_str)
+        .and_then(crate::clean::period)
+    else {
+        return;
+    };
+    let Some(file) = crate::clean::memory_file(var) else {
+        return;
+    };
+    let mut memory = crate::clean::Memory::read(&file);
+    let now = now_seconds();
+    if let Some(bytes) = memory.to_show() {
+        let colors = crate::theme::current_theme().colors(crate::error::stderr_color());
+        let text = format!(
+            "{} can be freed: `hzksh clean` lists it",
+            human_bytes(bytes)
+        );
+        let line = tr(&text);
+        eprintln!("{}", colors.paint(hzksh_api::ui::Role::Muted, &line));
+        memory.shown = now;
+        memory.write(&file);
+    }
+    if !memory.due(now, period) {
+        return;
+    }
+    let Ok(binary) = std::env::current_exe() else {
+        return;
+    };
+    memory.started = now;
+    memory.write(&file);
+    // sh leaves at once; the measure runs on, owned by init, so the
+    // session never waits on it nor sees it among its jobs.
+    let _ = std::process::Command::new("/bin/sh")
+        .args([
+            "-c",
+            "{ if command -v nice >/dev/null; then exec nice -n 19 \"$0\" clean --remember; else exec \"$0\" clean --remember; fi; } </dev/null >/dev/null 2>&1 &",
+        ])
+        .arg(binary)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
 }
 
 /// The picker over what can be freed: Tab marks, nothing marked at first.

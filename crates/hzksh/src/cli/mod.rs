@@ -8,7 +8,7 @@ mod plugin;
 
 pub use plugin::TEMPLATE as PLUGIN_TEMPLATE;
 mod bug_report;
-mod clean;
+pub mod clean;
 pub mod complete;
 mod config;
 mod configure;

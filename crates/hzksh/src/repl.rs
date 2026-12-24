@@ -1175,6 +1175,9 @@ fn interactive(shell: &mut Shell) -> i32 {
         shell.history = Some(history_reader(file));
     }
     crate::tips::of_the_day(shell);
+    crate::cli::clean::remind(&shell.config, &|name| {
+        shell.var(name).filter(|value| !value.is_empty())
+    });
     shell.history_session = editor.get_history_session_id().map(i64::from);
     let commands = shared.commands.clone();
     shell.command_lister = Some(Box::new(move || commands.all()));

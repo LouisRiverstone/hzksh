@@ -95,7 +95,10 @@ pub fn hint_for(line: &str, status: i32, output: Option<&str>, root: &Path) -> O
     if lower.contains("no space left on device") {
         return Some(Hint {
             id: "disk".to_owned(),
-            text: crate::i18n::tr("the disk is full: `df -h .` shows what is free and `du -xh -d1 ~ | sort -rh | head` the largest folders").into_owned(),
+            text: crate::i18n::tr(
+                "the disk is full: `hzksh clean` lists what can be freed, biggest first",
+            )
+            .into_owned(),
         });
     }
     let pushing =
