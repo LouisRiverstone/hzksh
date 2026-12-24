@@ -532,6 +532,12 @@ name. <code>winpath [path]</code> prints a path the way Windows writes it,
 <code>linpath 'C:\Users'</code> the other way, and
 <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> copies the current folder in
 Windows form (<code>[plugins.clipboard] windows_path_key</code>).</p>
+<p><code>clippaste</code> prints what the Windows clipboard holds, with its
+line endings made Unix ones, and <code>pasteimg shot.png</code> saves the image
+on it. They read through <code>win32yank.exe</code> when it is installed, else
+through one <code>powershell.exe</code> started the first time and kept open
+for the session: the first paste takes a quarter of a second, the next ones
+a few hundredths.</p>
 <p>A script saved on Windows ends its lines in <code>\r\n</code>, and its
 first line then names a program that does not exist. Running it says so, and
 at the prompt offers to change its line endings.</p>

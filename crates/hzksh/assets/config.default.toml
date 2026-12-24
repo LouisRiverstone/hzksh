@@ -158,7 +158,7 @@
 # command-not-found = true
 # z = true                      # `z foo` jumps to a frecent dir matching foo
 # extract = true                # `extract [-r] file.tar.gz`
-# clipboard = true              # copypath, copyfile
+# clipboard = true              # copypath, copyfile, clippaste, pasteimg
 # encode64 = true               # encode64/e64, decode64/d64
 # urltools = true               # urlencode, urldecode
 # gitignore = true              # `gi rust,node > .gitignore`, `gi list`
@@ -251,6 +251,7 @@
 #
 # [plugins.clipboard]
 # windows_path_key = "alt-shift-c"  # under WSL: copy the folder as Windows writes it
+# paste_key = "alt-v"         # the clipboard into the line
 #
 # [plugins.you-should-use]
 # ignore = ["g"]              # aliases never suggested

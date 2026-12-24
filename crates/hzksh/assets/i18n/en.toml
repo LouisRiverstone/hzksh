@@ -127,6 +127,7 @@ messages = [
   "{shown}: left as it was",
   "{shown}: line endings changed; run it again",
   "linpath: `{path}` is not a Windows path of this machine (C:\\... or \\\\wsl.localhost\\{distro}\\...)",
+  "saved the image as {file}",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -313,4 +314,7 @@ whole = [
   "change them to Unix line endings? [y/N] ",
   "winpath: only under WSL",
   "linpath: only under WSL",
+  "pasteimg: the clipboard holds no image",
+  "no clipboard to read from",
+  "pasteimg: powershell.exe did not answer",
 ]

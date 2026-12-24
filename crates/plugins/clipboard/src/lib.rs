@@ -1,6 +1,7 @@
 //! `copypath [path]` and `copyfile <file>`: put a path or a file's contents
 //! on the system clipboard. `copybuffer`: Ctrl+O copies the line being
-//! typed.
+//! typed. `clippaste` prints the clipboard, Alt+V puts it in the
+//! line, `pasteimg FILE.png` saves the image on it.
 //!
 //! Order: `wl-copy` (Wayland), `xclip`/`xsel` (X11), `clip.exe` (WSL), then
 //! the OSC 52 escape, which asks the terminal itself to copy (works over
@@ -17,6 +18,8 @@ use hzksh_api::{
     Shell, process, ui,
 };
 
+mod paste;
+
 const SERVICE_UNAVAILABLE: &str = "SERVICE_UNAVAILABLE";
 
 pub struct Clipboard;
@@ -29,6 +32,10 @@ impl Plugin for Clipboard {
         registry.command("copypath", CopyPath);
         registry.command("copyfile", CopyFile);
         registry.command("clipcopy", ClipCopy);
+        registry.command("clippaste", ClipPaste);
+        registry.command("pasteimg", PasteImage);
+        let key = config.str("paste_key", "alt-v").parse()?;
+        registry.bind(key, PasteLine);
         // Under WSL, a key copies the current folder as Windows writes it.
         if std::env::var("WSL_DISTRO_NAME").is_ok_and(|name| !name.is_empty()) {
             let key = config.str("windows_path_key", "alt-shift-c").parse()?;
@@ -78,6 +85,62 @@ impl KeyAction for CopyLine {
             &ui::Colors::new(shell, color),
             ui::motion(shell, color),
         )?;
+        Ok(KeyOutcome::Redraw)
+    }
+}
+
+struct ClipPaste;
+
+impl Command for ClipPaste {
+    fn run(
+        &self,
+        _: &[String],
+        io: &mut Io<'_>,
+        shell: &mut dyn Shell,
+    ) -> Result<i32, PluginError> {
+        let text = paste::read_text(shell)?;
+        io.stdout
+            .write_all(text.as_bytes())
+            .map_err(PluginError::from)?;
+        Ok(0)
+    }
+}
+
+struct PasteImage;
+
+impl Command for PasteImage {
+    fn run(
+        &self,
+        args: &[String],
+        io: &mut Io<'_>,
+        shell: &mut dyn Shell,
+    ) -> Result<i32, PluginError> {
+        let [_, file] = args else {
+            return Err(PluginError::new(
+                "PASTEIMG_USAGE",
+                "usage: pasteimg FILE.png",
+            ));
+        };
+        let path = shell.cwd().join(file);
+        paste::save_image(shell, &path)?;
+        confirmed(io, shell, &format!("saved the image as {file}"))
+    }
+}
+
+/// Alt+V: the clipboard into the line at the cursor.
+struct PasteLine;
+
+impl KeyAction for PasteLine {
+    fn act(
+        &self,
+        buffer: &mut LineBuffer,
+        shell: &mut dyn Shell,
+    ) -> Result<KeyOutcome, PluginError> {
+        let text = paste::read_text(shell)?;
+        let text = text.trim_end_matches('\n');
+        let at = buffer.cursor.min(buffer.text.len());
+        buffer.text.insert_str(at, text);
+        buffer.cursor = at + text.len();
         Ok(KeyOutcome::Redraw)
     }
 }
