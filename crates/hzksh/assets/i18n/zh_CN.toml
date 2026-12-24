@@ -107,6 +107,7 @@ name = "简体中文"
 "no such mark `@{name}`; `marks` lists them" = "没有标记 `@{name}`；`marks` 会列出所有标记"
 "mark: `{name}`: a mark name has only letters, digits, `.`, `-` and `_`" = "mark：`{name}`：标记名只能包含字母、数字、`.`、`-` 和 `_`"
 "no secret named {name}: add it under [secrets] in config.toml" = "没有名为 {name} 的密钥：请在 config.toml 的 [secrets] 中添加"
+"tip: {key} does this" = "提示：{key} 可以做到这一点"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -243,6 +244,13 @@ name = "简体中文"
 "Lists the marks and their directories." = "列出标记及其目录。"
 "Removes marks." = "删除标记。"
 "Runs the command with the secrets named in [secrets] of config.toml, read when needed and kept in memory only: the session's variables, env, set and the history never see them." = "用 config.toml 的 [secrets] 中指定的密钥运行命令，需要时才读取，只保存在内存中：会话变量、env、set 和历史记录都看不到它们。"
+"palette" = "命令面板"
+"keys" = "按键"
+"commands" = "命令"
+"settings" = "设置"
+"turn on" = "开启"
+"turn off" = "关闭"
+
 
 
 

@@ -528,3 +528,29 @@ fn alt_w_says_what_the_command_does() {
     term.send(" && echo here$((1+1))\r");
     term.wait_for("here2");
 }
+
+/// Alt+P: a key's entry runs it and says which key it is; a builtin's
+/// goes in the line.
+#[test]
+fn the_palette_runs_keys_and_fills_the_line() {
+    let mut term = Term::start("palette");
+    let keys = |term: &mut Term, keys: &str| {
+        term.send(keys);
+        term.read(Duration::from_millis(300));
+    };
+    keys(&mut term, "\x1bp");
+    term.wait_for("palette");
+    for c in "echo [-neE".chars() {
+        keys(&mut term, &c.to_string());
+    }
+    keys(&mut term, "\r");
+    term.send("from palette$((3+3))\r");
+    term.wait_for("from palette6");
+    keys(&mut term, "\x1bp");
+    term.wait_for("palette");
+    for c in "summary of the command".chars() {
+        keys(&mut term, &c.to_string());
+    }
+    term.send("\r");
+    term.wait_for("tip: Alt+W does this");
+}

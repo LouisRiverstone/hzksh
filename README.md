@@ -639,6 +639,10 @@ files, `-d` directories, `-W 'words'`, with `-P`/`-S` for a prefix and suffix.
 neither is set) and loads the edited text back. `Alt+H` shows help for the
 command under the cursor (`help` for a builtin, the manual page or the start
 of `--help` for a program) and keeps the line.
+`Alt+P` opens the palette: one list, searched as you type, of the keys, the
+builtins, the `hzksh` commands, the plugins to turn on or off, the themes and
+the prompt designs. A key runs and says which key it is; the rest goes in the
+line.
 
 `exit` (or Ctrl+D) with jobs still stopped or running warns first; a second
 `exit` leaves. Closing the terminal sends `SIGHUP` to the jobs, except those

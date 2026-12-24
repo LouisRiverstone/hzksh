@@ -52,6 +52,10 @@ pub const SHELL_KEYS: &[(&str, &str)] = &[
         "the one-line summary of the command under the cursor",
     ),
     (
+        "alt-p",
+        "the palette: search everything the shell does, run it or put it in the line",
+    ),
+    (
         "ctrl-w",
         "delete the word before the cursor, up to the space",
     ),
