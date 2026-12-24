@@ -181,6 +181,9 @@ name = "français"
 "{count} of {total} failed" = "{count} sur {total} ont échoué"
 "{failed} failed" = "{failed} ont échoué"
 "exit {code}" = "sortie {code}"
+"{name}: not in a git repository" = "{name} : pas dans un dépôt git"
+"Throw away the changes in {count} files? They cannot be brought back." = "Abandonner les changements de {count} fichiers ? Ils ne pourront pas être récupérés."
+"{hash} is already pushed: fixing it rewrites history and needs a force push. Go on?" = "{hash} est déjà poussé : le corriger réécrit l'historique et demande un push forcé. Continuer ?"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Change de dossier : le dossier personnel sans argument, le précédent avec -, CDPATH pour les noms simples. -L garde les liens symboliques dans le chemin."
@@ -463,6 +466,21 @@ name = "français"
 "waiting for changes (Ctrl+C stops)" = "en attente de changements (Ctrl+C arrête)"
 "Runs COMMAND, then again each time a file it watches changes, until Ctrl+C: every file under the current folder, or those matching the patterns (src/**/*.rs). Files git ignores are not watched. A change while COMMAND runs stops it and starts again." = "Lance COMMAND, puis à nouveau chaque fois qu'un fichier surveillé change, jusqu'à Ctrl+C : tous les fichiers du dossier courant, ou ceux qui correspondent aux motifs (src/**/*.rs). Les fichiers ignorés par git ne sont pas surveillés. Un changement pendant que COMMAND tourne l'arrête et le relance."
 "Runs TEMPLATE once for each item, N at a time (the number of CPUs by default); without items, one per line of stdin. {} is the item, {.} the item without its extension, {/} its name without the folder and {//} its folder; with none of them the item goes at the end. Each run's output is printed whole when it ends, and at the end what failed, with its exit status." = "Lance TEMPLATE une fois par élément, N à la fois (par défaut, le nombre de CPU) ; sans éléments, un par ligne de stdin. {} est l'élément, {.} l'élément sans extension, {/} son nom sans le dossier et {//} son dossier ; sans aucun d'eux, l'élément va à la fin. La sortie de chaque exécution est affichée entière à la fin de celle-ci, et à la fin ce qui a échoué, avec son code de sortie."
+"modified" = "modifié"
+"new file" = "nouveau fichier"
+"deleted" = "supprimé"
+"renamed" = "renommé"
+"new, not tracked" = "nouveau, non suivi"
+"conflict" = "conflit"
+"changed" = "changé"
+"add (Tab marks)" = "ajouter (Tab marque)"
+"throw away changes (Tab marks)" = "abandonner les changements (Tab marque)"
+"gadd: nothing to add" = "gadd : rien à ajouter"
+"grestore: no changes to throw away" = "grestore : aucun changement à abandonner"
+"gfixup: nothing staged; stage the fix first (gadd)" = "gfixup : rien n'est indexé ; indexez d'abord la correction (gadd)"
+"already pushed" = "déjà poussé"
+"commit to fix" = "commit à corriger"
+
 
 
 

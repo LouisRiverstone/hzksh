@@ -181,6 +181,9 @@ name = "日本語"
 "{count} of {total} failed" = "{total} 件中 {count} 件が失敗"
 "{failed} failed" = "{failed} 件失敗"
 "exit {code}" = "終了コード {code}"
+"{name}: not in a git repository" = "{name}: git リポジトリの中ではありません"
+"Throw away the changes in {count} files? They cannot be brought back." = "{count} 個のファイルの変更を破棄しますか？元に戻せません。"
+"{hash} is already pushed: fixing it rewrites history and needs a force push. Go on?" = "{hash} はプッシュ済みです。修正すると履歴が書き換わり、強制プッシュが必要になります。続けますか？"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -463,6 +466,21 @@ name = "日本語"
 "waiting for changes (Ctrl+C stops)" = "変更を待っています (Ctrl+C で停止)"
 "Runs COMMAND, then again each time a file it watches changes, until Ctrl+C: every file under the current folder, or those matching the patterns (src/**/*.rs). Files git ignores are not watched. A change while COMMAND runs stops it and starts again." = "COMMAND を実行し、監視中のファイルが変わるたびに Ctrl+C まで再実行します: 現在のフォルダのすべてのファイル、またはパターン (src/**/*.rs) に合うファイル。git が無視するファイルは監視しません。COMMAND の実行中に変更があると中断してやり直します。"
 "Runs TEMPLATE once for each item, N at a time (the number of CPUs by default); without items, one per line of stdin. {} is the item, {.} the item without its extension, {/} its name without the folder and {//} its folder; with none of them the item goes at the end. Each run's output is printed whole when it ends, and at the end what failed, with its exit status." = "項目ごとに TEMPLATE を 1 回ずつ、同時に N 個（既定は CPU 数）実行します。項目がなければ stdin の 1 行ごと。{} は項目、{.} は拡張子なしの項目、{/} はフォルダなしの名前、{//} はフォルダです。どれもなければ項目は末尾に付きます。各実行の出力は終了時にまとめて表示され、最後に失敗したものを終了コード付きで示します。"
+"modified" = "変更"
+"new file" = "新規ファイル"
+"deleted" = "削除"
+"renamed" = "名前変更"
+"new, not tracked" = "新規・未追跡"
+"conflict" = "競合"
+"changed" = "変更あり"
+"add (Tab marks)" = "追加 (Tab で選択)"
+"throw away changes (Tab marks)" = "変更を破棄 (Tab で選択)"
+"gadd: nothing to add" = "gadd: 追加するものはありません"
+"grestore: no changes to throw away" = "grestore: 破棄する変更はありません"
+"gfixup: nothing staged; stage the fix first (gadd)" = "gfixup: ステージされた変更がありません。先に修正をステージしてください (gadd)"
+"already pushed" = "プッシュ済み"
+"commit to fix" = "修正するコミット"
+
 
 
 

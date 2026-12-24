@@ -619,8 +619,22 @@ mod tests {
             swap_with_previous(&binary, "0.2.0", &kept).unwrap(),
             "0.1.0"
         );
+        // A fork in another test can still hold the script open for writing
+        // for a moment ("Text file busy"): try again.
         let runs = |path: &Path| {
-            String::from_utf8(Command::new(path).arg("--version").output().unwrap().stdout).unwrap()
+            let mut tries = 0;
+            loop {
+                match Command::new(path).arg("--version").output() {
+                    Ok(output) => return String::from_utf8(output.stdout).unwrap(),
+                    Err(error)
+                        if error.kind() == std::io::ErrorKind::ExecutableFileBusy && tries < 50 =>
+                    {
+                        tries += 1;
+                        std::thread::sleep(std::time::Duration::from_millis(20));
+                    }
+                    Err(error) => panic!("{error}"),
+                }
+            }
         };
         assert_eq!(runs(&binary), "hzksh 0.1.0\n");
         assert_eq!(kept_version(&kept).as_deref(), Some("0.2.0"));

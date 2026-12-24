@@ -182,6 +182,9 @@ messages = [
   "{count} of {total} failed",
   "{failed} failed",
   "exit {code}",
+  "{name}: not in a git repository",
+  "Throw away the changes in {count} files? They cannot be brought back.",
+  "{hash} is already pushed: fixing it rewrites history and needs a force push. Go on?",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -466,4 +469,18 @@ whole = [
   "waiting for changes (Ctrl+C stops)",
   "Runs COMMAND, then again each time a file it watches changes, until Ctrl+C: every file under the current folder, or those matching the patterns (src/**/*.rs). Files git ignores are not watched. A change while COMMAND runs stops it and starts again.",
   "Runs TEMPLATE once for each item, N at a time (the number of CPUs by default); without items, one per line of stdin. {} is the item, {.} the item without its extension, {/} its name without the folder and {//} its folder; with none of them the item goes at the end. Each run's output is printed whole when it ends, and at the end what failed, with its exit status.",
+  "modified",
+  "new file",
+  "deleted",
+  "renamed",
+  "new, not tracked",
+  "conflict",
+  "changed",
+  "add (Tab marks)",
+  "throw away changes (Tab marks)",
+  "gadd: nothing to add",
+  "grestore: no changes to throw away",
+  "gfixup: nothing staged; stage the fix first (gadd)",
+  "already pushed",
+  "commit to fix",
 ]

@@ -62,6 +62,18 @@ pub trait Shell {
         let _ = pick;
         None
     }
+    /// Like [`Shell::pick`], with `preview` giving the lines shown beside
+    /// the list for the selected value (a diff, a log), asked once per value.
+    /// Lines starting with `+`, `-` or `@@` are colored as in a diff. A shell
+    /// that cannot show a preview shows the list alone.
+    fn pick_with_preview(
+        &mut self,
+        pick: crate::Pick,
+        preview: &dyn Fn(&str) -> Vec<String>,
+    ) -> Option<Vec<String>> {
+        let _ = preview;
+        self.pick(pick)
+    }
     /// Like [`Shell::pick`], also giving the items taken out with Shift+Del
     /// (when [`crate::Pick::removable`]).
     fn pick_removing(&mut self, pick: crate::Pick) -> (Option<Vec<String>>, Vec<String>) {

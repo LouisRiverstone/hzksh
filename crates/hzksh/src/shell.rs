@@ -1034,6 +1034,14 @@ impl hzksh_api::Shell for Shell {
         crate::picker::run(pick, &self.cwd)
     }
 
+    fn pick_with_preview(
+        &mut self,
+        pick: hzksh_api::Pick,
+        preview: &dyn Fn(&str) -> Vec<String>,
+    ) -> Option<Vec<String>> {
+        crate::picker::run_with_preview(pick, &self.cwd, preview)
+    }
+
     fn pick_removing(&mut self, pick: hzksh_api::Pick) -> (Option<Vec<String>>, Vec<String>) {
         crate::picker::run_removing(pick, &self.cwd)
     }
