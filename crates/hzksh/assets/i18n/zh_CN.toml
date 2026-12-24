@@ -446,6 +446,11 @@ name = "简体中文"
 "bring to the foreground" = "切到前台"
 "go on in the background" = "在后台继续"
 "it is paused: `fg` brings it back, `bg` lets it go on in the background, `jobs` lists what is paused" = "已暂停：`fg` 把它切回前台，`bg` 让它在后台继续，`jobs` 列出已暂停的任务"
+"image" = "图片"
+"not a picture" = "不是图片"
+"Draws pictures in the terminal (kitty, iTerm2 and WezTerm, or sixel in Windows Terminal, foot and xterm). Where the terminal cannot draw them, or piped, prints one line instead: [image 800×600, PNG, 120 KB]. HZKSH_IMAGES=kitty, iterm, sixel or off picks the way by hand." = "在终端中绘制图片（kitty、iTerm2 和 WezTerm，或 Windows Terminal、foot、xterm 中的 sixel）。终端无法绘制或输出到管道时，改为打印一行：[图片 800×600, PNG, 120 KB]。HZKSH_IMAGES=kitty、iterm、sixel 或 off 可手动选择方式。"
+
+
 
 
 

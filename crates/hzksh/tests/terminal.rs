@@ -294,6 +294,38 @@ fn several_jobs_are_picked_and_say_where_and_how_long() {
 }
 
 #[test]
+fn pictures_show_in_the_terminal_and_in_the_file_preview() {
+    let mut term = Term::start_sized("pictures", &[("HZKSH_IMAGES", "sixel")], sized(120, 30));
+    // A 1×1 PNG.
+    let png = [
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F,
+        0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8,
+        0xCF, 0xC0, 0xF0, 0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0x00, 0x00,
+        0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+    let folder = term.home.join("pics");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("dot.png"), png).unwrap();
+    term.settle();
+    term.send(&format!("cd {}\r", folder.display()));
+    term.settle();
+    term.send("imgcat dot.png\r");
+    term.wait_for("\x1bP0;1;0q\"1;1;1;1");
+    term.settle();
+    // Piped, a line that says what it is.
+    term.send("imgcat dot.png | cat\r");
+    term.wait_for("PNG, 70 B]");
+    term.settle();
+    // The file picker draws the selected picture next to the list.
+    term.send("\x14");
+    term.wait_for("[image 1×1, PNG, 70 B]");
+    term.wait_for("\x1bP0;1;0q");
+    term.send("\x1b");
+    term.settle();
+}
+
+#[test]
 fn resizing_updates_columns() {
     let mut term = Term::start("resize");
     term.resize(123);

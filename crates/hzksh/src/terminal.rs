@@ -156,6 +156,18 @@ pub fn background_is_light() -> Option<bool> {
 /// (DA1), which every terminal answers: when that answer comes first, the
 /// terminal does not tell its background and there is no waiting.
 fn query_background() -> Option<String> {
+    query(b"\x1b]11;?\x1b\\\x1b[c")
+}
+
+/// The terminal's device attributes (DA1): `ESC [ ? 62 ; 4 ; ... c`, where
+/// `4` says it draws sixel.
+pub fn device_attributes() -> Option<String> {
+    query(b"\x1b[c")
+}
+
+/// Writes `ask` to the terminal and reads the reply up to the DA1 answer
+/// that `ask` ends with, for at most 200 ms.
+fn query(ask: &[u8]) -> Option<String> {
     use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
     use nix::sys::termios::{SetArg, cfmakeraw, tcgetattr, tcsetattr};
     use std::io::{Read, Write};
@@ -170,7 +182,7 @@ fn query_background() -> Option<String> {
     cfmakeraw(&mut raw);
     tcsetattr(&tty, SetArg::TCSANOW, &raw).ok()?;
     let mut reply = Vec::new();
-    if tty.write_all(b"\x1b]11;?\x1b\\\x1b[c").is_ok() {
+    if tty.write_all(ask).is_ok() {
         let deadline = std::time::Instant::now() + std::time::Duration::from_millis(200);
         let mut buffer = [0u8; 256];
         while !answered_attributes(&reply) {

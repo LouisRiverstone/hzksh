@@ -446,6 +446,11 @@ name = "日本語"
 "bring to the foreground" = "フォアグラウンドに戻す"
 "go on in the background" = "バックグラウンドで続行"
 "it is paused: `fg` brings it back, `bg` lets it go on in the background, `jobs` lists what is paused" = "一時停止しました: `fg` で戻し、`bg` でバックグラウンドで続行し、`jobs` で一覧を表示します"
+"image" = "画像"
+"not a picture" = "画像ではありません"
+"Draws pictures in the terminal (kitty, iTerm2 and WezTerm, or sixel in Windows Terminal, foot and xterm). Where the terminal cannot draw them, or piped, prints one line instead: [image 800×600, PNG, 120 KB]. HZKSH_IMAGES=kitty, iterm, sixel or off picks the way by hand." = "ターミナルに画像を描画します（kitty、iTerm2 と WezTerm、または Windows Terminal、foot、xterm の sixel）。描画できないターミナルやパイプでは、代わりに 1 行を出力します: [画像 800×600, PNG, 120 KB]。HZKSH_IMAGES=kitty、iterm、sixel、off で方式を手動で選べます。"
+
+
 
 
 
