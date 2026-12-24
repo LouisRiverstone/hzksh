@@ -1114,7 +1114,7 @@ fn bytes_that_are_not_utf8_pass_through_unchanged() {
             "read l <<< $'a\\xe9'; printf %s \"$l\"; printf %q \"$l\"",
             &[]
         ),
-        b"a\xe9$'a\\xe9'"
+        b"a\xe9$'a\\351'"
     );
 }
 
@@ -1165,4 +1165,30 @@ fn a_script_stops_at_a_syntax_error_with_status_2() {
     std::fs::remove_file(&file).unwrap();
     assert_eq!(String::from_utf8_lossy(&output.stdout), "a\n");
     assert_eq!(output.status.code(), Some(2));
+}
+
+/// A folder typed as a command enters it only at the prompt; a script gets
+/// bash's 126, unless it turns `autocd` on itself.
+#[test]
+fn a_folder_as_a_command_is_an_error_in_scripts() {
+    assert_eq!(hzksh("/; echo $?; pwd").0.lines().next(), Some("126"));
+    assert_eq!(hzksh("cd /tmp; shopt -s autocd; /; pwd").0, "/\n");
+}
+
+/// `%q` writes what bash writes, so script output can be compared.
+#[test]
+fn printf_q_quotes_like_bash() {
+    let source = r#"printf '%q\n' 'a b$c' '' "it's" "$(printf 'tab\tx')" '~/x' '#c' 'é'"#;
+    assert_eq!(
+        hzksh(source).0,
+        "a\\ b\\$c\n''\nit\\'s\n$'tab\\tx'\n\\~/x\n\\#c\né\n"
+    );
+}
+
+#[test]
+fn the_version_variable_is_the_binary_version() {
+    assert_eq!(
+        hzksh("echo $HZKSH_VERSION").0,
+        format!("{}\n", env!("CARGO_PKG_VERSION"))
+    );
 }

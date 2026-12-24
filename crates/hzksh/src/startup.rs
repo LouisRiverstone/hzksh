@@ -549,6 +549,9 @@ fn run_shell(raw: &[String], plugins: &'static [Box<dyn Plugin>]) -> ExitCode {
     if interactive || args.force_interactive {
         crate::i18n::allow_windows_language();
     }
+    // A folder typed as a command enters it at the prompt; a script gets
+    // bash's "is a directory" (126) instead (`shopt -s autocd` turns it on).
+    shell.options.autocd = interactive || args.force_interactive;
     if let Some(config_file) = config_file.as_ref().filter(|_| !args.safe) {
         // A script starts without plugins: it loads them the first time a
         // name is neither a builtin, a function nor a program.
