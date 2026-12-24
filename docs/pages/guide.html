@@ -118,6 +118,19 @@ lines = 2
 
 [host.laptop.prompt]
 lines = 1             # the small screen gets a one-line prompt</code></pre>
+<h2 id="output">The output of the last command</h2>
+<p>With <code>keep_output = true</code> under <code>[terminal]</code>, the shell
+keeps what each of the last five command lines wrote (up to 128 KB each, the
+end). <code>out</code> prints the last one as plain text, without colors, so
+<code>out | grep error</code> works without running the build again;
+<code>out 2</code> is the one before. <kbd>Alt+O</kbd> copies the last one.</p>
+<p>The output passes through a pty of its own, so programs still see a
+terminal: colors, columns and <code>[ -t 1 ]</code> behave as before, and
+keys, <kbd>Ctrl+C</kbd> and <kbd>Ctrl+Z</kbd> go straight to the program. A
+program that switches to the full screen (editors, pagers, <code>top</code>)
+is not kept, and the usual ones (<code>vim</code>, <code>less</code>,
+<code>htop</code>, <code>ssh</code>, <code>tmux</code>…) run without the pty at
+all; <code>keep_output_skip = ["mytui"]</code> adds more.</p>
 <h2>Builtins</h2>
 <p>{{builtins}}</p>
 <p>Plugins add more, such as <code>z</code>, <code>extract</code>,

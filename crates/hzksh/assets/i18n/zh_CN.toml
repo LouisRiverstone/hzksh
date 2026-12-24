@@ -159,6 +159,8 @@ name = "简体中文"
 "{url} already holds a configuration: take it with hzksh sync clone" = "{url} 已有配置：用 hzksh sync clone 获取"
 "changed here: {name}" = "本机已修改：{name}"
 "left out, a line looks like a secret: {name}" = "未同步，有一行像密钥：{name}"
+"copied the last output ({count} lines)" = "已复制上一条命令的输出（{count} 行）"
+"out: only {count} outputs kept" = "out：只保留了 {count} 条输出"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -391,6 +393,12 @@ name = "简体中文"
 "in sync" = "已同步"
 "sync is not set up: hzksh sync init URL (a new, empty repository) or hzksh sync clone URL (one another computer filled)" = "尚未设置同步：hzksh sync init URL（新的空仓库）或 hzksh sync clone URL（另一台电脑已填好的仓库）"
 "usage: hzksh sync [init URL | clone URL | status]" = "用法：hzksh sync [init URL | clone URL | status]"
+"nothing kept: turn on [terminal] keep_output" = "没有保留：请开启 [terminal] keep_output"
+"the clipboard is not reachable (clipcopy failed)" = "无法访问剪贴板（clipcopy 失败）"
+"out: nothing kept; turn on [terminal] keep_output" = "out：没有保留；请开启 [terminal] keep_output"
+"usage: out [N]" = "用法：out [N]"
+"With [terminal] keep_output on, prints what the Nth last command line wrote (1 = the last) as plain text, to pipe it on without running the command again: out | grep error." = "开启 [terminal] keep_output 后，以纯文本显示倒数第 N 条命令行的输出（1 = 最后一条），无需重新运行命令即可传给管道：out | grep error。"
+
 
 
 

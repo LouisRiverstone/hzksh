@@ -137,6 +137,9 @@
 # progress = true             # the tab shows a running command, red when it failed
 #                             # (Windows Terminal, WezTerm, ConEmu, Ghostty)
 # separator = false           # a thin line between a command's output and the prompt
+# keep_output = false        # keep what each command wrote: `out | grep x`, Alt+O copies it
+#                             # (output passes through a pty, so programs still see a terminal)
+# keep_output_skip = []       # more programs that draw the whole screen and run without it
 
 [plugins]                     # built-in plugins, on by default unless noted
 # git = true                    # git aliases (gst, gco, gcm...)
