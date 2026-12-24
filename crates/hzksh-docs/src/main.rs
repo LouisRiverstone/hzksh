@@ -8,6 +8,7 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod changes;
 mod demo;
 mod examples;
 mod man;
@@ -69,6 +70,11 @@ const PAGES: &[(&str, &str, &str)] = &[
         "plugins.html",
         "Writing plugins",
         include_str!("../../../docs/pages/plugins.html"),
+    ),
+    (
+        "changes.html",
+        "What changed",
+        include_str!("../../../docs/pages/changes.html"),
     ),
     (
         "contributing.html",
@@ -351,6 +357,13 @@ fn design_names() -> Vec<String> {
         .collect()
 }
 
+/// The "What changed" page body, read from git once per run.
+fn changes_once() -> String {
+    static PAGE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    PAGE.get_or_init(|| changes::page(env!("CARGO_PKG_REPOSITORY")))
+        .clone()
+}
+
 /// Fills the `{{name}}` slots of a page.
 fn fill(page: &str, facts: &[PluginFacts]) -> String {
     let segments: Vec<String> = facts.iter().flat_map(|p| p.segments.clone()).collect();
@@ -361,6 +374,7 @@ fn fill(page: &str, facts: &[PluginFacts]) -> String {
         .replace("{{builtins}}", &builtin_links())
         .replace("{{builtin_reference}}", &builtin_reference())
         .replace("{{theme_gallery}}", &gallery("theme", &theme_names()))
+        .replace("{{changes}}", &changes_once())
         .replace("{{design_gallery}}", &gallery("design", &design_names()))
         .replace("{{plugins_table}}", &plugins_table(facts))
         .replace("{{keys_table}}", &keys_table(facts))
