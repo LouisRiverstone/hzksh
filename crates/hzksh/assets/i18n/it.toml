@@ -455,6 +455,10 @@ name = "italiano"
 "task" = "attività"
 "t: no tasks here: add [tasks] to .hzksh.toml, or use a package.json, Makefile, justfile, Taskfile or cargo aliases" = "t: nessuna attività qui: aggiungi [tasks] a .hzksh.toml, o usa un package.json, Makefile, justfile, Taskfile o alias di cargo"
 "Runs one of the project's tasks from the folder of the file that defines it: [tasks] of .hzksh.toml, the scripts of package.json, the Makefile's targets, the justfile's recipes, the Taskfile's tasks and the aliases of .cargo/config.toml. Without a name, a list to pick from, with how long each one took last time and whether it failed." = "Esegue una delle attività del progetto dalla cartella del file che la definisce: [tasks] di .hzksh.toml, gli script di package.json, i target del Makefile, le ricette del justfile, le attività del Taskfile e gli alias di .cargo/config.toml. Senza nome, un elenco da cui scegliere, con quanto ha impiegato ciascuna l'ultima volta e se è fallita."
+"✗ cut short: files changed" = "✗ interrotto: i file sono cambiati"
+"waiting for changes (Ctrl+C stops)" = "in attesa di modifiche (Ctrl+C ferma)"
+"Runs COMMAND, then again each time a file it watches changes, until Ctrl+C: every file under the current folder, or those matching the patterns (src/**/*.rs). Files git ignores are not watched. A change while COMMAND runs stops it and starts again." = "Esegue COMMAND, e di nuovo ogni volta che un file osservato cambia, fino a Ctrl+C: tutti i file della cartella corrente, o quelli che corrispondono ai modelli (src/**/*.rs). I file ignorati da git non sono osservati. Una modifica mentre COMMAND è in esecuzione lo interrompe e ricomincia."
+
 
 
 

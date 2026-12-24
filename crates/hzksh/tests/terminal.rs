@@ -361,6 +361,32 @@ fn project_tasks_are_picked_with_how_their_last_run_went() {
 }
 
 #[test]
+fn onchange_runs_again_when_a_watched_file_changes() {
+    let mut term = Term::start("onchange");
+    let project = term.home.join("watched");
+    std::fs::create_dir_all(project.join("src")).unwrap();
+    std::fs::write(project.join("src/a.rs"), "a").unwrap();
+    std::fs::write(project.join("notes.txt"), "a").unwrap();
+    term.settle();
+    term.send(&format!("cd {}\r", project.display()));
+    term.settle();
+    term.send("onchange --no-clear 'src/**/*.rs' -- echo run-done\r");
+    term.wait_for("run-done");
+    term.wait_for("waiting for changes");
+    // A file outside the pattern changes nothing; one inside runs again.
+    std::fs::write(project.join("notes.txt"), "changed").unwrap();
+    term.read(Duration::from_millis(800));
+    assert!(!term.seen.contains("run-done"), "{:?}", term.seen);
+    std::fs::write(project.join("src/a.rs"), "changed").unwrap();
+    term.wait_for("src/a.rs");
+    term.wait_for("run-done");
+    term.send("\x03");
+    term.settle();
+    term.send("echo stopped$((1+1)) $?\r");
+    term.wait_for("stopped2");
+}
+
+#[test]
 fn resizing_updates_columns() {
     let mut term = Term::start("resize");
     term.resize(123);
