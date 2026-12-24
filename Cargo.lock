@@ -1817,6 +1817,7 @@ version = "0.9.1"
 dependencies = [
  "hzksh-api",
  "serde_json",
+ "unicode-width",
 ]
 
 [[package]]

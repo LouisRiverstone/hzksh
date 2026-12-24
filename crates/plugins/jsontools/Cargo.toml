@@ -13,3 +13,4 @@ workspace = true
 [dependencies]
 hzksh-api = { path = "../../hzksh-api" }
 serde_json = { version = "1", features = ["preserve_order"] }
+unicode-width = "0.2"
