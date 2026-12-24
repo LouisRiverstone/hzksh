@@ -83,3 +83,8 @@ h2 { scroll-margin-top: 1rem; }
 .gallery.themes img { width: 100%; }
 .gallery.designs { grid-template-columns: 1fr; }
 .gallery figcaption { margin-top: 0.3rem; font-size: 0.85rem; color: var(--muted); }
+.note { padding: 0.6rem 0.9rem; background: var(--code-bg); border-radius: 6px; color: var(--muted); }
+footer .languages { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin-bottom: 0.5rem; }
+footer .languages a { color: var(--muted); }
+footer .languages a[aria-current] { color: var(--fg); text-decoration: none; font-weight: 600; }
+footer p { margin: 0; }

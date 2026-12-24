@@ -12,6 +12,7 @@ mod changes;
 mod demo;
 mod examples;
 mod man;
+mod site_text;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -23,6 +24,46 @@ const STYLE: &str = include_str!("../../../docs/style.css");
 const SEARCH: &str = include_str!("../../../docs/search.js");
 /// The pictures made by `hzksh-docs shots`, copied into the site.
 const SHOTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/shots");
+
+/// Pages written in another language: `(folder, file, body)`. A page not
+/// here is shown in English under a note, in that language, that says so.
+const TRANSLATED: &[(&str, &str, &str)] = &[
+    (
+        "pt-BR",
+        "index.html",
+        include_str!("../../../docs/pages/pt-BR/index.html"),
+    ),
+    (
+        "pt-BR",
+        "reference.html",
+        include_str!("../../../docs/pages/pt-BR/reference.html"),
+    ),
+    (
+        "pt-BR",
+        "changes.html",
+        include_str!("../../../docs/pages/pt-BR/changes.html"),
+    ),
+    (
+        "pt-BR",
+        "wsl.html",
+        include_str!("../../../docs/pages/pt-BR/wsl.html"),
+    ),
+];
+
+/// The shell's catalog for the language at `index` of `site_text::LANGUAGES`.
+fn catalog(index: usize) -> Option<&'static hzksh::i18n::Catalog> {
+    static CATALOGS: std::sync::OnceLock<Vec<Option<hzksh::i18n::Catalog>>> =
+        std::sync::OnceLock::new();
+    CATALOGS
+        .get_or_init(|| {
+            hzksh::i18n::LANGUAGES
+                .iter()
+                .map(|(code, source)| hzksh::i18n::Catalog::parse(code, source))
+                .collect()
+        })
+        .get(index)?
+        .as_ref()
+}
 
 /// `(file, title, body)` of every page, in menu order.
 const PAGES: &[(&str, &str, &str)] = &[
@@ -236,7 +277,7 @@ fn builtins() -> Vec<String> {
 /// The reference: each builtin's usage, description and example, with an
 /// anchor (`reference.html#read`). Braces in examples are written as
 /// entities, so a `{{blank}}` of a snippet is not read as a slot.
-fn builtin_reference() -> String {
+fn builtin_reference(lang: Option<usize>) -> String {
     let mut out = String::from("<dl class=\"reference\">\n");
     for (name, usage, description) in hzksh::builtins::help_entries() {
         let example = examples::EXAMPLES
@@ -248,7 +289,10 @@ fn builtin_reference() -> String {
             "<dt id=\"{}\"><code>{}</code></dt>\n<dd><p>{}</p><pre><code>{}</code></pre></dd>\n",
             anchor(name),
             braces(escape(usage)),
-            braces(escape(description)),
+            braces(escape(&match lang.and_then(catalog) {
+                Some(catalog) => catalog.translate(description),
+                None => (*description).to_owned(),
+            })),
             braces(escape(example)),
         ));
     }
@@ -366,13 +410,17 @@ fn changes_once() -> String {
 
 /// Fills the `{{name}}` slots of a page.
 fn fill(page: &str, facts: &[PluginFacts]) -> String {
+    fill_in(page, facts, None)
+}
+
+fn fill_in(page: &str, facts: &[PluginFacts], lang: Option<usize>) -> String {
     let segments: Vec<String> = facts.iter().flat_map(|p| p.segments.clone()).collect();
     let template = hzksh::PLUGIN_TEMPLATE
         .replace("{name}", "hello")
         .replace("{command}", "hello");
     page.replace("{{version}}", env!("CARGO_PKG_VERSION"))
         .replace("{{builtins}}", &builtin_links())
-        .replace("{{builtin_reference}}", &builtin_reference())
+        .replace("{{builtin_reference}}", &builtin_reference(lang))
         .replace("{{theme_gallery}}", &gallery("theme", &theme_names()))
         .replace("{{changes}}", &changes_once())
         .replace("{{design_gallery}}", &gallery("design", &design_names()))
@@ -384,28 +432,122 @@ fn fill(page: &str, facts: &[PluginFacts]) -> String {
         .replace("{{plugin_template}}", &escape(&template))
 }
 
-fn menu(current: &str) -> String {
+fn menu(current: &str, lang: Option<usize>, root: &str) -> String {
     let mut items: Vec<String> = PAGES
         .iter()
-        .map(|(file, title, _)| match *file == current {
-            true => format!("<a href=\"{file}\" aria-current=\"page\">{title}</a>"),
-            false => format!("<a href=\"{file}\">{title}</a>"),
+        .map(|(file, title, _)| {
+            let title = site_text::text(title, lang);
+            match *file == current {
+                true => format!("<a href=\"{file}\" aria-current=\"page\">{title}</a>"),
+                false => format!("<a href=\"{file}\">{title}</a>"),
+            }
         })
         .collect();
-    items.push("<a href=\"api/hzksh_api/index.html\">Plugin API</a>".to_owned());
+    items.push(format!(
+        "<a href=\"{root}api/hzksh_api/index.html\">{}</a>",
+        site_text::text("Plugin API", lang)
+    ));
     items.join("\n")
 }
 
-/// Every page of the site, as `(file, html)`.
+/// Links to this page in every language, the current one marked.
+fn languages(current: &str, lang: Option<usize>, root: &str) -> String {
+    let mut items = vec![match lang {
+        None => "<a href=\"#\" aria-current=\"true\" lang=\"en\">English</a>".to_owned(),
+        Some(_) => format!("<a href=\"{root}{current}\" lang=\"en\" hreflang=\"en\">English</a>"),
+    }];
+    for (index, (folder, _, html_lang)) in site_text::LANGUAGES.iter().enumerate() {
+        let name = catalog(index).map_or(*folder, |catalog| catalog.name.as_str());
+        items.push(match lang == Some(index) {
+            true => format!("<a href=\"#\" aria-current=\"true\" lang=\"{html_lang}\">{name}</a>"),
+            false => format!(
+                "<a href=\"{root}{folder}/{current}\" lang=\"{html_lang}\" hreflang=\"{html_lang}\">{name}</a>"
+            ),
+        });
+    }
+    items.join("\n")
+}
+
+/// The body of `file` in the language at `lang`: its translation, the
+/// reference made from the shell's catalogs, or the English page under a
+/// note.
+fn body_in(file: &str, english: &'static str, lang: Option<usize>) -> String {
+    let Some(index) = lang else {
+        return english.to_owned();
+    };
+    let folder = site_text::LANGUAGES[index].0;
+    if let Some((_, _, body)) = TRANSLATED
+        .iter()
+        .find(|(dir, name, _)| *dir == folder && *name == file)
+    {
+        return (*body).to_owned();
+    }
+    if file == "reference.html" {
+        return format!(
+            "<h1>{}</h1>\n<p>{}</p>\n{{{{builtin_reference}}}}",
+            site_text::text("Builtin reference", lang),
+            site_text::text("Builtin reference intro", lang)
+        );
+    }
+    let note = format!(
+        "<p class=\"note\">{}</p>",
+        site_text::text(
+            "This page is not translated yet: what follows is in English.",
+            lang
+        )
+    );
+    match english.split_once("</h1>") {
+        Some((title, rest)) => format!("{title}</h1>\n{note}{rest}"),
+        None => format!("{note}\n{english}"),
+    }
+}
+
+/// Every page of the site in English, as `(file, html)`.
+#[cfg(test)]
 fn render() -> Vec<(&'static str, String)> {
+    render_in(None)
+}
+
+/// Every page in the language at `lang` of `site_text::LANGUAGES`, for its
+/// folder: links between pages stay relative, shared files are one up.
+fn render_in(lang: Option<usize>) -> Vec<(&'static str, String)> {
     let facts = facts();
+    let root = if lang.is_some() { "../" } else { "" };
+    let html_lang = lang.map_or("en", |index| site_text::LANGUAGES[index].2);
     PAGES
         .iter()
         .map(|(file, title, body)| {
+            let mut content = fill_in(&body_in(file, body, lang), &facts, lang);
+            if lang.is_some() {
+                // The pictures and the API reference are one folder up.
+                content = content
+                    .replace("src=\"shots/", "src=\"../shots/")
+                    .replace("href=\"api/", "href=\"../api/");
+            }
             let html = LAYOUT
-                .replace("{{title}}", title)
-                .replace("{{menu}}", &menu(file))
-                .replace("{{content}}", &anchored(&fill(body, &facts)))
+                .replace("{{lang}}", html_lang)
+                .replace("{{root}}", root)
+                .replace("{{title}}", &site_text::text(title, lang))
+                .replace("{{menu}}", &menu(file, lang, root))
+                .replace("{{languages}}", &languages(file, lang, root))
+                .replace("{{language_label}}", &site_text::text("Language", lang))
+                .replace(
+                    "{{search_label}}",
+                    &site_text::text("Search the docs", lang),
+                )
+                .replace(
+                    "{{search_placeholder}}",
+                    &site_text::text("serve, Ctrl+R, prompt colors…", lang),
+                )
+                .replace("{{nothing}}", &site_text::text("Nothing matches", lang))
+                .replace(
+                    "{{footer_by}}",
+                    &site_text::text("generated from the source by", lang),
+                )
+                .replace(
+                    "{{content}}",
+                    &anchored(&content, &site_text::text("Link to this section", lang)),
+                )
                 .replace("{{version}}", env!("CARGO_PKG_VERSION"));
             (*file, html)
         })
@@ -467,12 +609,15 @@ fn plain(html: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Gives each `<h2>` without an id one made from its text, and a link to
-/// itself, so every section can be linked to.
-fn anchored(html: &str) -> String {
+/// Gives each `<h2>` without an id one made from its text (`section-N`
+/// when the text has no ASCII letter), and a link to itself labelled
+/// `label`, so every section can be linked to.
+fn anchored(html: &str, label: &str) -> String {
     let mut out = String::new();
     let mut rest = html;
+    let mut count = 0;
     while let Some(start) = rest.find("<h2") {
+        count += 1;
         out.push_str(&rest[..start]);
         rest = &rest[start..];
         let (Some(open_end), Some(close)) = (rest.find('>'), rest.find("</h2>")) else {
@@ -486,10 +631,13 @@ fn anchored(html: &str) -> String {
             .and_then(|tail| tail.split('"').next())
         {
             Some(id) => id.to_owned(),
-            None => slug(&plain(inner)),
+            None => match slug(&plain(inner)) {
+                slug if slug.is_empty() => format!("section-{count}"),
+                slug => slug,
+            },
         };
         out.push_str(&format!(
-            "<h2 id=\"{id}\">{inner} <a class=\"self\" href=\"#{id}\" aria-label=\"Link to this section\">#</a></h2>"
+            "<h2 id=\"{id}\">{inner} <a class=\"self\" href=\"#{id}\" aria-label=\"{label}\">#</a></h2>"
         ));
         rest = &rest[close + "</h2>".len()..];
     }
@@ -502,10 +650,12 @@ fn anchored(html: &str) -> String {
 fn sections(pages: &[(&str, String)]) -> Vec<[String; 4]> {
     let mut entries = Vec::new();
     for (file, html) in pages {
-        let page_title = PAGES
-            .iter()
-            .find(|(name, _, _)| name == file)
-            .map_or("", |(_, title, _)| title);
+        // The page's title as rendered, so it is in the page's language.
+        let page_title = html
+            .split("<title>")
+            .nth(1)
+            .and_then(|tail| tail.split(" · hzksh</title>").next())
+            .unwrap_or_default();
         let Some(main) = html
             .split("<main>")
             .nth(1)
@@ -580,20 +730,31 @@ fn topic_index(pages: &[(&str, String)]) -> String {
         .collect()
 }
 
+/// The site: English at the top, each other language in its folder
+/// (`pt-BR/`), each with its own search index and topic index.
 fn write_site(out: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(out)?;
     std::fs::write(out.join("style.css"), STYLE)?;
-    let pages = render();
-    std::fs::write(out.join("search.js"), search_index(&pages))?;
-    std::fs::write(out.join("index.tsv"), topic_index(&pages))?;
+    let languages = std::iter::once((None, out.to_path_buf())).chain(
+        site_text::LANGUAGES
+            .iter()
+            .enumerate()
+            .map(|(index, (folder, _, _))| (Some(index), out.join(folder))),
+    );
+    for (lang, dir) in languages {
+        std::fs::create_dir_all(&dir)?;
+        let pages = render_in(lang);
+        std::fs::write(dir.join("search.js"), search_index(&pages))?;
+        std::fs::write(dir.join("index.tsv"), topic_index(&pages))?;
+        for (file, html) in pages {
+            std::fs::write(dir.join(file), html)?;
+        }
+    }
     std::fs::create_dir_all(out.join("shots"))?;
     for entry in std::fs::read_dir(SHOTS)?.flatten() {
         if entry.path().extension().is_some_and(|ext| ext == "svg") {
             std::fs::copy(entry.path(), out.join("shots").join(entry.file_name()))?;
         }
-    }
-    for (file, html) in pages {
-        std::fs::write(out.join(file), html)?;
     }
     Ok(())
 }
@@ -713,7 +874,11 @@ mod tests {
     #[test]
     fn every_section_has_an_anchor_and_is_in_the_search() {
         assert_eq!(slug("The <hzksh> commands!"), "the-hzksh-commands");
-        let html = anchored("<h2>Running commands</h2><p>x</p><h2 id=\"tips\">A tip</h2>");
+        let html = anchored(
+            "<h2>Running commands</h2><p>x</p><h2 id=\"tips\">A tip</h2><h2>設定</h2>",
+            "Link to this section",
+        );
+        assert!(html.contains("<h2 id=\"section-3\">設定"), "{html}");
         assert!(html.contains("<h2 id=\"running-commands\">Running commands <a class=\"self\" href=\"#running-commands\""));
         assert!(html.contains("<h2 id=\"tips\">A tip"));
         let pages = render();
@@ -788,8 +953,89 @@ mod tests {
     }
 
     #[test]
+    fn every_language_has_every_page_and_working_links() {
+        let english = render();
+        for index in 0..site_text::LANGUAGES.len() {
+            let (folder, _, html_lang) = site_text::LANGUAGES[index];
+            let pages = render_in(Some(index));
+            assert_eq!(pages.len(), english.len(), "{folder}");
+            for (file, html) in &pages {
+                assert!(
+                    html.contains(&format!("<html lang=\"{html_lang}\">")),
+                    "{folder}/{file}"
+                );
+                assert!(html.contains("href=\"../style.css\""), "{folder}/{file}");
+                assert!(!html.contains("{{"), "{folder}/{file} has an unfilled slot");
+                assert!(
+                    !html.contains("src=\"shots/"),
+                    "{folder}/{file}: pictures are one up"
+                );
+                assert!(
+                    html.contains("hreflang=\"en\""),
+                    "{folder}/{file} links to English"
+                );
+                for link in html
+                    .split("href=\"")
+                    .skip(1)
+                    .filter_map(|tail| tail.split('"').next())
+                {
+                    let Some((page, id)) = link.split_once('#') else {
+                        continue;
+                    };
+                    if page.is_empty() && id.is_empty()
+                        || page.starts_with("http")
+                        || page.starts_with("..")
+                    {
+                        continue;
+                    }
+                    let target = match page.is_empty() {
+                        true => html,
+                        false => &pages.iter().find(|(name, _)| *name == page).unwrap().1,
+                    };
+                    assert!(
+                        target.contains(&format!("id=\"{id}\"")),
+                        "{folder}/{file} links to {link}"
+                    );
+                }
+            }
+        }
+        let portuguese = render_in(Some(0));
+        let page = |file: &str| &portuguese.iter().find(|(name, _)| *name == file).unwrap().1;
+        assert!(page("index.html").contains(">Visão geral</a>"));
+        assert!(page("index.html").contains("Um shell interativo rápido"));
+        assert!(page("guide.html").contains("class=\"note\">Esta página ainda não foi traduzida"));
+        assert!(!page("wsl.html").contains("class=\"note\""));
+        // The help of `cd` from the shell's Portuguese catalog.
+        let cd = hzksh::builtins::help_entries()
+            .iter()
+            .find(|(name, _, _)| *name == "cd")
+            .unwrap()
+            .2;
+        let translated = catalog(0).unwrap().translate(cd);
+        assert_ne!(translated, cd);
+        assert!(
+            page("reference.html").contains(
+                &escape(&translated)
+                    .replace('{', "&#123;")
+                    .replace('}', "&#125;")
+            )
+        );
+        let japanese = render_in(Some(5));
+        let reference = &japanese
+            .iter()
+            .find(|(name, _)| *name == "reference.html")
+            .unwrap()
+            .1;
+        assert!(reference.contains("<h1>ビルトイン一覧</h1>"));
+        assert!(
+            !reference.contains("class=\"note\""),
+            "the reference is made from the catalogs"
+        );
+    }
+
+    #[test]
     fn the_reference_has_an_entry_per_builtin_and_keeps_braces() {
-        let html = builtin_reference();
+        let html = builtin_reference(None);
         assert!(html.contains("<dt id=\"read\">"));
         assert!(html.contains("<dt id=\"colon\">"));
         assert!(

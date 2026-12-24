@@ -46,6 +46,13 @@ cargo doc -p hzksh-api --no-deps && cp -r target/doc site/api
 
 The `docs` workflow builds the same site on every push to `main`.
 
+The site is also in the shell's other languages, each in its folder
+(`site/pt-BR/`, `site/es/`, `site/fr/`, `site/de/`, `site/it/`, `site/ja/`,
+`site/zh-CN/`) and linked at the foot of every page. The menu, the search box
+and the builtin reference come from the shell's own translations. The
+written pages are translated in `docs/pages/<language>/`; a page not
+translated yet shows the English text under a note that says so.
+
 A copy comes with every install, so it works without the internet:
 `hzksh docs` opens it, and `hzksh docs serve` opens the section that best
 matches (as text in the terminal where no browser can open, or with

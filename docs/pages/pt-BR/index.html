@@ -1,0 +1,65 @@
+<h1>hzksh</h1>
+<p class="lead">Um shell interativo rápido, escrito em Rust, com sugestões
+automáticas, realce de sintaxe, um prompt de duas linhas e plugins compilados
+no próprio binário.</p>
+
+<ul>
+  <li><strong>Rápido</strong>: abre em cerca de 2 ms e desenha o prompt em cerca de 2 ms. Os segmentos
+  são desenhados em paralelo, e um que demora mantém o último valor em vez de segurar o prompt.</li>
+  <li><strong>Enquanto você digita</strong>: sugestões do histórico, realce
+  que marca comandos desconhecidos, um menu de completions com descrições, um
+  ícone para o tipo de cada opção, ícones de arquivo e <code>LS_COLORS</code>, e
+  abreviações que se expandem no espaço.</li>
+  <li><strong>Prompt</strong>: pasta, estado do git e as versões de
+  node, rust, go, php, python e mais 11 linguagens, contextos de nuvem,
+  estado do sistema e da rede. Os prompts anteriores encolhem para uma linha.
+  11 designs e 11 temas de cores se combinam à vontade; <code>hzksh configure</code>
+  ajuda a escolher passo a passo.</li>
+  <li><strong>Plugins em Rust</strong>: cada recurso é um plugin escrito sobre a
+  <code>hzksh-api</code>. Os seus entram no mesmo binário com
+  <code>hzksh rebuild</code>.</li>
+</ul>
+
+<h2 id="install">Instalar</h2>
+<pre><code>curl -fsSL https://github.com/LouisRiverstone/hzksh/releases/latest/download/install.sh | sh</code></pre>
+<p>No Alpine, que não traz <code>curl</code>:</p>
+<pre><code>wget -qO- https://github.com/LouisRiverstone/hzksh/releases/latest/download/install.sh | sh</code></pre>
+<p>O script instala o pacote <code>.deb</code>, <code>.rpm</code>, do Arch ou do
+Alpine (<code>.apk</code>) do seu sistema, ou um binário estático em
+<code>~/.local/bin</code>. <code>sh install.sh --from PASTA</code> instala a
+partir dos arquivos de uma release já baixados em <code>PASTA</code>, sem
+internet. Para fazer do hzksh o seu shell de login:</p>
+<pre><code>hzksh set-default</code></pre>
+<p>O <code>chsh</code> só aceita shells listados em <code>/etc/shells</code>. Os
+pacotes já colocam o hzksh lá; para um binário em <code>~/.local/bin</code>, o
+<code>set-default</code> o acrescenta (pedindo sua senha pelo
+<code>sudo</code> ou <code>doas</code>) e depois roda o <code>chsh</code>; no
+Alpine ele antes instala o <code>chsh</code> (pacote <code>shadow</code>) se
+faltar. Como shell de login, o hzksh lê primeiro
+<code>/etc/profile</code> e <code>~/.profile</code>.
+<code>hzksh --safe</code> abre sem plugins, arquivos rc nem
+<code>config.toml</code>, para consertar uma configuração que quebra o shell;
+depois de um erro interno no terminal, o hzksh se reabre desse jeito (e como
+<code>/bin/sh</code> se o modo seguro também falhar), então o terminal nunca
+fecha. <code>hzksh uninstall</code> devolve o shell de login anterior, depois
+remove uma instalação por binário (para um pacote, mostra o comando que o
+remove) e, se você confirmar, sua configuração e seu histórico.
+<code>hzksh doctor</code> confere a fonte, o terminal, o <code>/etc/shells</code>,
+o shell de login e o <code>config.toml</code>, e diz como resolver cada
+problema.</p>
+<p>Cada release traz os pacotes, binários estáticos para x86_64 e aarch64, um
+<code>PKGBUILD</code> e o <code>SHA256SUMS</code>. O hzksh procura uma release
+nova uma vez por dia, em segundo plano, e pergunta antes de instalar. Rode
+<code>hzksh update</code> para atualizar na hora.</p>
+
+<h2 id="next">Por onde seguir</h2>
+<ul>
+  <li><a href="guide.html">Guia de uso</a>: sintaxe dos comandos, teclas, histórico, <code>z</code>, marcadores e as perguntas antes de acidentes.</li>
+  <li><a href="tools.html">Ferramentas</a>: pickers do git, <code>each</code>, <code>onchange</code>, <code>serve</code>, imagens, JSON, lembretes e portas.</li>
+  <li><a href="projects.html">Projetos e máquinas</a>: configurações e tarefas por projeto, segredos, sync e <code>hzksh ssh</code>.</li>
+  <li><a href="wsl.html">WSL</a>: caminhos e programas do Windows, área de transferência, Windows Terminal e rede.</li>
+  <li><a href="commands.html">Os comandos <code>hzksh</code></a>, códigos de saída e o que uma release garante; a <a href="reference.html">referência dos builtins</a>.</li>
+  <li><a href="config.html">Configuração</a>: <code>~/.hzkshrc</code>, <code>config.toml</code>, cada plugin e segmento.</li>
+  <li><a href="plugins.html">Escrevendo plugins</a>: a API de plugins, o esqueleto e o rebuild.</li>
+  <li><a href="../api/hzksh_api/index.html">Referência da API de plugins</a>, gerada pelo <code>cargo doc</code> (em inglês).</li>
+</ul>
