@@ -104,6 +104,10 @@ usage: hzksh theme list | show [NAME] [--background COLOR]
        hzksh theme export [NAME] | import FILE [NAME] [--force]
 lists the color themes, draws one, or shares one as a file
 
+$ hzksh tour --help
+usage: hzksh tour
+a five-minute lesson in a practice shell: suggestions, Tab, Ctrl+R, abbreviations, z and configure
+
 $ hzksh uninstall --help
 usage: hzksh uninstall [--purge] [--yes]
 gives back the login shell and removes hzksh; --purge also removes config and history
