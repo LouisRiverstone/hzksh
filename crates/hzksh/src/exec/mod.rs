@@ -1022,6 +1022,70 @@ fn prepare(
     }
 }
 
+/// The first line of the script at `path` when starting it failed because
+/// it ends in `\r`: written on Windows, `#!/bin/sh\r` names no program.
+fn crlf_interpreter(path: &std::path::Path, error: &std::io::Error) -> Option<String> {
+    if error.kind() != std::io::ErrorKind::NotFound {
+        return None;
+    }
+    let mut head = [0u8; 256];
+    let read = std::io::Read::read(&mut std::fs::File::open(path).ok()?, &mut head).ok()?;
+    let first = head[..read].split(|byte| *byte == b'\n').next()?;
+    (first.starts_with(b"#!") && first.ends_with(b"\r"))
+        .then(|| String::from_utf8_lossy(&first[..first.len() - 1]).into_owned())
+}
+
+/// What to say about a script with Windows line endings; at the prompt,
+/// offers to change them.
+fn crlf_message(shell: &Shell, name: &str, path: &std::path::Path, line: &str) -> String {
+    // As typed when it has a folder (`./x.sh`), else where `PATH` found it.
+    let shown = match name.contains('/') {
+        true => name.to_owned(),
+        false => path.display().to_string(),
+    };
+    let what = crate::i18n::tr(&format!(
+        "{shown} has Windows line endings (\\r\\n), so its first line `{line}` names a program that does not exist"
+    ))
+    .into_owned();
+    let interactive =
+        shell.job_control.is_some() && std::io::IsTerminal::is_terminal(&std::io::stdin());
+    if !interactive {
+        let fix =
+            crate::i18n::tr(&format!("`sed -i 's/\\r$//' {shown}` changes them")).into_owned();
+        return format!("{what}; {fix}");
+    }
+    // The child that failed to start had taken the terminal: back to the
+    // shell, or the answer cannot be read.
+    if let Some(control) = &shell.job_control {
+        control.reclaim_terminal();
+    }
+    eprint!(
+        "{what}\n{}",
+        crate::i18n::tr("change them to Unix line endings? [y/N] ")
+    );
+    let mut answer = String::new();
+    let _ = std::io::stdin().read_line(&mut answer);
+    if !matches!(answer.trim(), "y" | "Y" | "yes" | "s" | "S" | "sim") {
+        return crate::i18n::tr(&format!("{shown}: left as it was")).into_owned();
+    }
+    let changed = std::fs::read(path).and_then(|bytes| {
+        let mut out = Vec::with_capacity(bytes.len());
+        for (at, byte) in bytes.iter().enumerate() {
+            if *byte == b'\r' && bytes.get(at + 1) == Some(&b'\n') {
+                continue;
+            }
+            out.push(*byte);
+        }
+        std::fs::write(path, out)
+    });
+    match changed {
+        Ok(()) => {
+            crate::i18n::tr(&format!("{shown}: line endings changed; run it again")).into_owned()
+        }
+        Err(error) => format!("{shown}: {error}"),
+    }
+}
+
 /// Starts an external command. With job control, the child joins `pgid`
 /// (or leads a new group) and takes the terminal.
 fn spawn(shell: &Shell, stage: Stage, pgid: Option<Pid>) -> Result<Child, (ShellError, Io)> {
@@ -1038,9 +1102,15 @@ fn spawn(shell: &Shell, stage: Stage, pgid: Option<Pid>) -> Result<Child, (Shell
     let error_stream = stderr.try_clone().unwrap_or(Io::Inherit);
     let mut process = Process::new(path);
     redirect::pass_fds(&mut process, child_fds);
+    // A Windows program under WSL gets Windows paths.
+    let distro = crate::wsl::distro(&|name| shell.vars.get(name).map(str::to_owned));
+    let args = match distro.filter(|_| crate::wsl::is_windows_program(path)) {
+        Some(distro) => crate::wsl::windows_args(&stage.args[1..], &distro),
+        None => stage.args[1..].to_vec(),
+    };
     process
         .arg0(crate::bytes::os(&stage.args[0]))
-        .args(stage.args[1..].iter().map(|arg| crate::bytes::os(arg)))
+        .args(args.iter().map(|arg| crate::bytes::os(arg)))
         .env_clear()
         .envs(shell.vars.exported().map(raw_pair))
         .envs(
@@ -1060,7 +1130,10 @@ fn spawn(shell: &Shell, stage: Stage, pgid: Option<Pid>) -> Result<Child, (Shell
         unsafe { process.pre_exec(move || jobs::child_setup(pgid, terminal)) };
     }
     process.spawn().map_err(|error| {
-        let message = format!("{}: {error}", stage.args[0]);
+        let message = match crlf_interpreter(path, &error) {
+            Some(line) => crlf_message(shell, &stage.args[0], path, &line),
+            None => format!("{}: {error}", stage.args[0]),
+        };
         (ShellError::new(EXEC_SPAWN_FAILED, message), error_stream)
     })
 }

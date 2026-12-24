@@ -249,6 +249,9 @@
 # [plugins.copybuffer]
 # key = "ctrl-o"
 #
+# [plugins.clipboard]
+# windows_path_key = "alt-shift-c"  # under WSL: copy the folder as Windows writes it
+#
 # [plugins.you-should-use]
 # ignore = ["g"]              # aliases never suggested
 #

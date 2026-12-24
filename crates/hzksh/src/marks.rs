@@ -79,7 +79,12 @@ pub fn resolve(shell: &Shell, word: &str) -> Option<Result<PathBuf, ShellError>>
         Some(Err(error)) => return Some(Err(error)),
         None => Vec::new(),
     };
-    let Some((_, dir)) = marks.into_iter().find(|(own, _)| own == name) else {
+    let found = marks
+        .into_iter()
+        .find(|(own, _)| own == name)
+        .map(|(_, dir)| dir)
+        .or_else(|| windows_folder(shell, name));
+    let Some(dir) = found else {
         return Some(Err(ShellError::new(
             MARK_NOT_FOUND,
             format!("no such mark `@{name}`; `marks` lists them"),
@@ -91,11 +96,29 @@ pub fn resolve(shell: &Shell, word: &str) -> Option<Result<PathBuf, ShellError>>
     }))
 }
 
-/// The names of the marks, for Tab after `cd @`.
+/// Under WSL, `@downloads`, `@desktop`, `@documents` and `@winhome`: the
+/// Windows folders, unless a mark of that name says otherwise.
+fn windows_folder(shell: &Shell, name: &str) -> Option<PathBuf> {
+    crate::wsl::distro(&|var| shell.var(var))?;
+    let data = hzksh_api::paths::data_home(&|var| shell.var(var));
+    crate::wsl::known_folder(name, data.as_deref())
+}
+
+/// The names of the marks, for Tab after `cd @`; under WSL, the Windows
+/// folders too.
 pub fn names(shell: &Shell) -> Vec<(String, PathBuf)> {
-    file(shell)
+    let mut marks: Vec<(String, PathBuf)> = file(shell)
         .and_then(|path| load(&path).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    for name in crate::wsl::KNOWN_FOLDERS {
+        if marks.iter().any(|(own, _)| own == name) {
+            continue;
+        }
+        if let Some(dir) = windows_folder(shell, name).filter(|dir| dir.is_dir()) {
+            marks.push((name.to_owned(), dir));
+        }
+    }
+    marks
 }
 
 #[cfg(test)]

@@ -121,6 +121,11 @@ name = "简体中文"
 "hzksh ssh: {reason}; opening the host's own shell" = "hzksh ssh：{reason}；改为打开主机自己的 shell"
 "{name}: running {program} from Windows" = "{name}：正在运行 Windows 的 {program}"
 "`{name}` runs {windows}, which comes before {linux} in PATH" = "`{name}` 运行 {windows}，它在 PATH 中位于 {linux} 之前"
+"{shown} has Windows line endings (\\r\\n), so its first line `{line}` names a program that does not exist" = "{shown} 使用 Windows 换行符 (\\r\\n)，所以第一行 `{line}` 指向一个不存在的程序"
+"`sed -i 's/\\r$//' {shown}` changes them" = "`sed -i 's/\\r$//' {shown}` 可以修改"
+"{shown}: left as it was" = "{shown}：保持原样"
+"{shown}: line endings changed; run it again" = "{shown}：换行符已修改；请再运行一次"
+"linpath: `{path}` is not a Windows path of this machine (C:\\... or \\\\wsl.localhost\\{distro}\\...)" = "linpath：`{path}` 不是这台机器的 Windows 路径（C:\\... 或 \\\\wsl.localhost\\{distro}\\...）"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -300,6 +305,12 @@ name = "简体中文"
 "command" = "命令"
 "no Windows command hides a Linux one in PATH" = "PATH 中没有 Windows 命令遮住 Linux 命令"
 "put the Linux folders first in PATH, or set appendWindowsPath = false under [interop] in /etc/wsl.conf" = "把 Linux 文件夹放在 PATH 前面，或在 /etc/wsl.conf 的 [interop] 中设置 appendWindowsPath = false"
+"Under WSL, the Windows form of each path (the current folder when none is given): C:\\... or \\\\wsl.localhost\\...." = "在 WSL 中，每个路径的 Windows 形式（未给出时为当前文件夹）：C:\\... 或 \\\\wsl.localhost\\...."
+"Under WSL, the Linux form of each Windows path: C:\\Users is /mnt/c/Users." = "在 WSL 中，每个 Windows 路径的 Linux 形式：C:\\Users 即 /mnt/c/Users。"
+"change them to Unix line endings? [y/N] " = "改成 Unix 换行符？[y/N] "
+"winpath: only under WSL" = "winpath：仅在 WSL 中可用"
+"linpath: only under WSL" = "linpath：仅在 WSL 中可用"
+
 
 
 

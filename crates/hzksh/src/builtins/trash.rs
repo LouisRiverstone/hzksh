@@ -99,7 +99,7 @@ fn now_local() -> String {
 
 /// `path` made absolute against the cwd, `.` and `..` resolved in the
 /// text; the last part is not followed when it is a link.
-fn absolute(cwd: &Path, path: &str) -> PathBuf {
+pub(super) fn absolute(cwd: &Path, path: &str) -> PathBuf {
     let mut out = PathBuf::new();
     for part in cwd.join(path).components() {
         match part {

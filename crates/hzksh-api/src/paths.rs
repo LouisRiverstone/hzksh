@@ -24,6 +24,33 @@ pub fn config_home(var: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
         .or_else(|| set(var, "HOME").map(|home| home.join(".config")))
 }
 
+/// The Windows form of the absolute Linux path `path` under WSL:
+/// `/mnt/c/Users` is `C:\Users`, anything else is under
+/// `\\wsl.localhost\<distro>`. `None` for a relative path.
+pub fn to_windows(path: &str, distro: &str) -> Option<String> {
+    let rest = path.strip_prefix('/')?;
+    let mut parts = rest.split('/').filter(|part| !part.is_empty());
+    let first = parts.clone().next();
+    let second = parts.clone().nth(1);
+    if first == Some("mnt")
+        && let Some(drive) = second
+            .filter(|drive| drive.len() == 1 && drive.chars().all(|c| c.is_ascii_alphabetic()))
+    {
+        let tail: Vec<&str> = parts.by_ref().skip(2).collect();
+        return Some(format!(
+            "{}:\\{}",
+            drive.to_ascii_uppercase(),
+            tail.join("\\")
+        ));
+    }
+    let all: Vec<&str> = parts.collect();
+    Some(
+        format!("\\\\wsl.localhost\\{distro}\\{}", all.join("\\"))
+            .trim_end_matches('\\')
+            .to_owned(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -52,5 +79,23 @@ mod tests {
         ]);
         assert_eq!(data_home(&both), Some(PathBuf::from("/r/data")));
         assert_eq!(config_home(&both), Some(PathBuf::from("/h/.config")));
+    }
+
+    #[test]
+    fn linux_paths_in_windows_form() {
+        assert_eq!(
+            to_windows("/mnt/c/Users/me/a b.txt", "Ubuntu").as_deref(),
+            Some(r"C:\Users\me\a b.txt")
+        );
+        assert_eq!(to_windows("/mnt/d", "Ubuntu").as_deref(), Some(r"D:\"));
+        assert_eq!(
+            to_windows("/home/me/notes.txt", "Ubuntu").as_deref(),
+            Some(r"\\wsl.localhost\Ubuntu\home\me\notes.txt")
+        );
+        assert_eq!(
+            to_windows("/", "Ubuntu").as_deref(),
+            Some(r"\\wsl.localhost\Ubuntu")
+        );
+        assert_eq!(to_windows("notes.txt", "Ubuntu"), None);
     }
 }
