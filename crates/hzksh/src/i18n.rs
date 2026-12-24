@@ -202,7 +202,29 @@ pub fn code_for(locale: &str) -> Option<&'static str> {
         .find(|code| code.split('_').next() == Some(language))
 }
 
+/// No language set on purpose: `LC_ALL` and `LC_MESSAGES` unset and `LANG`
+/// unset or `C`/`POSIX` (`LC_ALL=C` in a script keeps English).
+fn defaults_to_c(var: &dyn Fn(&str) -> Option<String>) -> bool {
+    let set = |name: &str| var(name).is_some_and(|value| !value.is_empty());
+    if set("LC_ALL") || set("LC_MESSAGES") {
+        return false;
+    }
+    var("LANG").is_none_or(|lang| {
+        let base = lang.split(['.', '@']).next().unwrap_or_default();
+        base.is_empty() || base == "C" || base == "POSIX"
+    })
+}
+
 static CURRENT: RwLock<Option<&'static str>> = RwLock::new(None);
+
+/// Whether a language nobody chose may come from Windows: only where a
+/// person reads (the prompt and `hzksh` subcommands), never for scripts and
+/// `-c`, whose output other programs read in the locale they were given.
+static WINDOWS_LANGUAGE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn allow_windows_language() {
+    WINDOWS_LANGUAGE.store(true, std::sync::atomic::Ordering::Relaxed);
+}
 
 /// Picks the language: `[ui] language` (`en` for English, `auto` or unset
 /// for the system's), else the first of `LC_ALL`, `LC_MESSAGES`, `LANG`
@@ -214,12 +236,27 @@ pub fn select(config: Option<&Config>, var: &dyn Fn(&str) -> Option<String>) {
         .and_then(toml::Value::as_str)
         .filter(|value| *value != "auto")
         .map(str::to_owned);
+    let configured = chosen.is_some();
     let locale = chosen.or_else(|| {
         ["LC_ALL", "LC_MESSAGES", "LANG"]
             .iter()
             .find_map(|name| var(name).filter(|value| !value.is_empty()))
     });
-    let code = locale.as_deref().and_then(code_for);
+    let code = locale.as_deref().and_then(code_for).or_else(|| {
+        // Under WSL the distribution starts in `C.UTF-8`, whatever language
+        // Windows speaks: that one, unless a language was asked for.
+        if configured
+            || !WINDOWS_LANGUAGE.load(std::sync::atomic::Ordering::Relaxed)
+            || !defaults_to_c(var)
+            || crate::wsl::distro(var).is_none()
+        {
+            return None;
+        }
+        let data = hzksh_api::paths::data_home(var);
+        crate::wsl::kept_windows_language(data.as_deref(), false)
+            .as_deref()
+            .and_then(code_for)
+    });
     if let Ok(mut current) = CURRENT.write() {
         *current = code;
     }
@@ -241,6 +278,25 @@ pub fn tr(text: &str) -> Cow<'_, str> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_a_language_nobody_chose_falls_back_to_windows() {
+        let env = |pairs: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                pairs
+                    .iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| (*value).to_owned())
+            }
+        };
+        assert!(defaults_to_c(&env(&[("LANG", "C.UTF-8")])));
+        assert!(defaults_to_c(&env(&[])));
+        assert!(!defaults_to_c(&env(&[
+            ("LANG", "C.UTF-8"),
+            ("LC_ALL", "C")
+        ])));
+        assert!(!defaults_to_c(&env(&[("LANG", "de_DE.UTF-8")])));
+    }
+
     use std::collections::HashSet;
 
     use super::*;

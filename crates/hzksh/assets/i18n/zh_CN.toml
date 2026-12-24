@@ -139,6 +139,8 @@ name = "简体中文"
 "memory for WSL: {limit}, set in .wslconfig ({total} seen)" = "WSL 内存：{limit}，在 .wslconfig 中设置（可见 {total}）"
 "memory for WSL: {total}, Windows' default (no memory = in .wslconfig)" = "WSL 内存：{total}，Windows 默认值（.wslconfig 中没有 memory =）"
 "the Linux clock is {seconds}s off Windows' (usual after Windows sleeps): TLS, git and make fail" = "Linux 时钟与 Windows 相差 {seconds} 秒（Windows 休眠后常见）：TLS、git 和 make 会失败"
+"the time zone agrees with Windows ({offset})" = "时区与 Windows 一致（{offset}）"
+"the Linux time zone ({linux}) is not Windows' ({zone}, {windows})" = "Linux 时区（{linux}）与 Windows 不同（{zone}，{windows}）"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -347,6 +349,8 @@ name = "简体中文"
 "keep projects under ~ (move it with `mv`); Windows still opens them at \\\\wsl.localhost\\<distro>\\home\\..." = "把项目放在 ~ 下（用 `mv` 移动）；Windows 仍可通过 \\\\wsl.localhost\\<distro>\\home\\... 打开"
 "the clock agrees with Windows" = "时钟与 Windows 一致"
 "run `sudo hwclock -s`; if it does not help, `wsl.exe --shutdown` and open the terminal again" = "运行 `sudo hwclock -s`；若无效，运行 `wsl.exe --shutdown` 并重新打开终端"
+"pick yours from `timedatectl list-timezones` and run `sudo timedatectl set-timezone Region/City`" = "从 `timedatectl list-timezones` 中选出你的时区，然后运行 `sudo timedatectl set-timezone Region/City`"
+
 
 
 

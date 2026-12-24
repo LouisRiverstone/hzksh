@@ -278,6 +278,27 @@ fn wsl_health(vars: &dyn Fn(&str) -> Option<String>) -> Vec<Check> {
             "",
         ));
     }
+    // Asked again here, in case Windows' language changed.
+    let _ = crate::wsl::kept_windows_language(data.as_deref(), true);
+    if let Some((windows, zone)) = crate::wsl::windows_utc_offset() {
+        let linux = jiff::Zoned::now().offset().seconds() / 60;
+        let shown = |minutes: i64| {
+            format!(
+                "UTC{}{:02}:{:02}",
+                if minutes < 0 { '-' } else { '+' },
+                minutes.abs() / 60,
+                minutes.abs() % 60
+            )
+        };
+        checks.push(match i64::from(linux) == windows {
+            true => Check::new(Level::Ok, format!("the time zone agrees with Windows ({})", shown(windows)), ""),
+            false => Check::new(
+                Level::Warn,
+                format!("the Linux time zone ({}) is not Windows' ({zone}, {})", shown(i64::from(linux)), shown(windows)),
+                "pick yours from `timedatectl list-timezones` and run `sudo timedatectl set-timezone Region/City`",
+            ),
+        });
+    }
     if let Some(offset) = crate::wsl::clock_offset(data.as_deref()) {
         checks.push(match offset.abs() > 30 {
             false => Check::new(Level::Ok, "the clock agrees with Windows", ""),

@@ -140,6 +140,8 @@ messages = [
   "memory for WSL: {limit}, set in .wslconfig ({total} seen)",
   "memory for WSL: {total}, Windows' default (no memory = in .wslconfig)",
   "the Linux clock is {seconds}s off Windows' (usual after Windows sleeps): TLS, git and make fail",
+  "the time zone agrees with Windows ({offset})",
+  "the Linux time zone ({linux}) is not Windows' ({zone}, {windows})",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -350,4 +352,5 @@ whole = [
   "keep projects under ~ (move it with `mv`); Windows still opens them at \\\\wsl.localhost\\<distro>\\home\\...",
   "the clock agrees with Windows",
   "run `sudo hwclock -s`; if it does not help, `wsl.exe --shutdown` and open the terminal again",
+  "pick yours from `timedatectl list-timezones` and run `sudo timedatectl set-timezone Region/City`",
 ]
