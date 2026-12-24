@@ -215,15 +215,16 @@ fn ask(
     choices: Vec<Choice>,
     show_preview: bool,
 ) -> Result<Vec<Edit>, ShellError> {
-    print!("\x1b[2J\x1b[H\x1b[1m{title}\x1b[0m\n\n");
+    let tr = crate::i18n::tr;
+    print!("\x1b[2J\x1b[H\x1b[1m{}\x1b[0m\n\n", tr(title));
     let keys: Vec<char> = KEYS.chars().take(choices.len()).collect();
     for (key, choice) in keys.iter().zip(&choices) {
-        println!("\x1b[1m({key})\x1b[0m {}", choice.label);
+        println!("\x1b[1m({key})\x1b[0m {}", tr(&choice.label));
         if show_preview {
             println!("{}", preview(&apply(text, &choice.edits), themes));
         }
     }
-    println!("\x1b[38;5;244m(q) quit without saving\x1b[0m");
+    println!("\x1b[38;5;244m{}\x1b[0m", tr("(q) quit without saving"));
     let _ = std::io::stdout().flush();
     loop {
         let key = read_key()?;
@@ -245,7 +246,11 @@ fn choice(label: &str, edits: Vec<Edit>) -> Choice {
 }
 
 fn yes_no(title: &str) -> Result<bool, ShellError> {
-    println!("{title} \x1b[1m(y)\x1b[0m yes \x1b[1m(n)\x1b[0m no");
+    let tr = crate::i18n::tr;
+    let answers = tr("(y) yes (n) no")
+        .replace("(y)", "\x1b[1m(y)\x1b[0m")
+        .replace("(n)", "\x1b[1m(n)\x1b[0m");
+    println!("{} {answers}", tr(title));
     let _ = std::io::stdout().flush();
     loop {
         match read_key()? {
@@ -275,7 +280,7 @@ fn wizard(mut text: String, themes: &Path) -> Result<String, ShellError> {
         Ok::<(), ShellError>(())
     };
     print!("\x1b[2J\x1b[H");
-    println!("\x1b[1mIcons\x1b[0m\n");
+    println!("\x1b[1m{}\x1b[0m\n", crate::i18n::tr("Icons"));
     println!("    \u{e0b6}\u{e0b0}  \u{f07c}  \u{e725}  \u{e718}\n");
     let nerd = yes_no("Do you see a rounded edge, an arrow, a folder, a branch and a hexagon?")?;
     let icons = match nerd {
@@ -476,7 +481,8 @@ pub(super) fn run(args: &[String], env: &Env) -> Result<(), ShellError> {
         Err(error) => return Err(error),
     };
     print!(
-        "\x1b[2J\x1b[H\x1b[1mResult\x1b[0m\n\n{}\n",
+        "\x1b[2J\x1b[H\x1b[1m{}\x1b[0m\n\n{}\n",
+        crate::i18n::tr("Result"),
         preview(&text, &themes)
     );
     // Never write a file the shell would refuse to read.
@@ -490,7 +496,7 @@ pub(super) fn run(args: &[String], env: &Env) -> Result<(), ShellError> {
         ));
     }
     if !yes_no(&format!("Save to {}?", file.display()))? {
-        println!("configure: nothing changed");
+        println!("{}", crate::i18n::tr("configure: nothing changed"));
         return Ok(());
     }
     let io = |e: std::io::Error| ShellError::new("CONFIGURE_IO", e.to_string());
@@ -501,12 +507,16 @@ pub(super) fn run(args: &[String], env: &Env) -> Result<(), ShellError> {
         std::fs::copy(&file, file.with_extension("toml.bak")).map_err(io)?;
     }
     std::fs::write(&file, text).map_err(io)?;
+    let saved = format!("saved; the old file is {}.bak", file.display());
     println!(
-        "{}saved; the old file is {}.bak",
+        "{}{}",
         crate::theme::icon_prefix(hzksh_api::icons::MSG_OK),
-        file.display()
+        crate::i18n::tr(&saved)
     );
-    println!("run `reload` in open shells to see it");
+    println!(
+        "{}",
+        crate::i18n::tr("run `reload` in open shells to see it")
+    );
     Ok(())
 }
 

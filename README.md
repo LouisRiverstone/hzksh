@@ -452,8 +452,8 @@ one yourself, set `[ui] language` in `config.toml`, or `en` to keep English.
 Any other language, and any message without a translation yet, shows in
 English. Command names, options, config keys and exit codes never change, so
 scripts and searches work the same in every language. `hzksh doctor` shows the
-language in use and how much of it is translated. `help` and
-`hzksh configure` are still in English.
+language in use and how much of it is translated, `help` and
+`hzksh configure` included.
 
 ## Prompt segments
 

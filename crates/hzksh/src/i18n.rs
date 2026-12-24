@@ -39,6 +39,9 @@ pub struct Catalog {
     phrases: Vec<(String, String)>,
     /// A message's pattern, the names of its fields in order, its translation.
     messages: Vec<(Regex, Vec<String>, String)>,
+    /// Lines translated only when they are the whole line: labels, titles
+    /// and the descriptions of `help`, too short or too long for a phrase.
+    whole: HashMap<String, String>,
     /// How many English texts it maps.
     pub mapped: usize,
 }
@@ -94,17 +97,22 @@ impl Catalog {
             .into_iter()
             .filter_map(|(english, own)| Some((pattern(&english)?, fields(&english), own)))
             .collect();
+        let whole: HashMap<String, String> = entries("whole").into_iter().collect();
         Some(Catalog {
             code,
             name: table.get("name")?.as_str()?.to_owned(),
-            mapped: phrases.len() + messages.len(),
+            mapped: phrases.len() + messages.len() + whole.len(),
             phrases,
             messages,
+            whole,
         })
     }
 
     /// One line in this language.
     fn line(&self, line: &str) -> String {
+        if let Some(own) = self.whole.get(line) {
+            return own.clone();
+        }
         let mut out = line.to_owned();
         for (pattern, names, own) in &self.messages {
             let Some(found) = pattern.captures(&out) else {
@@ -143,7 +151,7 @@ impl Catalog {
 /// How many English texts there are to translate.
 pub fn english_count() -> usize {
     let table: toml::Table = ENGLISH.parse().unwrap_or_default();
-    ["phrases", "messages"]
+    ["phrases", "messages", "whole"]
         .iter()
         .filter_map(|key| table.get(*key).and_then(toml::Value::as_array))
         .map(Vec::len)
@@ -239,7 +247,7 @@ mod tests {
 
     fn english() -> HashSet<String> {
         let table: toml::Table = ENGLISH.parse().unwrap();
-        ["phrases", "messages"]
+        ["phrases", "messages", "whole"]
             .iter()
             .flat_map(|key| table[*key].as_array().unwrap().clone())
             .map(|value| value.as_str().unwrap().to_owned())
@@ -252,7 +260,7 @@ mod tests {
         for (code, text) in LANGUAGES {
             let table: toml::Table = text.parse().unwrap_or_else(|e| panic!("{code}: {e}"));
             assert!(table.get("name").is_some(), "{code}: name");
-            for section in ["phrases", "messages"] {
+            for section in ["phrases", "messages", "whole"] {
                 for (source, own) in table[section].as_table().unwrap() {
                     assert!(
                         english.contains(source),
@@ -309,6 +317,28 @@ mod tests {
             ja.translate("missing `fi` to close the `if`"),
             "`if` を閉じる `fi` がありません"
         );
+    }
+
+    #[test]
+    fn every_translation_has_every_whole_line() {
+        let table: toml::Table = ENGLISH.parse().unwrap();
+        let whole = table["whole"].as_array().unwrap();
+        for (code, text) in LANGUAGES {
+            let own: toml::Table = text.parse().unwrap();
+            let own = own["whole"].as_table().unwrap();
+            for line in whole {
+                let line = line.as_str().unwrap();
+                assert!(
+                    own.contains_key(line),
+                    "{code}: `{line}` has no translation"
+                );
+            }
+        }
+        let pt = Catalog::parse("pt_BR", LANGUAGES[0].1).unwrap();
+        assert_eq!(pt.translate("Clock"), "Relógio");
+        // Only the whole line: a phrase inside a longer line stays.
+        assert_eq!(pt.translate("the Clock"), "the Clock");
+        assert_eq!(pt.translate("usage: take DIR"), "uso: take DIR");
     }
 
     #[test]

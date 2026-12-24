@@ -76,7 +76,10 @@ greet() {
 { echo a; echo b; } &gt; both.txt     # group
 (cd /tmp &amp;&amp; ls)                     # subshell</code></pre>
 <p><kbd>Ctrl+C</kbd> stops a running loop. A line with an unfinished block or quote
-asks for the next line. Nesting deeper than any real script (128 commands one
+asks for the next line. Inside <code>if</code>, <code>for</code>,
+<code>while</code>, <code>case</code> or <code>{</code> the next line starts
+indented, and a line that starts with <code>fi</code>, <code>done</code>,
+<code>else</code> or <code>}</code> moves back one level when you press Enter. Nesting deeper than any real script (128 commands one
 inside another, 100 levels of <code>eval</code>, <code>source</code> or
 <code>$(...)</code>, 1000 operators in one <code>$(( ))</code>) is an error
 with a message, never a crash.</p>

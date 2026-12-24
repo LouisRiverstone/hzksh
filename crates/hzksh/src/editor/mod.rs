@@ -4,6 +4,7 @@ pub mod commands;
 pub mod complete;
 pub mod highlight;
 pub mod history_expand;
+pub mod indent;
 pub mod keys;
 pub mod learned;
 
@@ -226,6 +227,8 @@ fn add_shell_keys(keys: &mut Keybindings, bindings: &[(Key, String)], keep_esc: 
         KeyCode::Enter,
         ReedlineEvent::Edit(vec![EditCommand::InsertNewline]),
     );
+    // Inside an open `if`/`for`/`{`, the line Enter opens starts indented.
+    keys.add_binding(KeyModifiers::NONE, KeyCode::Enter, indent::enter_event());
     // Ctrl+W takes the whole word back to the space (`~/src/app` at
     // once); Alt+Backspace one piece of a path.
     keys.add_binding(
@@ -471,6 +474,12 @@ pub fn build(
         .with_menu(ReedlineMenu::EngineCompleter(Box::new(AbbrCursor::new(
             Arc::clone(&shared.completion),
         ))))
+        .with_menu(ReedlineMenu::EngineCompleter(Box::new(
+            indent::LineFix::dedent(),
+        )))
+        .with_menu(ReedlineMenu::EngineCompleter(Box::new(
+            indent::LineFix::indent(),
+        )))
         .with_quick_completions(true)
         .with_partial_completions(true)
         .with_edit_mode(edit_mode(style, bindings))

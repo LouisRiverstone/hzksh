@@ -449,3 +449,38 @@ fn an_open_session_survives_the_binary_being_replaced() {
     drop(term);
     let _ = std::fs::remove_dir_all(&bin);
 }
+
+/// Enter inside an open block starts the next line indented, and the block
+/// runs once it is closed.
+#[test]
+fn enter_inside_a_block_indents_the_next_line() {
+    let mut term = Term::start("indent");
+    for line in [
+        "if true; then",
+        "for x in a b; do",
+        "echo got$x",
+        "done",
+        "fi",
+    ] {
+        // Key by key, the way a person types.
+        for c in line.chars() {
+            term.send(&c.to_string());
+            term.read(Duration::from_millis(15));
+        }
+        term.read(Duration::from_millis(150));
+        term.send("\r");
+        term.read(Duration::from_millis(250));
+    }
+    term.wait_for("gotb");
+    // The history keeps the lines as they were typed, indent included.
+    term.send("history | tail -n 6 | sed 's/^/H:/'; echo end$((1+1))\r");
+    let seen = term.wait_for("end2");
+    let lines: Vec<&str> = seen
+        .split("H:")
+        .skip(1)
+        .map(|line| line.split('\r').next().unwrap_or_default())
+        .collect();
+    for expected in ["  for x in a b; do", "    echo got$x", "  done", "fi"] {
+        assert!(lines.contains(&expected), "{expected:?} not in {lines:?}");
+    }
+}
