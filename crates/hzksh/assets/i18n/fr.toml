@@ -111,6 +111,7 @@ name = "français"
 "no secret named {name}: add it under [secrets] in config.toml" = "aucun secret nommé {name} : ajoutez-le dans [secrets] de config.toml"
 "tip: {key} does this" = "astuce : {key} fait ceci"
 "usually ~{usual}" = "d'habitude ~{usual}"
+"copied {hash}" = "copié {hash}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Change de dossier : le dossier personnel sans argument, le précédent avec -, CDPATH pour les noms simples. -L garde les liens symboliques dans le chemin."
@@ -277,6 +278,12 @@ name = "français"
 "next: the next step · exit: leave the tour" = "next : l'étape suivante · exit : quitter la visite"
 "That was the last step. Type exit to leave." = "C'était la dernière étape. Tapez exit pour sortir."
 "The practice folder is gone. hzksh tour runs the lesson again." = "Le dossier d'entraînement a disparu. hzksh tour relance la leçon."
+"gstash: no stashes" = "gstash : aucun stash"
+"puts the changes back and keeps the stash" = "remet les changements et garde le stash"
+"puts the changes back and drops the stash" = "remet les changements et supprime le stash"
+"shows its diff" = "affiche son diff"
+"deletes it" = "le supprime"
+
 
 
 

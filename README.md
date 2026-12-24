@@ -582,7 +582,7 @@ fill = "·"
 
 | Plugin | What it adds |
 |---|---|
-| `git` | Git aliases: `g`, `gst`, `gco`, `gcm`, `gp`, `gl`, `glog`, and more. `gcob NAME` starts a branch from the up-to-date main branch (fetched first, not tracking it); `gprune` lists the local branches already merged into the main branch and deletes them after you confirm (`-y` does not ask). |
+| `git` | Git aliases: `g`, `gst`, `gco`, `gcm`, `gp`, `gl`, `glog`, and more. `gcob NAME` starts a branch from the up-to-date main branch (fetched first, not tracking it); `gprune` lists the local branches already merged into the main branch and deletes them after you confirm (`-y` does not ask). With no arguments `gsw` picks a branch (newest first, with its last commit), `glog` picks a commit to show and copies its hash, and `gstash` picks a stash to apply, pop, show or drop; with arguments they run `git switch`, `git log --oneline --decorate --graph` and `git stash`. |
 | `common-aliases` | `l`, `la`, `ll`, and interactive `rm` / `cp` / `mv`. |
 | `z` | `z foo` jumps to the most frecent directory matching `foo`. |
 | `extract` | `extract file.tar.gz` unpacks tar, gz, bz2, xz, zst, zip and more. |

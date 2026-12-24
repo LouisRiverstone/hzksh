@@ -112,6 +112,7 @@ messages = [
   "no secret named {name}: add it under [secrets] in config.toml",
   "tip: {key} does this",
   "usually ~{usual}",
+  "copied {hash}",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -280,4 +281,9 @@ whole = [
   "next: the next step · exit: leave the tour",
   "That was the last step. Type exit to leave.",
   "The practice folder is gone. hzksh tour runs the lesson again.",
+  "gstash: no stashes",
+  "puts the changes back and keeps the stash",
+  "puts the changes back and drops the stash",
+  "shows its diff",
+  "deletes it",
 ]

@@ -7,6 +7,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 mod aliases;
+mod picker;
 
 use std::path::Path;
 
@@ -30,6 +31,10 @@ impl Plugin for Git {
         registry.command("git_develop_branch", BranchCommand(develop_branch));
         registry.command("gcob", NewBranch);
         registry.command("gprune", Prune);
+        registry.command("gsw", picker::Switch);
+        registry.completer("gsw", picker::SwitchCompleter);
+        registry.command("glog", picker::Log);
+        registry.command("gstash", picker::Stash);
         Ok(())
     }
 }
