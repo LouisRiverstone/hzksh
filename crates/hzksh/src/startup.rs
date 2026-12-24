@@ -608,7 +608,7 @@ fn run_shell(raw: &[String], plugins: &'static [Box<dyn Plugin>]) -> ExitCode {
         run_rc_files(&mut shell, &args, home.as_deref());
     }
     if let Some(command) = &args.command {
-        crate::crash::note_line(command, shell.secrets.found_in(command));
+        crate::crash::note_line(command, &shell.secrets);
         // Several lines run one command at a time, like a script: an alias
         // defined on one line works on the next.
         // A trailing `\` takes the script path too, which drops it.

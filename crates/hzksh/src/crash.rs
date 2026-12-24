@@ -15,7 +15,10 @@ const KEEP: usize = 20;
 /// Stands in for a command that looks like it holds a secret.
 const HIDDEN: &str = "(left out: it looks like it holds a secret)";
 
-static LAST_LINE: Mutex<String> = Mutex::new(String::new());
+/// The command line running, and the patterns that tell whether it holds
+/// a secret: they are only matched when a report is written, so a script
+/// does not compile them for every command.
+static LAST_LINE: Mutex<Option<(String, crate::secrets::Secrets)>> = Mutex::new(None);
 
 thread_local! {
     /// Inside a plugin call: its panic is reported by the plugin host, so
@@ -23,17 +26,34 @@ thread_local! {
     static QUIET: Cell<usize> = const { Cell::new(0) };
 }
 
-/// Remembers the command line about to run, for a report. `secret`: it
-/// matched a secret pattern, and only a note is kept.
-pub fn note_line(line: &str, secret: bool) {
+/// Remembers the command line about to run, for a report. A line that
+/// matches one of `secrets` is replaced by a note in the report.
+pub fn note_line(line: &str, secrets: &crate::secrets::Secrets) {
     let Ok(mut last) = LAST_LINE.lock() else {
         return;
     };
-    last.clear();
-    last.push_str(match secret {
-        true => HIDDEN,
-        false => line,
-    });
+    match last.as_mut() {
+        Some((text, kept)) => {
+            text.clear();
+            text.push_str(line);
+            // A clone of the compiled patterns: reference counts only.
+            kept.clone_from(secrets);
+        }
+        None => *last = Some((line.to_owned(), secrets.clone())),
+    }
+}
+
+/// The line to put in a report: the last one, or a note when it looks
+/// like it holds a secret.
+fn reported_line() -> String {
+    let Ok(last) = LAST_LINE.lock() else {
+        return String::new();
+    };
+    match last.as_ref() {
+        Some((line, secrets)) if secrets.found_in(line) => HIDDEN.to_owned(),
+        Some((line, _)) => line.clone(),
+        None => String::new(),
+    }
 }
 
 /// Runs `call` with the panic message left to the caller (the plugin
@@ -151,10 +171,7 @@ pub fn install_hook() {
             .map(|at| format!("{}:{}", at.file(), at.line()))
             .unwrap_or_default();
         let message = message(info);
-        let command = LAST_LINE
-            .lock()
-            .map(|last| last.clone())
-            .unwrap_or_default();
+        let command = reported_line();
         let backtrace = std::backtrace::Backtrace::force_capture().to_string();
         let text = report(&message, &place, &command, &backtrace);
         let file = dir(&|name| std::env::var(name).ok()).and_then(|dir| save(&dir, &text));
@@ -193,10 +210,14 @@ mod tests {
 
     #[test]
     fn a_secret_command_is_left_out() {
-        note_line("export TOKEN=abc", true);
-        assert_eq!(*LAST_LINE.lock().unwrap(), HIDDEN);
-        note_line("ls", false);
-        assert_eq!(*LAST_LINE.lock().unwrap(), "ls");
+        let secrets = crate::secrets::Secrets::default();
+        note_line(
+            "export GITHUB_TOKEN=ghp_0123456789abcdefghijklmnopqrstuvwxyz",
+            &secrets,
+        );
+        assert_eq!(reported_line(), HIDDEN);
+        note_line("ls", &secrets);
+        assert_eq!(reported_line(), "ls");
         let text = report("m", "p", "", "b");
         assert!(text.contains("command:  (none: not at a command)"));
         assert!(text.starts_with(&format!(

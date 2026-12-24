@@ -2,10 +2,17 @@
 # The checks a pull request passes before it is merged, run on this
 # machine: what ci.yml runs, without GitHub Actions.
 #
-#   scripts/gate.sh            fmt, clippy, tests, API docs, cargo audit
-#   scripts/gate.sh --fix      formats the code first instead of failing on it
-#   scripts/gate.sh --bench    also compares the speed with main (builds main
-#                              in a worktree; several minutes)
+#   scripts/gate.sh             fmt, clippy, tests, API docs, cargo audit, and
+#                               the speed and memory against the last release
+#   scripts/gate.sh --fix       formats the code first instead of failing on it
+#   scripts/gate.sh --slower-ok reports the speed without failing on it, for a
+#                               change that is slower on purpose
+#   scripts/gate.sh --no-bench  skips the speed check (while iterating; run the
+#                               full gate before merging)
+#
+# The last release is built once in target/bench-base/<tag> and kept, so
+# later runs only build this tree. Like the CI did, the check fails when
+# something is more than 30% slower (10% for scripts and memory).
 #
 # Prints GATE OK and exits 0 when everything passes.
 set -uo pipefail
@@ -13,12 +20,15 @@ set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 fix=false
-bench=false
+bench=true
+report_only=""
 for arg in "$@"; do
     case "$arg" in
         --fix) fix=true ;;
         --bench) bench=true ;;
-        -h | --help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --no-bench) bench=false ;;
+        --slower-ok) report_only="--report-only" ;;
+        -h | --help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "gate.sh: unknown option: $arg" >&2; exit 2 ;;
     esac
 done
@@ -59,18 +69,29 @@ else
 fi
 
 if $bench; then
-    step "speed against main"
-    base="$(mktemp -d)/main"
-    git worktree add -q --detach "$base" main
-    for side in "$base" "$root"; do
-        (cd "$side" && cargo build -q --release --locked -p hzksh &&
-            for run in r1 r2; do
-                cargo bench -q --locked -p hzksh --bench interactive -- \
-                    --save-baseline "$run" --warm-up-time 1 --measurement-time 3 >/dev/null 2>&1
-            done) || failed+=(bench)
+    tag="$(git describe --tags --abbrev=0 main 2>/dev/null)"
+    step "speed and memory against $tag"
+    base="$root/target/bench-base/$tag"
+    if [ ! -x "$base/target/release/hzksh" ]; then
+        echo "building $tag once in $base (kept for later runs)"
+        [ -d "$base" ] || git worktree add -q --detach "$base" "$tag"
+        (cd "$base" && cargo build -q --release --locked -p hzksh &&
+            cargo bench -q --locked -p hzksh --bench interactive --no-run >/dev/null 2>&1) ||
+            failed+=(bench)
+    fi
+    cargo build -q --release --locked -p hzksh || failed+=(bench)
+    # Both sides render the prompt in this repository, in turns, so they
+    # see the same noise.
+    export HZKSH_BENCH_DIR="$root"
+    for run in r1 r2; do
+        for side in "$base" "$root"; do
+            (cd "$side" && cargo bench -q --locked -p hzksh --bench interactive -- \
+                --save-baseline "$run" --warm-up-time 1 --measurement-time 3 >/dev/null 2>&1) ||
+                failed+=(bench)
+        done
     done
-    python3 scripts/bench-compare.py "$base" "$root" || failed+=(bench)
-    git worktree remove --force "$base"
+    python3 scripts/bench-compare.py "$base" "$root" $report_only --names "$tag,this tree" ||
+        failed+=(bench)
 fi
 
 if [ ${#failed[@]} -gt 0 ]; then
