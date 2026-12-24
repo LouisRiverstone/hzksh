@@ -20,6 +20,8 @@ use hzksh_api::{PluginConfig, Registry};
 const LAYOUT: &str = include_str!("../../../docs/layout.html");
 const STYLE: &str = include_str!("../../../docs/style.css");
 const SEARCH: &str = include_str!("../../../docs/search.js");
+/// The pictures made by `hzksh-docs shots`, copied into the site.
+const SHOTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/shots");
 
 /// `(file, title, body)` of every page, in menu order.
 const PAGES: &[(&str, &str, &str)] = &[
@@ -299,6 +301,56 @@ fn guide_for_man(facts: &[PluginFacts]) -> Vec<(String, String)> {
         .collect()
 }
 
+/// `width` and `height` of an SVG file, for the `<img>` that shows it.
+fn svg_size(file: &Path) -> Option<(String, String)> {
+    let text = std::fs::read_to_string(file).ok()?;
+    let attribute = |name: &str| {
+        let tail = text.split(&format!(" {name}=\"")).nth(1)?;
+        tail.split('"').next().map(str::to_owned)
+    };
+    Some((attribute("width")?, attribute("height")?))
+}
+
+/// A figure per picture: `kind` is `theme` or `design`. A name without its
+/// picture shows a note to run `hzksh-docs shots`, and fails the docs test.
+fn gallery(kind: &str, names: &[String]) -> String {
+    let mut out = format!("<div class=\"gallery {kind}s\">\n");
+    for name in names {
+        let file = format!("{kind}-{name}.svg");
+        let Some((width, height)) = svg_size(&Path::new(SHOTS).join(&file)) else {
+            out.push_str(&format!(
+                "<p>No picture of <code>{name}</code> yet: run <code>hzksh-docs shots</code>.</p>\n"
+            ));
+            continue;
+        };
+        let alt = match kind {
+            "theme" => format!(
+                "The {name} theme: the prompt, highlighted commands, a list and the palette"
+            ),
+            _ => format!("The {name} prompt design"),
+        };
+        out.push_str(&format!(
+            "<figure><img src=\"shots/{file}\" width=\"{width}\" height=\"{height}\" loading=\"lazy\" alt=\"{alt}\"><figcaption><code>{name}</code></figcaption></figure>\n"
+        ));
+    }
+    out.push_str("</div>");
+    out
+}
+
+fn theme_names() -> Vec<String> {
+    demo::themes()
+        .into_iter()
+        .map(|(name, _, _)| name)
+        .collect()
+}
+
+fn design_names() -> Vec<String> {
+    hzksh::prompt::style::DESIGNS
+        .iter()
+        .map(|name| (*name).to_owned())
+        .collect()
+}
+
 /// Fills the `{{name}}` slots of a page.
 fn fill(page: &str, facts: &[PluginFacts]) -> String {
     let segments: Vec<String> = facts.iter().flat_map(|p| p.segments.clone()).collect();
@@ -308,6 +360,8 @@ fn fill(page: &str, facts: &[PluginFacts]) -> String {
     page.replace("{{version}}", env!("CARGO_PKG_VERSION"))
         .replace("{{builtins}}", &builtin_links())
         .replace("{{builtin_reference}}", &builtin_reference())
+        .replace("{{theme_gallery}}", &gallery("theme", &theme_names()))
+        .replace("{{design_gallery}}", &gallery("design", &design_names()))
         .replace("{{plugins_table}}", &plugins_table(facts))
         .replace("{{keys_table}}", &keys_table(facts))
         .replace("{{segment_names}}", &code_list(&segments))
@@ -518,6 +572,12 @@ fn write_site(out: &Path) -> std::io::Result<()> {
     let pages = render();
     std::fs::write(out.join("search.js"), search_index(&pages))?;
     std::fs::write(out.join("index.tsv"), topic_index(&pages))?;
+    std::fs::create_dir_all(out.join("shots"))?;
+    for entry in std::fs::read_dir(SHOTS)?.flatten() {
+        if entry.path().extension().is_some_and(|ext| ext == "svg") {
+            std::fs::copy(entry.path(), out.join("shots").join(entry.file_name()))?;
+        }
+    }
     for (file, html) in pages {
         std::fs::write(out.join(file), html)?;
     }
@@ -531,6 +591,19 @@ fn main() -> ExitCode {
         && demo == "demo"
     {
         return match demo::run(Path::new(binary), Path::new(out)) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("hzksh-docs: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    // `shots <hzksh binary> <dir>`: the pictures of the themes and designs
+    // on the configuration page, kept in docs/shots.
+    if let [_, shots, binary, out] = args.as_slice()
+        && shots == "shots"
+    {
+        return match demo::shots(Path::new(binary), Path::new(out)) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 eprintln!("hzksh-docs: {error}");
@@ -558,7 +631,8 @@ fn main() -> ExitCode {
     }
     let Some(out) = args.get(1) else {
         eprintln!(
-            "usage: hzksh-docs <out dir> | hzksh-docs man <out.1> | hzksh-docs demo <hzksh binary> <out.svg>"
+            "usage: hzksh-docs <out dir> | hzksh-docs man <out.1> | hzksh-docs demo <hzksh binary> <out.svg>\n       \
+             hzksh-docs shots <hzksh binary> docs/shots"
         );
         return ExitCode::from(2);
     };
@@ -683,6 +757,20 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// A theme or design added without its picture fails here: run
+    /// `cargo run -p hzksh-docs -- shots target/release/hzksh docs/shots`.
+    #[test]
+    fn every_theme_and_design_has_a_picture() {
+        for (kind, names) in [("theme", theme_names()), ("design", design_names())] {
+            for name in names {
+                let file = Path::new(SHOTS).join(format!("{kind}-{name}.svg"));
+                assert!(svg_size(&file).is_some(), "no picture {}", file.display());
+            }
+        }
+        assert!(gallery("theme", &["nord".to_owned()]).contains("width=\""));
+        assert!(gallery("theme", &["nope".to_owned()]).contains("hzksh-docs shots"));
     }
 
     #[test]

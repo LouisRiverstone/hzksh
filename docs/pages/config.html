@@ -44,6 +44,8 @@ colors.</p>
 <tr><td><code>brackets</code></td><td><code>[dir] [git]</code>.</td></tr>
 <tr><td><code>arrows</code></td><td><code>❮</code> before the segments, wide gaps.</td></tr>
 </table>
+<p>Each design in the dark theme, drawn by <code>hzksh design show</code> with the Unicode icons (the separators that need a Nerd Font then touch without them):</p>
+{{design_gallery}}
 <p>Pick one with <code>[prompt] design</code>, then change any part of it:</p>
 <pre><code>[prompt]
 design = "rainbow"
@@ -63,7 +65,9 @@ without them, and the thin separator becomes <code>│</code> or
 <p><code>[colors] theme</code> picks <code>dark</code>, <code>light</code>,
 <code>auto</code> (light or dark, as the terminal's background, asked when the
 shell starts), a built-in theme or one of yours. <code>hzksh theme list</code> lists them and
-<code>hzksh theme show &lt;name&gt;</code> draws a sample prompt. A theme file
+<code>hzksh theme show &lt;name&gt;</code> draws a sample prompt, as below.</p>
+{{theme_gallery}}
+<p>A theme file
 lives in <code>~/.config/hzksh/themes/&lt;name&gt;.toml</code>. It replaces a
 built-in theme of the same name:</p>
 <pre><code>base = "dark"               # or "light": colors not given come from it
