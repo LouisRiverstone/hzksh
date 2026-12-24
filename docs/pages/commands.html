@@ -1,0 +1,57 @@
+<h1>The hzksh commands</h1>
+
+<p>The <code>hzksh</code> program's own commands, how to find what is slow, what each exit code means and what a release promises to keep.</p>
+
+<h2>The <code>hzksh</code> commands</h2>
+<table>
+<tr><td><code>hzksh configure</code></td><td>Picks the prompt's look step by step, drawing each option, and writes it into <code>config.toml</code> (the old file is kept as <code>config.toml.bak</code>).</td></tr>
+<tr><td><code>hzksh config get|set|unset &lt;key&gt;</code></td><td>Reads or changes one setting, as <code>section.key</code>: <code>hzksh config set prompt.lines 1</code>. A value the shell could not use is refused with the reason, comments stay, and the old file is kept as <code>config.toml.bak</code>. <code>get</code> marks values that come from the defaults.</td></tr>
+<tr><td><code>hzksh config edit|path|reset</code></td><td>Opens <code>config.toml</code> in <code>$VISUAL</code>/<code>$EDITOR</code> and checks it after each save; with a problem it asks to open it again. <code>path</code> prints where it is, <code>reset</code> puts the default back.</td></tr>
+<tr><td><code>hzksh config migrate</code></td><td>Rewrites keys set by an old name under their new one (<code>[prompt] style</code> is now <code>design</code>), keeping comments; the old file is kept as <code>config.toml.bak</code>. Until then the old name keeps working, with a note at startup that names the new one. A renamed key is read under its old name for at least one whole release after the note first appears.</td></tr>
+<tr><td><code>hzksh config schema</code>, <code>--print</code></td><td>Writes <code>config.schema.json</code> next to <code>config.toml</code> and adds <code>#:schema ./config.schema.json</code> on top of it, so editors with TOML schema support (taplo, the TOML extensions of VS Code and vim) complete the keys, show what each does and mark wrong values. A new config already has both; run it again after an update.</td></tr>
+<tr><td><code>hzksh stats</code>, <code>--here</code>, <code>--days N</code>, <code>--top N</code></td><td>From the history: the commands run most, the slowest on average and the ones that fail most, in this directory only or in the last days.</td></tr>
+<tr><td><code>hzksh design list</code>, <code>show &lt;name&gt;</code></td><td>Draws the prompt designs in your colors.</td></tr>
+<tr><td><code>hzksh design export</code>, <code>import FILE</code></td><td><code>export</code> prints the <code>[prompt]</code> keys of your design (shapes, lines, brackets) as a file; <code>import</code> writes a file's design into your <code>config.toml</code>, checked first. Your segments stay.</td></tr>
+<tr><td><code>hzksh theme list</code>, <code>show &lt;name&gt;</code></td><td>Lists the color themes or draws one.</td></tr>
+<tr><td><code>hzksh theme export [name]</code>, <code>import FILE [name] [--force]</code></td><td><code>export</code> prints a theme as one file; the current one includes your own <code>[colors]</code> changes. <code>import</code> checks a theme file, saves it in <code>~/.config/hzksh/themes/</code> and makes it the current theme; a theme of yours with the same name is only replaced with <code>--force</code>.</td></tr>
+<tr><td><code>hzksh icons</code></td><td>Every icon by name, in its Nerd Font, Unicode and ASCII forms, and how it is drawn now.</td></tr>
+<tr><td><code>hzksh doctor</code></td><td>Checks the setup and says how to fix each problem, internal errors of the last week included.</td></tr>
+<tr><td><code>hzksh bug-report</code></td><td>Prints the text of an issue: version, system, terminal, what <code>doctor</code> says, your <code>config.toml</code> with values that look private masked, and the latest internal error. Your home directory shows as <code>~</code>. Nothing is sent: read it, then paste it.</td></tr>
+<tr><td><code>hzksh history import [FILE...]</code></td><td>Brings in another shell's history: <code>$HISTFILE</code> and <code>~/.bash_history</code> by default. Plain files, files of <code>: &lt;time&gt;:&lt;seconds&gt;;command</code> lines and files of <code>- cmd:</code> entries are understood; times are kept, and importing again adds nothing new.</td></tr>
+<tr><td><code>hzksh uninstall</code>, <code>--purge</code>, <code>--yes</code></td><td>Gives back the login shell first (the one <code>hzksh set-default</code> replaced, or bash, then sh), then removes a binary install (for a distro package it shows the package manager's command). <code>--purge</code> also removes the config, the history and the caches; <code>--yes</code> asks nothing and keeps your files unless <code>--purge</code> is given.</td></tr>
+<tr><td><code>hzksh set-default</code></td><td>Registers hzksh in <code>/etc/shells</code> and makes it your login shell.</td></tr>
+<tr><td><code>hzksh update</code>, <code>--check</code></td><td>Installs the latest release, or only reports it. It installs only a release whose <code>SHA256SUMS</code> is signed by the release key. The binary it replaces is kept in <code>~/.local/state/hzksh/previous</code>. Open shells go on running the version they started with; <code>reload</code> switches them.</td></tr>
+<tr><td><code>hzksh update --rollback</code></td><td>Puts back the version the last update replaced, and keeps the newer one: running it again goes forward. Not offered again at the next start. A binary from a distro package goes back with the package manager.</td></tr>
+<tr><td><code>hzksh profile</code>, <code>--all</code></td><td>How long each plugin and segment takes.</td></tr>
+<tr><td><code>hzksh plugin new|add|list|remove</code>, <code>hzksh rebuild</code></td><td>Your own plugins; see <a href="plugins.html">Writing plugins</a>.</td></tr>
+</table>
+<p>Every command answers <code>--help</code> and <code>-h</code> with its usage, on stdout, with status 0.</p>
+
+<h2>Finding what is slow</h2>
+<p><code>hzksh profile</code> loads your config and rc files and runs each
+prompt segment in the current directory, one at a time, then lists how long
+each took, slowest first. Segments over the prompt's 20&nbsp;ms budget are
+marked: the prompt draws without them and fills them in when they are ready.
+<code>hzksh profile --all</code> lists every plugin, not only the slowest.</p>
+
+<h2>Exit codes</h2>
+<table>
+<tr><td><code>0</code></td><td>Success.</td></tr>
+<tr><td><code>1</code></td><td>The command failed: a builtin's error, a redirection that could not open, or a <code>hzksh</code> command that could not do its job.</td></tr>
+<tr><td><code>2</code></td><td>Wrong use: a syntax error (a script stops at that line), an unknown option of <code>hzksh</code>, <code>return</code> outside a function.</td></tr>
+<tr><td><code>70</code></td><td>Internal error in a script or <code>-c</code>. An interactive shell reopens in safe mode instead of closing. Each one leaves a report in <code>~/.local/state/hzksh/crash</code> (the last 20 are kept).</td></tr>
+<tr><td><code>126</code></td><td>The file exists but cannot run (not executable, or a directory).</td></tr>
+<tr><td><code>127</code></td><td>Command or script not found.</td></tr>
+<tr><td><code>128 + N</code></td><td>Ended by signal N: 130 for Ctrl+C, 143 for <code>kill</code> (TERM).</td></tr>
+</table>
+
+<h2>What a release keeps</h2>
+<p>From 1.0, a minor or patch release does not break what works today:</p>
+<ul>
+<li><strong>config.toml</strong>: every key keeps working. A renamed key is still read under its old name, with a note at startup, for at least one whole release; <code>hzksh config migrate</code> rewrites it.</li>
+<li><strong>The command line</strong>: the options and commands above keep their names and meaning. New ones may come; none goes away before a major release.</li>
+<li><strong>Exit codes</strong>: as in the table above.</li>
+<li><strong>History</strong>: a history file from an older release opens in a newer one.</li>
+<li><strong>Plugin API</strong>: semantic versioning, explained in the <code>hzksh-api</code> documentation and in <a href="plugins.html">Writing plugins</a>.</li>
+</ul>
+<p>The looks of the prompt, the wording of messages and the defaults may change in any release.</p>
