@@ -213,6 +213,11 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
     if !COMMANDS.contains(&command) {
         return None;
     }
+    // The commands speak the language the shell does: `[ui] language`,
+    // else the locale.
+    let config = config_dir(&var).map(|dir| Config::load(&dir.join("config.toml")).0);
+    crate::i18n::select(config.as_ref(), &var);
+    hzksh_api::ui::set_translator(|text| crate::i18n::tr(text).into_owned());
     // `--help` and `-h` work the same for every command: usage on stdout,
     // status 0.
     if let [_, _, flag] = args

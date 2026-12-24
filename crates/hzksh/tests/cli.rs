@@ -3,7 +3,7 @@
 //! deliberate change, `HZKSH_BLESS=1 cargo test --test cli` rewrites it.
 #![allow(clippy::unwrap_used)]
 
-const COMMANDS: [&str; 17] = [
+const COMMANDS: [&str; 18] = [
     "bug-report",
     "config",
     "configure",
@@ -19,6 +19,7 @@ const COMMANDS: [&str; 17] = [
     "set-default",
     "stats",
     "theme",
+    "tour",
     "uninstall",
     "update",
 ];
@@ -66,4 +67,20 @@ fn version_is_one_line() {
         version.starts_with("hzksh ") && version.lines().count() == 1,
         "{version}"
     );
+}
+
+/// The commands speak the shell's language, not only the shell itself.
+#[test]
+fn commands_follow_the_locale() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["tour", "--step", "1"])
+        .env("HOME", std::env::temp_dir())
+        .env("NO_COLOR", "1")
+        .env("LANG", "pt_BR.UTF-8")
+        .env_remove("LC_ALL")
+        .env_remove("LC_MESSAGES")
+        .output()
+        .unwrap();
+    let shown = String::from_utf8(output.stdout).unwrap();
+    assert!(shown.contains("1/7  Sugestões"), "{shown}");
 }
