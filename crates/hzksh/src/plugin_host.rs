@@ -45,8 +45,11 @@ fn init_one(
         return Err(ShellError::new(
             "PLUGIN_API_MISMATCH",
             format!(
-                "plugin {name} targets API v{}, shell provides v{API_VERSION}",
-                plugin.api_version()
+                "plugin {name} was built for plugin API v{}, this hzksh {} has v{API_VERSION}; \
+                 it is off until it is rebuilt against hzksh-api v{API_VERSION} \
+                 (`hzksh rebuild` for plugins added with `hzksh plugin add`)",
+                plugin.api_version(),
+                env!("CARGO_PKG_VERSION")
             ),
         ));
     }
@@ -244,6 +247,12 @@ mod tests {
                 "PLUGIN_PANICKED",
                 "PLUGIN_API_MISMATCH"
             ]
+        );
+        let mismatch = &loaded.failures[2].message;
+        assert!(
+            mismatch.starts_with("plugin old was built for plugin API v0, this hzksh ")
+                && mismatch.contains(&format!("against hzksh-api v{API_VERSION}")),
+            "{mismatch}"
         );
         let aliases: Vec<_> = loaded
             .host
