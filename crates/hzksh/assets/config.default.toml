@@ -307,6 +307,11 @@
 # [build]
 # source = "/path/to/hzksh"   # checkout to build against (default: auto)
 
+# What `hzksh clean` looks at.
+# [clean]
+# roots = ["~"]               # where build folders of projects are looked for
+# keep = []                   # paths it never lists: ["~/work/big/target"]
+
 # Once a day an interactive shell looks for a new release in the background;
 # the next shell asks before installing it. `hzksh update` installs now.
 # [update]

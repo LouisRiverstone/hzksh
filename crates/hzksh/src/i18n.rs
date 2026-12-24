@@ -93,7 +93,11 @@ impl Catalog {
         };
         let mut phrases = entries("phrases");
         phrases.sort_by_key(|(english, _)| std::cmp::Reverse(english.len()));
-        let messages: Vec<(Regex, Vec<String>, String)> = entries("messages")
+        // The longest first, so a short template ("removed {shown}") never
+        // takes a line a longer one was written for.
+        let mut templates = entries("messages");
+        templates.sort_by_key(|(english, _)| std::cmp::Reverse(english.len()));
+        let messages: Vec<(Regex, Vec<String>, String)> = templates
             .into_iter()
             .filter_map(|(english, own)| Some((pattern(&english)?, fields(&english), own)))
             .collect();
@@ -278,6 +282,15 @@ pub fn tr(text: &str) -> Cow<'_, str> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_long_template_wins_over_a_short_one_inside_it() {
+        let catalog = super::Catalog::parse("pt_BR", super::LANGUAGES[0].1).unwrap();
+        assert_eq!(
+            catalog.translate("162.9 GB can be freed; nothing was removed (measured in 22.3 s)"),
+            "162.9 GB podem ser liberados; nada foi removido (medido em 22.3 s)"
+        );
+    }
+
     #[test]
     fn only_a_language_nobody_chose_falls_back_to_windows() {
         let env = |pairs: &'static [(&'static str, &'static str)]| {

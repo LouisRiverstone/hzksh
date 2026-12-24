@@ -330,6 +330,10 @@ shell itself fails, it leaves a report in `~/.local/state/hzksh/crash`, and
 what `doctor` says, your config with private values masked and the latest
 internal error) for you to read and paste; nothing is sent.
 
+When the disk fills up, `hzksh clean` lists what builds up (build folders of
+projects, tool caches, Docker, package caches and, under WSL, the virtual
+disks that never shrink), biggest first, each with the command that frees it.
+
 After an update renames a config key, the old name keeps working with a note
 at startup; `hzksh config migrate` rewrites it under the new name, keeping
 your comments, and saves the old file as `config.toml.bak`.
