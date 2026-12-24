@@ -3,6 +3,7 @@ name = "hzksh-plugin-you-should-use"
 description = "Reminds you of the aliases and abbreviations you already have"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

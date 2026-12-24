@@ -21,9 +21,15 @@
 #   HZKSH_VERSION      version to install (default: the latest release)
 #   HZKSH_INSTALL_DIR  where --binary puts hzksh (default: ~/.local/bin)
 #   HZKSH_MAN_DIR      where --binary puts hzksh.1 (default: ~/.local/share/man/man1)
+#   HZKSH_REQUIRE_SIGNATURE=1  stop when SHA256SUMS.minisig is missing or
+#                      minisign (or rsign) is not installed to check it
+#
+# SHA256SUMS is signed with minisign; the key is RELEASE_KEY below and
+# packaging/minisign.pub in the repository.
 set -eu
 
 REPO="LouisRiverstone/hzksh"
+RELEASE_KEY="RWS35WI7oOiimINl5bCvX/SJV0sr8gYm22sC1hnTcQtV/9t45+pT+ZWg"
 mode=auto
 from=""
 while [ $# -gt 0 ]; do
@@ -36,7 +42,7 @@ while [ $# -gt 0 ]; do
             ;;
         --from=*) from="${1#--from=}" ;;
         -h | --help)
-            sed -n '2,23p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'
+            sed -n '2,28p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *)
@@ -165,8 +171,46 @@ sha256_check() {
     fi
 }
 
+# The signature of SHA256SUMS, checked with minisign or rsign when one is
+# installed. Releases before the first signed one have none.
+check_signature() {
+    unsigned() {
+        [ "${HZKSH_REQUIRE_SIGNATURE:-}" != 1 ] || fail "$1 (HZKSH_REQUIRE_SIGNATURE=1)"
+        say "$1"
+    }
+    if [ -n "$from" ]; then
+        [ -f "$from/SHA256SUMS.minisig" ] && cp "$from/SHA256SUMS.minisig" "$tmp/"
+    elif $use_gh; then
+        gh release download "$tag" -R "$REPO" -p SHA256SUMS.minisig -D "$tmp" --clobber 2>/dev/null || true
+    else
+        fetch "https://github.com/$REPO/releases/download/$tag/SHA256SUMS.minisig" \
+            "$tmp/SHA256SUMS.minisig" 2>/dev/null || rm -f "$tmp/SHA256SUMS.minisig"
+    fi
+    if [ ! -s "$tmp/SHA256SUMS.minisig" ]; then
+        unsigned "hzksh $version has no signature; its files are checked by SHA256 only"
+        return
+    fi
+    if command -v minisign >/dev/null 2>&1; then
+        minisign -Vqm "$tmp/SHA256SUMS" -x "$tmp/SHA256SUMS.minisig" -P "$RELEASE_KEY" >/dev/null 2>&1 ||
+            fail "SHA256SUMS is not signed by the hzksh release key"
+    elif command -v rsign >/dev/null 2>&1; then
+        rsign verify -q -x "$tmp/SHA256SUMS.minisig" -P "$RELEASE_KEY" "$tmp/SHA256SUMS" >/dev/null 2>&1 ||
+            fail "SHA256SUMS is not signed by the hzksh release key"
+    else
+        unsigned "signature not checked: install minisign to check it"
+        return
+    fi
+    say "Signature of SHA256SUMS checked"
+}
+
 verify() { # asset
-    download SHA256SUMS "$tmp"
+    # `hzksh update` passes the SHA256SUMS whose signature it checked.
+    if [ -n "${HZKSH_SHA256SUMS:-}" ] && [ -f "$HZKSH_SHA256SUMS" ]; then
+        cp "$HZKSH_SHA256SUMS" "$tmp/SHA256SUMS"
+    else
+        download SHA256SUMS "$tmp"
+        check_signature
+    fi
     (cd "$tmp" && grep " $1\$" SHA256SUMS | sha256_check) ||
         fail "checksum mismatch for $1"
 }

@@ -18,6 +18,11 @@ use crate::ui::Steps;
 pub const UPDATE_CHECK_FAILED: &str = "UPDATE_CHECK_FAILED";
 pub const UPDATE_INSTALL_FAILED: &str = "UPDATE_INSTALL_FAILED";
 pub const UPDATE_ROLLBACK_FAILED: &str = "UPDATE_ROLLBACK_FAILED";
+pub const UPDATE_UNSIGNED: &str = "UPDATE_UNSIGNED";
+
+/// The public key releases are signed with (minisign, Ed25519); the same
+/// as `packaging/minisign.pub` and `install.sh`.
+const RELEASE_KEY: &str = "untrusted comment: minisign public key: 98A2E8A03B62E5B7\nRWS35WI7oOiimINl5bCvX/SJV0sr8gYm22sC1hnTcQtV/9t45+pT+ZWg";
 
 const REPO: &str = "LouisRiverstone/hzksh";
 const CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -301,6 +306,66 @@ fn tail(output: &[u8]) -> String {
     lines[lines.len().saturating_sub(5)..].join("\n")
 }
 
+/// The hex SHA-256 of `bytes`.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::Digest;
+    sha2::Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// Checks that `signature` is `key`'s minisign signature of `sums`, and
+/// that `sums` lists `file` with the hash of `contents`.
+pub fn check_signed(
+    sums: &[u8],
+    signature: &str,
+    key: &str,
+    file: &str,
+    contents: &[u8],
+) -> Result<(), String> {
+    let key = minisign_verify::PublicKey::decode(key.trim())
+        .map_err(|error| format!("the release key does not read: {error}"))?;
+    let signature = minisign_verify::Signature::decode(signature.trim())
+        .map_err(|error| format!("SHA256SUMS.minisig does not read: {error}"))?;
+    key.verify(sums, &signature, false)
+        .map_err(|_| "SHA256SUMS is not signed by the hzksh release key".to_owned())?;
+    let listed = String::from_utf8_lossy(sums)
+        .lines()
+        .find_map(|line| {
+            let (hash, name) = line.split_once(char::is_whitespace)?;
+            (name.trim_start().trim_start_matches('*') == file).then(|| hash.to_owned())
+        })
+        .ok_or_else(|| format!("{file} is not listed in SHA256SUMS"))?;
+    match listed == sha256_hex(contents) {
+        true => Ok(()),
+        false => Err(format!("{file} does not match its hash in SHA256SUMS")),
+    }
+}
+
+/// Downloads asset `name` of release `tag` into `dir`, with `gh` when it
+/// is logged in, else over HTTPS.
+fn download(tag: &str, name: &str, dir: &Path) -> bool {
+    let dir_text = dir.display().to_string();
+    let args = [
+        "release",
+        "download",
+        tag,
+        "-R",
+        REPO,
+        "-p",
+        name,
+        "-D",
+        &dir_text,
+        "--clobber",
+    ];
+    if output("gh", &args).is_some() && dir.join(name).is_file() {
+        return true;
+    }
+    let url = format!("https://github.com/{REPO}/releases/download/{tag}/{name}");
+    fetch(&url, &dir.join(name).display().to_string(), "30").is_some()
+}
+
 /// Runs the `install.sh` of release `version` for the running binary.
 pub fn install(version: &str) -> Result<(), ShellError> {
     let steps = steps();
@@ -310,33 +375,44 @@ pub fn install(version: &str) -> Result<(), ShellError> {
     let dir = std::env::temp_dir().join(format!("hzksh-update-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| failed(format!("{}: {e}", dir.display())))?;
     let script = dir.join("install.sh");
-    let dir_text = dir.display().to_string();
-    let via_gh = output(
-        "gh",
-        &[
-            "release",
-            "download",
-            &tag,
-            "-R",
-            REPO,
-            "-p",
-            "install.sh",
-            "-D",
-            &dir_text,
-            "--clobber",
-        ],
-    );
-    let via_url = || {
-        let url = format!("https://github.com/{REPO}/releases/download/{tag}/install.sh");
-        fetch(&url, &script.display().to_string(), "30")
-    };
+    let assets = ["install.sh", "SHA256SUMS", "SHA256SUMS.minisig"];
     let downloaded = steps.run(&format!("downloading hzksh {version}"), |_| {
-        match via_gh.is_some() || via_url().is_some() {
-            true => Ok(()),
-            false => Err(failed(format!("could not download install.sh of {tag}"))),
+        let missing: Vec<&str> = assets
+            .into_iter()
+            .filter(|name| !download(&tag, name, &dir))
+            .collect();
+        match missing.as_slice() {
+            [] => Ok(()),
+            ["SHA256SUMS.minisig"] => Err(ShellError::new(
+                UPDATE_UNSIGNED,
+                format!(
+                    "hzksh {version} has no signature, so it was not installed; \
+                     releases before the first signed one install by hand with install.sh"
+                ),
+            )),
+            _ => Err(failed(format!(
+                "could not download {} of {tag}",
+                missing.join(", ")
+            ))),
         }
     });
-    if let Err(error) = downloaded {
+    let checked = downloaded.and_then(|()| {
+        let read = |name: &str| std::fs::read(dir.join(name)).unwrap_or_default();
+        let signature = String::from_utf8_lossy(&read("SHA256SUMS.minisig")).into_owned();
+        steps.run("checking the signature", |_| {
+            check_signed(
+                &read("SHA256SUMS"),
+                &signature,
+                RELEASE_KEY,
+                "install.sh",
+                &read("install.sh"),
+            )
+            .map_err(|message| {
+                ShellError::new(UPDATE_UNSIGNED, format!("{message}; not installed"))
+            })
+        })
+    });
+    if let Err(error) = checked {
         let _ = std::fs::remove_dir_all(&dir);
         return Err(error);
     }
@@ -357,6 +433,8 @@ pub fn install(version: &str) -> Result<(), ShellError> {
         .arg(&script)
         .args(&args)
         .env("HZKSH_VERSION", version)
+        // Already checked against the signature: install.sh uses this one.
+        .env("HZKSH_SHA256SUMS", dir.join("SHA256SUMS"))
         // An update never asks to change the login shell.
         .env("HZKSH_NO_PROMPT", "1");
     if let Some(install_dir) = install_dir {
@@ -454,6 +532,73 @@ mod tests {
         let mut permissions = std::fs::metadata(path).unwrap().permissions();
         std::os::unix::fs::PermissionsExt::set_mode(&mut permissions, 0o755);
         std::fs::set_permissions(path, permissions).unwrap();
+    }
+
+    /// A key pair made for this test only, and its signature of
+    /// `SIGNED_SUMS` (made with `rsign sign -E`).
+    const TEST_KEY: &str = include_str!("../tests/fixtures/release/test.pub");
+    const TEST_SIGNATURE: &str = include_str!("../tests/fixtures/release/SHA256SUMS.minisig");
+    const SIGNED_SUMS: &[u8] = include_bytes!("../tests/fixtures/release/SHA256SUMS");
+
+    #[test]
+    fn the_release_key_is_the_same_everywhere() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let read = |file: &str| std::fs::read_to_string(root.join(file)).unwrap();
+        assert_eq!(read("packaging/minisign.pub").trim(), RELEASE_KEY);
+        let key = RELEASE_KEY.lines().nth(1).unwrap();
+        assert!(
+            read("install.sh").contains(&format!("RELEASE_KEY=\"{key}\"")),
+            "install.sh has another key"
+        );
+    }
+
+    #[test]
+    fn only_a_release_signed_by_the_key_installs() {
+        let script: &[u8] = b"#!/bin/sh\necho install\n";
+        assert_eq!(
+            check_signed(SIGNED_SUMS, TEST_SIGNATURE, TEST_KEY, "install.sh", script),
+            Ok(())
+        );
+        let changed = check_signed(
+            SIGNED_SUMS,
+            TEST_SIGNATURE,
+            TEST_KEY,
+            "install.sh",
+            b"#!/bin/sh\nrm -rf ~\n",
+        );
+        assert_eq!(
+            changed,
+            Err("install.sh does not match its hash in SHA256SUMS".to_owned())
+        );
+        let mut forged = SIGNED_SUMS.to_vec();
+        forged[0] ^= 1;
+        let unsigned = check_signed(&forged, TEST_SIGNATURE, TEST_KEY, "install.sh", script);
+        assert_eq!(
+            unsigned,
+            Err("SHA256SUMS is not signed by the hzksh release key".to_owned())
+        );
+        // The real release key did not sign the test file.
+        assert!(
+            check_signed(
+                SIGNED_SUMS,
+                TEST_SIGNATURE,
+                RELEASE_KEY,
+                "install.sh",
+                script
+            )
+            .is_err()
+        );
+        let missing = check_signed(
+            SIGNED_SUMS,
+            TEST_SIGNATURE,
+            TEST_KEY,
+            "hzksh.tar.gz",
+            script,
+        );
+        assert_eq!(
+            missing,
+            Err("hzksh.tar.gz is not listed in SHA256SUMS".to_owned())
+        );
     }
 
     #[test]

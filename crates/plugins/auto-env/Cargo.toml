@@ -3,6 +3,7 @@ name = "hzksh-plugin-auto-env"
 description = "Activates .venv, mise and asdf tools when entering a project"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

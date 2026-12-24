@@ -3,6 +3,7 @@ name = "hzksh-plugin-history-substring-search"
 description = "History substring search for hzksh"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
