@@ -361,6 +361,15 @@ name = "日本語"
 "usage: winhost [PORT...]" = "使い方: winhost [PORT...]"
 "Under WSL, prints the address of Windows as seen from Linux ($WINHOST); with ports, says whether something on Windows answers on each." = "WSL で、Linux から見た Windows のアドレス ($WINHOST) を表示する。ポートを渡すと、Windows 側でそれぞれ応答があるか示す。"
 "add `dnsTunneling=true` (or `networkingMode=mirrored`) under [wsl2] in %USERPROFILE%\\.wslconfig, then `wsl.exe --shutdown`" = "%USERPROFILE%\\.wslconfig の [wsl2] に `dnsTunneling=true` (または `networkingMode=mirrored`) を追加し、`wsl.exe --shutdown` を実行する"
+"Docker Desktop is installed but not reachable from this distribution: `docker` only complains" = "Docker Desktop はインストール済みだが、このディストリビューションから使えない。`docker` はエラーを出すだけ"
+"start Docker Desktop and turn this distribution on in Settings → Resources → WSL integration" = "Docker Desktop を起動し、Settings → Resources → WSL integration でこのディストリビューションをオンにする"
+"Docker Desktop reaches this distribution" = "Docker Desktop はこのディストリビューションから使える"
+"git asks for passwords here, while Windows has the Git Credential Manager" = "ここでは git がパスワードを尋ねるが、Windows には Git Credential Manager がある"
+"the Windows drives are mounted without `metadata`: chmod has no effect on /mnt/c" = "Windows ドライブが `metadata` なしでマウントされている。/mnt/c では chmod が効かない"
+"add `options = \"metadata\"` under [automount] in /etc/wsl.conf, then `wsl.exe --shutdown`" = "/etc/wsl.conf の [automount] に `options = \"metadata\"` を追加し、`wsl.exe --shutdown` を実行する"
+"git sees every file of this repository change mode, because /mnt/c has no modes" = "/mnt/c はモードを持たないため、git はこのリポジトリの全ファイルのモード変更を検出する"
+"core.autocrlf is true here: Linux tools write \\n and git shows whole files as changed" = "ここでは core.autocrlf が true。Linux のツールは \\n を書くので、git はファイル全体を変更扱いにする"
+
 
 
 

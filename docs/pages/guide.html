@@ -582,6 +582,14 @@ server running on Windows; <code>winhost 8080</code> says whether something
 answers there and, when not, whether the firewall or the bind address is to
 blame. <code>hzksh doctor</code> shows the network mode and checks that names
 resolve, which a VPN on Windows often breaks.</p>
+<p>The doctor also looks at the tools a developer meets under WSL: Docker
+Desktop installed but not reaching this distribution (the
+<code>docker</code> it leaves behind only complains), git without a credential
+helper while Windows has the Git Credential Manager, Windows drives mounted
+without <code>metadata</code> (where <code>chmod</code> does nothing), and, in a
+repository on <code>/mnt/c</code>, <code>core.fileMode</code> and
+<code>core.autocrlf</code> settings that show every file as changed. Each
+warning comes with the command or setting that fixes it.</p>
 <p>A script saved on Windows ends its lines in <code>\r\n</code>, and its
 first line then names a program that does not exist. Running it says so, and
 at the prompt offers to change its line endings.</p>

@@ -247,6 +247,7 @@ fn wsl_health(vars: &dyn Fn(&str) -> Option<String>) -> Vec<Check> {
             "keep projects under ~ (move it with `mv`); Windows still opens them at \\\\wsl.localhost\\<distro>\\home\\...",
         ));
     }
+    checks.extend(dev_tools(&cwd, on_windows_disk));
     let data = hzksh_api::paths::data_home(vars);
     if two {
         let limit = crate::wsl::user_folder(data.as_deref())
@@ -318,6 +319,87 @@ fn wsl_health(vars: &dyn Fn(&str) -> Option<String>) -> Vec<Check> {
                 "run `sudo hwclock -s`; if it does not help, `wsl.exe --shutdown` and open the terminal again",
             ),
         });
+    }
+    checks
+}
+
+/// Docker Desktop, the Git Credential Manager and the Windows drives, as
+/// development tools under WSL meet them.
+fn dev_tools(cwd: &Path, on_windows_disk: bool) -> Vec<Check> {
+    let mut checks = Vec::new();
+    let desktop = Path::new("/mnt/c/Program Files/Docker/Docker/resources/bin/docker.exe").exists();
+    let linked = Path::new("/mnt/wsl/docker-desktop").exists();
+    if desktop && !linked {
+        checks.push(Check::new(
+            Level::Warn,
+            "Docker Desktop is installed but not reachable from this distribution: `docker` only complains",
+            "start Docker Desktop and turn this distribution on in Settings → Resources → WSL integration",
+        ));
+    }
+    if desktop && linked {
+        checks.push(Check::new(
+            Level::Ok,
+            "Docker Desktop reaches this distribution",
+            "",
+        ));
+    }
+    let git = |args: &[&str], dir: &Path| {
+        std::process::Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .stderr(std::process::Stdio::null())
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+    };
+    let manager = "/mnt/c/Program Files/Git/mingw64/bin/git-credential-manager.exe";
+    if Path::new(manager).exists()
+        && git(&["config", "--global", "--get", "credential.helper"], cwd).is_none()
+    {
+        checks.push(Check::new(
+            Level::Warn,
+            "git asks for passwords here, while Windows has the Git Credential Manager",
+            format!(
+                "git config --global credential.helper \"{}\"",
+                manager.replace(' ', "\\ ")
+            ),
+        ));
+    }
+    let mounts = std::fs::read_to_string("/proc/mounts").unwrap_or_default();
+    let without_metadata = mounts.lines().any(|line| {
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        fields
+            .get(1)
+            .is_some_and(|point| crate::wsl::on_windows_drive(Path::new(point)))
+            && fields
+                .get(3)
+                .is_some_and(|options| !options.split(',').any(|option| option == "metadata"))
+    });
+    if without_metadata {
+        checks.push(Check::new(
+            Level::Warn,
+            "the Windows drives are mounted without `metadata`: chmod has no effect on /mnt/c",
+            "add `options = \"metadata\"` under [automount] in /etc/wsl.conf, then `wsl.exe --shutdown`",
+        ));
+    }
+    if on_windows_disk && cwd.join(".git").exists() {
+        if without_metadata
+            && git(&["config", "--get", "core.fileMode"], cwd).as_deref() != Some("false")
+        {
+            checks.push(Check::new(
+                Level::Warn,
+                "git sees every file of this repository change mode, because /mnt/c has no modes",
+                "git config core.fileMode false",
+            ));
+        }
+        if git(&["config", "--get", "core.autocrlf"], cwd).as_deref() == Some("true") {
+            checks.push(Check::new(
+                Level::Warn,
+                "core.autocrlf is true here: Linux tools write \\n and git shows whole files as changed",
+                "git config core.autocrlf input",
+            ));
+        }
     }
     checks
 }
