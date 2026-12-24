@@ -17,6 +17,7 @@ use crate::ui::Steps;
 
 pub const UPDATE_CHECK_FAILED: &str = "UPDATE_CHECK_FAILED";
 pub const UPDATE_INSTALL_FAILED: &str = "UPDATE_INSTALL_FAILED";
+pub const UPDATE_ROLLBACK_FAILED: &str = "UPDATE_ROLLBACK_FAILED";
 
 const REPO: &str = "LouisRiverstone/hzksh";
 const CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -103,6 +104,95 @@ pub fn state_file(vars: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
         .map(PathBuf::from)
         .or_else(|| vars("HOME").map(|home| Path::new(&home).join(".local/state")))?;
     Some(base.join("hzksh/update"))
+}
+
+/// Where the binary an update replaced is kept, with its version.
+pub fn previous_dir(vars: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    state_file(vars).map(|file| file.with_file_name("previous"))
+}
+
+/// Copies `from` to `to` through a file next to `to` and a rename: a shell
+/// starting at that moment finds the old file or the new one, never half.
+fn replace_file(from: &Path, to: &Path) -> std::io::Result<()> {
+    let staged = to.with_file_name(format!(
+        ".{}.new",
+        to.file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("hzksh")
+    ));
+    std::fs::copy(from, &staged)?;
+    let mut permissions = std::fs::metadata(&staged)?.permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut permissions, 0o755);
+    std::fs::set_permissions(&staged, permissions)?;
+    std::fs::rename(&staged, to).inspect_err(|_| {
+        let _ = std::fs::remove_file(&staged);
+    })
+}
+
+/// Keeps `binary` (version `version`) in `dir` for `hzksh update --rollback`.
+pub fn keep_previous(binary: &Path, version: &str, dir: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    replace_file(binary, &dir.join("hzksh"))?;
+    std::fs::write(dir.join("version"), format!("{version}\n"))
+}
+
+/// The version of the kept binary, if it still runs.
+pub fn kept_version(dir: &Path) -> Option<String> {
+    let out = Command::new(dir.join("hzksh"))
+        .arg("--version")
+        .stdin(Stdio::null())
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let version = text.trim().strip_prefix("hzksh ")?;
+    (out.status.success() && parse_version(version).is_some()).then(|| version.to_owned())
+}
+
+/// Puts the kept binary in place of `binary` (version `current`), and
+/// keeps `binary` in its place: a second rollback goes forward again.
+/// Returns the version now installed.
+pub fn swap_with_previous(binary: &Path, current: &str, dir: &Path) -> Result<String, ShellError> {
+    let failed = |message: String| ShellError::new(UPDATE_ROLLBACK_FAILED, message);
+    let Some(version) = kept_version(dir) else {
+        return Err(failed(format!(
+            "no earlier version to go back to in {}; `hzksh update` keeps one from the next update on",
+            dir.display()
+        )));
+    };
+    let parked = dir.join("hzksh.rollback");
+    std::fs::copy(dir.join("hzksh"), &parked)
+        .map_err(|e| failed(format!("{}: {e}", parked.display())))?;
+    let result = keep_previous(binary, current, dir)
+        .and_then(|()| replace_file(&parked, binary))
+        .map_err(|e| failed(format!("{}: {e}", binary.display())));
+    let _ = std::fs::remove_file(&parked);
+    result.map(|()| version)
+}
+
+/// `hzksh update --rollback`.
+fn rollback() -> Result<(), ShellError> {
+    let failed = |message: String| ShellError::new(UPDATE_ROLLBACK_FAILED, message);
+    let binary = crate::builtins::current_binary().map_err(|e| failed(e.to_string()))?;
+    if install_mode(&binary).1.is_none() {
+        return Err(failed(format!(
+            "{} came from a distro package; install the earlier version with the package manager",
+            binary.display()
+        )));
+    }
+    let vars = |name: &str| std::env::var(name).ok();
+    let dir = previous_dir(&vars).ok_or_else(|| failed("HOME is not set".to_owned()))?;
+    let version = swap_with_previous(&binary, CURRENT, &dir)?;
+    // The version left behind is not offered again at the next start.
+    if let Some(path) = state_file(&vars) {
+        let mut state = State::read(&path);
+        state.declined = Some(CURRENT.to_owned());
+        let _ = state.write(&path);
+    }
+    println!(
+        "hzksh {version} is back in place of {CURRENT}; run `reload` in open shells to switch\n\
+         `hzksh update --rollback` again returns to {CURRENT}"
+    );
+    Ok(())
 }
 
 /// `1.2.3` (an optional leading `v`, pre-release suffix ignored).
@@ -251,6 +341,17 @@ pub fn install(version: &str) -> Result<(), ShellError> {
         return Err(error);
     }
     let (args, install_dir) = install_mode(&binary);
+    // The binary about to be replaced stays for `hzksh update --rollback`.
+    if install_dir.is_some()
+        && let Some(previous) = previous_dir(&|name| std::env::var(name).ok())
+        && let Err(error) = keep_previous(&binary, CURRENT, &previous)
+    {
+        let _ = std::fs::remove_dir_all(&dir);
+        return Err(failed(format!(
+            "could not keep the current binary for a rollback in {}: {error}",
+            previous.display()
+        )));
+    }
     let mut command = Command::new("sh");
     command
         .arg(&script)
@@ -315,10 +416,11 @@ pub fn run(args: &[String]) -> Result<(), ShellError> {
     let check_only = match args {
         [] => false,
         [flag] if flag == "--check" => true,
+        [flag] if flag == "--rollback" => return rollback(),
         _ => {
             return Err(ShellError::new(
                 UPDATE_CHECK_FAILED,
-                "usage: hzksh update [--check]",
+                "usage: hzksh update [--check | --rollback]",
             ));
         }
     };
@@ -345,6 +447,51 @@ pub fn run(args: &[String]) -> Result<(), ShellError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A script that answers `--version` like hzksh does.
+    fn fake_hzksh(path: &Path, version: &str) {
+        std::fs::write(path, format!("#!/bin/sh\necho hzksh {version}\n")).unwrap();
+        let mut permissions = std::fs::metadata(path).unwrap().permissions();
+        std::os::unix::fs::PermissionsExt::set_mode(&mut permissions, 0o755);
+        std::fs::set_permissions(path, permissions).unwrap();
+    }
+
+    #[test]
+    fn rollback_swaps_the_binary_with_the_kept_one_and_back() {
+        let root = std::env::temp_dir().join(format!("hzksh-rollback-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (bin, kept) = (root.join("bin"), root.join("state/previous"));
+        std::fs::create_dir_all(&bin).unwrap();
+        let binary = bin.join("hzksh");
+        let nothing = swap_with_previous(&binary, "0.2.0", &kept).unwrap_err();
+        assert_eq!(nothing.code, UPDATE_ROLLBACK_FAILED);
+        // An update from 0.1.0 kept it, then put 0.2.0 in place.
+        fake_hzksh(&binary, "0.1.0");
+        keep_previous(&binary, "0.1.0", &kept).unwrap();
+        fake_hzksh(&binary, "0.2.0");
+        assert_eq!(kept_version(&kept).as_deref(), Some("0.1.0"));
+        assert_eq!(
+            swap_with_previous(&binary, "0.2.0", &kept).unwrap(),
+            "0.1.0"
+        );
+        let runs = |path: &Path| {
+            String::from_utf8(Command::new(path).arg("--version").output().unwrap().stdout).unwrap()
+        };
+        assert_eq!(runs(&binary), "hzksh 0.1.0\n");
+        assert_eq!(kept_version(&kept).as_deref(), Some("0.2.0"));
+        assert_eq!(
+            swap_with_previous(&binary, "0.1.0", &kept).unwrap(),
+            "0.2.0"
+        );
+        assert_eq!(runs(&binary), "hzksh 0.2.0\n");
+        let leftovers: Vec<_> = std::fs::read_dir(&kept)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        assert_eq!(leftovers.len(), 2, "{leftovers:?}");
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 
     #[test]
     fn versions_compare_numerically() {

@@ -70,7 +70,7 @@ options:
   -h, --help               print this help
 
 commands:
-  update [--check]         install the latest release
+  update [--check]         install the latest release (--rollback: the one before)
   set-default              make hzksh your login shell (adds it to /etc/shells)
   uninstall [--purge]      give back the login shell and remove hzksh (--yes: no questions)
   doctor [--script F]      check font, colors, login shell, config, plugins; --script: lines of F that differ under sh

@@ -6,7 +6,7 @@
 use std::io::{Read, Write};
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::os::unix::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -48,7 +48,17 @@ impl Term {
 
     /// [`Term::start_with`] on a terminal of `size`.
     fn start_sized(name: &str, env: &[(&str, &str)], size: Winsize) -> Term {
-        let home = std::env::temp_dir().join(format!("hzksh-term-{name}-{}", std::process::id()));
+        Term::start_binary(name, env, size, Path::new(env!("CARGO_BIN_EXE_hzksh")))
+    }
+
+    /// The HOME a session named `name` gets, to fill before it starts.
+    fn home_for(name: &str) -> PathBuf {
+        std::env::temp_dir().join(format!("hzksh-term-{name}-{}", std::process::id()))
+    }
+
+    /// [`Term::start_sized`] running `binary`.
+    fn start_binary(name: &str, env: &[(&str, &str)], size: Winsize, binary: &Path) -> Term {
+        let home = Term::home_for(name);
         std::fs::create_dir_all(home.join(".config/hzksh")).unwrap();
         // No update check, no blank lines: less to wait for and to read.
         std::fs::write(
@@ -60,7 +70,7 @@ impl Term {
         let pty = openpty(&size, None).unwrap();
         let slave: OwnedFd = pty.slave;
         let fd = |f: &OwnedFd| Stdio::from(f.try_clone().unwrap());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_hzksh"));
+        let mut command = Command::new(binary);
         command
             .env_clear()
             .env("HOME", &home)
@@ -377,4 +387,65 @@ fn a_hanging_segment_does_not_hold_the_prompt() {
         took < Duration::from_secs(5),
         "the prompt waited {took:?} for a hanging segment"
     );
+}
+
+/// Histories written by earlier releases open, keep their commands and
+/// take new ones.
+#[test]
+fn history_written_by_earlier_releases_still_opens() {
+    for version in ["0.8.0", "0.9.1"] {
+        let name = format!("oldhist-{}", version.replace('.', ""));
+        let data = Term::home_for(&name).join(".local/share/hzksh");
+        std::fs::create_dir_all(&data).unwrap();
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("tests/fixtures/history-{version}.db"));
+        std::fs::copy(fixture, data.join("history.db")).unwrap();
+        let mut term = Term::start(&name);
+        // The brackets keep each line from matching itself.
+        term.run(
+            "n=$(history | grep -c 'on[e]-0'); echo found$n; echo new$((40+2))",
+            "found1",
+        );
+        term.send("exit\r");
+        let _ = term.child.wait();
+        // A second session (its own HOME) opens the file the first one left.
+        let reopened = format!("{name}-again");
+        let next = Term::home_for(&reopened).join(".local/share/hzksh");
+        std::fs::create_dir_all(&next).unwrap();
+        std::fs::copy(data.join("history.db"), next.join("history.db")).unwrap();
+        let mut again = Term::start(&reopened);
+        again.run("n=$(history | grep -c 'ech[o] new'); echo kept$n", "kept1");
+    }
+}
+
+/// An update replaces the binary while shells are open: the open ones go
+/// on running, and new ones start the new binary.
+#[test]
+fn an_open_session_survives_the_binary_being_replaced() {
+    let bin = std::env::temp_dir().join(format!("hzksh-swap-bin-{}", std::process::id()));
+    std::fs::create_dir_all(&bin).unwrap();
+    let binary = bin.join("hzksh");
+    std::fs::copy(env!("CARGO_BIN_EXE_hzksh"), &binary).unwrap();
+    let mut term = Term::start_binary("swap", &[], sized(80, 30), &binary);
+    term.wait_for("❯");
+    term.settle();
+    term.run("echo before$((1+1))", "before2");
+    // What install.sh does: a new file next to the old one, then a rename.
+    let staged = bin.join(".hzksh.new");
+    std::fs::copy(env!("CARGO_BIN_EXE_hzksh"), &staged).unwrap();
+    std::fs::rename(&staged, &binary).unwrap();
+    term.run(
+        "echo after$((2+2)); ls / >/dev/null; echo still$((3+3))",
+        "still6",
+    );
+    term.run(
+        &format!("{} -c 'echo child$((4+4))'", binary.display()),
+        "child8",
+    );
+    // `reload` starts the binary now in place, in the same terminal.
+    term.send("reload\r");
+    term.settle();
+    term.run("echo alive$((6+6))", "alive12");
+    drop(term);
+    let _ = std::fs::remove_dir_all(&bin);
 }

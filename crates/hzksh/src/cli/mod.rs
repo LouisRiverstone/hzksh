@@ -177,7 +177,7 @@ pub const USAGES: [(&str, &str); 17] = [
     ),
     (
         "update",
-        "usage: hzksh update [--check]\ninstalls the latest release; --check only says whether there is one",
+        "usage: hzksh update [--check | --rollback]\ninstalls the latest release, keeping the current one; --check only says whether there is one;\n--rollback puts back the version the last update replaced",
     ),
 ];
 
