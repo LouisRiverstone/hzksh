@@ -12,6 +12,7 @@ pub mod complete;
 mod config;
 mod configure;
 mod design;
+mod docs;
 mod history;
 mod icons;
 mod profile;
@@ -102,7 +103,7 @@ fn env() -> Result<Env, ShellError> {
 
 /// What `hzksh <command> --help` prints. Part of the stable surface: the
 /// snapshot in `tests/fixtures/cli-help.txt` changes only on purpose.
-pub const USAGES: [(&str, &str); 24] = [
+pub const USAGES: [(&str, &str); 25] = [
     (
         "bug-report",
         "usage: hzksh bug-report\n\
@@ -197,6 +198,12 @@ pub const USAGES: [(&str, &str); 24] = [
         "usage: hzksh wsl profile [--font FACE] [--remove]\nunder WSL: a Windows Terminal profile that opens hzksh in this distribution",
     ),
     (
+        "docs",
+        "usage: hzksh docs [TOPIC...] [--text] [--path]\n\
+                opens the documentation installed with hzksh at the section that matches TOPIC\n\
+                (in a browser, or as text where none can open); --path prints its folder",
+    ),
+    (
         "tips",
         "usage: hzksh tips\nevery tip shown at the first prompt of the day, ✓ for those already shown; [ui] tips = false turns them off",
     ),
@@ -218,7 +225,7 @@ pub const USAGES: [(&str, &str); 24] = [
 /// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
 /// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
-    const COMMANDS: [&str; 24] = [
+    const COMMANDS: [&str; 25] = [
         "bug-report",
         "keys",
         "plugin",
@@ -238,6 +245,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "record",
         "tour",
         "tips",
+        "docs",
         "ssh",
         "wsl",
         "sync",
@@ -297,6 +305,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "record" => record::run(&args[2..]),
         "bug-report" => bug_report::run(&args[2..]),
         "tour" => tour::run(&args[2..]),
+        "docs" => docs::run(&args[2..]),
         "tips" => {
             let data = hzksh_api::paths::data_home(&var);
             print!(

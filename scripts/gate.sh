@@ -68,6 +68,10 @@ if cargo run -q -p hzksh-docs -- "$site" && cargo run -q -p hzksh-docs -- man "$
         echo "unfilled {{slot}} in the pages above"
         failed+=(site)
     fi
+    if command -v groff >/dev/null 2>&1 && [ -n "$(groff -man -ww -z -Tutf8 "$site/hzksh.1" 2>&1)" ]; then
+        groff -man -ww -z -Tutf8 "$site/hzksh.1" 2>&1 | head -5
+        failed+=(man)
+    fi
 else
     failed+=(site)
 fi

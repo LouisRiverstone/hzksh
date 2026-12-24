@@ -23,4 +23,5 @@ package() {
     install -Dm755 hzksh "$pkgdir/usr/bin/hzksh"
     install -Dm644 hzksh.1 "$pkgdir/usr/share/man/man1/hzksh.1"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    find html -type f -exec install -Dm644 {} "$pkgdir/usr/share/doc/hzksh/{}" \;
 }

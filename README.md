@@ -46,6 +46,13 @@ cargo doc -p hzksh-api --no-deps && cp -r target/doc site/api
 
 The `docs` workflow builds the same site on every push to `main`.
 
+A copy comes with every install, so it works without the internet:
+`hzksh docs` opens it, and `hzksh docs serve` opens the section that best
+matches (as text in the terminal where no browser can open, or with
+`--text`). The packages put it in `/usr/share/doc/hzksh/html` and
+`install.sh` in `~/.local/share/doc/hzksh/html`. `man hzksh` has the same
+pages of the guide, and `help NAME` the usage of a builtin.
+
 ## Install
 
 Releases ship ready-made binaries for Linux and macOS on x86_64 and aarch64,

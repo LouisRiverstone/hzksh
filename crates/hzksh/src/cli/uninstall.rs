@@ -219,8 +219,8 @@ pub fn run(args: &[String]) -> Result<(), ShellError> {
     Ok(())
 }
 
-/// A binary install: the `/etc/shells` entry, the binary and the manual
-/// page that install.sh put next to it.
+/// A binary install: the `/etc/shells` entry, the binary, and the manual
+/// page and documentation that install.sh put next to it.
 fn remove_binary(binary: &Path, color: bool) {
     let shells = std::fs::read_to_string("/etc/shells").unwrap_or_default();
     if default_shell::listed(&shells, binary) {
@@ -243,6 +243,29 @@ fn remove_binary(binary: &Path, color: bool) {
                 done_line(&format!("removed {}", path.display()), true, color)
             ),
             Err(error) => eprintln!("hzksh: could not remove {}: {error}", path.display()),
+        }
+    }
+    // Beside the binary, or where install.sh puts it when the binary went
+    // elsewhere (HZKSH_INSTALL_DIR).
+    let mut folders: Vec<std::path::PathBuf> = binary
+        .parent()
+        .and_then(Path::parent)
+        .map(|prefix| prefix.join("share/doc/hzksh"))
+        .into_iter()
+        .chain(
+            hzksh_api::paths::data_home(&|name| std::env::var(name).ok())
+                .map(|data| data.join("doc/hzksh")),
+        )
+        .filter(|docs| docs.join("html/index.html").is_file())
+        .collect();
+    folders.dedup();
+    for docs in folders {
+        match std::fs::remove_dir_all(&docs) {
+            Ok(()) => eprintln!(
+                "{}",
+                done_line(&format!("removed {}", docs.display()), true, color)
+            ),
+            Err(error) => eprintln!("hzksh: could not remove {}: {error}", docs.display()),
         }
     }
 }

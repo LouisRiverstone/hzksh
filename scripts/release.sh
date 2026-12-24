@@ -60,9 +60,10 @@ dist="$root/dist"
 rm -rf "$dist"
 mkdir -p "$dist"
 
-say "Manual page"
+say "Manual page and documentation"
 cargo run --locked -q -p hzksh-docs -- man "$dist/hzksh.1"
-groff -man -ww -z "$dist/hzksh.1"
+[ -z "$(groff -man -ww -z -Tutf8 "$dist/hzksh.1" 2>&1)" ] || fail "groff warns about hzksh.1"
+cargo run --locked -q -p hzksh-docs -- "$dist/html"
 
 targets=(
     "x86_64-unknown-linux-gnu x86_64-unknown-linux-gnu.2.28"
@@ -77,6 +78,7 @@ for pair in "${targets[@]}"; do
     name="hzksh-$version-$target"
     mkdir -p "$dist/$name"
     cp "target/$target/release/hzksh" LICENSE README.md "$dist/hzksh.1" "$dist/$name/"
+    cp -r "$dist/html" "$dist/$name/html"
     tar -C "$dist" -czf "$dist/$name.tar.gz" "$name"
 done
 
@@ -91,12 +93,12 @@ packages() { # libc, formats...
     local libc="$1"; shift
     for target in x86_64 aarch64; do
         local dir="dist/hzksh-$version-$target-unknown-linux-$libc"
-        export VERSION="$version" BINARY="$dir/hzksh" MANPAGE="$dir/hzksh.1.gz"
+        export VERSION="$version" BINARY="$dir/hzksh" MANPAGE="$dir/hzksh.1.gz" HTML="$dir/html"
         gzip -9n -c "$dir/hzksh.1" >"$MANPAGE"
         export ARCH=amd64
         [ "$target" = aarch64 ] && ARCH=arm64
         # nfpm does not expand variables in file paths: fill them in first.
-        envsubst '$VERSION $ARCH $BINARY $MANPAGE' <packaging/nfpm.yaml >"$dist/nfpm.yaml"
+        envsubst '$VERSION $ARCH $BINARY $MANPAGE $HTML' <packaging/nfpm.yaml >"$dist/nfpm.yaml"
         for format in "$@"; do
             case "$format" in
                 deb) file="hzksh_${version}-1_${ARCH}.deb" ;;
@@ -113,7 +115,7 @@ packages gnu deb rpm archlinux
 packages musl apk
 rm -f "$dist/nfpm.yaml"
 for dir in "$dist"/hzksh-"$version"-*/; do rm -rf "$dir"; done
-rm -f "$dist/hzksh.1"
+rm -rf "$dist/hzksh.1" "$dist/html"
 
 cp packaging/arch/hzksh.install install.sh "$dist/"
 sha() { sha256sum "$1" | cut -d' ' -f1; }

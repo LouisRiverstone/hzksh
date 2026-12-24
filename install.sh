@@ -21,6 +21,8 @@
 #   HZKSH_VERSION      version to install (default: the latest release)
 #   HZKSH_INSTALL_DIR  where --binary puts hzksh (default: ~/.local/bin)
 #   HZKSH_MAN_DIR      where --binary puts hzksh.1 (default: ~/.local/share/man/man1)
+#   HZKSH_DOC_DIR      where --binary puts the documentation
+#                      (default: ~/.local/share/doc/hzksh/html)
 #   HZKSH_REQUIRE_SIGNATURE=1  stop when SHA256SUMS.minisig is missing or
 #                      minisign (or rsign) is not installed to check it
 #
@@ -281,6 +283,14 @@ case "$family" in
             mkdir -p "$man_dir"
             cp "$page" "$man_dir/hzksh.1"
             say "Installed the manual: man hzksh"
+        fi
+        html="$tmp/hzksh-${version}-${target}/html"
+        if [ -d "$html" ]; then
+            doc_dir="${HZKSH_DOC_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/doc/hzksh/html}"
+            rm -rf "$doc_dir"
+            mkdir -p "$doc_dir"
+            cp -R "$html/." "$doc_dir/"
+            say "Installed the documentation: hzksh docs"
         fi
         case ":$PATH:" in
             *":$dir:"*) ;;

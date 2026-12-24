@@ -59,17 +59,12 @@ pub fn help_entries() -> &'static [(&'static str, &'static str, &'static str)] {
     info::HELP
 }
 
-/// Registers every core builtin.
-/// `(name, usage, description)` of every builtin, as `help` shows them.
-pub fn reference() -> &'static [(&'static str, &'static str, &'static str)] {
-    info::HELP
-}
-
 /// The name `help` documents a builtin under: `[` is `test`, `.` is `source`.
 pub fn help_name(name: &str) -> &str {
     info::canonical(name)
 }
 
+/// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
     let core: [(&'static str, crate::shell::Builtin); 92] = [
         (":", core::colon),
