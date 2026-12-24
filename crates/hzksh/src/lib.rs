@@ -7,6 +7,7 @@ pub mod builtins;
 mod bundle;
 pub mod bytes;
 pub mod calc;
+pub mod capture;
 mod cli;
 pub mod config;
 pub mod config_check;

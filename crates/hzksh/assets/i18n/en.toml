@@ -160,6 +160,8 @@ messages = [
   "{url} already holds a configuration: take it with hzksh sync clone",
   "changed here: {name}",
   "left out, a line looks like a secret: {name}",
+  "copied the last output ({count} lines)",
+  "out: only {count} outputs kept",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -394,4 +396,9 @@ whole = [
   "in sync",
   "sync is not set up: hzksh sync init URL (a new, empty repository) or hzksh sync clone URL (one another computer filled)",
   "usage: hzksh sync [init URL | clone URL | status]",
+  "nothing kept: turn on [terminal] keep_output",
+  "the clipboard is not reachable (clipcopy failed)",
+  "out: nothing kept; turn on [terminal] keep_output",
+  "usage: out [N]",
+  "With [terminal] keep_output on, prints what the Nth last command line wrote (1 = the last) as plain text, to pipe it on without running the command again: out | grep error.",
 ]

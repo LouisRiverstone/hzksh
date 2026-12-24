@@ -159,6 +159,8 @@ name = "español"
 "{url} already holds a configuration: take it with hzksh sync clone" = "{url} ya contiene una configuración: tómala con hzksh sync clone"
 "changed here: {name}" = "cambió aquí: {name}"
 "left out, a line looks like a secret: {name}" = "fuera de la sincronización, una línea parece un secreto: {name}"
+"copied the last output ({count} lines)" = "salida del último comando copiada ({count} líneas)"
+"out: only {count} outputs kept" = "out: solo hay {count} salidas guardadas"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia de directorio: el home sin argumento, el anterior con -, CDPATH para nombres simples. -L conserva los enlaces simbólicos en la ruta."
@@ -391,6 +393,12 @@ name = "español"
 "in sync" = "sincronizado"
 "sync is not set up: hzksh sync init URL (a new, empty repository) or hzksh sync clone URL (one another computer filled)" = "la sincronización no está configurada: hzksh sync init URL (un repositorio nuevo y vacío) o hzksh sync clone URL (uno que otro equipo ya llenó)"
 "usage: hzksh sync [init URL | clone URL | status]" = "uso: hzksh sync [init URL | clone URL | status]"
+"nothing kept: turn on [terminal] keep_output" = "nada guardado: activa [terminal] keep_output"
+"the clipboard is not reachable (clipcopy failed)" = "el portapapeles no responde (clipcopy falló)"
+"out: nothing kept; turn on [terminal] keep_output" = "out: nada guardado; activa [terminal] keep_output"
+"usage: out [N]" = "uso: out [N]"
+"With [terminal] keep_output on, prints what the Nth last command line wrote (1 = the last) as plain text, to pipe it on without running the command again: out | grep error." = "Con [terminal] keep_output activado, muestra lo que escribió la N-ésima línea de comandos anterior (1 = la última) como texto plano, para pasarlo por un pipe sin volver a ejecutar el comando: out | grep error."
+
 
 
 

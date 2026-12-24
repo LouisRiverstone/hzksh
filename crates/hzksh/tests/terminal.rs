@@ -678,3 +678,27 @@ fn windows_programs_get_windows_paths() {
     term.wait_for("</c>");
     term.wait_for("<rel.txt>");
 }
+
+/// With `[terminal] keep_output`, a command still writes to a terminal,
+/// its output reaches the screen and `out` gives it back for a pipe.
+#[test]
+fn kept_output_comes_back_through_out() {
+    let name = "keep-output";
+    let xdg = Term::home_for(name).join("xdg");
+    std::fs::create_dir_all(xdg.join("hzksh")).unwrap();
+    std::fs::write(
+        xdg.join("hzksh/config.toml"),
+        "[update]\ncheck = false\n[prompt]\nadd_newline = false\ntransient = false\n\
+         [terminal]\nkeep_output = true\n",
+    )
+    .unwrap();
+    let mut term = Term::start_with(name, &[("XDG_CONFIG_HOME", xdg.to_str().unwrap())]);
+    term.wait_for("❯");
+    term.settle();
+    term.run(
+        "[ -t 1 ] && echo is-a-tty; printf 'kept1\\nkept2\\n'",
+        "kept2",
+    );
+    term.run("out | tr a-z A-Z", "KEPT2");
+    term.run("out 2 | wc -l | tr -d ' ' | sed 's/^/lines:/'", "lines:3");
+}

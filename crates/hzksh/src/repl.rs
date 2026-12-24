@@ -425,6 +425,61 @@ fn title_dir(shell: &Shell) -> String {
     }
 }
 
+/// Runs a typed line; with `[terminal] keep_output` its output goes through
+/// the session's pty and is kept for `out` and Alt+O.
+fn run_kept(shell: &mut Shell, line: &str) -> i32 {
+    let terminal = shell.config.section("terminal");
+    let on = terminal
+        .and_then(|section| section.get("keep_output"))
+        .and_then(toml::Value::as_bool)
+        .unwrap_or(false);
+    let skip: Vec<String> = terminal
+        .and_then(|section| section.get("keep_output_skip"))
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(toml::Value::as_str)
+        .map(str::to_owned)
+        .collect();
+    let Some(terminal_fd) = shell
+        .job_control
+        .as_ref()
+        .map(|control| control.terminal_fd())
+    else {
+        return run_line(shell, line);
+    };
+    if !on || !crate::capture::wanted(line, &skip) {
+        return run_line(shell, line);
+    }
+    if shell.capture.is_none() {
+        shell.capture = crate::capture::Capture::open(terminal_fd);
+    }
+    let Some(slave) = shell
+        .capture
+        .as_ref()
+        .and_then(crate::capture::Capture::begin)
+    else {
+        return run_line(shell, line);
+    };
+    let Ok(second) = slave.try_clone() else {
+        return run_line(shell, line);
+    };
+    let streams = crate::exec::redirect::Streams(
+        [
+            crate::exec::redirect::Io::Inherit,
+            crate::exec::redirect::Io::Fd(slave),
+            crate::exec::redirect::Io::Fd(second),
+        ],
+        crate::exec::redirect::ExtraFds::new(),
+    );
+    let status = crate::exec::run_line_with(shell, line, &streams);
+    drop(streams);
+    if let Some(capture) = shell.capture.as_mut() {
+        capture.end();
+    }
+    status
+}
+
 /// `$COLUMNS` and `$LINES` from the terminal's current size.
 fn update_size(shell: &mut Shell) {
     if let Ok((columns, lines)) = crossterm::terminal::size() {
@@ -492,7 +547,7 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
     let started = Instant::now();
     let started_at = std::time::SystemTime::now();
     let before = shell.cwd.clone();
-    let status = run_line(shell, line);
+    let status = run_kept(shell, line);
     let duration = started.elapsed();
     if shell.cwd != before {
         after_cd(shell);
@@ -729,6 +784,23 @@ fn run_host_command(
         let cursor = editor.current_insertion_point();
         let indent = editor::keys::indent_after(&line[..cursor]);
         editor.run_edit_commands(&[EditCommand::InsertString(format!("\n{indent}"))]);
+        return HostOutcome::Continue;
+    }
+    if kind == "lastoutput" {
+        let text = shell.capture.as_ref().and_then(|capture| capture.text(1));
+        let note = match text {
+            Some(text) if crate::calc::copy(shell, &text) => crate::i18n::tr(&format!(
+                "copied the last output ({} lines)",
+                text.lines().count()
+            ))
+            .into_owned(),
+            Some(_) => {
+                crate::i18n::tr("the clipboard is not reachable (clipcopy failed)").into_owned()
+            }
+            None => crate::i18n::tr("nothing kept: turn on [terminal] keep_output").into_owned(),
+        };
+        println!();
+        eprintln!("{note}");
         return HostOutcome::Continue;
     }
     if kind == "ctrlz" {
@@ -1009,7 +1081,7 @@ fn help_command(shell: &mut Shell, name: &str) -> String {
 /// then
 /// plugin bindings, then user bindings (later ones win).
 /// The shell's keys run by the host, and the host command of each.
-const HOST_KEYS: [(&str, &str); 9] = [
+const HOST_KEYS: [(&str, &str); 10] = [
     ("alt-e", "edit"),
     ("alt-h", "help"),
     ("alt-.", "lastarg"),
@@ -1019,6 +1091,7 @@ const HOST_KEYS: [(&str, &str); 9] = [
     ("alt-s", "snippet"),
     ("alt-w", "whatis"),
     ("alt-p", "palette"),
+    ("alt-o", "lastoutput"),
 ];
 
 fn all_bindings(shell: &Shell) -> Vec<(Key, String)> {

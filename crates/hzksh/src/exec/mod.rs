@@ -631,6 +631,11 @@ fn parse_with_aliases(shell: &Shell, source: &str) -> Result<Program, ShellError
 
 /// Parses and runs one line, printing errors. Returns the exit status.
 pub fn run_line(shell: &mut Shell, source: &str) -> i32 {
+    run_line_with(shell, source, &Streams::inherit())
+}
+
+/// [`run_line`] with the line's streams given (the pty of `keep_output`).
+pub fn run_line_with(shell: &mut Shell, source: &str, streams: &Streams) -> i32 {
     let program = match parse_with_aliases(shell, source) {
         Ok(program) => program,
         Err(error) => {
@@ -640,7 +645,7 @@ pub fn run_line(shell: &mut Shell, source: &str) -> i32 {
         }
     };
     jobs::clear_interrupt();
-    let status = run_program(shell, &program, &Streams::inherit());
+    let status = run_program(shell, &program, streams);
     finish_top_level(shell);
     status
 }

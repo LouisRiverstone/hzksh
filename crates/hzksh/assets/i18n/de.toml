@@ -159,6 +159,8 @@ name = "Deutsch"
 "{url} already holds a configuration: take it with hzksh sync clone" = "{url} enthält schon eine Konfiguration: hole sie mit hzksh sync clone"
 "changed here: {name}" = "hier geändert: {name}"
 "left out, a line looks like a secret: {name}" = "ausgelassen, eine Zeile sieht nach einem Geheimnis aus: {name}"
+"copied the last output ({count} lines)" = "Ausgabe des letzten Befehls kopiert ({count} Zeilen)"
+"out: only {count} outputs kept" = "out: nur {count} Ausgaben gespeichert"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Wechselt das Verzeichnis: ohne Argument ins Home-Verzeichnis, mit - ins vorherige, CDPATH für einfache Namen. -L behält symbolische Links im Pfad."
@@ -391,6 +393,12 @@ name = "Deutsch"
 "in sync" = "abgeglichen"
 "sync is not set up: hzksh sync init URL (a new, empty repository) or hzksh sync clone URL (one another computer filled)" = "der Abgleich ist nicht eingerichtet: hzksh sync init URL (ein neues, leeres Repository) oder hzksh sync clone URL (eines, das ein anderer Rechner gefüllt hat)"
 "usage: hzksh sync [init URL | clone URL | status]" = "Verwendung: hzksh sync [init URL | clone URL | status]"
+"nothing kept: turn on [terminal] keep_output" = "nichts gespeichert: [terminal] keep_output einschalten"
+"the clipboard is not reachable (clipcopy failed)" = "die Zwischenablage ist nicht erreichbar (clipcopy schlug fehl)"
+"out: nothing kept; turn on [terminal] keep_output" = "out: nichts gespeichert; [terminal] keep_output einschalten"
+"usage: out [N]" = "Verwendung: out [N]"
+"With [terminal] keep_output on, prints what the Nth last command line wrote (1 = the last) as plain text, to pipe it on without running the command again: out | grep error." = "Mit [terminal] keep_output zeigt es als reinen Text, was die N-letzte Befehlszeile ausgegeben hat (1 = die letzte), um es weiterzuleiten, ohne den Befehl erneut auszuführen: out | grep Fehler."
+
 
 
 

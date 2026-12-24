@@ -533,6 +533,9 @@ pub struct Shell {
     /// The plugin that defined each of the plugins' abbreviations.
     pub abbr_owners: HashMap<String, &'static str>,
     pub user_bindings: Vec<UserBinding>,
+    /// `[terminal] keep_output`: the pty lines write through, and what the
+    /// last lines wrote (`out`, Alt+O).
+    pub capture: Option<crate::capture::Capture>,
     pub config: Config,
     /// How long the last command line took (for the prompt).
     pub last_duration: Option<std::time::Duration>,
@@ -684,6 +687,7 @@ impl Shell {
             plugins: Arc::new(PluginHost::empty()),
             abbreviations: HashMap::new(),
             user_bindings: Vec::new(),
+            capture: None,
             history: None,
             history_session: None,
             command_lister: None,

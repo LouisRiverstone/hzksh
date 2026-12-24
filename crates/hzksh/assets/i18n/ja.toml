@@ -159,6 +159,8 @@ name = "日本語"
 "{url} already holds a configuration: take it with hzksh sync clone" = "{url} にはすでに設定がある。hzksh sync clone で取得する"
 "changed here: {name}" = "ここで変更: {name}"
 "left out, a line looks like a secret: {name}" = "同期対象外 (秘密情報らしき行がある): {name}"
+"copied the last output ({count} lines)" = "直前のコマンドの出力をコピーした ({count} 行)"
+"out: only {count} outputs kept" = "out: 保存されている出力は {count} 件だけ"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -391,6 +393,12 @@ name = "日本語"
 "in sync" = "同期済み"
 "sync is not set up: hzksh sync init URL (a new, empty repository) or hzksh sync clone URL (one another computer filled)" = "同期が未設定: hzksh sync init URL (新しい空のリポジトリ) か hzksh sync clone URL (別のコンピューターが作ったもの)"
 "usage: hzksh sync [init URL | clone URL | status]" = "使い方: hzksh sync [init URL | clone URL | status]"
+"nothing kept: turn on [terminal] keep_output" = "保存なし: [terminal] keep_output をオンにする"
+"the clipboard is not reachable (clipcopy failed)" = "クリップボードに届かない (clipcopy が失敗した)"
+"out: nothing kept; turn on [terminal] keep_output" = "out: 保存なし。[terminal] keep_output をオンにする"
+"usage: out [N]" = "使い方: out [N]"
+"With [terminal] keep_output on, prints what the Nth last command line wrote (1 = the last) as plain text, to pipe it on without running the command again: out | grep error." = "[terminal] keep_output がオンのとき、N 個前のコマンドラインの出力 (1 = 直前) をプレーンテキストで表示する。コマンドを再実行せずにパイプへ渡せる: out | grep error。"
+
 
 
 
