@@ -310,6 +310,17 @@ reads it every time). It never becomes a variable of the session, so
 <code>env</code>, <code>set</code>, <code>set -x</code> and the history
 never show it.</p>
 
+<h2>Reminders and commands for later</h2>
+<p><code>remind 10m stretch your legs</code> says so at the prompt when the
+time comes, and on the desktop the way <code>[plugins.bgnotify] method</code>
+picks (a Windows notification under WSL). <code>later 5m make deploy</code>
+runs the command then, as a background job of this shell, so your functions
+and aliases work in it. Delays are written <code>90s</code>, <code>10m</code>,
+<code>1h</code> or <code>2d</code>. <code>later list</code> shows what is still
+waiting, with the time it is due; <code>later cancel 2</code> stops one. Both
+end with the shell: for something that must outlive it, use <code>at</code>
+or a timer of the system.</p>
+
 <h2>Ports and processes</h2>
 <p><code>port 3000</code> says what listens on the port: the command, its pid
 and the folder it runs in, and asks whether to stop it.

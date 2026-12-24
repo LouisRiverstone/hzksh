@@ -114,6 +114,9 @@ name = "français"
 "copied {hash}" = "copié {hash}"
 "port {port} is held by a process of another user; `sudo ss -ltnp 'sport = :{port}'` names it" = "le port {port} est tenu par un processus d'un autre utilisateur ; `sudo ss -ltnp 'sport = :{port}'` le nomme"
 "nothing listens on port {port}" = "rien n'écoute sur le port {port}"
+"reminder {id} at {time}" = "rappel {id} à {time}"
+"later {id} runs at {time}: {command}" = "later {id} se lance à {time} : {command}"
+"later: nothing waiting as {id}; `later list` shows them" = "later : rien n'attend sous {id} ; `later list` les montre"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Change de dossier : le dossier personnel sans argument, le précédent avec -, CDPATH pour les noms simples. -L garde les liens symboliques dans le chemin."
@@ -287,6 +290,11 @@ name = "français"
 "deletes it" = "le supprime"
 "Shows what listens on the port: command, pid and folder, and asks whether to stop it; --kill stops it without asking." = "Montre ce qui écoute sur le port : commande, pid et dossier, et demande s'il faut l'arrêter ; --kill l'arrête sans demander."
 "stop it? [y/N] " = "l'arrêter ? [y/N] "
+"Reminds you after the delay (10m, 1h, 90s), in the terminal and on the desktop; later list shows the reminders waiting." = "Vous rappelle après le délai (10m, 1h, 90s), dans le terminal et sur le bureau ; later list montre les rappels en attente."
+"Runs the command after the delay (10m, 1h, 90s) as a background job; list shows what is waiting, cancel stops it." = "Lance la commande après le délai (10m, 1h, 90s) en tâche de fond ; list montre ce qui attend, cancel l'arrête."
+"reminder" = "rappel"
+"command" = "commande"
+
 
 
 

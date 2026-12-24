@@ -338,6 +338,16 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Shows what listens on the port: command, pid and folder, and asks whether to stop it; --kill stops it without asking.",
     ),
     (
+        "remind",
+        "remind delay text...",
+        "Reminds you after the delay (10m, 1h, 90s), in the terminal and on the desktop; later list shows the reminders waiting.",
+    ),
+    (
+        "later",
+        "later delay command... | later list | later cancel n...",
+        "Runs the command after the delay (10m, 1h, 90s) as a background job; list shows what is waiting, cancel stops it.",
+    ),
+    (
         "times",
         "times",
         "Prints the user and system time used by the shell and by the commands it ran.",

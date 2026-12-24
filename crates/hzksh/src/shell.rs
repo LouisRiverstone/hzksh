@@ -511,6 +511,8 @@ pub struct Shell {
     pub path_cache: PathCache,
     /// Secret values read for `with` and `[secrets] for` (memory only).
     pub vault: crate::vault::Cache,
+    /// What `remind` and `later` left waiting.
+    pub later: Vec<crate::builtins::later::Pending>,
     /// Set by `exit`: the REPL stops after the current line.
     pub exit_requested: Option<i32>,
     pub jobs: JobTable,
@@ -674,6 +676,7 @@ impl Shell {
             last_status: 0,
             path_cache: PathCache::default(),
             vault: crate::vault::Cache::default(),
+            later: Vec::new(),
             exit_requested: None,
             jobs: JobTable::default(),
             job_control: None,

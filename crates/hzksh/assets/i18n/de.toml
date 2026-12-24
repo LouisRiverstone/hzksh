@@ -114,6 +114,9 @@ name = "Deutsch"
 "copied {hash}" = "{hash} kopiert"
 "port {port} is held by a process of another user; `sudo ss -ltnp 'sport = :{port}'` names it" = "Port {port} gehört einem Prozess eines anderen Benutzers; `sudo ss -ltnp 'sport = :{port}'` nennt ihn"
 "nothing listens on port {port}" = "nichts lauscht auf Port {port}"
+"reminder {id} at {time}" = "Erinnerung {id} um {time}"
+"later {id} runs at {time}: {command}" = "later {id} läuft um {time}: {command}"
+"later: nothing waiting as {id}; `later list` shows them" = "later: nichts wartet als {id}; `later list` zeigt sie"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Wechselt das Verzeichnis: ohne Argument ins Home-Verzeichnis, mit - ins vorherige, CDPATH für einfache Namen. -L behält symbolische Links im Pfad."
@@ -287,6 +290,11 @@ name = "Deutsch"
 "deletes it" = "löscht ihn"
 "Shows what listens on the port: command, pid and folder, and asks whether to stop it; --kill stops it without asking." = "Zeigt, was auf dem Port lauscht: Befehl, PID und Ordner, und fragt, ob es beendet werden soll; --kill beendet ohne Frage."
 "stop it? [y/N] " = "beenden? [y/N] "
+"Reminds you after the delay (10m, 1h, 90s), in the terminal and on the desktop; later list shows the reminders waiting." = "Erinnert dich nach der Wartezeit (10m, 1h, 90s), im Terminal und auf dem Desktop; later list zeigt die wartenden Erinnerungen."
+"Runs the command after the delay (10m, 1h, 90s) as a background job; list shows what is waiting, cancel stops it." = "Führt den Befehl nach der Wartezeit (10m, 1h, 90s) als Hintergrundjob aus; list zeigt, was wartet, cancel stoppt es."
+"reminder" = "Erinnerung"
+"command" = "Befehl"
+
 
 
 

@@ -115,6 +115,9 @@ messages = [
   "copied {hash}",
   "port {port} is held by a process of another user; `sudo ss -ltnp 'sport = :{port}'` names it",
   "nothing listens on port {port}",
+  "reminder {id} at {time}",
+  "later {id} runs at {time}: {command}",
+  "later: nothing waiting as {id}; `later list` shows them",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -290,4 +293,8 @@ whole = [
   "deletes it",
   "Shows what listens on the port: command, pid and folder, and asks whether to stop it; --kill stops it without asking.",
   "stop it? [y/N] ",
+  "Reminds you after the delay (10m, 1h, 90s), in the terminal and on the desktop; later list shows the reminders waiting.",
+  "Runs the command after the delay (10m, 1h, 90s) as a background job; list shows what is waiting, cancel stops it.",
+  "reminder",
+  "command",
 ]
