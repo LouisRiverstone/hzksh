@@ -379,6 +379,39 @@ pub fn on_windows_drive(dir: &std::path::Path) -> bool {
         })
 }
 
+/// The default gateway in `/proc/net/route` (`Gateway` is hex, little
+/// endian): under WSL's NAT, the Windows host.
+pub fn gateway(table: &str) -> Option<std::net::Ipv4Addr> {
+    table.lines().skip(1).find_map(|line| {
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        if fields.get(1) != Some(&"00000000") {
+            return None;
+        }
+        let raw = u32::from_str_radix(fields.get(2)?, 16).ok()?;
+        (raw != 0).then(|| std::net::Ipv4Addr::from(raw.to_le_bytes()))
+    })
+}
+
+/// `networkingMode` in the `.wslconfig` of the Windows user, read only when
+/// that folder is already known (no Windows program runs for it).
+pub fn networking_mode(data: Option<&std::path::Path>) -> Option<String> {
+    let kept = data?.join("hzksh/windows-home");
+    let home = std::fs::read_to_string(kept).ok()?;
+    let text =
+        std::fs::read_to_string(std::path::Path::new(home.trim()).join(".wslconfig")).ok()?;
+    ini_value(&text, "wsl2", "networkingMode").map(|mode| mode.to_ascii_lowercase())
+}
+
+/// The address of Windows as seen from here: `127.0.0.1` in mirrored mode,
+/// else the NAT gateway.
+pub fn windows_host(data: Option<&std::path::Path>) -> Option<String> {
+    if networking_mode(data).as_deref() == Some("mirrored") {
+        return Some("127.0.0.1".to_owned());
+    }
+    let table = std::fs::read_to_string("/proc/net/route").ok()?;
+    gateway(&table).map(|address| address.to_string())
+}
+
 /// The first display language of the Windows user (`pt-BR`).
 pub fn windows_language() -> Option<String> {
     let lines = registry(
@@ -685,6 +718,18 @@ fn quoted(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_gateway_comes_from_the_route_table() {
+        let table = "Iface\tDestination\tGateway \tFlags\n\
+                     eth0\t00000000\t01901CAC\t0003\n\
+                     eth0\t00901CAC\t00000000\t0001\n";
+        assert_eq!(
+            gateway(table),
+            Some(std::net::Ipv4Addr::new(172, 28, 144, 1))
+        );
+        assert_eq!(gateway("Iface\tDestination\tGateway\n"), None);
+    }
+
     #[test]
     fn console_text_comes_back_as_utf8() {
         let table = upper_half("850").unwrap();

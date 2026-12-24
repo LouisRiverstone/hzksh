@@ -142,6 +142,12 @@ name = "日本語"
 "the time zone agrees with Windows ({offset})" = "タイムゾーンは Windows と合っている ({offset})"
 "the Linux time zone ({linux}) is not Windows' ({zone}, {windows})" = "Linux のタイムゾーン ({linux}) が Windows ({zone}、{windows}) と違う"
 "{path}: needs {interpreter}, which is not in PATH" = "{path}: {interpreter} が必要だが PATH にない"
+"{host}:{number} answers" = "{host}:{number} は応答する"
+"{host}:{number}: nothing listens there on Windows, or it listens only on its own localhost (bind it to 0.0.0.0, or use networkingMode=mirrored)" = "{host}:{number}: Windows 側で何も待ち受けていないか、Windows の localhost だけで待ち受けている (0.0.0.0 にバインドするか networkingMode=mirrored を使う)"
+"{host}:{number}: no answer; the Windows firewall may block WSL (an inbound rule for the \"vEthernet (WSL)\" interface lets it in)" = "{host}:{number}: 応答なし。Windows ファイアウォールが WSL を遮断しているかもしれない (\"vEthernet (WSL)\" インターフェイスの受信規則で許可できる)"
+"network: {mode}, Windows at {host}" = "ネットワーク: {mode}、Windows は {host}"
+"names resolve (DNS {server})" = "名前解決できる (DNS {server})"
+"names do not resolve through {server}: often a VPN on Windows" = "{server} で名前解決できない。Windows の VPN が原因のことが多い"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -351,6 +357,11 @@ name = "日本語"
 "the clock agrees with Windows" = "時計は Windows と合っている"
 "run `sudo hwclock -s`; if it does not help, `wsl.exe --shutdown` and open the terminal again" = "`sudo hwclock -s` を実行する。直らなければ `wsl.exe --shutdown` してターミナルを開き直す"
 "pick yours from `timedatectl list-timezones` and run `sudo timedatectl set-timezone Region/City`" = "`timedatectl list-timezones` から選び、`sudo timedatectl set-timezone Region/City` を実行する"
+"winhost: no route to Windows" = "winhost: Windows への経路がない"
+"usage: winhost [PORT...]" = "使い方: winhost [PORT...]"
+"Under WSL, prints the address of Windows as seen from Linux ($WINHOST); with ports, says whether something on Windows answers on each." = "WSL で、Linux から見た Windows のアドレス ($WINHOST) を表示する。ポートを渡すと、Windows 側でそれぞれ応答があるか示す。"
+"add `dnsTunneling=true` (or `networkingMode=mirrored`) under [wsl2] in %USERPROFILE%\\.wslconfig, then `wsl.exe --shutdown`" = "%USERPROFILE%\\.wslconfig の [wsl2] に `dnsTunneling=true` (または `networkingMode=mirrored`) を追加し、`wsl.exe --shutdown` を実行する"
+
 
 
 

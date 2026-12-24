@@ -359,6 +359,15 @@ fn set_standard_vars(shell: &mut Shell) {
             shell.vars.set(name, &value);
         }
     }
+    // Under WSL, where Windows is from here: `curl $WINHOST:8080`.
+    if shell.vars.get("WINHOST").is_none()
+        && crate::wsl::distro(&|name| shell.vars.get(name).map(str::to_owned)).is_some()
+    {
+        let data = hzksh_api::paths::data_home(&|name| shell.vars.get(name).map(str::to_owned));
+        if let Some(host) = crate::wsl::windows_host(data.as_deref()) {
+            shell.vars.export("WINHOST", Some(&host));
+        }
+    }
     let level = shell_level(shell.vars.get("SHLVL"));
     shell.vars.export("SHLVL", Some(&level.to_string()));
 }

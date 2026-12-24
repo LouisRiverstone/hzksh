@@ -143,6 +143,12 @@ messages = [
   "the time zone agrees with Windows ({offset})",
   "the Linux time zone ({linux}) is not Windows' ({zone}, {windows})",
   "{path}: needs {interpreter}, which is not in PATH",
+  "{host}:{number} answers",
+  "{host}:{number}: nothing listens there on Windows, or it listens only on its own localhost (bind it to 0.0.0.0, or use networkingMode=mirrored)",
+  "{host}:{number}: no answer; the Windows firewall may block WSL (an inbound rule for the \"vEthernet (WSL)\" interface lets it in)",
+  "network: {mode}, Windows at {host}",
+  "names resolve (DNS {server})",
+  "names do not resolve through {server}: often a VPN on Windows",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -354,4 +360,8 @@ whole = [
   "the clock agrees with Windows",
   "run `sudo hwclock -s`; if it does not help, `wsl.exe --shutdown` and open the terminal again",
   "pick yours from `timedatectl list-timezones` and run `sudo timedatectl set-timezone Region/City`",
+  "winhost: no route to Windows",
+  "usage: winhost [PORT...]",
+  "Under WSL, prints the address of Windows as seen from Linux ($WINHOST); with ports, says whether something on Windows answers on each.",
+  "add `dnsTunneling=true` (or `networkingMode=mirrored`) under [wsl2] in %USERPROFILE%\\.wslconfig, then `wsl.exe --shutdown`",
 ]

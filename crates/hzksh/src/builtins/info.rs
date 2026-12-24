@@ -368,6 +368,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Under WSL, opens a Windows Terminal tab with hzksh in the current folder.",
     ),
     (
+        "winhost",
+        "winhost [port...]",
+        "Under WSL, prints the address of Windows as seen from Linux ($WINHOST); with ports, says whether something on Windows answers on each.",
+    ),
+    (
         "times",
         "times",
         "Prints the user and system time used by the shell and by the commands it ran.",
