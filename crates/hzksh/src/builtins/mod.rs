@@ -14,6 +14,7 @@ mod imgcat;
 mod info;
 pub mod later;
 mod marks;
+mod onchange;
 mod out;
 mod port;
 pub mod snip;
@@ -58,7 +59,7 @@ pub fn help_entries() -> &'static [(&'static str, &'static str, &'static str)] {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 88] = [
+    let core: [(&'static str, crate::shell::Builtin); 89] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -137,6 +138,7 @@ pub fn install(shell: &mut Shell) {
         ("out", out::out),
         ("imgcat", imgcat::imgcat),
         ("t", task::t),
+        ("onchange", onchange::onchange),
         // Run by the executor (`crate::vault::inject`); here for `type` and `help`.
         ("with", |_, _, _| {
             Err(crate::ShellError::new(

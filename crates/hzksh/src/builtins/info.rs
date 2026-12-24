@@ -378,6 +378,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "With [terminal] keep_output on, prints what the Nth last command line wrote (1 = the last) as plain text, to pipe it on without running the command again: out | grep error.",
     ),
     (
+        "onchange",
+        "onchange [--no-clear] [PATTERN...] -- COMMAND...",
+        "Runs COMMAND, then again each time a file it watches changes, until Ctrl+C: every file under the current folder, or those matching the patterns (src/**/*.rs). Files git ignores are not watched. A change while COMMAND runs stops it and starts again.",
+    ),
+    (
         "t",
         "t [NAME [ARGS...]] | t -l",
         "Runs one of the project's tasks from the folder of the file that defines it: [tasks] of .hzksh.toml, the scripts of package.json, the Makefile's targets, the justfile's recipes, the Taskfile's tasks and the aliases of .cargo/config.toml. Without a name, a list to pick from, with how long each one took last time and whether it failed.",

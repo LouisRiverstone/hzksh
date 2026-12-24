@@ -102,6 +102,21 @@ recent first. A background job that ends shows at the next prompt with its exit
 status and how long it took: <code>[1]  done  make  ~/proj  exit 0 after
 3m10s</code>.</p>
 
+<h2 id="onchange">Running again when files change</h2>
+<p><code>onchange 'src/**/*.rs' -- cargo test</code> runs the command, then
+again each time a watched file changes, until <kbd>Ctrl+C</kbd>. Without
+patterns every file under the current folder is watched; files git ignores,
+and <code>.git</code>, <code>node_modules</code> and <code>target</code>, never
+are. It waits for saves to stop, clears the screen (<code>--no-clear</code>
+keeps it), names the file that changed, and ends each run with
+<code>✓ 3s</code> or <code>✗ exit 101 after 3s</code>. A change while the
+command still runs stops it, and everything it started, and runs it
+again. Files are compared every so often rather than through file-system
+events, so it also works on <code>/mnt/c</code> under WSL and on macOS; the
+pause between looks grows with the size of the tree. A command that writes
+into the watched folder starts itself again: point the patterns elsewhere or
+add the file to <code>.gitignore</code>.</p>
+
 <h2 id="pictures">Pictures in the terminal</h2>
 <p><code>imgcat photo.png</code> draws a PNG or JPEG in the terminal, fitted to
 its width (<code>--width 40</code> for fewer columns). It uses what the terminal

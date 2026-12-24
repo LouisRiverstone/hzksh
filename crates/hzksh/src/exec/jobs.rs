@@ -50,6 +50,26 @@ extern "C" fn on_interrupt(_: nix::libc::c_int) {
     INTERRUPTED.store(true, Ordering::Relaxed);
 }
 
+/// Runs `body` with Ctrl+C only noted (see [`interrupted`]), as an
+/// interactive shell always has it, and puts back what was there: a
+/// builtin that waits in a loop (`onchange`) can then stop cleanly in a
+/// script too.
+pub fn catching_interrupts<T>(body: impl FnOnce() -> T) -> T {
+    let action = SigAction::new(
+        SigHandler::Handler(on_interrupt),
+        SaFlags::SA_RESTART,
+        SigSet::empty(),
+    );
+    // SAFETY: the handler only stores to an atomic.
+    let before = unsafe { sigaction(Signal::SIGINT, &action) }.ok();
+    let result = body();
+    if let Some(before) = before {
+        // SAFETY: puts back the disposition read above.
+        let _ = unsafe { sigaction(Signal::SIGINT, &before) };
+    }
+    result
+}
+
 /// Exit status reported for a job stopped by Ctrl+Z (128 + SIGTSTP).
 pub const STATUS_STOPPED: i32 = 128 + Signal::SIGTSTP as i32;
 
