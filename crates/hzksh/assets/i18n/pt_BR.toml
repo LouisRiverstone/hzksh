@@ -192,6 +192,12 @@ name = "português (Brasil)"
 "{open} open" = "{open} abertas"
 "noted, {open} open" = "anotado, {open} abertas"
 "{open} open notes here (`note` lists them)" = "{open} notas abertas aqui (`note` lista as notas)"
+"unknown unit {unit}" = "unidade desconhecida: {unit}"
+"{text} has no unit" = "{text} não tem unidade"
+"{text} is not a number" = "{text} não é um número"
+"{text} is not a whole number" = "{text} não é um número inteiro"
+"{from} does not convert to {to}" = "{from} não se converte em {to}"
+"{days} days" = "{days} dias"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Muda o diretório: a home sem argumento, o anterior com -, CDPATH para nomes simples. -L mantém os links simbólicos no caminho."
@@ -513,6 +519,14 @@ name = "português (Brasil)"
 "qr: the text is too long for a QR code" = "qr: o texto é longo demais para um QR code"
 "no notes for this project; `note TEXT` adds one" = "nenhuma nota neste projeto; `note TEXTO` cria uma"
 "note: no open note has that number (`note` lists them)" = "note: nenhuma nota aberta tem esse número (`note` lista as notas)"
+"Sunday" = "domingo"
+"Monday" = "segunda-feira"
+"Tuesday" = "terça-feira"
+"Wednesday" = "quarta-feira"
+"Thursday" = "quinta-feira"
+"Friday" = "sexta-feira"
+"Saturday" = "sábado"
+
 
 
 

@@ -28,6 +28,12 @@ impl ArithVars for ReadOnly<'_> {
 /// the editor cannot see the shell's variables.
 pub fn preview(line: &str) -> Option<String> {
     let expression = expression(line)?;
+    // Units, dates and bases need no variables.
+    if let Some(result) =
+        crate::quantity::evaluate(expression, now(), &|text| plain(text, &|_| None))
+    {
+        return result.ok();
+    }
     let names = expression
         .replace("0x", "")
         .replace("0X", "")
@@ -46,7 +52,29 @@ pub fn evaluate(shell: &Shell, expression: &str) -> Result<String, crate::ShellE
     evaluate_with(expression, &|name| shell.var(name))
 }
 
+fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs() as i64)
+}
+
 fn evaluate_with(
+    expression: &str,
+    var: &dyn Fn(&str) -> Option<String>,
+) -> Result<String, crate::ShellError> {
+    if let Some(result) = crate::quantity::evaluate(expression, now(), &|text| plain(text, var)) {
+        return result;
+    }
+    plain(expression, var)
+}
+
+/// The plain calculator, without variables (for the units tests).
+#[cfg(test)]
+pub fn evaluate_plain(expression: &str) -> Result<String, crate::ShellError> {
+    plain(expression, &|_| None)
+}
+
+fn plain(
     expression: &str,
     var: &dyn Fn(&str) -> Option<String>,
 ) -> Result<String, crate::ShellError> {

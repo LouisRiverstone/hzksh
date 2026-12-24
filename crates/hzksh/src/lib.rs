@@ -30,6 +30,7 @@ pub mod posix_check;
 pub mod procs;
 pub mod project;
 pub mod prompt;
+pub mod quantity;
 pub mod rc;
 pub mod repl;
 pub mod safety;

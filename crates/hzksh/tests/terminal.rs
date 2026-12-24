@@ -658,6 +658,22 @@ fn project_notes_are_kept_outside_and_announced_on_entry() {
     assert!(home.join(".local/share/hzksh/notes").is_dir());
 }
 
+/// A line starting with `=` converts units, moves dates and writes bases,
+/// with the value shown while it is typed.
+#[test]
+fn the_calculator_converts_units_dates_and_bases() {
+    let mut term = Term::start("calcunits");
+    term.settle();
+    term.send("= 5 km in mi");
+    term.wait_for("3.106856 mi");
+    term.send("\r");
+    term.settle();
+    term.run("= 255 in hex", "0xff");
+    term.run("= 2027-03-01 - 2026-12-01", "90 days");
+    term.run("= 2027-03-01 + 2w", "2027-03-15, Monday");
+    term.run("= 5 km in kg", "km does not convert to kg");
+}
+
 #[test]
 fn resizing_updates_columns() {
     let mut term = Term::start("resize");

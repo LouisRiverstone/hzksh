@@ -56,6 +56,12 @@ the command it ran.</p>
 
 <h3>Calculator</h3>
 <p>A line that starts with <code>=</code> is a calculation, not a command: <code>= 2^10 / 3</code> prints <code>341.333333333333</code> and copies it (with the clipboard plugin on). <code>^</code> is a power and division keeps the decimals; variables can be used (<code>= total / 4</code>) and are never changed. While the line is typed, its value shows after it.</p>
+<p>It also converts units, moves dates and writes numbers in other bases:</p>
+<ul>
+  <li><code>= 5 km in mi</code>, <code>= 3 GiB in MB</code>, <code>= 2h30m in min</code>, <code>= 72 F in C</code>. Lengths (mm to mi, ft, inch, nmi), masses (mg to t, oz, lb), data (B, KB to TB, KiB to TiB), time (ms, s, min, h, d, w) and temperatures (C, F, K) convert within their kind; <code>m</code> is a minute when the other side is a time.</li>
+  <li><code>= now + 90d</code> and <code>= today + 2w</code> give the date and weekday; <code>= 2027-03-01 - today</code> gives the days between.</li>
+  <li><code>= 0x1f + 0b101</code> reads hex, binary and octal (<code>0o17</code>), and <code>= 255 in hex</code> writes them (<code>bin</code>, <code>oct</code>, <code>dec</code>).</li>
+</ul>
 
 <h3>Scripts written for sh or bash</h3>
 <p>A script whose first line is <code>#!/bin/sh</code> or <code>#!/bin/bash</code> (also <code>#!/usr/bin/env bash</code>), a file with such a line run with <code>source</code>, and any script run with <code>hzksh --posix</code> or after <code>set -o posix</code> follow the sh rules: an unquoted <code>$x</code> is split on <code>IFS</code> and its wildcards match files, <code>echo</code> keeps <code>\t</code> as written unless given <code>-e</code>, and a builtin in a pipeline (<code>echo 1 | read x</code>) runs in a subshell. The prompt keeps the rules above. <code>hzksh doctor --script FILE</code> lists the lines of a script that give another result under the other rules.</p>

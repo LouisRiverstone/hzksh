@@ -193,6 +193,12 @@ messages = [
   "{open} open",
   "noted, {open} open",
   "{open} open notes here (`note` lists them)",
+  "unknown unit {unit}",
+  "{text} has no unit",
+  "{text} is not a number",
+  "{text} is not a whole number",
+  "{from} does not convert to {to}",
+  "{days} days",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -516,4 +522,11 @@ whole = [
   "qr: the text is too long for a QR code",
   "no notes for this project; `note TEXT` adds one",
   "note: no open note has that number (`note` lists them)",
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
 ]
