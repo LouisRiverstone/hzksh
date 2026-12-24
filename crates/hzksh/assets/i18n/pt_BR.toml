@@ -177,6 +177,10 @@ name = "português (Brasil)"
 "t: no task called {name} here; `t -l` lists them" = "t: não há tarefa chamada {name} aqui; `t -l` lista as que existem"
 "last time {took}" = "da última vez {took}"
 "last time failed with {status} after {took}" = "da última vez falhou com {status} após {took}"
+"{done} done in {took}" = "{done} concluídos em {took}"
+"{count} of {total} failed" = "{count} de {total} falharam"
+"{failed} failed" = "{failed} falharam"
+"exit {code}" = "saiu com {code}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Muda o diretório: a home sem argumento, o anterior com -, CDPATH para nomes simples. -L mantém os links simbólicos no caminho."
@@ -458,6 +462,8 @@ name = "português (Brasil)"
 "✗ cut short: files changed" = "✗ interrompido: arquivos mudaram"
 "waiting for changes (Ctrl+C stops)" = "esperando mudanças (Ctrl+C para)"
 "Runs COMMAND, then again each time a file it watches changes, until Ctrl+C: every file under the current folder, or those matching the patterns (src/**/*.rs). Files git ignores are not watched. A change while COMMAND runs stops it and starts again." = "Roda COMMAND e de novo a cada vez que um arquivo observado muda, até o Ctrl+C: todos os arquivos da pasta atual, ou os que combinam com os padrões (src/**/*.rs). Arquivos que o git ignora não são observados. Uma mudança enquanto COMMAND roda o interrompe e começa de novo."
+"Runs TEMPLATE once for each item, N at a time (the number of CPUs by default); without items, one per line of stdin. {} is the item, {.} the item without its extension, {/} its name without the folder and {//} its folder; with none of them the item goes at the end. Each run's output is printed whole when it ends, and at the end what failed, with its exit status." = "Roda TEMPLATE uma vez para cada item, N por vez (por padrão, o número de CPUs); sem itens, um por linha do stdin. {} é o item, {.} o item sem a extensão, {/} o nome sem a pasta e {//} a pasta; sem nenhum deles, o item vai no fim. A saída de cada execução sai inteira quando ela termina e, no fim, o que falhou, com o código de saída."
+
 
 
 

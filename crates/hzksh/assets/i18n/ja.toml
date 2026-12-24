@@ -177,6 +177,10 @@ name = "日本語"
 "t: no task called {name} here; `t -l` lists them" = "t: ここに {name} というタスクはありません。`t -l` で一覧を表示します"
 "last time {took}" = "前回 {took}"
 "last time failed with {status} after {took}" = "前回 {took} 後に {status} で失敗"
+"{done} done in {took}" = "{done} 件完了 ({took})"
+"{count} of {total} failed" = "{total} 件中 {count} 件が失敗"
+"{failed} failed" = "{failed} 件失敗"
+"exit {code}" = "終了コード {code}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -458,6 +462,8 @@ name = "日本語"
 "✗ cut short: files changed" = "✗ 中断: ファイルが変更されました"
 "waiting for changes (Ctrl+C stops)" = "変更を待っています (Ctrl+C で停止)"
 "Runs COMMAND, then again each time a file it watches changes, until Ctrl+C: every file under the current folder, or those matching the patterns (src/**/*.rs). Files git ignores are not watched. A change while COMMAND runs stops it and starts again." = "COMMAND を実行し、監視中のファイルが変わるたびに Ctrl+C まで再実行します: 現在のフォルダのすべてのファイル、またはパターン (src/**/*.rs) に合うファイル。git が無視するファイルは監視しません。COMMAND の実行中に変更があると中断してやり直します。"
+"Runs TEMPLATE once for each item, N at a time (the number of CPUs by default); without items, one per line of stdin. {} is the item, {.} the item without its extension, {/} its name without the folder and {//} its folder; with none of them the item goes at the end. Each run's output is printed whole when it ends, and at the end what failed, with its exit status." = "項目ごとに TEMPLATE を 1 回ずつ、同時に N 個（既定は CPU 数）実行します。項目がなければ stdin の 1 行ごと。{} は項目、{.} は拡張子なしの項目、{/} はフォルダなしの名前、{//} はフォルダです。どれもなければ項目は末尾に付きます。各実行の出力は終了時にまとめて表示され、最後に失敗したものを終了コード付きで示します。"
+
 
 
 

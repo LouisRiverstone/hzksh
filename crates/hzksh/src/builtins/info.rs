@@ -378,6 +378,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "With [terminal] keep_output on, prints what the Nth last command line wrote (1 = the last) as plain text, to pipe it on without running the command again: out | grep error.",
     ),
     (
+        "each",
+        "each [-jN] TEMPLATE [ITEM...]",
+        "Runs TEMPLATE once for each item, N at a time (the number of CPUs by default); without items, one per line of stdin. {} is the item, {.} the item without its extension, {/} its name without the folder and {//} its folder; with none of them the item goes at the end. Each run's output is printed whole when it ends, and at the end what failed, with its exit status.",
+    ),
+    (
         "onchange",
         "onchange [--no-clear] [PATTERN...] -- COMMAND...",
         "Runs COMMAND, then again each time a file it watches changes, until Ctrl+C: every file under the current folder, or those matching the patterns (src/**/*.rs). Files git ignores are not watched. A change while COMMAND runs stops it and starts again.",

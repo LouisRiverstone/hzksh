@@ -178,6 +178,10 @@ messages = [
   "t: no task called {name} here; `t -l` lists them",
   "last time {took}",
   "last time failed with {status} after {took}",
+  "{done} done in {took}",
+  "{count} of {total} failed",
+  "{failed} failed",
+  "exit {code}",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -461,4 +465,5 @@ whole = [
   "✗ cut short: files changed",
   "waiting for changes (Ctrl+C stops)",
   "Runs COMMAND, then again each time a file it watches changes, until Ctrl+C: every file under the current folder, or those matching the patterns (src/**/*.rs). Files git ignores are not watched. A change while COMMAND runs stops it and starts again.",
+  "Runs TEMPLATE once for each item, N at a time (the number of CPUs by default); without items, one per line of stdin. {} is the item, {.} the item without its extension, {/} its name without the folder and {//} its folder; with none of them the item goes at the end. Each run's output is printed whole when it ends, and at the end what failed, with its exit status.",
 ]
