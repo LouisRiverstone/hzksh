@@ -12,6 +12,7 @@ pub mod flow;
 pub mod getopts;
 mod info;
 mod marks;
+mod port;
 pub mod snip;
 mod tools;
 mod trash;
@@ -52,7 +53,7 @@ pub fn help_entries() -> &'static [(&'static str, &'static str, &'static str)] {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 76] = [
+    let core: [(&'static str, crate::shell::Builtin); 77] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -119,6 +120,7 @@ pub fn install(shell: &mut Shell) {
         ("mark", marks::mark),
         ("marks", marks::list),
         ("unmark", marks::unmark),
+        ("port", port::port),
         // Run by the executor (`crate::vault::inject`); here for `type` and `help`.
         ("with", |_, _, _| {
             Err(crate::ShellError::new(

@@ -310,6 +310,14 @@ reads it every time). It never becomes a variable of the session, so
 <code>env</code>, <code>set</code>, <code>set -x</code> and the history
 never show it.</p>
 
+<h2>Ports and processes</h2>
+<p><code>port 3000</code> says what listens on the port: the command, its pid
+and the folder it runs in, and asks whether to stop it.
+<code>port 3000 --kill</code> stops it without asking. A port held by another
+user's process says so, with the command that names it. Tab after
+<code>kill</code> offers your processes, busiest first, by their command
+line, with pid, CPU and memory; picking one puts in its pid.</p>
+
 <h2>Marks</h2>
 <p>A mark is a name for a directory you go back to often.</p>
 <pre><code>mark api                       # this directory is now @api

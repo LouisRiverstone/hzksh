@@ -112,6 +112,8 @@ name = "português (Brasil)"
 "tip: {key} does this" = "dica: {key} faz isto"
 "usually ~{usual}" = "normalmente ~{usual}"
 "copied {hash}" = "copiado {hash}"
+"port {port} is held by a process of another user; `sudo ss -ltnp 'sport = :{port}'` names it" = "a porta {port} está com um processo de outro usuário; `sudo ss -ltnp 'sport = :{port}'` mostra qual"
+"nothing listens on port {port}" = "nada escuta na porta {port}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Muda o diretório: a home sem argumento, o anterior com -, CDPATH para nomes simples. -L mantém os links simbólicos no caminho."
@@ -283,6 +285,9 @@ name = "português (Brasil)"
 "puts the changes back and drops the stash" = "devolve as mudanças e apaga o stash"
 "shows its diff" = "mostra o diff"
 "deletes it" = "apaga o stash"
+"Shows what listens on the port: command, pid and folder, and asks whether to stop it; --kill stops it without asking." = "Mostra o que escuta na porta: comando, pid e pasta, e pergunta se quer encerrar; --kill encerra sem perguntar."
+"stop it? [y/N] " = "encerrar? [s/N] "
+
 
 
 
