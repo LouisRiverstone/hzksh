@@ -1613,10 +1613,12 @@ dependencies = [
  "hzksh-seg-zig",
  "jiff 0.2.46",
  "lscolors",
+ "minisign-verify",
  "nix",
  "nu-ansi-term",
  "reedline",
  "regex",
+ "sha2",
  "toml",
  "unicode-width",
 ]
@@ -2888,6 +2890,12 @@ checksum = "488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a"
 dependencies = [
  "autocfg",
 ]
+
+[[package]]
+name = "minisign-verify"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "beec7eed7f5c4e28fcd0d431e33deda1cc005573e05cf652d00039e7a8877075"
 
 [[package]]
 name = "mio"

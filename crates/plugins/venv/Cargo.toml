@@ -3,6 +3,7 @@ name = "hzksh-plugin-venv"
 description = "Python virtual environments: mkv, py, and a warning for pip install outside one"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

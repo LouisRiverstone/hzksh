@@ -79,6 +79,26 @@ or `doas`. These options change what it does:
 - `sh install.sh --from DIR` installs without downloading, from release
   files already in `DIR`: `SHA256SUMS` and the package or archive for your
   system. It works offline, for example on a machine without internet.
+- `HZKSH_REQUIRE_SIGNATURE=1` stops unless the signature of `SHA256SUMS`
+  is checked (see below).
+
+`SHA256SUMS` is signed with [minisign](https://jedisct1.github.io/minisign/).
+When `minisign` or `rsign` is installed, the install script checks the
+signature against this key, also in `packaging/minisign.pub`:
+
+```
+RWS35WI7oOiimINl5bCvX/SJV0sr8gYm22sC1hnTcQtV/9t45+pT+ZWg
+```
+
+To check a download by hand:
+
+```sh
+minisign -Vm SHA256SUMS -P RWS35WI7oOiimINl5bCvX/SJV0sr8gYm22sC1hnTcQtV/9t45+pT+ZWg
+sha256sum -c --ignore-missing SHA256SUMS
+```
+
+`hzksh update` always checks the signature, and installs nothing from a
+release that has none.
 
 ### Debian / Ubuntu
 
@@ -757,6 +777,7 @@ shell keeps running. The API reference is in the doc comments of
 ## Building and testing
 
 ```sh
+scripts/gate.sh                        # every check a pull request must pass
 cargo build --release                  # target/release/hzksh
 cargo test --workspace                 # unit, /bin/sh compatibility, fuzzing and pty tests
 HZKSH_FUZZ_ROUNDS=400000 cargo test -p hzksh --test fuzz   # fuzz longer
@@ -768,10 +789,13 @@ cargo build --release && cargo run -p hzksh-docs -- demo target/release/hzksh do
                                        # records the animation above again
 ```
 
-On every pull request, CI builds `main` and the branch on the same runner,
-runs the startup time and these benchmarks for both in turns, and fails if
-the branch is more than 30% slower in any of them. The job summary has the
-table. When a slowdown is on purpose, add the `slower-ok` label to the PR.
+`scripts/gate.sh` runs what CI runs: formatting, clippy, the tests, the API
+docs and `cargo audit`. With `--bench` it also builds `main` in a worktree,
+times both builds in turns and fails if the branch is more than 30% slower
+in the startup time or in any of these benchmarks. On pull requests CI runs
+the same comparison; a slowdown on purpose gets the `slower-ok` label.
+
+The minimum Rust version is 1.95 (`rust-version` in `Cargo.toml`).
 
 The repository has the following layout:
 
@@ -783,8 +807,20 @@ The repository has the following layout:
 | `crates/plugins/*` | The built-in plugins and segments. |
 | `packaging/` | Release packaging: nfpm config, `/etc/shells` scripts and the PKGBUILD. |
 
-To release a version, set it in `Cargo.toml` and push a tag `vX.Y.Z`. The
-`release` workflow builds the binaries and packages and publishes them.
+To release a version, set it in `Cargo.toml`, merge, and tag the merge
+`vX.Y.Z`. Then either push the tag and let the `release` workflow build and
+publish, or build on your own machine:
+
+```sh
+scripts/release.sh             # Linux binaries, packages, SHA256SUMS and signature in dist/
+git push origin vX.Y.Z
+scripts/release.sh --publish   # the same, then the GitHub release
+```
+
+`scripts/release.sh` needs `cargo-zigbuild`, zig 0.13, nfpm, groff, and
+`minisign` or `rsign` with the release key (`HZKSH_SIGNING_KEY`, by default
+`~/.config/hzksh-release/minisign.key`). macOS builds need a Mac: the
+workflow makes them, the script does not.
 
 ## License
 

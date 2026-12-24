@@ -3,6 +3,7 @@ name = "hzksh-plugin-command-not-found"
 description = "Package suggestions for unknown commands in hzksh"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

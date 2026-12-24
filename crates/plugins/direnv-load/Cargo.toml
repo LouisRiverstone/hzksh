@@ -3,6 +3,7 @@ name = "hzksh-plugin-direnv-load"
 description = "Applies the direnv environment when the directory changes"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

@@ -3,6 +3,7 @@ name = "hzksh-seg-yazi"
 description = "Nested yazi shell prompt segment for hzksh"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

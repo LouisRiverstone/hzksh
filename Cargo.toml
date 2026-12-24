@@ -5,6 +5,7 @@ members = ["crates/hzksh", "crates/hzksh-api", "crates/hzksh-docs", "crates/plug
 [workspace.package]
 version = "0.9.1"
 edition = "2024"
+rust-version = "1.95"
 license = "MIT"
 repository = "https://github.com/LouisRiverstone/hzksh"
 

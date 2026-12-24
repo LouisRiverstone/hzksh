@@ -3,6 +3,7 @@ name = "hzksh-plugin-git-auto-fetch"
 description = "Background git fetch for hzksh"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

@@ -3,6 +3,7 @@ name = "hzksh-seg-mc"
 description = "Nested Midnight Commander shell prompt segment for hzksh"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

@@ -3,6 +3,7 @@ name = "hzksh-plugin-magic-enter"
 description = "Enter on an empty line runs git status or ls"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

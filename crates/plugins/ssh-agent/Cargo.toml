@@ -3,6 +3,7 @@ name = "hzksh-plugin-ssh-agent"
 description = "Starts or reuses ssh-agent and adds the configured keys"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
