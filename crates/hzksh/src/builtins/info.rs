@@ -317,6 +317,16 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
     ),
 ];
 
+/// The first sentence of a description, without its full stop (`。` too).
+fn first_sentence(description: &str) -> &str {
+    let end = [". ", "。"]
+        .iter()
+        .filter_map(|stop| description.find(stop))
+        .min()
+        .unwrap_or(description.len());
+    description[..end].trim_end_matches(['.', '。'])
+}
+
 /// Names that are the same builtin as another entry.
 fn canonical(name: &str) -> &str {
     match name {
@@ -339,9 +349,13 @@ pub fn help(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             .unwrap_or(0)
             .min(44);
         for (_, usage, description) in HELP {
-            let first = description.split(". ").next().unwrap_or(description);
-            let first = first.trim_end_matches('.');
-            writeln!(io.stdout, "{usage:<width$}  {first}").map_err(io_error)?;
+            let description = crate::i18n::tr(description);
+            writeln!(
+                io.stdout,
+                "{usage:<width$}  {}",
+                first_sentence(&description)
+            )
+            .map_err(io_error)?;
         }
         return Ok(0);
     }
@@ -356,6 +370,7 @@ pub fn help(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             status = crate::exec::run_program(shell, &program, &io.streams);
             continue;
         };
+        let description = crate::i18n::tr(description);
         writeln!(io.stdout, "{usage}\n    {description}").map_err(io_error)?;
     }
     Ok(status)
@@ -414,6 +429,25 @@ pub fn times(_: &mut Shell, _: &[String], io: &mut StdIo) -> Result<i32, ShellEr
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_description_can_be_translated() {
+        let english: toml::Table = include_str!("../../assets/i18n/en.toml").parse().unwrap();
+        let whole: Vec<&str> = english["whole"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(toml::Value::as_str)
+            .collect();
+        for (name, _, description) in HELP {
+            assert!(
+                whole.contains(description),
+                "{name}: add its description to en.toml `whole`"
+            );
+        }
+        assert_eq!(first_sentence("Prints. More."), "Prints");
+        assert_eq!(first_sentence("表示する。-P は"), "表示する");
+    }
 
     #[test]
     fn every_builtin_has_help() {
