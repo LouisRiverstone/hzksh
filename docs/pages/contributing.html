@@ -1,0 +1,114 @@
+<h1>Opening a pull request</h1>
+<p>Every change reaches <code>main</code> through a pull request, one per step
+of the roadmap (issue #1). This page says how to branch, what to check
+before pushing, how to write the commit and the pull request, and when it is
+merged. Pull requests, commits and code comments are written in English.</p>
+
+<h2>Branch</h2>
+<ul>
+  <li>Start from an up-to-date <code>main</code>:
+  <code>git checkout main &amp;&amp; git pull</code>.</li>
+  <li>Name the branch <code>&lt;type&gt;/&lt;item&gt;-&lt;slug&gt;</code>, where
+  the item is the roadmap number: <code>feat/135-project-tasks</code>,
+  <code>fix/126-dir-as-command</code>. Without an item:
+  <code>docs/pr-guide</code>.</li>
+  <li>Types: <code>feat</code> (new behavior), <code>fix</code> (a bug),
+  <code>perf</code>, <code>refactor</code> (no behavior change),
+  <code>docs</code>, <code>test</code>, <code>chore</code> (version bumps,
+  tooling).</li>
+  <li>One step per branch. Do not stack branches: deleting a merged base
+  branch closes the pull request built on it.</li>
+  <li>Never commit to <code>main</code>, never force-push a shared branch,
+  and never move or rewrite a tag that was pushed.</li>
+</ul>
+
+<h2>Before pushing</h2>
+<p>Run the gate. It is the same check the CI runs, and while the CI is off it
+is the only one:</p>
+<pre><code>set -o pipefail
+bash scripts/gate.sh --fix    # fmt, clippy -D warnings, every test, the API docs
+bash scripts/gate.sh --bench  # also startup, loop and memory against the last release</code></pre>
+<p>It must end with <code>GATE OK</code>. Do not pipe it into
+<code>tail</code> without <code>pipefail</code>: that hides a failure.</p>
+<p>The same change also carries:</p>
+<ul>
+  <li><strong>Tests.</strong> A unit test for each piece of logic (a parser,
+  a rule, a conversion), and a terminal test in
+  <code>crates/hzksh/tests/terminal.rs</code> for what only shows at the
+  prompt (keys, menus, questions). Tests run with a temporary
+  <code>HOME</code>, create files only inside it, and never signal a process
+  they did not start.</li>
+  <li><strong>Translations.</strong> Text the user reads goes in
+  <code>crates/hzksh/assets/i18n/en.toml</code> and in the seven other
+  catalogs, with the same <code>{fields}</code>. The descriptions of
+  builtins in <code>help</code> go in the <code>whole</code> list. Names of
+  commands, options, config keys and exit codes are never translated.</li>
+  <li><strong>Documentation.</strong> The user guide
+  (<code>docs/pages/</code>), the README and the commented defaults in
+  <code>crates/hzksh/assets/config.default.toml</code> change with the
+  behavior. A new <code>hzksh</code> subcommand also updates the help
+  snapshot: <code>HZKSH_BLESS=1 cargo test -p hzksh --test cli</code>.</li>
+  <li><strong>No other Markdown files.</strong> <code>README.md</code> is the
+  only <code>.md</code> file in the repository. Notes for reviewers go in the
+  pull request; notes for readers of the code go in doc comments.</li>
+  <li><strong>Neutral wording.</strong> Code, comments, docs and pull
+  requests describe what hzksh does without naming other interactive shells
+  or their frameworks and themes. Comparing with <code>bash</code> for
+  script behavior is fine.</li>
+</ul>
+
+<h2>Commit</h2>
+<ul>
+  <li>One commit per pull request is the norm; more are fine when each one
+  builds and passes the gate.</li>
+  <li>Subject: <code>&lt;type&gt;: &lt;what the user can now do or no longer
+  hits&gt;</code>, lower case after the colon, no period:
+  <code>feat: t lists the project's tasks with what each one runs</code>.</li>
+  <li>No AI co-author trailers and no "generated with" lines. Human
+  co-authors stay.</li>
+</ul>
+
+<h2>Pull request</h2>
+<p>Base <code>main</code>. The title is the commit subject. The body has
+these sections, in this order; leave out one that would be empty, except
+Database:</p>
+<pre><code>## Why
+What was wrong or missing, for whom, in one or two sentences. "Item N of
+the roadmap (#1)." Never "Closes #1": the roadmap stays open.
+
+## What changed
+- One line per behavior the user sees, not per file.
+
+## Decisions / trade-offs
+- Each choice a reviewer could question, with the reason and what it costs.
+
+## How to test
+- [ ] `scripts/gate.sh` → `GATE OK` (say "run locally" while the CI is off).
+- [ ] A command or keystroke, and what it prints. Each box was checked by
+      the author before opening the pull request.
+
+## Database
+Migrations, or "Nothing", after checking the diff.
+
+## Out of scope
+What a reviewer might expect here and is left for later.</code></pre>
+<ul>
+  <li>Say what was not verified and why ("no sshd here: tested with a fake
+  <code>ssh</code>").</li>
+  <li>Numbers come from measurements in this change, never estimates
+  presented as results.</li>
+  <li>Plain words: no "seamless", "robust", "leverage", no lists of praise.
+  A reviewer should be able to check every sentence.</li>
+</ul>
+
+<h2>Merging</h2>
+<ul>
+  <li>A pull request is merged once the gate passes and every box in
+  <em>How to test</em> is checked. The merge commit is
+  <code>Merge #N: &lt;title&gt;</code>; while the CI is off it ends in
+  <code>[skip ci]</code>, so the merge does not start paid runs.</li>
+  <li>The branch is deleted after the merge, and the roadmap item is ticked
+  with the pull request number: <code>- [x] **135. Project tasks** (#190)</code>.</li>
+  <li>Releases are separate: <code>scripts/release.sh</code> builds and signs
+  them locally, and a release is published only with the owner's go-ahead.</li>
+</ul>

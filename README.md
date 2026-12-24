@@ -858,6 +858,14 @@ scripts/release.sh --publish   # the same, then the GitHub release
 `~/.config/hzksh-release/minisign.key`). macOS builds need a Mac: the
 workflow makes them, the script does not.
 
+## Contributing
+
+Changes reach `main` through one pull request per roadmap step (issue #1),
+each passing `scripts/gate.sh` first. Branch names, the commit and
+pull-request format, translations, tests and when a pull request is merged
+are in [Opening a pull request](docs/pages/contributing.html), also part of
+the documentation site.
+
 ## License
 
 MIT
