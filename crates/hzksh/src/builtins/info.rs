@@ -333,6 +333,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Runs the command with the secrets named in [secrets] of config.toml, read when needed and kept in memory only: the session's variables, env, set and the history never see them.",
     ),
     (
+        "port",
+        "port number [--kill]",
+        "Shows what listens on the port: command, pid and folder, and asks whether to stop it; --kill stops it without asking.",
+    ),
+    (
         "times",
         "times",
         "Prints the user and system time used by the shell and by the commands it ran.",

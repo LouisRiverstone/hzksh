@@ -113,6 +113,8 @@ messages = [
   "tip: {key} does this",
   "usually ~{usual}",
   "copied {hash}",
+  "port {port} is held by a process of another user; `sudo ss -ltnp 'sport = :{port}'` names it",
+  "nothing listens on port {port}",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -286,4 +288,6 @@ whole = [
   "puts the changes back and drops the stash",
   "shows its diff",
   "deletes it",
+  "Shows what listens on the port: command, pid and folder, and asks whether to stop it; --kill stops it without asking.",
+  "stop it? [y/N] ",
 ]

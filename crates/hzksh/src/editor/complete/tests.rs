@@ -336,3 +336,33 @@ fn survives_random_lines_at_every_cursor() {
         }
     }
 }
+
+#[test]
+fn kill_offers_processes_by_their_command_and_inserts_the_pid() {
+    // A process of this test only, stopped by the pid it was given.
+    let mut child = std::process::Command::new("sleep")
+        .arg("98765")
+        .spawn()
+        .unwrap();
+    let pid = child.id().to_string();
+    let completer = completer(std::env::temp_dir());
+    let found = completer.items(&split("kill sleep 98765"));
+    let _ = child.kill();
+    let _ = child.wait();
+    let item = found
+        .iter()
+        .find(|item| item.value == pid)
+        .expect("the child is offered");
+    assert_eq!(item.display, "sleep 98765");
+    assert!(
+        item.description
+            .as_deref()
+            .is_some_and(|text| text.starts_with(&pid))
+    );
+    // Options and jobs are not processes.
+    assert!(
+        values(&completer, "kill -")
+            .iter()
+            .all(|value| value.starts_with('-'))
+    );
+}

@@ -407,6 +407,27 @@ impl ShellCompleter {
         if let Some(items) = self.plugin(&words, &state.cwd, &state.glyphs) {
             return items;
         }
+        // `kill <Tab>`: the user's processes, busiest first.
+        if words[0] == "kill" && !word.starts_with(['-', '%']) {
+            let processes = crate::procs::own();
+            return best(processes, word, |process| process.command.as_str())
+                .into_iter()
+                .map(|(process, matched)| Item {
+                    value: process.pid.to_string(),
+                    display: process.command.chars().take(60).collect(),
+                    description: Some(format!(
+                        "{}  {:.1}%  {}",
+                        process.pid,
+                        process.cpu,
+                        crate::procs::human_bytes(process.memory)
+                    )),
+                    complete: true,
+                    verbatim: false,
+                    style: None,
+                    matched: matched.into_iter().filter(|at| *at < 60).collect(),
+                })
+                .collect();
+        }
         let dirs_only = matches!(words[0].as_str(), "cd" | "pushd" | "rmdir");
         if let Some(prefix) = word
             .strip_prefix('@')

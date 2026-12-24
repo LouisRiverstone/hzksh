@@ -23,6 +23,7 @@ pub mod parse;
 pub mod picker;
 pub mod plugin_host;
 pub mod posix_check;
+pub mod procs;
 pub mod project;
 pub mod prompt;
 pub mod rc;

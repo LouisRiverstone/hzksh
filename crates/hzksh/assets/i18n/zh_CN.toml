@@ -112,6 +112,8 @@ name = "简体中文"
 "tip: {key} does this" = "提示：{key} 可以做到这一点"
 "usually ~{usual}" = "通常 ~{usual}"
 "copied {hash}" = "已复制 {hash}"
+"port {port} is held by a process of another user; `sudo ss -ltnp 'sport = :{port}'` names it" = "端口 {port} 被另一个用户的进程占用；`sudo ss -ltnp 'sport = :{port}'` 可以查看"
+"nothing listens on port {port}" = "没有进程在端口 {port} 上监听"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -283,6 +285,9 @@ name = "简体中文"
 "puts the changes back and drops the stash" = "恢复改动并删除 stash"
 "shows its diff" = "显示它的 diff"
 "deletes it" = "删除它"
+"Shows what listens on the port: command, pid and folder, and asks whether to stop it; --kill stops it without asking." = "显示在该端口监听的进程：命令、pid 和文件夹，并询问是否停止；--kill 不询问直接停止。"
+"stop it? [y/N] " = "停止它？[y/N] "
+
 
 
 

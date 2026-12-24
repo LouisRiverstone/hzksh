@@ -112,6 +112,8 @@ name = "日本語"
 "tip: {key} does this" = "ヒント: {key} でこれができる"
 "usually ~{usual}" = "普段は ~{usual}"
 "copied {hash}" = "{hash} をコピーした"
+"port {port} is held by a process of another user; `sudo ss -ltnp 'sport = :{port}'` names it" = "ポート {port} は別のユーザーのプロセスが使っている。`sudo ss -ltnp 'sport = :{port}'` で確認できる"
+"nothing listens on port {port}" = "ポート {port} で待ち受けているものはない"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -283,6 +285,9 @@ name = "日本語"
 "puts the changes back and drops the stash" = "変更を戻し、stash を消す"
 "shows its diff" = "差分を表示する"
 "deletes it" = "削除する"
+"Shows what listens on the port: command, pid and folder, and asks whether to stop it; --kill stops it without asking." = "ポートで待ち受けているもの (コマンド、pid、フォルダー) を表示し、止めるか尋ねる。--kill は尋ねずに止める。"
+"stop it? [y/N] " = "止める? [y/N] "
+
 
 
 
