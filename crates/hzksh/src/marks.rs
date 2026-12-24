@@ -105,11 +105,13 @@ fn windows_folder(shell: &Shell, name: &str) -> Option<PathBuf> {
 }
 
 /// The names of the marks, for Tab after `cd @`; under WSL, the Windows
-/// folders too.
+/// folders too. A mark whose folder is missing here (one that came from
+/// another computer through `hzksh sync`) stays saved but is not offered.
 pub fn names(shell: &Shell) -> Vec<(String, PathBuf)> {
     let mut marks: Vec<(String, PathBuf)> = file(shell)
         .and_then(|path| load(&path).ok())
         .unwrap_or_default();
+    marks.retain(|(_, dir)| dir.is_dir());
     for name in crate::wsl::KNOWN_FOLDERS {
         if marks.iter().any(|(own, _)| own == name) {
             continue;

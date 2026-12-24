@@ -87,6 +87,38 @@ fn apply_renames(table: &mut toml::Table) -> Vec<Renamed> {
     found
 }
 
+/// The name `[host.<name>]` is matched against: the host name up to its
+/// first dot.
+pub fn this_host() -> String {
+    let name = nix::unistd::gethostname()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    name.split('.').next().unwrap_or_default().to_owned()
+}
+
+/// `[host.<name>]` of this computer laid over the rest of the file, table by
+/// table, and every `[host.*]` taken out: one config.toml shared through
+/// `hzksh sync` can still set a font or a PATH for one machine.
+pub fn apply_host(table: &mut toml::Table, host: &str) {
+    let Some(toml::Value::Table(mut hosts)) = table.remove("host") else {
+        return;
+    };
+    let Some(toml::Value::Table(overlay)) = hosts.remove(host) else {
+        return;
+    };
+    fn merge(base: &mut toml::Table, overlay: toml::Table) {
+        for (key, value) in overlay {
+            match (base.get_mut(&key), value) {
+                (Some(toml::Value::Table(inner)), toml::Value::Table(more)) => merge(inner, more),
+                (_, value) => {
+                    base.insert(key, value);
+                }
+            }
+        }
+    }
+    merge(table, overlay);
+}
+
 #[derive(Debug, Default)]
 pub struct Config {
     pub table: toml::Table,
@@ -107,6 +139,7 @@ impl Config {
         let mut table: toml::Table = text
             .parse()
             .map_err(|error: toml::de::Error| ShellError::new(CONFIG_INVALID, error.to_string()))?;
+        apply_host(&mut table, &this_host());
         let mut config = Config {
             renamed: apply_renames(&mut table),
             ..Config::default()
@@ -357,6 +390,18 @@ pub fn config_dir(vars: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn one_host_overrides_its_own_keys() {
+        let mut table: toml::Table = "[prompt]\nlines = 2\ndesign = \"lean\"\n\
+             [host.work.prompt]\nlines = 1\n[host.home.ui]\nlanguage = \"de\"\n"
+            .parse()
+            .unwrap();
+        apply_host(&mut table, "work");
+        assert_eq!(table["prompt"]["lines"].as_integer(), Some(1));
+        assert_eq!(table["prompt"]["design"].as_str(), Some("lean"));
+        assert!(table.get("host").is_none() && table.get("ui").is_none());
+    }
+
     use super::*;
 
     #[test]

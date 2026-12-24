@@ -21,6 +21,7 @@ mod share;
 mod ssh;
 
 mod stats;
+mod sync;
 mod theme;
 mod tour;
 mod uninstall;
@@ -100,7 +101,7 @@ fn env() -> Result<Env, ShellError> {
 
 /// What `hzksh <command> --help` prints. Part of the stable surface: the
 /// snapshot in `tests/fixtures/cli-help.txt` changes only on purpose.
-pub const USAGES: [(&str, &str); 20] = [
+pub const USAGES: [(&str, &str); 21] = [
     (
         "bug-report",
         "usage: hzksh bug-report\n\
@@ -167,6 +168,12 @@ pub const USAGES: [(&str, &str); 20] = [
         "usage: hzksh stats [--here] [--days N] [--top N]\nthe commands run most, slowest and failing most",
     ),
     (
+        "sync",
+        "usage: hzksh sync [init URL | clone URL | status]\n\
+                keeps config.toml, ~/.hzkshrc, themes, snippets, plugins and marks in a git\n\
+                repository; history and files with secrets never go in",
+    ),
+    (
         "theme",
         "usage: hzksh theme list | show [NAME] [--background COLOR]\n       \
                 hzksh theme export [NAME] | import FILE [NAME] [--force]\n\
@@ -198,7 +205,7 @@ pub const USAGES: [(&str, &str); 20] = [
 /// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
 /// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
-    const COMMANDS: [&str; 20] = [
+    const COMMANDS: [&str; 21] = [
         "bug-report",
         "keys",
         "plugin",
@@ -219,6 +226,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "tour",
         "ssh",
         "wsl",
+        "sync",
     ];
     let command = args.get(1)?.as_str();
     if !COMMANDS.contains(&command) {
@@ -275,6 +283,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "tour" => tour::run(&args[2..]),
         "ssh" => ssh::run(&args[2..]),
         "wsl" => wsl::run(&args[2..]),
+        "sync" => sync::run(&args[2..]),
         _ => return None,
     };
     Some(match result {

@@ -152,6 +152,13 @@ name = "français"
 "the virtual disk takes {size} on Windows for {used} used here: it does not shrink by itself" = "le disque virtuel prend {size} sous Windows pour {used} utilisés ici : il ne rétrécit pas tout seul"
 "from PowerShell: `wsl.exe --shutdown`, then `wsl.exe --manage {distro} --set-sparse true` (from then on it gives freed space back to Windows)" = "depuis PowerShell : `wsl.exe --shutdown`, puis `wsl.exe --manage {distro} --set-sparse true` (dès lors il rend à Windows l'espace libéré)"
 "virtual disk: {size} on Windows, {used} used" = "disque virtuel : {size} sous Windows, {used} utilisés"
+"{name}: line {line} looks like a secret; the file stays out of the sync" = "{name} : la ligne {line} ressemble à un secret ; le fichier reste hors de la synchronisation"
+"the same file changed here and on another computer: {files}. Your files are untouched; join the changes in {dir} with `git pull --rebase`, then run hzksh sync" = "le même fichier a changé ici et sur un autre ordinateur : {files}. Vos fichiers sont intacts ; réunissez les changements dans {dir} avec `git pull --rebase`, puis relancez hzksh sync"
+"updated from the repository: {name}" = "mis à jour depuis le dépôt : {name}"
+"sync is already set up in {dir}" = "la synchronisation est déjà configurée dans {dir}"
+"{url} already holds a configuration: take it with hzksh sync clone" = "{url} contient déjà une configuration : récupérez-la avec hzksh sync clone"
+"changed here: {name}" = "modifié ici : {name}"
+"left out, a line looks like a secret: {name}" = "hors synchronisation, une ligne ressemble à un secret : {name}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Change de dossier : le dossier personnel sans argument, le précédent avec -, CDPATH pour les noms simples. -L garde les liens symboliques dans le chemin."
@@ -381,6 +388,10 @@ name = "français"
 "(unset)" = "(non définie)"
 "usage: wslenv [list | add NAME[/FLAGS]... | rm NAME...]" = "usage : wslenv [list | add NOM[/FLAGS]... | rm NOM...]"
 "Under WSL, lists or changes WSLENV, the variables passed between Linux and Windows programs. Flags: p converts a path, l a list of paths, u only to Windows, w only from Windows. Put the line in .hzkshrc to keep it." = "Sous WSL, liste ou modifie WSLENV, les variables passées entre Linux et les programmes Windows. Flags : p convertit un chemin, l une liste de chemins, u seulement vers Windows, w seulement depuis Windows. Mettez la ligne dans .hzkshrc pour la garder."
+"in sync" = "synchronisé"
+"sync is not set up: hzksh sync init URL (a new, empty repository) or hzksh sync clone URL (one another computer filled)" = "la synchronisation n'est pas configurée : hzksh sync init URL (un dépôt neuf et vide) ou hzksh sync clone URL (un dépôt qu'un autre ordinateur a rempli)"
+"usage: hzksh sync [init URL | clone URL | status]" = "usage : hzksh sync [init URL | clone URL | status]"
+
 
 
 

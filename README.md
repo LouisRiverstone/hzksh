@@ -864,6 +864,14 @@ scripts/release.sh --publish   # the same, then the GitHub release
 `~/.config/hzksh-release/minisign.key`). macOS builds need a Mac: the
 workflow makes them, the script does not.
 
+## Same config everywhere
+
+`hzksh sync init <git-url>` keeps `config.toml`, `~/.hzkshrc`, themes,
+snippets, plugins and marks in a git repository; `hzksh sync clone <git-url>`
+brings them to another computer and `hzksh sync` keeps both in step. History
+and files with secrets never go in, and `[host.<name>]` in `config.toml`
+holds what only one computer uses.
+
 ## Contributing
 
 Changes reach `main` through one pull request per roadmap step (issue #1),
