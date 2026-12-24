@@ -25,7 +25,14 @@ fn count(args: &[String], default: usize) -> Result<usize, ShellError> {
 }
 
 /// `return [status]`: leaves the function (or the sourced file).
-pub fn return_(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+pub fn return_(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    if shell.calls.is_empty() && shell.sources.is_empty() {
+        let _ = writeln!(
+            io.stderr,
+            "hzksh: return: can only return from a function or a sourced file"
+        );
+        return Ok(2);
+    }
     let status = match args.get(1) {
         None => shell.last_status,
         Some(text) => text

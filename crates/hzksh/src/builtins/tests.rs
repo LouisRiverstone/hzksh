@@ -205,8 +205,10 @@ fn every_bundled_git_alias_parses() {
 #[test]
 fn set_x_traces_expanded_commands() {
     let mut shell = shell();
-    let traced = out(&mut shell, "set -x; A=1 echo 'a b' 2>&1");
-    assert_eq!(traced, "+ A=1 echo 'a b'\na b\n");
+    // The trace goes to the shell's stderr, before the command's own
+    // redirections: the group's `2>&1` catches it, the command's would not.
+    let traced = out(&mut shell, "{ set -x; A=1 echo 'a b'; set +x; } 2>&1");
+    assert_eq!(traced, "+ A=1 echo 'a b'\na b\n+ set +x\n");
 }
 
 #[test]

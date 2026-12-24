@@ -34,6 +34,8 @@ pub const EXEC_SPAWN_FAILED: &str = "EXEC_SPAWN_FAILED";
 
 /// Status used when the shell itself fails before running a command.
 const STATUS_FAILURE: i32 = 1;
+/// A line that does not parse.
+pub const STATUS_SYNTAX: i32 = 2;
 const STATUS_NOT_FOUND: i32 = 127;
 /// `command -p`: where the standard utilities are, whatever `PATH` says.
 pub const STANDARD_PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
@@ -633,8 +635,8 @@ pub fn run_line(shell: &mut Shell, source: &str) -> i32 {
         Ok(program) => program,
         Err(error) => {
             report(&Io::Inherit, &error);
-            shell.last_status = STATUS_FAILURE;
-            return STATUS_FAILURE;
+            shell.last_status = STATUS_SYNTAX;
+            return STATUS_SYNTAX;
         }
     };
     jobs::clear_interrupt();
@@ -871,10 +873,14 @@ fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellErr
 }
 
 /// `set -x`: prints the expanded command, after `$PS4` (`+ `).
-fn trace(shell: &Shell, assignments: &[Assigned], args: &[String], stderr: &Io) {
+fn trace<'a>(
+    shell: &Shell,
+    assignments: impl Iterator<Item = &'a Assigned>,
+    args: &[String],
+    stderr: &Io,
+) {
     let prefix = shell.var("PS4").unwrap_or_else(|| "+ ".to_owned());
     let words: Vec<String> = assignments
-        .iter()
         .map(Assigned::shown)
         .chain(args.iter().map(|arg| crate::builtins::quote(arg)))
         .collect();
@@ -901,8 +907,20 @@ fn prepare(
     let mut expander = Expander { shell };
     let expanded = (|| {
         let mut assignments = Vec::new();
+        // With no command, each assignment takes effect before the next is
+        // expanded: `IFS=, list=($(...))` splits with the new IFS. Those
+        // done here only show in `set -x`; from the first that fails on,
+        // they wait for the usual pass, which reports the error.
+        let mut done = Vec::new();
+        let mut assign_now = command.words.is_empty();
         for assignment in &command.assignments {
-            assignments.push(expand_assignment(assignment, &mut expander)?);
+            let assigned = expand_assignment(assignment, &mut expander)?;
+            if assign_now && assign_to(expander.shell, &assigned).is_ok() {
+                done.push(assigned);
+                continue;
+            }
+            assign_now = false;
+            assignments.push(assigned);
         }
         let args = expand_command(&command.words, &mut expander)?;
         let mut arrays = Vec::new();
@@ -914,12 +932,17 @@ fn prepare(
             let target = expand_joined(&redirect.target, &mut expander)?;
             redirects.push((redirect.fd, redirect.kind, target, redirect.var.clone()));
         }
-        Ok((assignments, args, redirects, arrays))
+        Ok((done, assignments, args, redirects, arrays))
     })();
-    let (assignments, args, redirects, arrays) = match expanded {
+    let (done, assignments, args, redirects, arrays) = match expanded {
         Ok(parts) => parts,
         Err(error) => return Err((error, streams)),
     };
+    // The trace goes where the shell's stderr goes, before the command's
+    // own redirections: `set -x; cmd 2>/dev/null` still shows `cmd`.
+    if shell.options.xtrace {
+        trace(shell, done.iter().chain(&assignments), &args, &streams.0[2]);
+    }
     for (fd, kind, target, var) in &redirects {
         let fd = redirect::named_fd(shell, &streams, *fd, *kind, target, var.as_deref());
         let noclobber = shell.options.noclobber;
@@ -928,9 +951,6 @@ fn prepare(
         }
     }
     let mut args = args;
-    if shell.options.xtrace {
-        trace(shell, &assignments, &args, &streams.0[2]);
-    }
     // The command line is only spelled out when a `DEBUG` trap reads it.
     if !args.is_empty() && crate::builtins::trap::has_debug(shell) {
         let words: Vec<String> = args.iter().map(|arg| crate::builtins::quote(arg)).collect();

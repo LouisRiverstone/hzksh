@@ -1034,7 +1034,11 @@ fn braced_var(body: &str, quoted: bool) -> Result<Part, ShellError> {
             quoted,
         });
     }
-    if let Some(name) = body.strip_prefix('!').filter(|n| is_name(n)) {
+    // `${!#}`: the last argument; `${!1}` and the like work through names.
+    if let Some(name) = body
+        .strip_prefix('!')
+        .filter(|n| is_name(n) || matches!(*n, "#" | "?" | "$" | "-"))
+    {
         return Ok(Part::Var {
             name: name.to_owned(),
             op: Some(VarOp::Indirect),
