@@ -53,3 +53,6 @@ th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-
 th { color: var(--muted); font-weight: 600; }
 .lead { font-size: 1.15rem; color: var(--muted); }
 footer { max-width: 52rem; margin: 0 auto; padding: 1.5rem; color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--line); }
+dl.reference dt { margin-top: 1.5rem; font-weight: 600; }
+dl.reference dd { margin: 0.25rem 0 0; }
+dl.reference dd p { margin: 0 0 0.5rem; }

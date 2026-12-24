@@ -49,6 +49,7 @@ pub mod wsl_path;
 /// Source of the `src/lib.rs` that `hzksh plugin new` writes (`{name}` and
 /// `{command}` are filled in).
 pub use cli::PLUGIN_TEMPLATE;
+pub use cli::USAGES as SUBCOMMANDS;
 pub mod update;
 pub mod wsl;
 

@@ -219,6 +219,16 @@ it:</p>
 <p>Only the last one works from the command alone; the others read the error
 text, so they need <code>keep_output = true</code> (above). Each hint shows at
 most three times, and <code>[ui] hints = false</code> turns them all off.</p>
+<h2 id="git">Git with a picker</h2>
+<p>Some git aliases open a list when given no arguments, with a preview beside it:</p>
+<ul>
+  <li><code>gsw</code> picks a branch, newest first, each with its last commit, and switches to it.</li>
+  <li><code>glog</code> picks a commit, shows it and copies its hash.</li>
+  <li><code>gstash</code> picks a stash and offers to apply, pop, show or drop it.</li>
+  <li><code>gadd</code> picks files to stage and <code>grestore</code> files whose changes to throw away (after asking), with each file's diff beside the list; <kbd>Tab</kbd> marks several.</li>
+  <li><code>gfixup</code> picks the commit the staged changes belong to, then runs <code>git commit --fixup</code> and an autosquash rebase, asking first when that commit is already pushed.</li>
+</ul>
+<p>With arguments they run <code>git switch</code>, <code>git log --oneline --decorate --graph</code>, <code>git stash</code>, <code>git add</code>, <code>git restore</code> and <code>git commit --fixup</code>.</p>
 <h2 id="tips">A tip a day</h2>
 <p>Once the history holds some use, the first prompt of each day shows one
 muted line about something the shell does that the history shows you never
@@ -229,6 +239,7 @@ them all, <code>✓</code> for those already shown, and
 <code>[ui] tips = false</code> turns them off.</p>
 <h2>Builtins</h2>
 <p>{{builtins}}</p>
+<p>The <a href="reference.html">builtin reference</a> has the usage of each, what it does and an example; <code>help name</code> prints the same at the prompt.</p>
 <p>Plugins add more, such as <code>z</code>, <code>extract</code>,
 <code>history</code> and <code>nvm</code>. <code>type name</code> says what a
 name runs, and <code>declare -f name</code> prints a function's definition.</p>
@@ -787,6 +798,8 @@ marked: the prompt draws without them and fills them in when they are ready.
 <tr><td><code>hzksh icons</code></td><td>Every icon by name, in its Nerd Font, Unicode and ASCII forms, and how it is drawn now.</td></tr>
 <tr><td><code>hzksh doctor</code></td><td>Checks the setup and says how to fix each problem, internal errors of the last week included.</td></tr>
 <tr><td><code>hzksh bug-report</code></td><td>Prints the text of an issue: version, system, terminal, what <code>doctor</code> says, your <code>config.toml</code> with values that look private masked, and the latest internal error. Your home directory shows as <code>~</code>. Nothing is sent: read it, then paste it.</td></tr>
+<tr><td><code>hzksh history import [FILE...]</code></td><td>Brings in another shell's history: <code>$HISTFILE</code> and <code>~/.bash_history</code> by default. Plain files, files of <code>: &lt;time&gt;:&lt;seconds&gt;;command</code> lines and files of <code>- cmd:</code> entries are understood; times are kept, and importing again adds nothing new.</td></tr>
+<tr><td><code>hzksh uninstall</code>, <code>--purge</code>, <code>--yes</code></td><td>Gives back the login shell first (the one <code>hzksh set-default</code> replaced, or bash, then sh), then removes a binary install (for a distro package it shows the package manager's command). <code>--purge</code> also removes the config, the history and the caches; <code>--yes</code> asks nothing and keeps your files unless <code>--purge</code> is given.</td></tr>
 <tr><td><code>hzksh set-default</code></td><td>Registers hzksh in <code>/etc/shells</code> and makes it your login shell.</td></tr>
 <tr><td><code>hzksh update</code>, <code>--check</code></td><td>Installs the latest release, or only reports it. It installs only a release whose <code>SHA256SUMS</code> is signed by the release key. The binary it replaces is kept in <code>~/.local/state/hzksh/previous</code>. Open shells go on running the version they started with; <code>reload</code> switches them.</td></tr>
 <tr><td><code>hzksh update --rollback</code></td><td>Puts back the version the last update replaced, and keeps the newer one: running it again goes forward. Not offered again at the next start. A binary from a distro package goes back with the package manager.</td></tr>

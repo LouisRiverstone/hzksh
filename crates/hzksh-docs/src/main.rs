@@ -9,6 +9,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 mod demo;
+mod examples;
 mod man;
 
 use std::path::{Path, PathBuf};
@@ -30,6 +31,11 @@ const PAGES: &[(&str, &str, &str)] = &[
         "guide.html",
         "User guide",
         include_str!("../../../docs/pages/guide.html"),
+    ),
+    (
+        "reference.html",
+        "Builtin reference",
+        include_str!("../../../docs/pages/reference.html"),
     ),
     (
         "config.html",
@@ -164,6 +170,28 @@ fn keys_table(facts: &[PluginFacts]) -> String {
     rows
 }
 
+/// The list in the guide, each name a link to its reference entry.
+fn builtin_links() -> String {
+    let documented: Vec<&str> = hzksh::builtins::reference()
+        .iter()
+        .map(|(name, _, _)| *name)
+        .collect();
+    builtins()
+        .iter()
+        .map(
+            |name| match documented.contains(&hzksh::builtins::help_name(name)) {
+                true => format!(
+                    "<a href=\"reference.html#{}\"><code>{}</code></a>",
+                    anchor(hzksh::builtins::help_name(name)),
+                    escape(name)
+                ),
+                false => format!("<code>{}</code>", escape(name)),
+            },
+        )
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 fn builtins() -> Vec<String> {
     let mut shell = hzksh::shell::Shell::new(hzksh::shell::Vars::default(), PathBuf::from("/"));
     hzksh::builtins::install(&mut shell);
@@ -174,6 +202,37 @@ fn builtins() -> Vec<String> {
         .collect();
     names.sort();
     names
+}
+
+/// The reference: each builtin's usage, description and example, with an
+/// anchor (`reference.html#read`). Braces in examples are written as
+/// entities, so a `{{blank}}` of a snippet is not read as a slot.
+fn builtin_reference() -> String {
+    let mut out = String::from("<dl class=\"reference\">\n");
+    for (name, usage, description) in hzksh::builtins::reference() {
+        let example = examples::EXAMPLES
+            .iter()
+            .find(|(builtin, _)| builtin == name)
+            .map_or("", |(_, example)| example);
+        let braces = |text: String| text.replace('{', "&#123;").replace('}', "&#125;");
+        out.push_str(&format!(
+            "<dt id=\"{}\"><code>{}</code></dt>\n<dd><p>{}</p><pre><code>{}</code></pre></dd>\n",
+            anchor(name),
+            braces(escape(usage)),
+            braces(escape(description)),
+            braces(escape(example)),
+        ));
+    }
+    out.push_str("</dl>");
+    out
+}
+
+/// An id for a builtin: `:` is not a name an anchor can carry.
+fn anchor(name: &str) -> String {
+    match name {
+        ":" => "colon".to_owned(),
+        name => name.to_owned(),
+    }
 }
 
 /// `(plugin, what it adds)` for the manual page.
@@ -210,7 +269,8 @@ fn fill(page: &str, facts: &[PluginFacts]) -> String {
         .replace("{name}", "hello")
         .replace("{command}", "hello");
     page.replace("{{version}}", env!("CARGO_PKG_VERSION"))
-        .replace("{{builtins}}", &code_list(&builtins()))
+        .replace("{{builtins}}", &builtin_links())
+        .replace("{{builtin_reference}}", &builtin_reference())
         .replace("{{plugins_table}}", &plugins_table(facts))
         .replace("{{keys_table}}", &keys_table(facts))
         .replace("{{segment_names}}", &code_list(&segments))
@@ -308,6 +368,57 @@ mod tests {
             assert!(!html.contains("{{"), "{file} has an unfilled slot");
             assert!(html.contains("</html>"), "{file}");
         }
+    }
+
+    /// A builtin or a `hzksh` subcommand added without docs fails here (and
+    /// so in scripts/gate.sh). Plugins need no check: their table is made
+    /// from the code. Neither do config keys: a key missing from the
+    /// default config, which the configuration page shows, is unknown.
+    #[test]
+    fn everything_the_shell_offers_is_documented() {
+        let reference = hzksh::builtins::reference();
+        for (name, _, _) in reference {
+            assert!(
+                examples::EXAMPLES
+                    .iter()
+                    .any(|(builtin, _)| builtin == name),
+                "builtin `{name}` has no example in crates/hzksh-docs/src/examples.rs"
+            );
+        }
+        for (name, _) in examples::EXAMPLES {
+            assert!(
+                reference.iter().any(|(builtin, _, _)| builtin == name),
+                "example for `{name}`, which is not a builtin"
+            );
+        }
+        let documented: Vec<&str> = reference.iter().map(|(name, _, _)| *name).collect();
+        for name in builtins() {
+            assert!(
+                documented.contains(&hzksh::builtins::help_name(&name)),
+                "builtin `{name}` has no entry in help"
+            );
+        }
+        let guide = include_str!("../../../docs/pages/guide.html");
+        let readme = include_str!("../../../README.md");
+        for (command, _) in hzksh::SUBCOMMANDS {
+            let written = format!("hzksh {command}");
+            assert!(
+                guide.contains(&written) || readme.contains(&written),
+                "`{written}` is in neither docs/pages/guide.html nor README.md"
+            );
+        }
+    }
+
+    #[test]
+    fn the_reference_has_an_entry_per_builtin_and_keeps_braces() {
+        let html = builtin_reference();
+        assert!(html.contains("<dt id=\"read\">"));
+        assert!(html.contains("<dt id=\"colon\">"));
+        assert!(
+            html.contains("&#123;&#123;name&#125;&#125;"),
+            "the snip example"
+        );
+        assert!(builtin_links().contains("href=\"reference.html#cd\""));
     }
 
     #[test]

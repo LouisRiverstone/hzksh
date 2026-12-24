@@ -2,7 +2,8 @@
 # The checks a pull request passes before it is merged, run on this
 # machine: what ci.yml runs, without GitHub Actions.
 #
-#   scripts/gate.sh             fmt, clippy, tests, API docs, cargo audit, and
+#   scripts/gate.sh             fmt, clippy, tests, API docs, the docs site
+#                               (in target/site), cargo audit, and
 #                               the speed and memory against the last release
 #   scripts/gate.sh --fix       formats the code first instead of failing on it
 #   scripts/gate.sh --slower-ok reports the speed without failing on it, for a
@@ -28,7 +29,7 @@ for arg in "$@"; do
         --bench) bench=true ;;
         --no-bench) bench=false ;;
         --slower-ok) report_only="--report-only" ;;
-        -h | --help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h | --help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "gate.sh: unknown option: $arg" >&2; exit 2 ;;
     esac
 done
@@ -59,6 +60,17 @@ rm -f "$log"
 
 step "API docs"
 RUSTDOCFLAGS="-D warnings" cargo doc -q -p hzksh-api --no-deps || failed+=(docs)
+
+step "docs site"
+site="$root/target/site"
+if cargo run -q -p hzksh-docs -- "$site" && cargo run -q -p hzksh-docs -- man "$site/hzksh.1"; then
+    if grep -l "{{" "$site"/*.html; then
+        echo "unfilled {{slot}} in the pages above"
+        failed+=(site)
+    fi
+else
+    failed+=(site)
+fi
 
 step "cargo audit"
 if command -v cargo-audit >/dev/null 2>&1; then
