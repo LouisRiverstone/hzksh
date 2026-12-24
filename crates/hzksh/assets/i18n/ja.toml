@@ -152,6 +152,13 @@ name = "日本語"
 "the virtual disk takes {size} on Windows for {used} used here: it does not shrink by itself" = "仮想ディスクは Windows 上で {size} を占めるが、ここで使っているのは {used}。自動では縮まない"
 "from PowerShell: `wsl.exe --shutdown`, then `wsl.exe --manage {distro} --set-sparse true` (from then on it gives freed space back to Windows)" = "PowerShell で `wsl.exe --shutdown` の後に `wsl.exe --manage {distro} --set-sparse true` を実行する (以後、空いた領域を Windows に返す)"
 "virtual disk: {size} on Windows, {used} used" = "仮想ディスク: Windows 上で {size}、使用 {used}"
+"{name}: line {line} looks like a secret; the file stays out of the sync" = "{name}: {line} 行目が秘密情報に見えるため、このファイルは同期しない"
+"the same file changed here and on another computer: {files}. Your files are untouched; join the changes in {dir} with `git pull --rebase`, then run hzksh sync" = "同じファイルがここと別のコンピューターで変更された: {files}。手元のファイルはそのまま。{dir} で `git pull --rebase` で変更をまとめ、もう一度 hzksh sync を実行する"
+"updated from the repository: {name}" = "リポジトリから更新: {name}"
+"sync is already set up in {dir}" = "同期はすでに {dir} に設定済み"
+"{url} already holds a configuration: take it with hzksh sync clone" = "{url} にはすでに設定がある。hzksh sync clone で取得する"
+"changed here: {name}" = "ここで変更: {name}"
+"left out, a line looks like a secret: {name}" = "同期対象外 (秘密情報らしき行がある): {name}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -381,6 +388,10 @@ name = "日本語"
 "(unset)" = "(未設定)"
 "usage: wslenv [list | add NAME[/FLAGS]... | rm NAME...]" = "使い方: wslenv [list | add NAME[/FLAGS]... | rm NAME...]"
 "Under WSL, lists or changes WSLENV, the variables passed between Linux and Windows programs. Flags: p converts a path, l a list of paths, u only to Windows, w only from Windows. Put the line in .hzkshrc to keep it." = "WSL で、Linux と Windows プログラムの間で受け渡す変数 WSLENV を一覧・変更する。フラグ: p はパスを変換、l はパスのリストを変換、u は Windows へのみ、w は Windows からのみ。残すには .hzkshrc に書く。"
+"in sync" = "同期済み"
+"sync is not set up: hzksh sync init URL (a new, empty repository) or hzksh sync clone URL (one another computer filled)" = "同期が未設定: hzksh sync init URL (新しい空のリポジトリ) か hzksh sync clone URL (別のコンピューターが作ったもの)"
+"usage: hzksh sync [init URL | clone URL | status]" = "使い方: hzksh sync [init URL | clone URL | status]"
+
 
 
 

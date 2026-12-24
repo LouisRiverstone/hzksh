@@ -96,6 +96,28 @@ with a message, never a crash.</p>
 suspends the foreground job. <code>jobs</code> lists jobs, and <code>fg</code> and
 <code>bg</code> resume one (<code>fg %2</code>).</p>
 
+<h2 id="sync">The same config on every computer</h2>
+<p><code>hzksh sync init URL</code> takes a new, empty git repository (a private
+one on any host) and keeps in it <code>config.toml</code>,
+<code>~/.hzkshrc</code>, your themes, snippets, the list of third-party
+plugins and your marks. On the next computer, <code>hzksh sync clone URL</code>
+brings it all in; a file that already existed is kept next to it as
+<code>.before-sync</code>. From then on <code>hzksh sync</code> sends what
+changed here and takes what changed elsewhere; <code>hzksh sync status</code>
+shows what is waiting.</p>
+<p>History never goes in, and a file with a line that looks like a secret (a
+token, a key, a password value) stays out, named on each sync.
+<code>[secrets]</code> entries are commands that fetch keys, so they travel.
+A mark whose folder does not exist on this computer stays saved but is not
+offered by Tab. When the same file changed on two computers, nothing is
+overwritten: the sync stops and names the file.</p>
+<p>A table under <code>[host.&lt;name&gt;]</code> applies only on the computer
+with that host name, over the rest of the file:</p>
+<pre><code>[prompt]
+lines = 2
+
+[host.laptop.prompt]
+lines = 1             # the small screen gets a one-line prompt</code></pre>
 <h2>Builtins</h2>
 <p>{{builtins}}</p>
 <p>Plugins add more, such as <code>z</code>, <code>extract</code>,

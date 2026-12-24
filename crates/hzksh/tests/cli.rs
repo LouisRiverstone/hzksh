@@ -206,3 +206,62 @@ fn windows_console_output_comes_back_as_utf8() {
     assert_eq!(String::from_utf8_lossy(&output.stdout), "conexão\n");
     assert_eq!(output.status.code(), Some(4));
 }
+
+/// Two computers share their config through one bare repository; a file
+/// with a secret never reaches it.
+#[test]
+fn sync_carries_the_config_between_two_homes() {
+    let root = std::env::temp_dir().join(format!("hzksh-sync-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let remote = root.join("remote.git");
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    git(&["init", "-q", "--bare", remote.to_str().unwrap()]);
+    let (a, b) = (root.join("a"), root.join("b"));
+    std::fs::create_dir_all(a.join(".config/hzksh")).unwrap();
+    std::fs::write(a.join(".hzkshrc"), "alias gg='git status'\n").unwrap();
+    std::fs::write(
+        a.join(".config/hzksh/snippets.toml"),
+        "api_key = \"sk-abc123\"\n",
+    )
+    .unwrap();
+    let sync = |home: &std::path::Path, args: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+            .arg("sync")
+            .args(args)
+            .env_clear()
+            .env("HOME", home)
+            .env("PATH", std::env::var("PATH").unwrap())
+            .output()
+            .unwrap()
+    };
+    let first = sync(&a, &["init", remote.to_str().unwrap()]);
+    assert!(
+        first.status.success(),
+        "{}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    assert!(String::from_utf8_lossy(&first.stdout).contains("looks like a secret"));
+    assert!(
+        sync(&b, &["clone", remote.to_str().unwrap()])
+            .status
+            .success()
+    );
+    assert_eq!(
+        std::fs::read_to_string(b.join(".hzkshrc")).unwrap(),
+        "alias gg='git status'\n"
+    );
+    assert!(!b.join(".config/hzksh/snippets.toml").exists());
+    std::fs::write(b.join(".hzkshrc"), "alias ll='ls -l'\n").unwrap();
+    assert!(sync(&b, &[]).status.success());
+    assert!(sync(&a, &[]).status.success());
+    assert_eq!(
+        std::fs::read_to_string(a.join(".hzkshrc")).unwrap(),
+        "alias ll='ls -l'\n"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}

@@ -152,6 +152,13 @@ name = "简体中文"
 "the virtual disk takes {size} on Windows for {used} used here: it does not shrink by itself" = "虚拟磁盘在 Windows 上占用 {size}，这里实际只用了 {used}：它不会自动缩小"
 "from PowerShell: `wsl.exe --shutdown`, then `wsl.exe --manage {distro} --set-sparse true` (from then on it gives freed space back to Windows)" = "在 PowerShell 中先运行 `wsl.exe --shutdown`，再运行 `wsl.exe --manage {distro} --set-sparse true`（此后会把释放的空间还给 Windows）"
 "virtual disk: {size} on Windows, {used} used" = "虚拟磁盘：Windows 上 {size}，已用 {used}"
+"{name}: line {line} looks like a secret; the file stays out of the sync" = "{name}：第 {line} 行看起来像密钥；该文件不参与同步"
+"the same file changed here and on another computer: {files}. Your files are untouched; join the changes in {dir} with `git pull --rebase`, then run hzksh sync" = "同一个文件在这里和另一台电脑上都改了：{files}。你的文件未被改动；在 {dir} 中用 `git pull --rebase` 合并修改，然后再运行 hzksh sync"
+"updated from the repository: {name}" = "已从仓库更新：{name}"
+"sync is already set up in {dir}" = "同步已在 {dir} 中设置"
+"{url} already holds a configuration: take it with hzksh sync clone" = "{url} 已有配置：用 hzksh sync clone 获取"
+"changed here: {name}" = "本机已修改：{name}"
+"left out, a line looks like a secret: {name}" = "未同步，有一行像密钥：{name}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -381,6 +388,10 @@ name = "简体中文"
 "(unset)" = "（未设置）"
 "usage: wslenv [list | add NAME[/FLAGS]... | rm NAME...]" = "用法：wslenv [list | add NAME[/FLAGS]... | rm NAME...]"
 "Under WSL, lists or changes WSLENV, the variables passed between Linux and Windows programs. Flags: p converts a path, l a list of paths, u only to Windows, w only from Windows. Put the line in .hzkshrc to keep it." = "在 WSL 下，列出或修改 WSLENV，即在 Linux 与 Windows 程序之间传递的变量。标志：p 转换路径，l 转换路径列表，u 仅传给 Windows，w 仅从 Windows 传入。写进 .hzkshrc 可保留。"
+"in sync" = "已同步"
+"sync is not set up: hzksh sync init URL (a new, empty repository) or hzksh sync clone URL (one another computer filled)" = "尚未设置同步：hzksh sync init URL（新的空仓库）或 hzksh sync clone URL（另一台电脑已填好的仓库）"
+"usage: hzksh sync [init URL | clone URL | status]" = "用法：hzksh sync [init URL | clone URL | status]"
+
 
 
 
