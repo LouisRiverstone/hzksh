@@ -173,6 +173,7 @@ name = "italiano"
 "~/.hzkshrc parses; {n} line(s) would run differently under sh rules" = "~/.hzkshrc è corretto; {n} riga/righe girerebbero diversamente con le regole di sh"
 "hzksh: reindented {file}" = "hzksh: {file} reindentato"
 "left as is: the reindented text does not parse ({error})" = "lasciato com'era: il testo reindentato non è valido ({error})"
+"exit {code} after {took}" = "uscito con {code} dopo {took}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia directory: la home senza argomenti, la precedente con -, CDPATH per i nomi semplici. -L mantiene i link simbolici nel percorso."
@@ -439,6 +440,13 @@ name = "italiano"
 "~/.hzkshrc parses, and runs the same under sh rules" = "~/.hzkshrc è corretto e gira uguale con le regole di sh"
 "~/.hzkshrc is not indented the way `hzksh fmt` writes it" = "~/.hzkshrc non è indentato come lo scrive `hzksh fmt`"
 "only if you source it from bash: hzksh lint ~/.hzkshrc" = "conta solo se lo carichi da bash: hzksh lint ~/.hzkshrc"
+"running" = "in corso"
+"suspended" = "sospeso"
+"done" = "finito"
+"bring to the foreground" = "portare in primo piano"
+"go on in the background" = "continuare in background"
+"it is paused: `fg` brings it back, `bg` lets it go on in the background, `jobs` lists what is paused" = "è in pausa: `fg` lo riporta indietro, `bg` lo fa continuare in background, `jobs` elenca ciò che è in pausa"
+
 
 
 

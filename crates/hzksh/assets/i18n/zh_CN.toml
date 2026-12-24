@@ -173,6 +173,7 @@ name = "简体中文"
 "~/.hzkshrc parses; {n} line(s) would run differently under sh rules" = "~/.hzkshrc 语法正确；有 {n} 行在 sh 规则下会有不同结果"
 "hzksh: reindented {file}" = "hzksh：已重新缩进 {file}"
 "left as is: the reindented text does not parse ({error})" = "保持原样：重新缩进后的文本无法解析（{error}）"
+"exit {code} after {took}" = "{took} 后退出，状态 {code}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -439,6 +440,13 @@ name = "简体中文"
 "~/.hzkshrc parses, and runs the same under sh rules" = "~/.hzkshrc 语法正确，在 sh 规则下运行结果相同"
 "~/.hzkshrc is not indented the way `hzksh fmt` writes it" = "~/.hzkshrc 的缩进与 `hzksh fmt` 的写法不同"
 "only if you source it from bash: hzksh lint ~/.hzkshrc" = "仅当你从 bash 加载它时才需要：hzksh lint ~/.hzkshrc"
+"running" = "运行中"
+"suspended" = "已暂停"
+"done" = "已结束"
+"bring to the foreground" = "切到前台"
+"go on in the background" = "在后台继续"
+"it is paused: `fg` brings it back, `bg` lets it go on in the background, `jobs` lists what is paused" = "已暂停：`fg` 把它切回前台，`bg` 让它在后台继续，`jobs` 列出已暂停的任务"
+
 
 
 

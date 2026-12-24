@@ -94,8 +94,13 @@ with a message, never a crash.</p>
 
 <h3>Jobs</h3>
 <p>End a command with <code>&amp;</code> to run it in the background. <kbd>Ctrl+Z</kbd>
-suspends the foreground job. <code>jobs</code> lists jobs, and <code>fg</code> and
-<code>bg</code> resume one (<code>fg %2</code>).</p>
+suspends the foreground job; the first time, a line says how to get it back.
+<code>jobs</code> lists jobs with the folder each one started in and how long it
+has run, and <code>fg</code> and <code>bg</code> resume one (<code>fg %2</code>).
+Without a number and with several jobs to choose from, they open a list, most
+recent first. A background job that ends shows at the next prompt with its exit
+status and how long it took: <code>[1]  done  make  ~/proj  exit 0 after
+3m10s</code>.</p>
 
 <h2 id="sync">The same config on every computer</h2>
 <p><code>hzksh sync init URL</code> takes a new, empty git repository (a private

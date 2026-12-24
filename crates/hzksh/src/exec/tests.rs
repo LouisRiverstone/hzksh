@@ -166,7 +166,13 @@ fn background_jobs_do_not_block() {
     assert_eq!(shell.jobs.jobs.len(), 1);
     assert_eq!(shell.var("!"), Some(shell.jobs.jobs[0].pgid.to_string()));
     wait_for_jobs(&mut shell);
-    assert_eq!(shell.jobs.take_finished(), ["[1]  done  sleep 0.3"]);
+    let finished = shell.jobs.take_finished();
+    assert_eq!(finished.len(), 1);
+    assert!(
+        finished[0].starts_with("[1]  done  sleep 0.3  "),
+        "{finished:?}"
+    );
+    assert!(finished[0].ends_with("exit 0 after 0s"), "{finished:?}");
 }
 
 #[test]

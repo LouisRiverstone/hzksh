@@ -209,6 +209,11 @@ pub struct Job {
     pub text: String,
     /// `disown -h`: not hung up when the terminal goes away.
     pub nohup: bool,
+    /// The folder it started in.
+    pub dir: std::path::PathBuf,
+    pub started: std::time::Instant,
+    /// When the shell saw it end.
+    pub finished: Option<std::time::Instant>,
 }
 
 impl Job {
@@ -290,6 +295,9 @@ impl JobTable {
             procs,
             text,
             nohup: false,
+            dir: std::env::current_dir().unwrap_or_default(),
+            started: std::time::Instant::now(),
+            finished: None,
         });
         publish(self);
         id
@@ -319,6 +327,9 @@ impl JobTable {
                 };
                 job.update(pid, state);
             }
+            if job.is_done() && job.finished.is_none() {
+                job.finished = Some(std::time::Instant::now());
+            }
         }
     }
 
@@ -329,7 +340,9 @@ impl JobTable {
             .partition(Job::is_done);
         self.jobs = alive;
         let color = crate::error::stderr_color();
-        done.iter().map(|job| format_job(job, color)).collect()
+        done.iter()
+            .map(|job| with_detail(format_job(job, color), job, color))
+            .collect()
     }
 
     /// `%n`, `n`, or nothing for the most recent job.
@@ -375,6 +388,69 @@ pub fn format_job(job: &Job, color: bool) -> String {
         colors.paint(role, &format!("{icon}{state}")),
         job.text
     )
+}
+
+/// After the first Ctrl+Z ever: how to get the job back. A file in the
+/// data folder remembers it was said.
+pub fn hint_once(shell: &crate::shell::Shell) {
+    if shell.job_control.is_none() {
+        return;
+    }
+    let Some(data) = hzksh_api::paths::data_home(&|name| shell.var(name)) else {
+        return;
+    };
+    let marker = data.join("hzksh").join("hint-suspend");
+    if marker.exists() {
+        return;
+    }
+    let _ = std::fs::create_dir_all(data.join("hzksh"));
+    let _ = std::fs::write(&marker, "");
+    let text = crate::i18n::tr(
+        "it is paused: `fg` brings it back, `bg` lets it go on in the background, `jobs` lists what is paused",
+    );
+    let colors = crate::theme::current_theme().colors(crate::error::stderr_color());
+    eprintln!("{}", colors.paint(hzksh_api::ui::Role::Muted, &text));
+}
+
+/// `3s`, `3m10s`, `2h05m`.
+pub fn elapsed(time: std::time::Duration) -> String {
+    let seconds = time.as_secs();
+    match seconds {
+        s if s < 60 => format!("{s}s"),
+        s if s < 3600 => format!("{}m{:02}s", s / 60, s % 60),
+        s => format!("{}h{:02}m", s / 3600, s % 3600 / 60),
+    }
+}
+
+/// Where a job runs and for how long: `~/proj  3m10s`; for a finished
+/// one, its exit status and how long it took: `~/proj  exit 1 after 12s`.
+pub fn job_detail(job: &Job) -> String {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    let dir = crate::config_check::tilde(&job.dir, home.as_deref());
+    let end = job.finished.unwrap_or_else(std::time::Instant::now);
+    let took = elapsed(end.saturating_duration_since(job.started));
+    match job.is_done() {
+        true => format!(
+            "{dir}  {}",
+            crate::i18n::tr(&format!("exit {} after {took}", job.status()))
+        ),
+        false => format!("{dir}  {took}"),
+    }
+}
+
+/// A job line with its detail after it, muted when in color.
+pub fn with_detail(line: String, job: &Job, color: bool) -> String {
+    let detail = job_detail(job);
+    match color {
+        true => {
+            let colors = crate::theme::current_theme().colors(true);
+            format!(
+                "{line}  {}",
+                colors.paint(hzksh_api::ui::Role::Muted, &detail)
+            )
+        }
+        false => format!("{line}  {detail}"),
+    }
 }
 
 /// Blocks until every process of `job` exited or the job stopped.
@@ -434,7 +510,13 @@ mod tests {
         table.record(pid(11), ProcState::Exited(3));
         assert!(table.jobs[0].is_done());
         assert_eq!(table.jobs[0].status(), 3);
-        assert_eq!(table.take_finished(), ["[1]  done  a | b"]);
+        let finished = table.take_finished();
+        assert_eq!(finished.len(), 1);
+        assert!(
+            finished[0].starts_with("[1]  done  a | b  "),
+            "{finished:?}"
+        );
+        assert!(finished[0].ends_with("exit 3 after 0s"), "{finished:?}");
         assert!(table.jobs.is_empty());
     }
 
@@ -449,6 +531,14 @@ mod tests {
             format_job(job, true),
             format!("\x1b[1m[1]\x1b[0m  \x1b[38;5;76m{icon}running\x1b[0m  sleep 9")
         );
+    }
+
+    #[test]
+    fn elapsed_time_reads_short() {
+        use std::time::Duration;
+        assert_eq!(elapsed(Duration::from_secs(7)), "7s");
+        assert_eq!(elapsed(Duration::from_secs(190)), "3m10s");
+        assert_eq!(elapsed(Duration::from_secs(7500)), "2h05m");
     }
 
     #[test]
