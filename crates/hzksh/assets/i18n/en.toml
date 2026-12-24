@@ -187,6 +187,8 @@ messages = [
   "{hash} is already pushed: fixing it rewrites history and needs a force push. Go on?",
   "the port is taken: `port {port}` shows what holds it and can stop it",
   "`{command}` is from another system; here: `{instead}`",
+  "serving {shown_root}",
+  "serve: port {which} is taken",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -502,4 +504,10 @@ whole = [
   "lines",
   "copied before",
   "cliphist: nothing copied yet",
+  "Serves FOLDER (the current one by default) over HTTP until Ctrl+C, on port 8000 or the next free one. It prints the local address, the network address and a QR code of it for a phone. A folder answers with its index.html, or a listing. Read-only, and nothing outside the folder; --local answers this machine only.",
+  "Draws the QR code of TEXT in the terminal.",
+  "under WSL with NAT networking this address is the VM's, which other devices cannot reach; networkingMode=mirrored in .wslconfig shares Windows' address",
+  "anyone on this network can read these files; --local keeps them to this machine",
+  "Ctrl+C stops",
+  "qr: the text is too long for a QR code",
 ]

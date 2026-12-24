@@ -186,6 +186,8 @@ name = "español"
 "{hash} is already pushed: fixing it rewrites history and needs a force push. Go on?" = "{hash} ya se envió: corregirlo reescribe el historial y requiere un push forzado. ¿Seguir?"
 "the port is taken: `port {port}` shows what holds it and can stop it" = "el puerto está ocupado: `port {port}` muestra quién lo usa y puede detenerlo"
 "`{command}` is from another system; here: `{instead}`" = "`{command}` es de otro sistema; aquí: `{instead}`"
+"serving {shown_root}" = "sirviendo {shown_root}"
+"serve: port {which} is taken" = "serve: el puerto {which} está ocupado"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia de directorio: el home sin argumento, el anterior con -, CDPATH para nombres simples. -L conserva los enlaces simbólicos en la ruta."
@@ -499,6 +501,13 @@ name = "español"
 "lines" = "líneas"
 "copied before" = "copiado antes"
 "cliphist: nothing copied yet" = "cliphist: todavía no se copió nada"
+"Serves FOLDER (the current one by default) over HTTP until Ctrl+C, on port 8000 or the next free one. It prints the local address, the network address and a QR code of it for a phone. A folder answers with its index.html, or a listing. Read-only, and nothing outside the folder; --local answers this machine only." = "Sirve FOLDER (por defecto, la carpeta actual) por HTTP hasta Ctrl+C, en el puerto 8000 o el siguiente libre. Muestra la dirección local, la de la red y un código QR de esta para el móvil. Una carpeta responde con su index.html o con un listado. Solo lectura y nada fuera de la carpeta; --local solo atiende a esta máquina."
+"Draws the QR code of TEXT in the terminal." = "Dibuja en la terminal el código QR de TEXT."
+"under WSL with NAT networking this address is the VM's, which other devices cannot reach; networkingMode=mirrored in .wslconfig shares Windows' address" = "en WSL con red NAT esta dirección es la de la VM, que otros dispositivos no alcanzan; networkingMode=mirrored en .wslconfig comparte la dirección de Windows"
+"anyone on this network can read these files; --local keeps them to this machine" = "cualquiera en esta red puede leer estos archivos; --local los deja solo en esta máquina"
+"Ctrl+C stops" = "Ctrl+C detiene"
+"qr: the text is too long for a QR code" = "qr: el texto es demasiado largo para un código QR"
+
 
 
 

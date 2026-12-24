@@ -186,6 +186,8 @@ name = "日本語"
 "{hash} is already pushed: fixing it rewrites history and needs a force push. Go on?" = "{hash} はプッシュ済みです。修正すると履歴が書き換わり、強制プッシュが必要になります。続けますか？"
 "the port is taken: `port {port}` shows what holds it and can stop it" = "ポートが使用中です: `port {port}` で使っているものを確認し、止めることができます"
 "`{command}` is from another system; here: `{instead}`" = "`{command}` は別のシステムのコマンドです。ここでは: `{instead}`"
+"serving {shown_root}" = "{shown_root} を公開中"
+"serve: port {which} is taken" = "serve: ポート {which} は使用中です"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -499,6 +501,13 @@ name = "日本語"
 "lines" = "行"
 "copied before" = "以前のコピー"
 "cliphist: nothing copied yet" = "cliphist: まだ何もコピーしていません"
+"Serves FOLDER (the current one by default) over HTTP until Ctrl+C, on port 8000 or the next free one. It prints the local address, the network address and a QR code of it for a phone. A folder answers with its index.html, or a listing. Read-only, and nothing outside the folder; --local answers this machine only." = "Ctrl+C まで FOLDER（既定は現在のフォルダ）を HTTP で公開します。ポートは 8000、使用中なら次の空きポートです。ローカルアドレス、ネットワークアドレスとスマートフォン用の QR コードを表示します。フォルダは index.html か一覧を返します。読み取り専用で、フォルダの外は見せません。--local はこのマシンだけに応答します。"
+"Draws the QR code of TEXT in the terminal." = "TEXT の QR コードを端末に描きます。"
+"under WSL with NAT networking this address is the VM's, which other devices cannot reach; networkingMode=mirrored in .wslconfig shares Windows' address" = "NAT ネットワークの WSL では、このアドレスは VM のもので、他の機器からは届きません。.wslconfig の networkingMode=mirrored で Windows のアドレスを共有できます"
+"anyone on this network can read these files; --local keeps them to this machine" = "このネットワーク上の誰でもこれらのファイルを読めます。--local でこのマシンだけに限定できます"
+"Ctrl+C stops" = "Ctrl+C で停止"
+"qr: the text is too long for a QR code" = "qr: QR コードにするには文字が長すぎます"
+
 
 
 

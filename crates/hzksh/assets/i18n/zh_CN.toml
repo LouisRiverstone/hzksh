@@ -186,6 +186,8 @@ name = "简体中文"
 "{hash} is already pushed: fixing it rewrites history and needs a force push. Go on?" = "{hash} 已推送：修正它会重写历史，需要强制推送。继续吗？"
 "the port is taken: `port {port}` shows what holds it and can stop it" = "端口已被占用：`port {port}` 显示占用者并可将其停止"
 "`{command}` is from another system; here: `{instead}`" = "`{command}` 来自其他系统；这里用：`{instead}`"
+"serving {shown_root}" = "正在提供 {shown_root}"
+"serve: port {which} is taken" = "serve：端口 {which} 已被占用"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -499,6 +501,13 @@ name = "简体中文"
 "lines" = "行"
 "copied before" = "之前复制的"
 "cliphist: nothing copied yet" = "cliphist：还没有复制过内容"
+"Serves FOLDER (the current one by default) over HTTP until Ctrl+C, on port 8000 or the next free one. It prints the local address, the network address and a QR code of it for a phone. A folder answers with its index.html, or a listing. Read-only, and nothing outside the folder; --local answers this machine only." = "通过 HTTP 提供 FOLDER（默认为当前文件夹），直到按 Ctrl+C；端口为 8000 或下一个空闲端口。显示本机地址、网络地址及其二维码，方便手机打开。文件夹返回其 index.html 或文件列表。只读，不暴露文件夹之外的内容；--local 只响应本机。"
+"Draws the QR code of TEXT in the terminal." = "在终端中绘制 TEXT 的二维码。"
+"under WSL with NAT networking this address is the VM's, which other devices cannot reach; networkingMode=mirrored in .wslconfig shares Windows' address" = "在 NAT 网络模式的 WSL 下，这是虚拟机的地址，其他设备无法访问；在 .wslconfig 中设置 networkingMode=mirrored 可共享 Windows 的地址"
+"anyone on this network can read these files; --local keeps them to this machine" = "此网络上的任何人都能读取这些文件；--local 只允许本机访问"
+"Ctrl+C stops" = "按 Ctrl+C 停止"
+"qr: the text is too long for a QR code" = "qr：文本太长，无法生成二维码"
+
 
 
 
