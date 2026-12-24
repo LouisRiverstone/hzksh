@@ -614,7 +614,7 @@ fill = "·"
 ## Shell builtins
 
 `cd` (`-L` keeps symbolic links in the path, `CDPATH` is searched for
-plain names), `pwd` (`-P`), `echo`, `export`, `unset`, `alias`, `unalias`, `abbr`, `bind`, `snip` (saved commands with blanks: Alt+S puts one in the line, Tab goes to its next blank),
+plain names), `pwd` (`-P`), `echo`, `export`, `unset`, `alias`, `unalias`, `abbr`, `bind`, `snip` (saved commands with blanks: Alt+S puts one in the line, Tab goes to its next blank), `explain` (what each option, pipe and redirection of a line does, from the man pages installed; Alt+W shows the summary of the command under the cursor),
 `source` / `.`, `test` / `[` (with `-a`, `-o`, `!` and parentheses), `type` (`-a`, `-t`), `command` (`-v`, `-V`),
 `hash`, `rehash`, `reload`, `jobs`, `fg`, `bg`, `wait` (`-n` for the
 first to end), `kill` (`%1`),

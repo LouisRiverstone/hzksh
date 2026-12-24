@@ -452,6 +452,85 @@ impl Completer for Help {
     }
 }
 
+/// The options of an installed program, from the same cache Tab reads;
+/// `None` when it is not in `PATH`. Used by `explain`.
+pub fn options_of(name: &str, cwd: &Path) -> Option<Arc<Parsed>> {
+    static HELP: std::sync::OnceLock<Help> = std::sync::OnceLock::new();
+    let path_var = std::env::var("PATH").unwrap_or_default();
+    let path = find_program(&path_var, name)?;
+    Some(HELP.get_or_init(Help::default).parsed(name, &path, cwd))
+}
+
+/// The options of `name sub` from its own man page, `name-sub`
+/// (`git-push`), for programs whose subcommands have one. Kept for the
+/// session.
+pub fn options_of_subcommand(name: &str, sub: &str, cwd: &Path) -> Option<Arc<Parsed>> {
+    type Pages = Mutex<HashMap<String, Option<Arc<Parsed>>>>;
+    static PAGES: std::sync::OnceLock<Pages> = std::sync::OnceLock::new();
+    let plain_word = |word: &str| {
+        !word.is_empty()
+            && word
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    };
+    if !plain_word(name) || !plain_word(sub) {
+        return None;
+    }
+    let page = format!("{name}-{sub}");
+    let pages = PAGES.get_or_init(Pages::default);
+    if let Some(found) = pages
+        .lock()
+        .ok()
+        .and_then(|pages| pages.get(&page).cloned())
+    {
+        return found;
+    }
+    let man = super::output_within(
+        "env",
+        &[
+            "MANPAGER=cat",
+            "PAGER=cat",
+            "MANWIDTH=120",
+            "MAN_KEEP_FORMATTING=",
+            "man",
+            &page,
+        ],
+        cwd,
+        HELP_TIMEOUT,
+    );
+    let parsed = parse(&plain(&man));
+    let found = (!parsed.options.is_empty()).then(|| Arc::new(parsed));
+    if let Ok(mut pages) = pages.lock() {
+        pages.insert(page, found.clone());
+    }
+    found
+}
+
+/// The one-line summary `whatis` gives for `name` (`an archiving
+/// utility`), when there is a man page.
+pub fn summary(name: &str, cwd: &Path) -> Option<String> {
+    let out = super::output_within("whatis", &[name], cwd, HELP_TIMEOUT);
+    summary_in(&out, name)
+}
+
+/// The summary of `name` in `whatis` output: `tar (1) - an archiving
+/// utility`, section 1 first.
+fn summary_in(out: &str, name: &str) -> Option<String> {
+    let entries: Vec<(&str, &str)> = out
+        .lines()
+        .filter_map(|line| {
+            let (left, summary) = line.split_once(" - ")?;
+            let mut left = left.split_whitespace();
+            (left.next()? == name).then(|| (left.next().unwrap_or_default(), summary.trim()))
+        })
+        .collect();
+    let first = entries
+        .iter()
+        .find(|(section, _)| section.starts_with("(1") || section.starts_with("(8"))
+        .or(entries.first())?;
+    Some(first.1.to_owned())
+}
+
 /// Seconds since the epoch, for tests that need a fresh name.
 #[cfg(test)]
 fn now() -> u64 {
@@ -462,6 +541,19 @@ fn now() -> u64 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn whatis_summary_prefers_commands() {
+        let out = "printf (3)           - formatted output conversion\nprintf (1)           - format and print data\n";
+        assert_eq!(
+            super::summary_in(out, "printf").as_deref(),
+            Some("format and print data")
+        );
+        assert_eq!(
+            super::summary_in("tar: nothing appropriate.\n", "tar"),
+            None
+        );
+    }
+
     use super::*;
 
     const CLAP: &str = "\

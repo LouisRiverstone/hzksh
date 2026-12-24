@@ -316,6 +316,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Saves commands with blanks ({{name}} or {{name:default}}), lists them with the project's, or removes them. Alt+S puts one in the line; Tab goes to its next blank.",
     ),
     (
+        "explain",
+        "explain COMMAND...",
+        "Says what each part of a command line does: options from the man pages and --help installed, pipes, redirections, and why the shell would ask before running it. Alt+W shows the summary of the command under the cursor.",
+    ),
+    (
         "times",
         "times",
         "Prints the user and system time used by the shell and by the commands it ran.",

@@ -48,6 +48,10 @@ pub const SHELL_KEYS: &[(&str, &str)] = &[
         "pick a snippet (`snip`); Tab goes to its next blank",
     ),
     (
+        "alt-w",
+        "the one-line summary of the command under the cursor",
+    ),
+    (
         "ctrl-w",
         "delete the word before the cursor, up to the space",
     ),
