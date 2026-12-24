@@ -33,6 +33,7 @@ hzksh-plugin-completions = { path = "../plugins/completions" }
 hzksh-plugin-extract = { path = "../plugins/extract" }
 hzksh-plugin-git = { path = "../plugins/git" }
 hzksh-plugin-z = { path = "../plugins/z" }
+hzksh-plugin-notes = { path = "../plugins/notes" }
 hzksh-plugin-clipboard = { path = "../plugins/clipboard" }
 hzksh-plugin-fzf = { path = "../plugins/fzf" }
 hzksh-plugin-nvm = { path = "../plugins/nvm" }

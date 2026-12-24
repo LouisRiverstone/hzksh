@@ -188,6 +188,10 @@ name = "日本語"
 "`{command}` is from another system; here: `{instead}`" = "`{command}` は別のシステムのコマンドです。ここでは: `{instead}`"
 "serving {shown_root}" = "{shown_root} を公開中"
 "serve: port {which} is taken" = "serve: ポート {which} は使用中です"
+"{closed} done (`note all` shows them)" = "{closed} 件完了 (`note all` で表示)"
+"{open} open" = "未完了 {open} 件"
+"noted, {open} open" = "メモしました。未完了 {open} 件"
+"{open} open notes here (`note` lists them)" = "ここに未完了のメモが {open} 件あります (`note` で一覧)"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -507,6 +511,9 @@ name = "日本語"
 "anyone on this network can read these files; --local keeps them to this machine" = "このネットワーク上の誰でもこれらのファイルを読めます。--local でこのマシンだけに限定できます"
 "Ctrl+C stops" = "Ctrl+C で停止"
 "qr: the text is too long for a QR code" = "qr: QR コードにするには文字が長すぎます"
+"no notes for this project; `note TEXT` adds one" = "このプロジェクトにメモはありません。`note テキスト` で追加できます"
+"note: no open note has that number (`note` lists them)" = "note: その番号の未完了メモはありません (`note` で一覧)"
+
 
 
 

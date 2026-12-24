@@ -188,6 +188,10 @@ name = "简体中文"
 "`{command}` is from another system; here: `{instead}`" = "`{command}` 来自其他系统；这里用：`{instead}`"
 "serving {shown_root}" = "正在提供 {shown_root}"
 "serve: port {which} is taken" = "serve：端口 {which} 已被占用"
+"{closed} done (`note all` shows them)" = "{closed} 条已完成（`note all` 可查看）"
+"{open} open" = "{open} 条未完成"
+"noted, {open} open" = "已记下，{open} 条未完成"
+"{open} open notes here (`note` lists them)" = "这里有 {open} 条未完成笔记（`note` 可列出）"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -507,6 +511,9 @@ name = "简体中文"
 "anyone on this network can read these files; --local keeps them to this machine" = "此网络上的任何人都能读取这些文件；--local 只允许本机访问"
 "Ctrl+C stops" = "按 Ctrl+C 停止"
 "qr: the text is too long for a QR code" = "qr：文本太长，无法生成二维码"
+"no notes for this project; `note TEXT` adds one" = "此项目没有笔记；`note 文本` 可添加一条"
+"note: no open note has that number (`note` lists them)" = "note：没有该编号的未完成笔记（`note` 可列出）"
+
 
 
 

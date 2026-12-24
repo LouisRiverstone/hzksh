@@ -188,6 +188,10 @@ name = "italiano"
 "`{command}` is from another system; here: `{instead}`" = "`{command}` è di un altro sistema; qui: `{instead}`"
 "serving {shown_root}" = "servo {shown_root}"
 "serve: port {which} is taken" = "serve: la porta {which} è occupata"
+"{closed} done (`note all` shows them)" = "{closed} fatte (`note all` le mostra)"
+"{open} open" = "{open} aperte"
+"noted, {open} open" = "annotato, {open} aperte"
+"{open} open notes here (`note` lists them)" = "{open} note aperte qui (`note` le elenca)"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia directory: la home senza argomenti, la precedente con -, CDPATH per i nomi semplici. -L mantiene i link simbolici nel percorso."
@@ -507,6 +511,9 @@ name = "italiano"
 "anyone on this network can read these files; --local keeps them to this machine" = "chiunque su questa rete può leggere questi file; --local li tiene su questa macchina"
 "Ctrl+C stops" = "Ctrl+C ferma"
 "qr: the text is too long for a QR code" = "qr: il testo è troppo lungo per un codice QR"
+"no notes for this project; `note TEXT` adds one" = "nessuna nota per questo progetto; `note TESTO` ne aggiunge una"
+"note: no open note has that number (`note` lists them)" = "note: nessuna nota aperta ha quel numero (`note` le elenca)"
+
 
 
 

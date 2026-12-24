@@ -533,6 +533,7 @@ variables and files. When a segment needs to run a tool, such as
 | `media` | The track playing, asked to `playerctl`. Off by default. |
 | `ip`, `public_ip`, `vpn_ip`, `proxy`, `wifi`, `nordvpn` | Network: the IP of an interface, the public IP (fetched in the background), VPN, proxy, and the Wi-Fi network name and signal. Only `vpn_ip` and `proxy` are on by default. |
 | `vim_shell`, `mc`, `ranger`, `nnn`, `lf`, `yazi`, `xplr`, `chezmoi` | Shown when the shell runs inside one of these programs. |
+| `notes` | Open notes of the project (`note`, from the `notes` plugin). |
 | `todo`, `taskwarrior`, `timewarrior` | Open todo.txt tasks, pending Taskwarrior tasks, the Timewarrior interval being tracked. |
 | `per_directory_history` | `local` while `Ctrl+G` limits history to the current directory. |
 
@@ -625,6 +626,7 @@ fill = "·"
 | `git` | Git aliases: `g`, `gst`, `gco`, `gcm`, `gp`, `gl`, `glog`, and more. `gcob NAME` starts a branch from the up-to-date main branch (fetched first, not tracking it); `gprune` lists the local branches already merged into the main branch and deletes them after you confirm (`-y` does not ask). With no arguments `gsw` picks a branch (newest first, with its last commit), `glog` picks a commit to show and copies its hash, and `gstash` picks a stash to apply, pop, show or drop; with arguments they run `git switch`, `git log --oneline --decorate --graph` and `git stash`. `gadd` picks files to stage and `grestore` files whose changes to throw away (after asking), both with each file's diff beside the list and Tab to mark several; `gfixup` picks the commit the staged changes belong to, with its diff, then runs `git commit --fixup` and an autosquash rebase, asking first when that commit is already pushed. With arguments they run `git add`, `git restore` and `git commit --fixup`. |
 | `common-aliases` | `l`, `la`, `ll`, and interactive `rm` / `cp` / `mv`. |
 | `z` | `z foo` jumps to the most frecent directory matching `foo`. |
+| `notes` | `note TEXT` keeps a note for the project you are in (the nearest folder with `.git` or `.hzksh.toml`), outside the repository in `~/.local/share/hzksh/notes/`; `note` lists the open ones, `note done N` closes one, `note all` shows the closed too and `note clear` forgets them (`note -- done …` writes a note that starts with a keyword). Entering a project with open notes says how many, and the `notes` segment shows the count. |
 | `extract` | `extract file.tar.gz` unpacks tar, gz, bz2, xz, zst, zip and more. |
 | `fzf` | `Ctrl+R` searches history, `Ctrl+T` picks files, `Alt+C` changes directory: with `fzf` when installed, else with the shell's own picker (filters, a preview that also draws pictures). |
 | `sudo` | `Esc Esc` adds or removes `sudo` at the start of the line. |

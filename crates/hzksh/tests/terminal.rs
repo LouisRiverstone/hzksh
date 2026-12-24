@@ -612,6 +612,52 @@ fn copied_texts_come_back_from_the_clipboard_history() {
     term.wait_for("pasted:first-text");
 }
 
+/// Notes belong to the project the shell is in; coming back to it says how
+/// many are open, and the `notes` segment shows the count.
+#[test]
+fn project_notes_are_kept_outside_and_announced_on_entry() {
+    let name = "notes";
+    let home = Term::home_for(name);
+    std::fs::create_dir_all(home.join("proj/.git")).unwrap();
+    std::fs::create_dir_all(home.join("proj/src")).unwrap();
+    let xdg = home.join("xdg");
+    std::fs::create_dir_all(xdg.join("hzksh")).unwrap();
+    std::fs::write(
+        xdg.join("hzksh/config.toml"),
+        "[update]\ncheck = false\n[prompt]\nadd_newline = false\ntransient = false\nright = [\"notes\"]\n",
+    )
+    .unwrap();
+    let mut term = Term::start_with(name, &[("XDG_CONFIG_HOME", xdg.to_str().unwrap())]);
+    term.settle();
+    term.run(
+        "cd ~/proj/src && note rotate the S3 key && note -- done is a word",
+        "noted, 2 open",
+    );
+    term.run(
+        "note done 1; note | tr -s ' ' | head -1",
+        "1 done is a word",
+    );
+    term.run("note", "1 done (`note all` shows them)");
+    term.run("cd ~ && echo left$((1+1))", "left2");
+    term.send("cd ~/proj\r");
+    term.wait_for("1 open notes here");
+    // The `notes` segment on the right: its icon, then the count.
+    term.wait_for("\u{f249}");
+    let mut inside: Vec<String> = home
+        .join("proj")
+        .read_dir()
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    inside.sort();
+    assert_eq!(
+        inside,
+        [".git", "src"],
+        "nothing is written into the project"
+    );
+    assert!(home.join(".local/share/hzksh/notes").is_dir());
+}
+
 #[test]
 fn resizing_updates_columns() {
     let mut term = Term::start("resize");

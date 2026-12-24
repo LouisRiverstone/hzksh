@@ -1,0 +1,14 @@
+[package]
+name = "hzksh-plugin-notes"
+description = "Notes kept per project, outside the repository, for hzksh"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hzksh-api = { path = "../../hzksh-api" }
