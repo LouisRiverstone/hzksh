@@ -452,6 +452,7 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
     };
     let guarded = guarded.into_owned();
     let line = guarded.as_str();
+    crate::crash::note_line(line, shell.secrets.found_in(line));
     // The `exit` warning about jobs counts only right before another exit.
     if !line.trim_start().starts_with("exit") {
         shell.exit_warned = false;

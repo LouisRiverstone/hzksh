@@ -10,6 +10,7 @@ pub mod calc;
 mod cli;
 pub mod config;
 pub mod config_check;
+pub mod crash;
 pub mod editor;
 pub mod error;
 pub mod exec;

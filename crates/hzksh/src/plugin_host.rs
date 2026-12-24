@@ -54,7 +54,8 @@ fn init_one(
         ));
     }
     registry.set_owner(name);
-    let outcome = catch_unwind(AssertUnwindSafe(|| plugin.init(registry, config)));
+    let outcome =
+        crate::crash::quietly(|| catch_unwind(AssertUnwindSafe(|| plugin.init(registry, config))));
     let failure = match outcome {
         Ok(Ok(())) => return Ok(()),
         Ok(Err(error)) => ShellError::new(
@@ -135,7 +136,7 @@ impl PluginHost {
                 format!("plugin {owner} was disabled after a failure"),
             ));
         }
-        match catch_unwind(AssertUnwindSafe(call)) {
+        match crate::crash::quietly(|| catch_unwind(AssertUnwindSafe(call))) {
             Ok(result) => result.map_err(ShellError::from),
             Err(payload) => {
                 self.disable(owner);

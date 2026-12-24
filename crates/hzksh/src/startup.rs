@@ -87,6 +87,7 @@ commands:
   profile [--all]          time plugins, rc and prompt segments
   plugin new|add|remove    manage plugins
   rebuild                  rebuild the binary with the plugins in config.toml
+  bug-report               the text of an issue to paste; nothing is sent
 ";
 
 /// `-lic` as `-l -i -c`, as editors and terminals call shells, up to the
@@ -415,6 +416,7 @@ fn run_rc_files(shell: &mut Shell, args: &Args, home: Option<&Path>) {
 /// Entry point of the shell binary. `plugins` are compiled in: the built-in
 /// ones plus any added with `hzksh plugin add`.
 pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
+    crate::crash::install_hook();
     let raw: Vec<String> = std::env::args_os()
         .map(|arg| crate::bytes::from_os(&arg))
         .collect();
@@ -470,7 +472,9 @@ fn failed_to_reopen(error: &str) -> ExitCode {
 fn safe_notice(recovered: bool) -> String {
     let mut text = String::new();
     if recovered {
-        text.push_str("hzksh: the error above is a bug; please report it with that message\n");
+        text.push_str(
+            "hzksh: the error above is a bug; `hzksh bug-report` writes the text of an issue\n",
+        );
     }
     text.push_str(
         "hzksh: safe mode: no plugins, rc files or config.toml. \
@@ -578,6 +582,7 @@ fn run_shell(raw: &[String], plugins: &'static [Box<dyn Plugin>]) -> ExitCode {
         run_rc_files(&mut shell, &args, home.as_deref());
     }
     if let Some(command) = &args.command {
+        crate::crash::note_line(command, shell.secrets.found_in(command));
         // Several lines run one command at a time, like a script: an alias
         // defined on one line works on the next.
         // A trailing `\` takes the script path too, which drops it.

@@ -397,7 +397,8 @@ marked: the prompt draws without them and fills them in when they are ready.
 <tr><td><code>hzksh theme list</code>, <code>show &lt;name&gt;</code></td><td>Lists the color themes or draws one.</td></tr>
 <tr><td><code>hzksh theme export [name]</code>, <code>import FILE [name] [--force]</code></td><td><code>export</code> prints a theme as one file; the current one includes your own <code>[colors]</code> changes. <code>import</code> checks a theme file, saves it in <code>~/.config/hzksh/themes/</code> and makes it the current theme; a theme of yours with the same name is only replaced with <code>--force</code>.</td></tr>
 <tr><td><code>hzksh icons</code></td><td>Every icon by name, in its Nerd Font, Unicode and ASCII forms, and how it is drawn now.</td></tr>
-<tr><td><code>hzksh doctor</code></td><td>Checks the setup and says how to fix each problem.</td></tr>
+<tr><td><code>hzksh doctor</code></td><td>Checks the setup and says how to fix each problem, internal errors of the last week included.</td></tr>
+<tr><td><code>hzksh bug-report</code></td><td>Prints the text of an issue: version, system, terminal, what <code>doctor</code> says, your <code>config.toml</code> with values that look private masked, and the latest internal error. Your home directory shows as <code>~</code>. Nothing is sent: read it, then paste it.</td></tr>
 <tr><td><code>hzksh set-default</code></td><td>Registers hzksh in <code>/etc/shells</code> and makes it your login shell.</td></tr>
 <tr><td><code>hzksh update</code>, <code>--check</code></td><td>Installs the latest release, or only reports it.</td></tr>
 <tr><td><code>hzksh profile</code>, <code>--all</code></td><td>How long each plugin and segment takes.</td></tr>
@@ -410,7 +411,7 @@ marked: the prompt draws without them and fills them in when they are ready.
 <tr><td><code>0</code></td><td>Success.</td></tr>
 <tr><td><code>1</code></td><td>The command failed: a builtin's error, a redirection that could not open, or a <code>hzksh</code> command that could not do its job.</td></tr>
 <tr><td><code>2</code></td><td>Wrong use: a syntax error (a script stops at that line), an unknown option of <code>hzksh</code>, <code>return</code> outside a function.</td></tr>
-<tr><td><code>70</code></td><td>Internal error in a script or <code>-c</code>. An interactive shell reopens in safe mode instead of closing.</td></tr>
+<tr><td><code>70</code></td><td>Internal error in a script or <code>-c</code>. An interactive shell reopens in safe mode instead of closing. Each one leaves a report in <code>~/.local/state/hzksh/crash</code> (the last 20 are kept).</td></tr>
 <tr><td><code>126</code></td><td>The file exists but cannot run (not executable, or a directory).</td></tr>
 <tr><td><code>127</code></td><td>Command or script not found.</td></tr>
 <tr><td><code>128 + N</code></td><td>Ended by signal N: 130 for Ctrl+C, 143 for <code>kill</code> (TERM).</td></tr>
