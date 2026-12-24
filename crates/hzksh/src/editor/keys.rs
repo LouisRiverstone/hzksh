@@ -22,35 +22,10 @@ pub fn path_piece_start(line: &str, cursor: usize) -> usize {
     chars.last().map_or(0, |(at, c)| at + c.len_utf8())
 }
 
-/// Two spaces for each block still open in `text`: `then`, `do`, `{`,
-/// `(` and `case ... in` open one; `fi`, `done`, `}`, `)` and `esac` close it.
-/// Keywords count only where a command starts (`echo done` closes
-/// nothing).
+/// Two spaces for each block still open in `text` (see
+/// [`super::indent::block_depth`]).
 pub fn indent_after(text: &str) -> String {
-    let mut depth: usize = 0;
-    let mut in_case = false;
-    let mut command = true;
-    let spaced = text.replace([';', '\n'], " ; ");
-    for word in spaced.split_whitespace() {
-        let starts = command;
-        // `f()` is followed by its body.
-        command = matches!(
-            word,
-            ";" | "&&" | "||" | "|" | "then" | "do" | "else" | "{" | "("
-        ) || word.ends_with("()");
-        match word {
-            "then" | "do" | "{" | "(" if starts => depth += 1,
-            "fi" | "done" | "}" | ")" | "esac" if starts => depth = depth.saturating_sub(1),
-            "case" if starts => in_case = true,
-            "in" if in_case => {
-                in_case = false;
-                depth += 1;
-                command = true;
-            }
-            _ => {}
-        }
-    }
-    "  ".repeat(depth)
+    "  ".repeat(super::indent::block_depth(text))
 }
 
 /// The shell's own keys, in the order shown by `bind --all`.
@@ -115,5 +90,7 @@ mod tests {
         assert_eq!(indent_after("case $1 in"), "  ");
         assert_eq!(indent_after("echo done"), "");
         assert_eq!(indent_after("if x; then echo done"), "  ");
+        // Quoted or commented keywords open nothing.
+        assert_eq!(indent_after("echo 'if' \"do\" # then"), "");
     }
 }
