@@ -95,6 +95,85 @@ fn env() -> Result<Env, ShellError> {
     })
 }
 
+/// What `hzksh <command> --help` prints. Part of the stable surface: the
+/// snapshot in `tests/fixtures/cli-help.txt` changes only on purpose.
+pub const USAGES: [(&str, &str); 16] = [
+    (
+        "config",
+        "usage: hzksh config get KEY | set KEY VALUE | unset KEY\n       \
+                hzksh config edit | path | reset | migrate | schema [--print]\n\
+                KEY is section.key: hzksh config set prompt.lines 1",
+    ),
+    (
+        "configure",
+        "usage: hzksh configure\npicks the prompt's look step by step and writes it into config.toml",
+    ),
+    (
+        "design",
+        "usage: hzksh design list | show [NAME] | export | import FILE\n\
+                draws the prompt designs in your colors; export and import share one",
+    ),
+    (
+        "doctor",
+        "usage: hzksh doctor [--script FILE]\n\
+                checks font, colors, login shell, config and plugins;\n\
+                --script: the lines of FILE that run differently under sh",
+    ),
+    (
+        "history",
+        "usage: hzksh history import [FILE...]\nbrings in another shell's history (default ~/.bash_history)",
+    ),
+    (
+        "icons",
+        "usage: hzksh icons\nevery icon in its forms, to check the font",
+    ),
+    (
+        "keys",
+        "usage: hzksh keys\nevery key that does something: the shell's, the plugins', yours",
+    ),
+    (
+        "plugin",
+        "usage: hzksh plugin new NAME [DIR]\n       \
+                hzksh plugin add PATH|GIT-URL [--name N] [--branch B|--tag T|--rev R]\n       \
+                hzksh plugin remove NAME | list\nthen: hzksh rebuild",
+    ),
+    (
+        "profile",
+        "usage: hzksh profile [--all]\ntimes plugins, rc files and prompt segments in this directory",
+    ),
+    (
+        "rebuild",
+        "usage: hzksh rebuild [--install-to PATH]\nrebuilds the binary with the plugins in config.toml",
+    ),
+    (
+        "record",
+        "usage: hzksh record [FILE]\nsaves this session as an asciicast file (default hzksh-DATE.cast)",
+    ),
+    (
+        "set-default",
+        "usage: hzksh set-default\nmakes hzksh your login shell (adds it to /etc/shells)",
+    ),
+    (
+        "stats",
+        "usage: hzksh stats [--here] [--days N] [--top N]\nthe commands run most, slowest and failing most",
+    ),
+    (
+        "theme",
+        "usage: hzksh theme list | show [NAME] [--background COLOR]\n       \
+                hzksh theme export [NAME] | import FILE [NAME] [--force]\n\
+                lists the color themes, draws one, or shares one as a file",
+    ),
+    (
+        "uninstall",
+        "usage: hzksh uninstall [--purge] [--yes]\n\
+                gives back the login shell and removes hzksh; --purge also removes config and history",
+    ),
+    (
+        "update",
+        "usage: hzksh update [--check]\ninstalls the latest release; --check only says whether there is one",
+    ),
+];
+
 /// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
 /// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
@@ -119,6 +198,15 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
     let command = args.get(1)?.as_str();
     if !COMMANDS.contains(&command) {
         return None;
+    }
+    // `--help` and `-h` work the same for every command: usage on stdout,
+    // status 0.
+    if let [_, _, flag] = args
+        && matches!(flag.as_str(), "--help" | "-h")
+        && let Some((_, usage)) = USAGES.iter().find(|(name, _)| *name == command)
+    {
+        println!("{usage}");
+        return Some(ExitCode::SUCCESS);
     }
     // Their output uses the icons of the user's config.
     if let Some(dir) = config_dir(&var) {
