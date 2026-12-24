@@ -13,12 +13,12 @@ mod docker;
 mod git;
 pub mod help;
 mod kubectl;
-mod make;
-mod node;
+pub mod make;
+pub mod node;
 mod process;
 mod ssh;
 mod systemctl;
-mod tasks;
+pub mod tasks;
 mod tools;
 
 use std::io::Read;

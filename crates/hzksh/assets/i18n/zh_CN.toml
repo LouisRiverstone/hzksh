@@ -174,6 +174,9 @@ name = "简体中文"
 "hzksh: reindented {file}" = "hzksh：已重新缩进 {file}"
 "left as is: the reindented text does not parse ({error})" = "保持原样：重新缩进后的文本无法解析（{error}）"
 "exit {code} after {took}" = "{took} 后退出，状态 {code}"
+"t: no task called {name} here; `t -l` lists them" = "t：这里没有名为 {name} 的任务；`t -l` 可列出所有任务"
+"last time {took}" = "上次 {took}"
+"last time failed with {status} after {took}" = "上次在 {took} 后失败，状态 {status}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -449,6 +452,10 @@ name = "简体中文"
 "image" = "图片"
 "not a picture" = "不是图片"
 "Draws pictures in the terminal (kitty, iTerm2 and WezTerm, or sixel in Windows Terminal, foot and xterm). Where the terminal cannot draw them, or piped, prints one line instead: [image 800×600, PNG, 120 KB]. HZKSH_IMAGES=kitty, iterm, sixel or off picks the way by hand." = "在终端中绘制图片（kitty、iTerm2 和 WezTerm，或 Windows Terminal、foot、xterm 中的 sixel）。终端无法绘制或输出到管道时，改为打印一行：[图片 800×600, PNG, 120 KB]。HZKSH_IMAGES=kitty、iterm、sixel 或 off 可手动选择方式。"
+"task" = "任务"
+"t: no tasks here: add [tasks] to .hzksh.toml, or use a package.json, Makefile, justfile, Taskfile or cargo aliases" = "t：这里没有任务：在 .hzksh.toml 中添加 [tasks]，或使用 package.json、Makefile、justfile、Taskfile 或 cargo 别名"
+"Runs one of the project's tasks from the folder of the file that defines it: [tasks] of .hzksh.toml, the scripts of package.json, the Makefile's targets, the justfile's recipes, the Taskfile's tasks and the aliases of .cargo/config.toml. Without a name, a list to pick from, with how long each one took last time and whether it failed." = "从定义任务的文件所在文件夹运行项目的一个任务：.hzksh.toml 的 [tasks]、package.json 的 scripts、Makefile 的目标、justfile 的配方、Taskfile 的任务以及 .cargo/config.toml 的别名。不带名称时打开列表供选择，显示每个任务上次用时以及是否失败。"
+
 
 
 

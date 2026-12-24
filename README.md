@@ -665,7 +665,7 @@ plain names), `pwd` (`-P`), `echo`, `export`, `unset`, `alias`, `unalias`, `abbr
 `source` / `.`, `test` / `[` (with `-a`, `-o`, `!` and parentheses), `type` (`-a`, `-t`), `command` (`-v`, `-V`),
 `hash`, `rehash`, `reload`, `jobs`, `fg`, `bg`, `wait` (`-n` for the
 first to end), `kill` (`%1`),
-`imgcat` (pictures in the terminal: kitty, iTerm2, sixel), `disown`, `pushd`, `popd`, `dirs`, `read` (`-r`, `-a`, `-p`, `-d`, `-s`,
+`t` (the project's tasks from `.hzksh.toml` `[tasks]`, package.json, Makefile, justfile, Taskfile and cargo aliases, run from their folder), `imgcat` (pictures in the terminal: kitty, iTerm2, sixel), `disown`, `pushd`, `popd`, `dirs`, `read` (`-r`, `-a`, `-p`, `-d`, `-s`,
 `-n`/`-N` characters, `-t` seconds), `mapfile` / `readarray` (`-t`, `-d`), `local`, `declare` / `typeset` (`-a`, `-A`,
 `-i`, `-x`, `-r`, `-p`, `-l` / `-u` to lower or upper case values, `-n` for
 a reference to another variable), `readonly`, `printf` (`-v name` stores

@@ -416,6 +416,22 @@ impl ShellCompleter {
         if let Some(spec) = state.specs.get(&words[0]) {
             return from_spec(spec, word, &state);
         }
+        // `t <Tab>`: the project's tasks, each with the command it runs.
+        if words[0] == "t" && words.len() == 2 && !word.starts_with('-') {
+            let found = crate::tasks::all(&state.cwd);
+            return best(found, word, |task| task.name.as_str())
+                .into_iter()
+                .map(|(task, matched)| Item {
+                    display: task.name.clone(),
+                    description: Some(task.command.clone()),
+                    value: task.name,
+                    complete: true,
+                    verbatim: false,
+                    style: None,
+                    matched,
+                })
+                .collect();
+        }
         if let Some(items) = self.plugin(&words, &state.cwd, &state.glyphs) {
             return items;
         }

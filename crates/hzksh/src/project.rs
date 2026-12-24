@@ -5,7 +5,7 @@
 //!
 //! ```toml
 //! [aliases]
-//! t = "cargo test"
+//! ct = "cargo test"
 //! [abbr]
 //! gb = "git branch"
 //! [env]
