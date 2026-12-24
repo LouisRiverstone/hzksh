@@ -184,6 +184,8 @@ name = "español"
 "{name}: not in a git repository" = "{name}: no estás en un repositorio git"
 "Throw away the changes in {count} files? They cannot be brought back." = "¿Descartar los cambios en {count} archivos? No se pueden recuperar."
 "{hash} is already pushed: fixing it rewrites history and needs a force push. Go on?" = "{hash} ya se envió: corregirlo reescribe el historial y requiere un push forzado. ¿Seguir?"
+"the port is taken: `port {port}` shows what holds it and can stop it" = "el puerto está ocupado: `port {port}` muestra quién lo usa y puede detenerlo"
+"`{command}` is from another system; here: `{instead}`" = "`{command}` es de otro sistema; aquí: `{instead}`"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia de directorio: el home sin argumento, el anterior con -, CDPATH para nombres simples. -L conserva los enlaces simbólicos en la ruta."
@@ -491,6 +493,10 @@ name = "español"
 "follows its logs" = "sigue sus logs"
 "opens a shell in it" = "abre una shell dentro"
 "shows its details and events" = "muestra sus detalles y eventos"
+"the disk is full: `df -h .` shows what is free and `du -xh -d1 ~ | sort -rh | head` the largest folders" = "el disco está lleno: `df -h .` muestra el espacio libre y `du -xh -d1 ~ | sort -rh | head` las carpetas más grandes"
+"the remote has commits you do not: `git pull --rebase` brings them, then push again" = "el remoto tiene commits que tú no: `git pull --rebase` los trae; luego vuelve a hacer push"
+"permission denied: Esc Esc puts `sudo` in front of the line" = "permiso denegado: Esc Esc pone `sudo` al principio de la línea"
+
 
 
 

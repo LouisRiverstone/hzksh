@@ -180,6 +180,25 @@ program that switches to the full screen (editors, pagers, <code>top</code>)
 is not kept, and the usual ones (<code>vim</code>, <code>less</code>,
 <code>htop</code>, <code>ssh</code>, <code>tmux</code>…) run without the pty at
 all; <code>keep_output_skip = ["mytui"]</code> adds more.</p>
+<h2 id="hints">A hint after an error</h2>
+<p>Some errors have an obvious next step, and after them one muted line says
+it:</p>
+<ul>
+  <li>a port already in use: <code>port 3000</code> shows what holds it;</li>
+  <li><code>Permission denied</code>: <kbd>Esc</kbd> <kbd>Esc</kbd> puts
+  <code>sudo</code> in front of the line;</li>
+  <li>a <code>git push</code> rejected because the remote has new commits:
+  <code>git pull --rebase</code>;</li>
+  <li>a full disk: the commands that show the free space and the largest
+  folders;</li>
+  <li>a command from another system that is not here (<code>brew</code>,
+  <code>winget</code>, <code>pbcopy</code>, <code>ifconfig</code>,
+  <code>cls</code>…): what does its job here, such as <code>sudo apt install
+  ripgrep</code> for <code>brew install ripgrep</code>.</li>
+</ul>
+<p>Only the last one works from the command alone; the others read the error
+text, so they need <code>keep_output = true</code> (above). Each hint shows at
+most three times, and <code>[ui] hints = false</code> turns them all off.</p>
 <h2>Builtins</h2>
 <p>{{builtins}}</p>
 <p>Plugins add more, such as <code>z</code>, <code>extract</code>,

@@ -185,6 +185,8 @@ messages = [
   "{name}: not in a git repository",
   "Throw away the changes in {count} files? They cannot be brought back.",
   "{hash} is already pushed: fixing it rewrites history and needs a force push. Go on?",
+  "the port is taken: `port {port}` shows what holds it and can stop it",
+  "`{command}` is from another system; here: `{instead}`",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -494,4 +496,7 @@ whole = [
   "follows its logs",
   "opens a shell in it",
   "shows its details and events",
+  "the disk is full: `df -h .` shows what is free and `du -xh -d1 ~ | sort -rh | head` the largest folders",
+  "the remote has commits you do not: `git pull --rebase` brings them, then push again",
+  "permission denied: Esc Esc puts `sudo` in front of the line",
 ]

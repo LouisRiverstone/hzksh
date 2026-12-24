@@ -553,6 +553,7 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
         after_cd(shell);
     }
     announce_end(shell, status);
+    crate::hints::after(shell, line, status);
     note_sudo(shell, line, status);
     // A line the history keeps out keeps out of the counts too.
     if status == 0 && !shell.secrets.found_in(line) && !line.starts_with(' ') {

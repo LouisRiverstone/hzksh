@@ -18,6 +18,7 @@ pub mod estimate;
 pub mod exec;
 pub mod fmt;
 pub mod guard;
+pub mod hints;
 pub mod i18n;
 pub mod images;
 pub mod marks;
