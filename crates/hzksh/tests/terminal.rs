@@ -647,3 +647,34 @@ fn reminders_and_later_commands_arrive_on_time() {
     term.run("later cancel 3; later list; echo listed$((1+1))", "listed2");
     term.run("later cancel 3", "nothing waiting as 3");
 }
+
+/// A script saved with Windows line endings says why it does not start and
+/// offers to fix it; after the fix it runs.
+#[test]
+fn a_script_with_windows_line_endings_is_explained_and_fixed() {
+    let mut term = Term::start("crlf");
+    term.run("printf '#!/bin/sh\\r\\necho fixed$((1+1))\\r\\n' > \"$HOME/w.sh\"; chmod +x \"$HOME/w.sh\"; echo made$((1+1))", "made2");
+    term.send("\"$HOME/w.sh\"\r");
+    term.wait_for("has Windows line endings");
+    term.wait_for("[y/N]");
+    term.send("y\r");
+    term.wait_for("line endings changed; run it again");
+    term.run("\"$HOME/w.sh\"", "fixed2");
+}
+
+/// Under WSL, a Windows program gets the Linux paths it is given in their
+/// Windows form; flags like `/c` stay.
+#[test]
+fn windows_programs_get_windows_paths() {
+    let mut term = Term::start_with("wslargs", &[("WSL_DISTRO_NAME", "Testix")]);
+    term.wait_for("❯");
+    term.settle();
+    term.run("printf '#!/bin/sh\\nprintf \"<%%s>\\\\n\" \"$@\"\\n' > \"$HOME/show.exe\"; chmod +x \"$HOME/show.exe\"; touch \"$HOME/n.txt\"; echo ok$((1+1))", "ok2");
+    term.run(
+        "\"$HOME/show.exe\" \"$HOME/n.txt\" /c rel.txt",
+        "<\\\\wsl.localhost\\Testix\\",
+    );
+    term.wait_for("n.txt>");
+    term.wait_for("</c>");
+    term.wait_for("<rel.txt>");
+}

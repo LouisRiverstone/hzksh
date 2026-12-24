@@ -26,6 +26,97 @@ pub fn to_linux(text: &str, distro: &str) -> Option<String> {
     Some(format!("/{}", rest.replace('\\', "/")))
 }
 
+/// Whether `arg` reads as a Linux path to hand a Windows program in its
+/// Windows form: absolute, and there (or in a folder that is there, for a
+/// file about to be made). `/c` of `cmd /c` is not.
+pub fn is_linux_path(arg: &str) -> bool {
+    let path = std::path::Path::new(arg);
+    if !arg.starts_with('/') {
+        return false;
+    }
+    if path.exists() {
+        return true;
+    }
+    let deep = arg.trim_end_matches('/').matches('/').count() >= 2;
+    deep && path.parent().is_some_and(std::path::Path::is_dir)
+}
+
+/// The arguments of a Windows program with their Linux paths in Windows
+/// form (`notepad.exe ~/notes.txt` gets `\\wsl.localhost\...`).
+pub fn windows_args(args: &[String], distro: &str) -> Vec<String> {
+    args.iter()
+        .map(|arg| match is_linux_path(arg) {
+            true => hzksh_api::paths::to_windows(arg, distro).unwrap_or_else(|| arg.clone()),
+            false => arg.clone(),
+        })
+        .collect()
+}
+
+/// A program Windows runs: in a Windows folder, or named `.exe` and the like.
+pub fn is_windows_program(path: &std::path::Path) -> bool {
+    let in_windows = path
+        .parent()
+        .and_then(std::path::Path::to_str)
+        .is_some_and(crate::wsl_path::is_windows_dir);
+    in_windows
+        || path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(crate::wsl_path::is_program)
+}
+
+/// The Windows folders `@winhome`, `@desktop`, `@documents` and
+/// `@downloads` stand for, from `%USERPROFILE%` (asked of Windows once and
+/// kept in the data folder).
+pub fn known_folder(name: &str, data: Option<&std::path::Path>) -> Option<std::path::PathBuf> {
+    let sub = match name {
+        "winhome" => "",
+        "desktop" => "Desktop",
+        "documents" => "Documents",
+        "downloads" => "Downloads",
+        _ => return None,
+    };
+    let home = windows_home(data)?;
+    if sub.is_empty() {
+        return Some(home);
+    }
+    // Folders synced to OneDrive move inside it.
+    let plain = home.join(sub);
+    let synced = home.join("OneDrive").join(sub);
+    Some(match !plain.is_dir() && synced.is_dir() {
+        true => synced,
+        false => plain,
+    })
+}
+
+pub const KNOWN_FOLDERS: [&str; 4] = ["winhome", "desktop", "documents", "downloads"];
+
+fn windows_home(data: Option<&std::path::Path>) -> Option<std::path::PathBuf> {
+    let kept = data.map(|dir| dir.join("hzksh/windows-home"));
+    if let Some(text) = kept
+        .as_ref()
+        .and_then(|file| std::fs::read_to_string(file).ok())
+        && !text.trim().is_empty()
+    {
+        return Some(std::path::PathBuf::from(text.trim()));
+    }
+    // From a Windows folder, so cmd does not warn about a UNC current dir.
+    let output = std::process::Command::new("cmd.exe")
+        .args(["/d", "/c", "echo %USERPROFILE%"])
+        .current_dir("/mnt/c")
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    let windows = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    let linux = to_linux(&windows, "")?;
+    if let Some(file) = kept {
+        let _ = file.parent().map(std::fs::create_dir_all);
+        let _ = std::fs::write(file, &linux);
+    }
+    Some(std::path::PathBuf::from(linux))
+}
+
 /// The distribution's name, when the shell runs inside WSL.
 pub fn distro(var: &dyn Fn(&str) -> Option<String>) -> Option<String> {
     var("WSL_DISTRO_NAME").filter(|name| !name.is_empty())
@@ -125,6 +216,43 @@ fn quoted(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn windows_programs_get_their_paths_in_windows_form() {
+        let dir = std::env::temp_dir().join(format!("hzksh-wsl-args-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("notes.txt");
+        std::fs::write(&file, "").unwrap();
+        let file_text = file.display().to_string();
+        let new_text = dir.join("new.txt").display().to_string();
+        let args: Vec<String> = [
+            file_text.as_str(),
+            "/c",
+            new_text.as_str(),
+            "plain.txt",
+            "-n",
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        let out = windows_args(&args, "Ubuntu");
+        assert!(
+            out[0].starts_with(r"\\wsl.localhost\Ubuntu\") && out[0].ends_with(r"\notes.txt"),
+            "{}",
+            out[0]
+        );
+        // `cmd /c` keeps its flag; a file about to be made is a path too.
+        assert_eq!(out[1], "/c");
+        assert!(out[2].ends_with(r"\new.txt"));
+        assert_eq!(&out[3..], ["plain.txt", "-n"]);
+        assert!(is_windows_program(std::path::Path::new(
+            "/mnt/c/Windows/notepad.exe"
+        )));
+        assert!(is_windows_program(std::path::Path::new(
+            "/home/me/tool.EXE"
+        )));
+        assert!(!is_windows_program(std::path::Path::new("/usr/bin/ls")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
 
     #[test]

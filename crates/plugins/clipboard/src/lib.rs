@@ -25,10 +25,15 @@ impl Plugin for Clipboard {
     fn name(&self) -> &'static str {
         "clipboard"
     }
-    fn init(&self, registry: &mut Registry, _: &PluginConfig) -> Result<(), PluginError> {
+    fn init(&self, registry: &mut Registry, config: &PluginConfig) -> Result<(), PluginError> {
         registry.command("copypath", CopyPath);
         registry.command("copyfile", CopyFile);
         registry.command("clipcopy", ClipCopy);
+        // Under WSL, a key copies the current folder as Windows writes it.
+        if std::env::var("WSL_DISTRO_NAME").is_ok_and(|name| !name.is_empty()) {
+            let key = config.str("windows_path_key", "alt-shift-c").parse()?;
+            registry.bind(key, CopyWindowsFolder);
+        }
         Ok(())
     }
 }
@@ -70,6 +75,29 @@ impl KeyAction for CopyLine {
         ui::confirm(
             &mut stderr,
             "copied the command line",
+            &ui::Colors::new(shell, color),
+            ui::motion(shell, color),
+        )?;
+        Ok(KeyOutcome::Redraw)
+    }
+}
+
+struct CopyWindowsFolder;
+
+impl KeyAction for CopyWindowsFolder {
+    fn act(&self, _: &mut LineBuffer, shell: &mut dyn Shell) -> Result<KeyOutcome, PluginError> {
+        let distro = shell.var("WSL_DISTRO_NAME").unwrap_or_default();
+        let cwd = shell.cwd().to_string_lossy().into_owned();
+        let windows = hzksh_api::paths::to_windows(&cwd, &distro).unwrap_or(cwd);
+        copy(shell, &windows)?;
+        use std::io::IsTerminal;
+        let color = std::io::stderr().is_terminal()
+            && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty());
+        let mut stderr = std::io::stderr();
+        writeln!(stderr).map_err(PluginError::from)?;
+        ui::confirm(
+            &mut stderr,
+            &format!("copied {windows}"),
             &ui::Colors::new(shell, color),
             ui::motion(shell, color),
         )?;

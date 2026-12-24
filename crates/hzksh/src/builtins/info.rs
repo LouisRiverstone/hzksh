@@ -348,6 +348,16 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Runs the command after the delay (10m, 1h, 90s) as a background job; list shows what is waiting, cancel stops it.",
     ),
     (
+        "winpath",
+        "winpath [path...]",
+        "Under WSL, the Windows form of each path (the current folder when none is given): C:\\... or \\\\wsl.localhost\\....",
+    ),
+    (
+        "linpath",
+        "linpath windows-path...",
+        "Under WSL, the Linux form of each Windows path: C:\\Users is /mnt/c/Users.",
+    ),
+    (
         "times",
         "times",
         "Prints the user and system time used by the shell and by the commands it ran.",

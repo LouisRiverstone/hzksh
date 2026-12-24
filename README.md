@@ -216,6 +216,16 @@ beside them; nothing else on the host changes. `--rc` also takes
 `~/.hzkshrc`, `--clean` removes the folder, and when a step fails the host's
 own shell opens instead.
 
+Under WSL, Windows programs come after the Linux commands in Tab and step
+aside for one of their name (`node`, not `node.exe`, until you type the dot);
+the Windows folders of `PATH` are read from a kept listing, so a missing
+command answers at once. `notepad` runs `notepad.exe` when Linux has none, and
+a Windows program gets Linux paths in Windows form (`\\wsl.localhost\...`).
+`cd @downloads`, `@desktop`, `@documents` and `@winhome` go to the Windows
+folders; `winpath` and `linpath` convert paths, and Alt+Shift+C copies the
+current folder as Windows writes it. A script saved with Windows line endings
+says so, and offers to fix them.
+
 `hzksh tour` is a five-minute lesson in a practice shell (suggestions, Tab,
 Ctrl+R, abbreviations, `z`, the palette), in a temporary folder with a history
 of its own; `next` goes to the next step and `exit` removes the folder.

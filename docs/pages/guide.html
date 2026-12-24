@@ -520,6 +520,21 @@ until you type the dot. A name Linux does not have runs its Windows program:
 <code>notepad notes.txt</code> runs <code>notepad.exe</code>, saying so the
 first time. <code>hzksh doctor</code> warns when a Windows command comes first
 in <code>PATH</code> and hides a Linux one of the same name.</p>
+<p>A Windows program gets the Linux paths you give it in Windows form:
+<code>notepad.exe ~/notes.txt</code> opens
+<code>\\wsl.localhost\&lt;distro&gt;\home\...\notes.txt</code>, and
+<code>/mnt/c/...</code> becomes <code>C:\...</code>. Only absolute paths that
+are there (or whose folder is) change, so <code>cmd.exe /c</code> keeps its
+<code>/c</code>. <code>cd @downloads</code>, <code>@desktop</code>,
+<code>@documents</code> and <code>@winhome</code> go to the Windows folders
+(inside OneDrive when they were moved there), unless a mark of yours has that
+name. <code>winpath [path]</code> prints a path the way Windows writes it,
+<code>linpath 'C:\Users'</code> the other way, and
+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> copies the current folder in
+Windows form (<code>[plugins.clipboard] windows_path_key</code>).</p>
+<p>A script saved on Windows ends its lines in <code>\r\n</code>, and its
+first line then names a program that does not exist. Running it says so, and
+at the prompt offers to change its line endings.</p>
 
 <h2>Finding what is slow</h2>
 <p><code>hzksh profile</code> loads your config and rc files and runs each

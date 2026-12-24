@@ -61,8 +61,9 @@ pub fn to_reedline(key: Key) -> (KeyModifiers, KeyCode) {
         modifiers |= KeyModifiers::SHIFT;
     }
     let code = match key.code {
-        ApiKey::Char(c) if key.shift => KeyCode::Char(c.to_ascii_uppercase()),
-        ApiKey::Char(c) => KeyCode::Char(c),
+        // The editor looks letters up in lower case whenever a modifier is
+        // held (Shift included), so `alt-shift-c` is Alt+Shift+`c`.
+        ApiKey::Char(c) => KeyCode::Char(c.to_ascii_lowercase()),
         ApiKey::Left => KeyCode::Left,
         ApiKey::Right => KeyCode::Right,
         ApiKey::Up => KeyCode::Up,
@@ -515,6 +516,15 @@ pub fn build(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn shifted_letters_match_what_the_editor_looks_up() {
+        let key: Key = "alt-shift-c".parse().unwrap();
+        assert_eq!(
+            to_reedline(key),
+            (KeyModifiers::ALT | KeyModifiers::SHIFT, KeyCode::Char('c'))
+        );
+    }
 
     #[test]
     fn what_followed_the_last_command_wins_here_first() {

@@ -121,6 +121,11 @@ name = "日本語"
 "hzksh ssh: {reason}; opening the host's own shell" = "hzksh ssh: {reason}。ホスト自身のシェルを開く"
 "{name}: running {program} from Windows" = "{name}: Windows の {program} を実行する"
 "`{name}` runs {windows}, which comes before {linux} in PATH" = "`{name}` は {windows} を実行する。PATH で {linux} より前にある"
+"{shown} has Windows line endings (\\r\\n), so its first line `{line}` names a program that does not exist" = "{shown} は Windows の改行 (\\r\\n) なので、1 行目の `{line}` は存在しないプログラムを指している"
+"`sed -i 's/\\r$//' {shown}` changes them" = "`sed -i 's/\\r$//' {shown}` で直せる"
+"{shown}: left as it was" = "{shown}: そのままにした"
+"{shown}: line endings changed; run it again" = "{shown}: 改行を変えた。もう一度実行して"
+"linpath: `{path}` is not a Windows path of this machine (C:\\... or \\\\wsl.localhost\\{distro}\\...)" = "linpath: `{path}` はこのマシンの Windows パスではない (C:\\... または \\\\wsl.localhost\\{distro}\\...)"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -300,6 +305,12 @@ name = "日本語"
 "command" = "コマンド"
 "no Windows command hides a Linux one in PATH" = "PATH で Linux のコマンドを隠している Windows のコマンドはない"
 "put the Linux folders first in PATH, or set appendWindowsPath = false under [interop] in /etc/wsl.conf" = "PATH で Linux のフォルダーを先に置くか、/etc/wsl.conf の [interop] で appendWindowsPath = false にする"
+"Under WSL, the Windows form of each path (the current folder when none is given): C:\\... or \\\\wsl.localhost\\...." = "WSL で、各パスの Windows 形式 (指定がなければ現在のフォルダー): C:\\... または \\\\wsl.localhost\\...."
+"Under WSL, the Linux form of each Windows path: C:\\Users is /mnt/c/Users." = "WSL で、各 Windows パスの Linux 形式: C:\\Users は /mnt/c/Users。"
+"change them to Unix line endings? [y/N] " = "Unix の改行に変える? [y/N] "
+"winpath: only under WSL" = "winpath: WSL でのみ使える"
+"linpath: only under WSL" = "linpath: WSL でのみ使える"
+
 
 
 

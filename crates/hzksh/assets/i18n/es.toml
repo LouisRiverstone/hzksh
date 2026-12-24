@@ -121,6 +121,11 @@ name = "español"
 "hzksh ssh: {reason}; opening the host's own shell" = "hzksh ssh: {reason}; abriendo el shell propio del host"
 "{name}: running {program} from Windows" = "{name}: ejecutando {program} de Windows"
 "`{name}` runs {windows}, which comes before {linux} in PATH" = "`{name}` ejecuta {windows}, que va antes de {linux} en el PATH"
+"{shown} has Windows line endings (\\r\\n), so its first line `{line}` names a program that does not exist" = "{shown} tiene saltos de línea de Windows (\\r\\n), así que su primera línea `{line}` nombra un programa que no existe"
+"`sed -i 's/\\r$//' {shown}` changes them" = "`sed -i 's/\\r$//' {shown}` los cambia"
+"{shown}: left as it was" = "{shown}: quedó como estaba"
+"{shown}: line endings changed; run it again" = "{shown}: saltos de línea cambiados; ejecútalo de nuevo"
+"linpath: `{path}` is not a Windows path of this machine (C:\\... or \\\\wsl.localhost\\{distro}\\...)" = "linpath: `{path}` no es una ruta de Windows de esta máquina (C:\\... o \\\\wsl.localhost\\{distro}\\...)"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia de directorio: el home sin argumento, el anterior con -, CDPATH para nombres simples. -L conserva los enlaces simbólicos en la ruta."
@@ -300,6 +305,12 @@ name = "español"
 "command" = "comando"
 "no Windows command hides a Linux one in PATH" = "ningún comando de Windows tapa uno de Linux en el PATH"
 "put the Linux folders first in PATH, or set appendWindowsPath = false under [interop] in /etc/wsl.conf" = "pon primero las carpetas de Linux en el PATH, o define appendWindowsPath = false en [interop] de /etc/wsl.conf"
+"Under WSL, the Windows form of each path (the current folder when none is given): C:\\... or \\\\wsl.localhost\\...." = "En WSL, la forma Windows de cada ruta (la carpeta actual si no se da ninguna): C:\\... o \\\\wsl.localhost\\...."
+"Under WSL, the Linux form of each Windows path: C:\\Users is /mnt/c/Users." = "En WSL, la forma Linux de cada ruta de Windows: C:\\Users es /mnt/c/Users."
+"change them to Unix line endings? [y/N] " = "¿cambiar a saltos de línea de Unix? [s/N] "
+"winpath: only under WSL" = "winpath: solo en WSL"
+"linpath: only under WSL" = "linpath: solo en WSL"
+
 
 
 
