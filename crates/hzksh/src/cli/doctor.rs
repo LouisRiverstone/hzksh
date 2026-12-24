@@ -154,6 +154,38 @@ fn safety_checks(shell: &Shell, vars: &dyn Fn(&str) -> Option<String>) -> Vec<Ch
         .collect()
 }
 
+/// Under WSL: Windows commands that come before a Linux one of their name.
+fn wsl_checks(vars: &dyn Fn(&str) -> Option<String>) -> Vec<Check> {
+    if !crate::wsl_path::active() {
+        return Vec::new();
+    }
+    let path = vars("PATH").unwrap_or_default();
+    let Some(listing) = crate::wsl_path::rescan(&path) else {
+        return Vec::new();
+    };
+    let linux_has =
+        |dir: &str, name: &str| crate::exec::path_hash::is_executable(&Path::new(dir).join(name));
+    let found = crate::wsl_path::shadowed(&path, &listing, &linux_has);
+    if found.is_empty() {
+        return vec![Check::new(
+            Level::Ok,
+            "no Windows command hides a Linux one in PATH",
+            "",
+        )];
+    }
+    found
+        .into_iter()
+        .take(10)
+        .map(|(name, windows, linux)| {
+            Check::new(
+                Level::Warn,
+                format!("`{name}` runs {windows}, which comes before {linux} in PATH"),
+                "put the Linux folders first in PATH, or set appendWindowsPath = false under [interop] in /etc/wsl.conf",
+            )
+        })
+        .collect()
+}
+
 fn nerd_fonts() -> Option<Vec<String>> {
     let output = Command::new("fc-list")
         .args([":", "family"])
@@ -323,6 +355,7 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
         .collect();
     checks.extend(safety_checks(&shell, &vars));
     checks.extend(crash_check(&vars));
+    checks.extend(wsl_checks(&vars));
     checks.push(font_check(IconMode::from_config(&config)));
     checks.push(color_check(&vars));
     let binary = crate::builtins::current_binary().ok();

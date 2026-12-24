@@ -280,38 +280,50 @@ fn with_icon(mut item: Item, kind: Option<&str>, glyphs: &Icons) -> Item {
     item
 }
 
+use super::commands::Origin;
+
 impl ShellCompleter {
     fn commands(&self, prefix: &str, state: &CompletionState) -> Vec<Item> {
         use hzksh_api::icons::{
             KIND_ALIAS, KIND_BUILTIN, KIND_COMMAND, KIND_FUNCTION, KIND_PLUGIN,
         };
-        let mut found: Vec<Item> = best(self.commands.matching(""), prefix, |(name, _)| name)
-            .into_iter()
-            .map(|((name, own), positions)| {
-                let (description, kind) = match (own, state.aliases.get(&name)) {
-                    (true, Some(value)) => (Some(value.clone()), KIND_ALIAS),
-                    (true, None) if state.builtins.contains(&name) => {
-                        (Some("builtin".to_owned()), KIND_BUILTIN)
-                    }
-                    (true, None) if state.functions.contains(&name) => {
-                        (Some("function".to_owned()), KIND_FUNCTION)
-                    }
-                    (true, None) => (Some("plugin".to_owned()), KIND_PLUGIN),
-                    (false, _) => (None, KIND_COMMAND),
-                };
-                let item = Item {
-                    display: crate::bytes::visible(&name).into_owned(),
-                    value: name,
-                    description,
-                    complete: true,
-                    verbatim: false,
-                    style: None,
-                    matched: positions,
-                };
-                with_icon(item, Some(kind), &state.glyphs)
-            })
-            .collect();
-        found.sort_by(|a, b| a.value.cmp(&b.value));
+        let mut found: Vec<(bool, Item)> =
+            best(self.commands.candidates(prefix), prefix, |(name, _)| name)
+                .into_iter()
+                .map(|((name, origin), positions)| {
+                    let own = origin == Origin::Shell;
+                    let (description, kind) = match (own, state.aliases.get(&name)) {
+                        (true, Some(value)) => (Some(value.clone()), KIND_ALIAS),
+                        (true, None) if state.builtins.contains(&name) => {
+                            (Some("builtin".to_owned()), KIND_BUILTIN)
+                        }
+                        (true, None) if state.functions.contains(&name) => {
+                            (Some("function".to_owned()), KIND_FUNCTION)
+                        }
+                        (true, None) => (Some("plugin".to_owned()), KIND_PLUGIN),
+                        (false, _) if origin == Origin::Windows => {
+                            (Some("Windows".to_owned()), KIND_COMMAND)
+                        }
+                        (false, _) => (None, KIND_COMMAND),
+                    };
+                    let item = Item {
+                        display: crate::bytes::visible(&name).into_owned(),
+                        value: name,
+                        description,
+                        complete: true,
+                        verbatim: false,
+                        style: None,
+                        matched: positions,
+                    };
+                    (
+                        origin == Origin::Windows,
+                        with_icon(item, Some(kind), &state.glyphs),
+                    )
+                })
+                .collect();
+        // Windows programs after the rest, each group by name.
+        found.sort_by(|a, b| (a.0, &a.1.value).cmp(&(b.0, &b.1.value)));
+        let mut found: Vec<Item> = found.into_iter().map(|(_, item)| item).collect();
         found.dedup_by(|a, b| a.value == b.value);
         found
     }

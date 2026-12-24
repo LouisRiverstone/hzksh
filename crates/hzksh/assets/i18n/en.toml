@@ -120,6 +120,8 @@ messages = [
   "later: nothing waiting as {id}; `later list` shows them",
   "removed ~/.cache/hzksh-remote on {host}",
   "hzksh ssh: {reason}; opening the host's own shell",
+  "{name}: running {program} from Windows",
+  "`{name}` runs {windows}, which comes before {linux} in PATH",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -299,4 +301,6 @@ whole = [
   "Runs the command after the delay (10m, 1h, 90s) as a background job; list shows what is waiting, cancel stops it.",
   "reminder",
   "command",
+  "no Windows command hides a Linux one in PATH",
+  "put the Linux folders first in PATH, or set appendWindowsPath = false under [interop] in /etc/wsl.conf",
 ]

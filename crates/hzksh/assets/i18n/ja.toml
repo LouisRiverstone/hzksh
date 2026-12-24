@@ -119,6 +119,8 @@ name = "日本語"
 "later: nothing waiting as {id}; `later list` shows them" = "later: {id} で待っているものはない。`later list` で一覧を表示する"
 "removed ~/.cache/hzksh-remote on {host}" = "{host} の ~/.cache/hzksh-remote を削除した"
 "hzksh ssh: {reason}; opening the host's own shell" = "hzksh ssh: {reason}。ホスト自身のシェルを開く"
+"{name}: running {program} from Windows" = "{name}: Windows の {program} を実行する"
+"`{name}` runs {windows}, which comes before {linux} in PATH" = "`{name}` は {windows} を実行する。PATH で {linux} より前にある"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -296,6 +298,9 @@ name = "日本語"
 "Runs the command after the delay (10m, 1h, 90s) as a background job; list shows what is waiting, cancel stops it." = "指定した時間 (10m、1h、90s) の後にコマンドをバックグラウンドジョブとして実行する。list で待機中のものを表示し、cancel で止める。"
 "reminder" = "リマインダー"
 "command" = "コマンド"
+"no Windows command hides a Linux one in PATH" = "PATH で Linux のコマンドを隠している Windows のコマンドはない"
+"put the Linux folders first in PATH, or set appendWindowsPath = false under [interop] in /etc/wsl.conf" = "PATH で Linux のフォルダーを先に置くか、/etc/wsl.conf の [interop] で appendWindowsPath = false にする"
+
 
 
 

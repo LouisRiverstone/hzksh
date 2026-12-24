@@ -767,6 +767,27 @@ fn plugin_command(shell: &Shell, name: &str) -> Option<Target> {
 /// Finds what runs for `args[0]`: builtin, plugin command, executable, a
 /// directory to enter, or the not-found handler (which gets `args` prepended
 /// with its own name).
+/// Under WSL, `notepad` with no Linux `notepad` is `notepad.exe` (or
+/// `.com`, `.bat`, `.cmd`) from a Windows folder of `$PATH`. Only with the
+/// folders' listing at hand: without it each try would wait on the disk.
+fn windows_program(shell: &mut Shell, name: &str) -> Option<(std::path::PathBuf, String)> {
+    if name.is_empty() || name.contains(['.', '/']) {
+        return None;
+    }
+    crate::wsl_path::current()?;
+    crate::wsl_path::PROGRAM_EXTENSIONS
+        .iter()
+        .find_map(|extension| {
+            let program = format!("{name}.{extension}");
+            let path = shell.find_executable(&program)?;
+            let windows = path
+                .parent()
+                .and_then(std::path::Path::to_str)
+                .is_some_and(crate::wsl_path::is_windows_dir);
+            windows.then_some((path, program))
+        })
+}
+
 fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellError> {
     // `command name args`: runs `name` skipping shell functions; `-p`
     // looks it up in a standard `PATH`.
@@ -839,6 +860,19 @@ fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellErr
         if let Some(target) = plugin_command(shell, name) {
             return Ok(target);
         }
+    }
+    let name = args[0].as_str();
+    if let Some((path, program)) = windows_program(shell, name) {
+        if shell.job_control.is_some() && crate::wsl_path::first_time(name) {
+            let note =
+                crate::i18n::tr(&format!("{name}: running {program} from Windows")).into_owned();
+            let colors = hzksh_api::ui::Colors::new(
+                &*shell,
+                std::io::IsTerminal::is_terminal(&std::io::stderr()),
+            );
+            eprintln!("{}", colors.paint(hzksh_api::ui::Role::Muted, &note));
+        }
+        return Ok(Target::External(path));
     }
     let name = args[0].as_str();
     if args.len() == 1

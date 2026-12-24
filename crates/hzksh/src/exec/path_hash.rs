@@ -20,7 +20,7 @@ pub fn is_executable(path: &Path) -> bool {
 fn search(name: &str, path_var: &str) -> Option<PathBuf> {
     path_var
         .split(':')
-        .filter(|dir| !dir.is_empty())
+        .filter(|dir| !dir.is_empty() && !crate::wsl_path::absent(dir, name))
         .map(|dir| Path::new(dir).join(name))
         .find(|candidate| is_executable(candidate))
 }
@@ -29,7 +29,7 @@ fn search(name: &str, path_var: &str) -> Option<PathBuf> {
 pub fn search_all(name: &str, path_var: &str) -> Vec<PathBuf> {
     path_var
         .split(':')
-        .filter(|dir| !dir.is_empty())
+        .filter(|dir| !dir.is_empty() && !crate::wsl_path::absent(dir, name))
         .map(|dir| Path::new(dir).join(name))
         .filter(|candidate| is_executable(candidate))
         .collect()

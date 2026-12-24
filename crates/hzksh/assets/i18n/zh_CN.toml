@@ -119,6 +119,8 @@ name = "简体中文"
 "later: nothing waiting as {id}; `later list` shows them" = "later：没有编号为 {id} 的等待项；`later list` 可以查看"
 "removed ~/.cache/hzksh-remote on {host}" = "已删除 {host} 上的 ~/.cache/hzksh-remote"
 "hzksh ssh: {reason}; opening the host's own shell" = "hzksh ssh：{reason}；改为打开主机自己的 shell"
+"{name}: running {program} from Windows" = "{name}：正在运行 Windows 的 {program}"
+"`{name}` runs {windows}, which comes before {linux} in PATH" = "`{name}` 运行 {windows}，它在 PATH 中位于 {linux} 之前"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -296,6 +298,9 @@ name = "简体中文"
 "Runs the command after the delay (10m, 1h, 90s) as a background job; list shows what is waiting, cancel stops it." = "在指定时间 (10m、1h、90s) 后以后台作业运行命令；list 显示等待中的项目，cancel 取消。"
 "reminder" = "提醒"
 "command" = "命令"
+"no Windows command hides a Linux one in PATH" = "PATH 中没有 Windows 命令遮住 Linux 命令"
+"put the Linux folders first in PATH, or set appendWindowsPath = false under [interop] in /etc/wsl.conf" = "把 Linux 文件夹放在 PATH 前面，或在 /etc/wsl.conf 的 [interop] 中设置 appendWindowsPath = false"
+
 
 
 

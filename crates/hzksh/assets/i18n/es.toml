@@ -119,6 +119,8 @@ name = "español"
 "later: nothing waiting as {id}; `later list` shows them" = "later: nada pendiente como {id}; `later list` los muestra"
 "removed ~/.cache/hzksh-remote on {host}" = "eliminado ~/.cache/hzksh-remote en {host}"
 "hzksh ssh: {reason}; opening the host's own shell" = "hzksh ssh: {reason}; abriendo el shell propio del host"
+"{name}: running {program} from Windows" = "{name}: ejecutando {program} de Windows"
+"`{name}` runs {windows}, which comes before {linux} in PATH" = "`{name}` ejecuta {windows}, que va antes de {linux} en el PATH"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia de directorio: el home sin argumento, el anterior con -, CDPATH para nombres simples. -L conserva los enlaces simbólicos en la ruta."
@@ -296,6 +298,9 @@ name = "español"
 "Runs the command after the delay (10m, 1h, 90s) as a background job; list shows what is waiting, cancel stops it." = "Ejecuta el comando pasado el tiempo (10m, 1h, 90s) como trabajo en segundo plano; list muestra lo pendiente, cancel lo detiene."
 "reminder" = "recordatorio"
 "command" = "comando"
+"no Windows command hides a Linux one in PATH" = "ningún comando de Windows tapa uno de Linux en el PATH"
+"put the Linux folders first in PATH, or set appendWindowsPath = false under [interop] in /etc/wsl.conf" = "pon primero las carpetas de Linux en el PATH, o define appendWindowsPath = false en [interop] de /etc/wsl.conf"
+
 
 
 

@@ -15,6 +15,9 @@ struct Index {
     shell: HashSet<String>,
     /// Files found in `$PATH`; `None` until the first scan finishes.
     path: Option<HashSet<String>>,
+    /// Programs in the Windows folders of `$PATH` (WSL), kept apart: they
+    /// come after the others and hide behind a Linux command of their name.
+    windows: HashSet<String>,
     path_var: String,
 }
 
@@ -32,45 +35,74 @@ pub enum Known {
     Unknown,
 }
 
-pub(crate) fn scan(path_var: &str) -> HashSet<String> {
-    let mut names = HashSet::new();
+/// Where a command name comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Origin {
+    /// Builtin, alias, function, plugin command.
+    Shell,
+    Path,
+    /// A Windows folder of `$PATH`.
+    Windows,
+}
+
+/// Names in `$PATH`: Linux folders, then the programs of Windows folders
+/// (from their listing when there is one).
+pub(crate) fn scan_split(path_var: &str) -> (HashSet<String>, HashSet<String>) {
+    let listing = crate::wsl_path::current();
+    let mut linux = HashSet::new();
+    let mut windows = HashSet::new();
     for dir in path_var.split(':').filter(|d| !d.is_empty()) {
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            continue;
-        };
-        let windows = is_windows_drive(dir);
-        // Every non-directory entry counts, the
-        // executable bit is checked only when the command runs.
-        for entry in entries.flatten() {
-            let is_dir = entry.file_type().is_ok_and(|t| t.is_dir());
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if !is_dir && (!windows || has_windows_program_extension(&name)) {
-                names.insert(name);
+        if crate::wsl_path::is_windows_dir(dir) {
+            // Every file there has the executable bit: only programs count.
+            match listing.as_ref().and_then(|listing| listing.names(dir)) {
+                Some(names) => windows.extend(
+                    names
+                        .iter()
+                        .filter(|name| crate::wsl_path::is_program(name))
+                        .cloned(),
+                ),
+                None => windows.extend(
+                    read_names(dir)
+                        .into_iter()
+                        .filter(|name| crate::wsl_path::is_program(name)),
+                ),
             }
+            continue;
         }
+        // Every non-directory entry counts, the executable bit is checked
+        // only when the command runs.
+        linux.extend(read_names(dir));
     }
-    names
+    (linux, windows)
 }
 
-/// A Windows drive mounted under WSL (`/mnt/c/...`): every file there has
-/// the executable bit, so libraries, images and data would be offered as
-/// commands.
-fn is_windows_drive(dir: &str) -> bool {
-    let Some(rest) = dir.strip_prefix("/mnt/") else {
-        return false;
+fn read_names(dir: &str) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
     };
-    let drive = rest.split('/').next().unwrap_or_default();
-    drive.len() == 1 && drive.chars().all(|c| c.is_ascii_alphabetic())
+    entries
+        .flatten()
+        .filter(|entry| !entry.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect()
 }
 
-/// Files Windows can run from a terminal.
-fn has_windows_program_extension(name: &str) -> bool {
-    let Some((_, extension)) = name.rsplit_once('.') else {
-        return false;
-    };
-    ["exe", "com", "bat", "cmd"]
-        .iter()
-        .any(|known| extension.eq_ignore_ascii_case(known))
+/// Whether a Windows program shows for `typed`: when an extension is
+/// being typed, or when no other command has its name without one.
+fn windows_shows(name: &str, typed: &str, others: &dyn Fn(&str) -> bool) -> bool {
+    typed.contains('.') || crate::wsl_path::stem(name).is_none_or(|stem| !others(stem))
+}
+
+/// Every command name in `$PATH`, for "did you mean": Windows programs
+/// only where Linux has nothing of their name.
+pub(crate) fn scan(path_var: &str) -> HashSet<String> {
+    let (mut linux, windows) = scan_split(path_var);
+    let shown: Vec<String> = windows
+        .into_iter()
+        .filter(|name| windows_shows(name, "", &|stem| linux.contains(stem)))
+        .collect();
+    linux.extend(shown);
+    linux
 }
 
 impl CommandIndex {
@@ -93,12 +125,19 @@ impl CommandIndex {
         index.path_var.clone_from(&path_var);
         let inner = Arc::clone(&self.inner);
         std::thread::spawn(move || {
-            let found = scan(&path_var);
-            let Ok(mut index) = inner.write() else {
-                return;
+            let store = |(linux, windows): (HashSet<String>, HashSet<String>)| {
+                let Ok(mut index) = inner.write() else {
+                    return;
+                };
+                if index.path_var == path_var {
+                    index.path = Some(linux);
+                    index.windows = windows;
+                }
             };
-            if index.path_var == path_var {
-                index.path = Some(found);
+            // From the kept listing first, then from the Windows disk.
+            store(scan_split(&path_var));
+            if crate::wsl_path::rescan(&path_var).is_some() {
+                store(scan_split(&path_var));
             }
         });
     }
@@ -115,8 +154,14 @@ impl CommandIndex {
         if index.shell.contains(name) {
             return Known::Yes;
         }
+        // `notepad` runs `notepad.exe` when Linux has no `notepad`.
+        let windows = index.windows.contains(name)
+            || (!name.contains('.')
+                && crate::wsl_path::PROGRAM_EXTENSIONS
+                    .iter()
+                    .any(|extension| index.windows.contains(&format!("{name}.{extension}"))));
         match &index.path {
-            Some(path) if path.contains(name) => Known::Yes,
+            Some(path) if path.contains(name) || windows => Known::Yes,
             Some(_) if cwd.join(name).is_dir() => Known::Yes,
             Some(_) => Known::No,
             None => Known::Unknown,
@@ -131,24 +176,42 @@ impl CommandIndex {
             .collect()
     }
 
-    /// Every known command name starting with `prefix`; `true` when it
-    /// belongs to the shell (builtin, alias, plugin) rather than `$PATH`.
-    pub fn matching(&self, prefix: &str) -> Vec<(String, bool)> {
+    /// Every known command name starting with `prefix`, with where it
+    /// comes from: the shell's own, `$PATH`, then Windows programs (those
+    /// only when `prefix` types an extension or Linux has no command of
+    /// their name).
+    pub fn matching(&self, prefix: &str) -> Vec<(String, Origin)> {
+        self.offered(prefix, prefix)
+    }
+
+    /// Every known command name, for Tab to rank against `typed`: the
+    /// Windows programs that `typed` asks for, as [`CommandIndex::matching`].
+    pub fn candidates(&self, typed: &str) -> Vec<(String, Origin)> {
+        self.offered("", typed)
+    }
+
+    fn offered(&self, prefix: &str, typed: &str) -> Vec<(String, Origin)> {
         let Ok(index) = self.inner.read() else {
             return Vec::new();
         };
+        let empty = HashSet::new();
+        let path = index.path.as_ref().unwrap_or(&empty);
+        let others = |stem: &str| index.shell.contains(stem) || path.contains(stem);
         let shell = index
             .shell
             .iter()
             .filter(|n| n.starts_with(prefix))
-            .map(|n| (n.clone(), true));
-        let path = index
-            .path
+            .map(|n| (n.clone(), Origin::Shell));
+        let linux = path
             .iter()
-            .flatten()
             .filter(|n| n.starts_with(prefix) && !index.shell.contains(*n))
-            .map(|n| (n.clone(), false));
-        shell.chain(path).collect()
+            .map(|n| (n.clone(), Origin::Path));
+        let windows = index
+            .windows
+            .iter()
+            .filter(|n| n.starts_with(prefix) && !others(n) && windows_shows(n, typed, &others))
+            .map(|n| (n.clone(), Origin::Windows));
+        shell.chain(linux).chain(windows).collect()
     }
 
     #[cfg(test)]
@@ -156,6 +219,7 @@ impl CommandIndex {
         let index = Index {
             shell: names.iter().map(|n| (*n).to_owned()).collect(),
             path: Some(HashSet::new()),
+            windows: HashSet::new(),
             path_var: String::new(),
         };
         Self {
@@ -169,15 +233,42 @@ mod tests {
     use super::*;
 
     #[test]
-    fn windows_drives_offer_only_programs() {
-        assert!(is_windows_drive("/mnt/c/Windows/System32"));
-        assert!(is_windows_drive("/mnt/d"));
-        assert!(!is_windows_drive("/mnt/data/bin"));
-        assert!(!is_windows_drive("/usr/bin"));
-        assert!(has_windows_program_extension("notepad.exe"));
-        assert!(has_windows_program_extension("SETUP.CMD"));
-        assert!(!has_windows_program_extension("hvsocket.dll"));
-        assert!(!has_windows_program_extension("@AppHelpToast.png"));
-        assert!(!has_windows_program_extension("5E37410B-D6F1-471D-AE27"));
+    fn windows_programs_come_last_and_step_aside() {
+        let index = CommandIndex::with_names(&["cd"]);
+        if let Ok(mut inner) = index.inner.write() {
+            inner.path = Some(["node".to_owned(), "nohup".to_owned()].into());
+            inner.windows = [
+                "node.exe".to_owned(),
+                "nodevars.bat".to_owned(),
+                "notepad.exe".to_owned(),
+            ]
+            .into();
+        }
+        let mut found = index.matching("no");
+        found.sort_by(|a, b| (a.1, &a.0).cmp(&(b.1, &b.0)));
+        let names: Vec<(&str, Origin)> = found
+            .iter()
+            .map(|(name, origin)| (name.as_str(), *origin))
+            .collect();
+        // `node.exe` steps aside for Linux `node`.
+        assert_eq!(
+            names,
+            [
+                ("node", Origin::Path),
+                ("nohup", Origin::Path),
+                ("nodevars.bat", Origin::Windows),
+                ("notepad.exe", Origin::Windows)
+            ]
+        );
+        // Typing the extension asks for it.
+        assert!(
+            index
+                .matching("node.")
+                .iter()
+                .any(|(name, _)| name == "node.exe")
+        );
+        // `notepad` runs `notepad.exe`.
+        assert_eq!(index.knows("notepad", Path::new("/")), Known::Yes);
+        assert_eq!(index.knows("nothing", Path::new("/")), Known::No);
     }
 }

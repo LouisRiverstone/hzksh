@@ -509,6 +509,17 @@ opens it in its Windows program, through <code>wslview</code> or
 <code>explorer.exe</code> (elsewhere through <code>xdg-open</code>). The
 <code>wsl</code> segment shows the distribution, and notes it in yellow while
 you are on a Windows disk, where git and completion are slower.</p>
+<p>Windows adds dozens of its folders to <code>PATH</code>, and each look in
+them waits on the Windows disk. Their listing is kept in
+<code>~/.cache/hzksh/windows-path</code> and read again in the background by
+each session, so a command that does not exist says so at once
+(<code>hash -r</code> reads them again now). In <kbd>Tab</kbd>, Windows
+programs come after the Linux commands and step aside for one of their name:
+<code>nod</code> offers <code>node</code>, not <code>node.exe</code>,
+until you type the dot. A name Linux does not have runs its Windows program:
+<code>notepad notes.txt</code> runs <code>notepad.exe</code>, saying so the
+first time. <code>hzksh doctor</code> warns when a Windows command comes first
+in <code>PATH</code> and hides a Linux one of the same name.</p>
 
 <h2>Finding what is slow</h2>
 <p><code>hzksh profile</code> loads your config and rc files and runs each
