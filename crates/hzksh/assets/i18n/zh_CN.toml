@@ -181,6 +181,9 @@ name = "简体中文"
 "{count} of {total} failed" = "{total} 个中有 {count} 个失败"
 "{failed} failed" = "{failed} 个失败"
 "exit {code}" = "退出状态 {code}"
+"{name}: not in a git repository" = "{name}：不在 git 仓库中"
+"Throw away the changes in {count} files? They cannot be brought back." = "丢弃 {count} 个文件中的改动？无法恢复。"
+"{hash} is already pushed: fixing it rewrites history and needs a force push. Go on?" = "{hash} 已推送：修正它会重写历史，需要强制推送。继续吗？"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -463,6 +466,21 @@ name = "简体中文"
 "waiting for changes (Ctrl+C stops)" = "等待变动（Ctrl+C 停止）"
 "Runs COMMAND, then again each time a file it watches changes, until Ctrl+C: every file under the current folder, or those matching the patterns (src/**/*.rs). Files git ignores are not watched. A change while COMMAND runs stops it and starts again." = "运行 COMMAND，并在被监视的文件每次变动时重新运行，直到 Ctrl+C：当前文件夹下的所有文件，或与模式（src/**/*.rs）匹配的文件。git 忽略的文件不被监视。COMMAND 运行期间发生变动会中断它并重新开始。"
 "Runs TEMPLATE once for each item, N at a time (the number of CPUs by default); without items, one per line of stdin. {} is the item, {.} the item without its extension, {/} its name without the folder and {//} its folder; with none of them the item goes at the end. Each run's output is printed whole when it ends, and at the end what failed, with its exit status." = "对每个条目运行一次 TEMPLATE，每次同时运行 N 个（默认为 CPU 数）；没有条目时，从 stdin 每行取一个。{} 是条目，{.} 是去掉扩展名的条目，{/} 是不含文件夹的名称，{//} 是文件夹；都没有时，条目放在末尾。每次运行的输出在结束时完整打印，最后列出失败的条目及其退出状态。"
+"modified" = "已修改"
+"new file" = "新文件"
+"deleted" = "已删除"
+"renamed" = "已重命名"
+"new, not tracked" = "新文件，未跟踪"
+"conflict" = "冲突"
+"changed" = "已变更"
+"add (Tab marks)" = "添加（Tab 标记）"
+"throw away changes (Tab marks)" = "丢弃改动（Tab 标记）"
+"gadd: nothing to add" = "gadd：没有可添加的内容"
+"grestore: no changes to throw away" = "grestore：没有可丢弃的改动"
+"gfixup: nothing staged; stage the fix first (gadd)" = "gfixup：没有暂存的改动；先暂存修复（gadd）"
+"already pushed" = "已推送"
+"commit to fix" = "要修正的提交"
+
 
 
 

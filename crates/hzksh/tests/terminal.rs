@@ -407,6 +407,78 @@ fn each_runs_in_parallel_shows_progress_and_stops_on_ctrl_c() {
 }
 
 #[test]
+fn git_pickers_stage_throw_away_and_fix_up_with_the_diff_beside() {
+    let mut term = Term::start_sized("gitstage", &[], sized(120, 30));
+    let repo = term.home.join("repo");
+    let home = term.home.clone();
+    std::fs::create_dir_all(&repo).unwrap();
+    let git = |args: &[&str]| {
+        let status = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&repo)
+            .env("HOME", &home)
+            .env("GIT_AUTHOR_NAME", "t")
+            .env("GIT_AUTHOR_EMAIL", "t@example.com")
+            .env("GIT_COMMITTER_NAME", "t")
+            .env("GIT_COMMITTER_EMAIL", "t@example.com")
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&status.stdout).into_owned()
+    };
+    git(&["init", "-q"]);
+    git(&["config", "user.name", "t"]);
+    git(&["config", "user.email", "t@example.com"]);
+    std::fs::write(repo.join("a.txt"), "one\n").unwrap();
+    std::fs::write(repo.join("b.txt"), "keep\n").unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-qm", "first"]);
+    std::fs::write(repo.join("c.txt"), "c\n").unwrap();
+    git(&["add", "c.txt"]);
+    git(&["commit", "-qm", "second"]);
+    std::fs::write(repo.join("a.txt"), "one\nfixed-line\n").unwrap();
+    std::fs::write(repo.join("b.txt"), "oops\n").unwrap();
+    term.settle();
+    term.send(&format!("cd {}\r", repo.display()));
+    term.settle();
+    // gadd: the diff of the selected file beside the list.
+    term.send("gadd\r");
+    term.wait_for("+fixed-line");
+    term.send("a.txt");
+    term.read(Duration::from_millis(300));
+    term.send("\r");
+    term.settle();
+    assert!(git(&["diff", "--cached", "--name-only"]).contains("a.txt"));
+    // grestore asks before throwing b.txt's change away.
+    term.send("grestore\r");
+    term.wait_for("-keep");
+    term.send("\r");
+    term.wait_for("[y/N]");
+    term.send("y\r");
+    term.settle();
+    assert_eq!(
+        std::fs::read_to_string(repo.join("b.txt")).unwrap(),
+        "keep\n"
+    );
+    // gfixup puts the staged line into the first commit.
+    term.send("gfixup\r");
+    term.wait_for("commit to fix");
+    term.send("first");
+    term.read(Duration::from_millis(300));
+    term.send("\r");
+    term.read(Duration::from_millis(1500));
+    term.send("echo fixed$((1+1))\r");
+    term.wait_for("fixed2");
+    let log = git(&["log", "--format=%s"]);
+    assert_eq!(
+        log.lines().collect::<Vec<_>>(),
+        ["second", "first"],
+        "{log}"
+    );
+    let first = git(&["show", "HEAD~1:a.txt"]);
+    assert_eq!(first, "one\nfixed-line\n");
+}
+
+#[test]
 fn resizing_updates_columns() {
     let mut term = Term::start("resize");
     term.resize(123);

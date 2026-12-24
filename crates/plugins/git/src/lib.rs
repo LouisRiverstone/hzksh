@@ -8,6 +8,7 @@
 
 mod aliases;
 mod picker;
+mod staging;
 
 use std::path::Path;
 
@@ -35,6 +36,9 @@ impl Plugin for Git {
         registry.completer("gsw", picker::SwitchCompleter);
         registry.command("glog", picker::Log);
         registry.command("gstash", picker::Stash);
+        registry.command("gadd", staging::Add);
+        registry.command("grestore", staging::Restore);
+        registry.command("gfixup", staging::Fixup);
         Ok(())
     }
 }

@@ -181,6 +181,9 @@ name = "español"
 "{count} of {total} failed" = "fallaron {count} de {total}"
 "{failed} failed" = "{failed} fallaron"
 "exit {code}" = "salió con {code}"
+"{name}: not in a git repository" = "{name}: no estás en un repositorio git"
+"Throw away the changes in {count} files? They cannot be brought back." = "¿Descartar los cambios en {count} archivos? No se pueden recuperar."
+"{hash} is already pushed: fixing it rewrites history and needs a force push. Go on?" = "{hash} ya se envió: corregirlo reescribe el historial y requiere un push forzado. ¿Seguir?"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia de directorio: el home sin argumento, el anterior con -, CDPATH para nombres simples. -L conserva los enlaces simbólicos en la ruta."
@@ -463,6 +466,21 @@ name = "español"
 "waiting for changes (Ctrl+C stops)" = "esperando cambios (Ctrl+C detiene)"
 "Runs COMMAND, then again each time a file it watches changes, until Ctrl+C: every file under the current folder, or those matching the patterns (src/**/*.rs). Files git ignores are not watched. A change while COMMAND runs stops it and starts again." = "Ejecuta COMMAND, y otra vez cada vez que cambia un archivo vigilado, hasta Ctrl+C: todos los archivos de la carpeta actual, o los que coinciden con los patrones (src/**/*.rs). No se vigilan los archivos que git ignora. Un cambio mientras COMMAND se ejecuta lo detiene y empieza de nuevo."
 "Runs TEMPLATE once for each item, N at a time (the number of CPUs by default); without items, one per line of stdin. {} is the item, {.} the item without its extension, {/} its name without the folder and {//} its folder; with none of them the item goes at the end. Each run's output is printed whole when it ends, and at the end what failed, with its exit status." = "Ejecuta TEMPLATE una vez por cada elemento, N a la vez (por defecto, el número de CPU); sin elementos, uno por línea de stdin. {} es el elemento, {.} el elemento sin extensión, {/} su nombre sin la carpeta y {//} su carpeta; sin ninguno, el elemento va al final. La salida de cada ejecución se imprime entera al terminar y, al final, lo que falló con su código de salida."
+"modified" = "modificado"
+"new file" = "archivo nuevo"
+"deleted" = "borrado"
+"renamed" = "renombrado"
+"new, not tracked" = "nuevo, sin seguimiento"
+"conflict" = "conflicto"
+"changed" = "cambiado"
+"add (Tab marks)" = "añadir (Tab marca)"
+"throw away changes (Tab marks)" = "descartar cambios (Tab marca)"
+"gadd: nothing to add" = "gadd: nada que añadir"
+"grestore: no changes to throw away" = "grestore: no hay cambios que descartar"
+"gfixup: nothing staged; stage the fix first (gadd)" = "gfixup: nada en el stage; añade antes la corrección (gadd)"
+"already pushed" = "ya enviado"
+"commit to fix" = "commit a corregir"
+
 
 
 

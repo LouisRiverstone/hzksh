@@ -27,8 +27,26 @@ pub fn run(pick: Pick, cwd: &Path) -> Option<Vec<String>> {
     run_removing(pick, cwd).0
 }
 
+/// The lines to show beside the list for a value, given by the caller
+/// (a diff, a log) instead of the start of a file.
+pub type Preview<'a> = &'a dyn Fn(&str) -> Vec<String>;
+
+/// Like [`run`], with `preview` giving what shows beside the list. Lines
+/// starting with `+`, `-` or `@@` are colored as in a diff.
+pub fn run_with_preview(pick: Pick, cwd: &Path, preview: Preview<'_>) -> Option<Vec<String>> {
+    run_inner(pick, cwd, Some(preview)).0
+}
+
 /// Like [`run`], also giving the items taken out with Shift+Del.
 pub fn run_removing(pick: Pick, cwd: &Path) -> (Option<Vec<String>>, Vec<String>) {
+    run_inner(pick, cwd, None)
+}
+
+fn run_inner(
+    pick: Pick,
+    cwd: &Path,
+    custom: Option<Preview<'_>>,
+) -> (Option<Vec<String>>, Vec<String>) {
     use std::io::IsTerminal;
     if pick.items.is_empty() || !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal()
     {
@@ -39,12 +57,20 @@ pub fn run_removing(pick: Pick, cwd: &Path) -> (Option<Vec<String>>, Vec<String>
     if terminal::enable_raw_mode().is_err() {
         return (None, Vec::new());
     }
-    let result = session(&mut state, &colors, cwd);
+    let result = session(&mut state, &colors, cwd, custom);
     let _ = terminal::disable_raw_mode();
     (result, state.removed)
 }
 
-fn session(state: &mut State, colors: &Colors, cwd: &Path) -> Option<Vec<String>> {
+fn session(
+    state: &mut State,
+    colors: &Colors,
+    cwd: &Path,
+    custom: Option<Preview<'_>>,
+) -> Option<Vec<String>> {
+    // What the caller's preview gave for each value, asked once.
+    let mut previews: std::collections::HashMap<String, Vec<String>> =
+        std::collections::HashMap::new();
     let mut out = std::io::stderr();
     let (column, _) = cursor::position().ok()?;
     let (mut columns, rows) = terminal::size().ok()?;
@@ -59,10 +85,22 @@ fn session(state: &mut State, colors: &Colors, cwd: &Path) -> Option<Vec<String>
     let (_, top) = cursor::position().ok()?;
     let mut pictures = Pictures::default();
     let answer = loop {
-        let frame = draw(state, colors, cwd, columns, height);
+        let shown = custom.and_then(|preview| {
+            let found = state.matches.get(state.selected)?;
+            let value = state.entries[found.index].item.value.clone();
+            Some(
+                previews
+                    .entry(value.clone())
+                    .or_insert_with(|| preview(&value))
+                    .clone(),
+            )
+        });
+        let frame = draw(state, colors, cwd, columns, height, shown);
         let _ = queue!(out, cursor::MoveTo(0, top + 1));
         let _ = out.write_all(frame.as_bytes());
-        pictures.show(&mut out, state, cwd, columns, height, top);
+        if custom.is_none() {
+            pictures.show(&mut out, state, cwd, columns, height, top);
+        }
         let _ = out.flush();
         match event::read() {
             Ok(Event::Key(key)) if key.kind != KeyEventKind::Release => match state.key(key) {
@@ -496,7 +534,14 @@ fn paint(colors: &Colors, role: Option<Role>, bold: bool, selected: bool, text: 
 
 /// One frame: the query line, the list (with the preview beside it) and
 /// the keys line, `height` lines from the line under the prompt.
-fn draw(state: &mut State, colors: &Colors, cwd: &Path, columns: u16, height: u16) -> String {
+fn draw(
+    state: &mut State,
+    colors: &Colors,
+    cwd: &Path,
+    columns: u16,
+    height: u16,
+    custom: Option<Vec<String>>,
+) -> String {
     let width = usize::from(columns);
     let rows = usize::from(height).saturating_sub(2).max(1);
     state.page = rows;
@@ -555,18 +600,20 @@ fn draw(state: &mut State, colors: &Colors, cwd: &Path, columns: u16, height: u1
         ),
     );
     // The list, and the preview to its right.
-    let preview = state.preview && columns >= PREVIEW_MIN_WIDTH;
+    let colored = custom.is_some();
+    let preview = (state.preview || colored) && columns >= PREVIEW_MIN_WIDTH;
     let list_width = match preview {
         true => width / 2,
         false => width,
     };
-    let preview_lines = match preview {
-        true => state
+    let preview_lines = match (preview, custom) {
+        (true, Some(lines)) => lines,
+        (true, None) => state
             .matches
             .get(state.selected)
             .map(|found| preview_of(&cwd.join(&state.entries[found.index].item.value), rows))
             .unwrap_or_default(),
-        false => Vec::new(),
+        (false, _) => Vec::new(),
     };
     for row in 0..rows {
         let shown = state.offset + row;
@@ -586,7 +633,17 @@ fn draw(state: &mut State, colors: &Colors, cwd: &Path, columns: u16, height: u1
             frame.push_str(&paint(colors, Some(Role::Muted), false, false, "│ "));
             let text = preview_lines.get(row).map_or("", String::as_str);
             let (text, _) = fit(text, width.saturating_sub(list_width + 3));
-            frame.push_str(&text);
+            let role = match colored {
+                true if text.starts_with("+++") || text.starts_with("---") => Some(Role::Muted),
+                true if text.starts_with('+') => Some(Role::Ok),
+                true if text.starts_with('-') => Some(Role::Error),
+                true if text.starts_with("@@") => Some(Role::Accent),
+                _ => None,
+            };
+            match role {
+                Some(role) => frame.push_str(&paint(colors, Some(role), false, false, &text)),
+                None => frame.push_str(&text),
+            }
         }
         frame.push_str("\x1b[K\r\n");
     }
