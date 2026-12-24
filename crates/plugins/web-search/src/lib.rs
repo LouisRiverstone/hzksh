@@ -50,7 +50,8 @@ impl Plugin for WebSearch {
             },
         );
         let path = std::env::var("PATH").unwrap_or_default();
-        let has_open = std::env::split_paths(&path).any(|dir| dir.join("open").is_file());
+        // Not looked for in Windows folders under WSL: dozens of slow looks.
+        let has_open = hzksh_api::find_program(&path, "open").is_some();
         if !has_open {
             registry.command("open", Open);
         }

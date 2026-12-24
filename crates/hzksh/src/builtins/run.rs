@@ -261,6 +261,7 @@ pub fn command(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
 pub fn hash(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     if args.get(1).is_some_and(|flag| flag == "-r") {
         shell.path_cache.clear();
+        crate::wsl_path::rescan(shell.vars.get("PATH").unwrap_or_default());
         return Ok(0);
     }
     if args.len() == 1 {

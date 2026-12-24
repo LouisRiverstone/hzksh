@@ -119,6 +119,8 @@ name = "Deutsch"
 "later: nothing waiting as {id}; `later list` shows them" = "later: nichts wartet als {id}; `later list` zeigt sie"
 "removed ~/.cache/hzksh-remote on {host}" = "~/.cache/hzksh-remote auf {host} entfernt"
 "hzksh ssh: {reason}; opening the host's own shell" = "hzksh ssh: {reason}; die eigene Shell des Hosts wird geöffnet"
+"{name}: running {program} from Windows" = "{name}: {program} aus Windows wird ausgeführt"
+"`{name}` runs {windows}, which comes before {linux} in PATH" = "`{name}` startet {windows}, das im PATH vor {linux} steht"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Wechselt das Verzeichnis: ohne Argument ins Home-Verzeichnis, mit - ins vorherige, CDPATH für einfache Namen. -L behält symbolische Links im Pfad."
@@ -296,6 +298,9 @@ name = "Deutsch"
 "Runs the command after the delay (10m, 1h, 90s) as a background job; list shows what is waiting, cancel stops it." = "Führt den Befehl nach der Wartezeit (10m, 1h, 90s) als Hintergrundjob aus; list zeigt, was wartet, cancel stoppt es."
 "reminder" = "Erinnerung"
 "command" = "Befehl"
+"no Windows command hides a Linux one in PATH" = "kein Windows-Befehl verdeckt einen Linux-Befehl im PATH"
+"put the Linux folders first in PATH, or set appendWindowsPath = false under [interop] in /etc/wsl.conf" = "stelle die Linux-Ordner im PATH an den Anfang oder setze appendWindowsPath = false unter [interop] in /etc/wsl.conf"
+
 
 
 
