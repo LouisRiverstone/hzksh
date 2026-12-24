@@ -140,7 +140,16 @@ pub fn background_is_light() -> Option<bool> {
     if !ASK_BACKGROUND.load(std::sync::atomic::Ordering::Relaxed) {
         return None;
     }
-    *BACKGROUND_LIGHT.get_or_init(|| query_background().as_deref().and_then(light_from_reply))
+    *BACKGROUND_LIGHT.get_or_init(|| {
+        query_background()
+            .as_deref()
+            .and_then(light_from_reply)
+            // Under WSL, a terminal that does not tell its background
+            // most likely follows Windows' own light or dark mode.
+            .or_else(|| {
+                std::env::var_os("WSL_DISTRO_NAME").and_then(|_| crate::wsl::windows_light())
+            })
+    })
 }
 
 /// Asks the background color and, right after, the device attributes

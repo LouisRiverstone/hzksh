@@ -127,6 +127,12 @@ name = "日本語"
 "{shown}: line endings changed; run it again" = "{shown}: 改行を変えた。もう一度実行して"
 "linpath: `{path}` is not a Windows path of this machine (C:\\... or \\\\wsl.localhost\\{distro}\\...)" = "linpath: `{path}` はこのマシンの Windows パスではない (C:\\... または \\\\wsl.localhost\\{distro}\\...)"
 "saved the image as {file}" = "画像を {file} として保存した"
+"wrote {shown}" = "書き込んだ {shown}"
+"removed {shown}" = "削除した {shown}"
+"font: {face}" = "フォント: {face}"
+"open Windows Terminal again: \"hzksh ({distro})\" is in its list of profiles" = "Windows Terminal を開き直す: \"hzksh ({distro})\" がプロファイル一覧にある"
+"Nerd Font on Windows: {family}" = "Windows の Nerd Font: {family}"
+"{name}: wt.exe not found; Windows Terminal is not installed, or Windows folders are not in PATH" = "{name}: wt.exe が見つからない。Windows Terminal がないか、Windows のフォルダーが PATH にない"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -314,6 +320,16 @@ name = "日本語"
 "pasteimg: the clipboard holds no image" = "pasteimg: クリップボードに画像がない"
 "no clipboard to read from" = "読み取れるクリップボードがない"
 "pasteimg: powershell.exe did not answer" = "pasteimg: powershell.exe が応答しなかった"
+"Under WSL, splits the Windows Terminal window and opens hzksh in the current folder; -H one above the other, -V side by side." = "WSL で、Windows Terminal のウィンドウを分割し、現在のフォルダーで hzksh を開く。-H は上下、-V は左右。"
+"Under WSL, opens a Windows Terminal tab with hzksh in the current folder." = "WSL で、現在のフォルダーで hzksh を開く Windows Terminal のタブを開く。"
+"wtsplit: only under WSL" = "wtsplit: WSL でのみ使える"
+"wttab: only under WSL" = "wttab: WSL でのみ使える"
+"hzksh wsl: only under WSL" = "hzksh wsl: WSL でのみ使える"
+"hzksh wsl: could not find the Windows user folder" = "hzksh wsl: Windows のユーザーフォルダーが見つからない"
+"no Nerd Font is installed on Windows: icons show as boxes until one is (see hzksh doctor)" = "Windows に Nerd Font がない: 入れるまでアイコンは四角で表示される (hzksh doctor を参照)"
+"no Nerd Font installed on Windows, where Windows Terminal looks for fonts: icons show as boxes" = "Windows Terminal がフォントを探す Windows に Nerd Font がない: アイコンは四角で表示される"
+"download one from nerdfonts.com, open its .ttf files in Windows and press Install, then run `hzksh wsl profile`" = "nerdfonts.com から入手し、Windows で .ttf を開いて「インストール」を押してから `hzksh wsl profile` を実行する"
+
 
 
 

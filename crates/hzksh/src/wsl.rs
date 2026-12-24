@@ -117,6 +117,99 @@ fn windows_home(data: Option<&std::path::Path>) -> Option<std::path::PathBuf> {
     Some(std::path::PathBuf::from(linux))
 }
 
+/// A program from `C:\\Windows\\System32` (no `PATH` search), run from a
+/// Windows folder so it does not warn about a `\\\\wsl.localhost` one.
+fn system_program(name: &str) -> std::process::Command {
+    let full = std::path::Path::new("/mnt/c/Windows/System32").join(name);
+    let mut command = match full.is_file() {
+        true => std::process::Command::new(full),
+        false => std::process::Command::new(name),
+    };
+    if std::path::Path::new("/mnt/c").is_dir() {
+        command.current_dir("/mnt/c");
+    }
+    command
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    command
+}
+
+/// The lines `reg.exe query KEY [ARGS]` prints, `\r` removed.
+fn registry(key: &str, args: &[&str]) -> Vec<String> {
+    let Ok(output) = system_program("reg.exe")
+        .arg("query")
+        .arg(key)
+        .args(args)
+        .output()
+    else {
+        return Vec::new();
+    };
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(|line| line.trim_end_matches('\r').to_owned())
+        .collect()
+}
+
+/// Whether Windows uses its light mode for apps, for `theme = "auto"` when
+/// the terminal does not tell its background.
+pub fn windows_light() -> Option<bool> {
+    let lines = registry(
+        r"HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+        &["/v", "AppsUseLightTheme"],
+    );
+    let value = lines
+        .iter()
+        .find_map(|line| line.split("REG_DWORD").nth(1))?;
+    Some(value.trim() != "0x0")
+}
+
+/// The family a font file of the Nerd Fonts project belongs to:
+/// `GeistMonoNerdFontMono-Bold.otf` is `GeistMono Nerd Font Mono`.
+fn nerd_family(file: &str) -> Option<String> {
+    let name = file.rsplit(['\\', '/']).next()?;
+    let stem = name.split(['-', '.']).next()?;
+    let (base, rest) = stem.split_once("NerdFont")?;
+    let suffix = match rest {
+        "Mono" => " Mono",
+        "Propo" => " Propo",
+        _ => "",
+    };
+    (!base.is_empty()).then(|| format!("{base} Nerd Font{suffix}"))
+}
+
+/// The registry line of an installed font: its name and its file.
+fn font_line(line: &str) -> Option<(&str, &str)> {
+    let (name, file) = line.split_once("REG_SZ")?;
+    Some((name.trim(), file.trim()))
+}
+
+/// Nerd Font families installed on Windows (for everyone or for this
+/// user), the plain ones before their `Mono` and `Propo` cuts.
+pub fn nerd_fonts() -> Vec<String> {
+    let keys = [
+        r"HKCU\Software\Microsoft\Windows NT\CurrentVersion\Fonts",
+        r"HKLM\Software\Microsoft\Windows NT\CurrentVersion\Fonts",
+    ];
+    let mut families: Vec<String> = keys
+        .iter()
+        .flat_map(|key| registry(key, &[]))
+        .filter_map(|line| font_line(&line).and_then(|(_, file)| nerd_family(file)))
+        .collect();
+    families.sort_by_key(|family| {
+        (
+            family.ends_with(" Mono") || family.ends_with(" Propo"),
+            family.clone(),
+        )
+    });
+    families.dedup();
+    families
+}
+
+/// `%LOCALAPPDATA%`, as a Linux path.
+pub fn local_app_data(data: Option<&std::path::Path>) -> Option<std::path::PathBuf> {
+    Some(windows_home(data)?.join("AppData/Local"))
+}
+
 /// The distribution's name, when the shell runs inside WSL.
 pub fn distro(var: &dyn Fn(&str) -> Option<String>) -> Option<String> {
     var("WSL_DISTRO_NAME").filter(|name| !name.is_empty())
@@ -216,6 +309,35 @@ fn quoted(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn nerd_font_files_name_their_family() {
+        assert_eq!(
+            nerd_family(
+                r"C:\Users\me\AppData\Local\Microsoft\Windows\Fonts\GeistMonoNerdFont-Bold.otf"
+            )
+            .as_deref(),
+            Some("GeistMono Nerd Font")
+        );
+        assert_eq!(
+            nerd_family("JetBrainsMonoNerdFontMono-Regular.ttf").as_deref(),
+            Some("JetBrainsMono Nerd Font Mono")
+        );
+        assert_eq!(
+            nerd_family("MesloLGSNerdFontPropo-Italic.ttf").as_deref(),
+            Some("MesloLGS Nerd Font Propo")
+        );
+        assert_eq!(nerd_family("consola.ttf"), None);
+        let line =
+            "    GeistMono NF Bold (TrueType)    REG_SZ    C:\\Fonts\\GeistMonoNerdFont-Bold.otf";
+        assert_eq!(
+            font_line(line),
+            Some((
+                "GeistMono NF Bold (TrueType)",
+                "C:\\Fonts\\GeistMonoNerdFont-Bold.otf"
+            ))
+        );
+    }
+
     #[test]
     fn windows_programs_get_their_paths_in_windows_form() {
         let dir = std::env::temp_dir().join(format!("hzksh-wsl-args-{}", std::process::id()));

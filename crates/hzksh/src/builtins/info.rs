@@ -358,6 +358,16 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Under WSL, the Linux form of each Windows path: C:\\Users is /mnt/c/Users.",
     ),
     (
+        "wtsplit",
+        "wtsplit [-H | -V]",
+        "Under WSL, splits the Windows Terminal window and opens hzksh in the current folder; -H one above the other, -V side by side.",
+    ),
+    (
+        "wttab",
+        "wttab",
+        "Under WSL, opens a Windows Terminal tab with hzksh in the current folder.",
+    ),
+    (
         "times",
         "times",
         "Prints the user and system time used by the shell and by the commands it ran.",

@@ -19,10 +19,12 @@ mod rebuild;
 mod record;
 mod share;
 mod ssh;
+
 mod stats;
 mod theme;
 mod tour;
 mod uninstall;
+mod wsl;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -98,7 +100,7 @@ fn env() -> Result<Env, ShellError> {
 
 /// What `hzksh <command> --help` prints. Part of the stable surface: the
 /// snapshot in `tests/fixtures/cli-help.txt` changes only on purpose.
-pub const USAGES: [(&str, &str); 19] = [
+pub const USAGES: [(&str, &str); 20] = [
     (
         "bug-report",
         "usage: hzksh bug-report\n\
@@ -175,6 +177,10 @@ pub const USAGES: [(&str, &str); 19] = [
         "usage: hzksh ssh [--clean] [--rc] [SSH OPTIONS] HOST\nopens hzksh on a Linux host with your config, kept in ~/.cache/hzksh-remote there;\n--rc also takes ~/.hzkshrc; --clean removes that folder from the host",
     ),
     (
+        "wsl",
+        "usage: hzksh wsl profile [--font FACE] [--remove]\nunder WSL: a Windows Terminal profile that opens hzksh in this distribution",
+    ),
+    (
         "tour",
         "usage: hzksh tour\na five-minute lesson in a practice shell: suggestions, Tab, Ctrl+R, abbreviations, z and configure",
     ),
@@ -192,7 +198,7 @@ pub const USAGES: [(&str, &str); 19] = [
 /// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
 /// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
-    const COMMANDS: [&str; 19] = [
+    const COMMANDS: [&str; 20] = [
         "bug-report",
         "keys",
         "plugin",
@@ -212,6 +218,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "record",
         "tour",
         "ssh",
+        "wsl",
     ];
     let command = args.get(1)?.as_str();
     if !COMMANDS.contains(&command) {
@@ -266,6 +273,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "bug-report" => bug_report::run(&args[2..]),
         "tour" => tour::run(&args[2..]),
         "ssh" => ssh::run(&args[2..]),
+        "wsl" => wsl::run(&args[2..]),
         _ => return None,
     };
     Some(match result {

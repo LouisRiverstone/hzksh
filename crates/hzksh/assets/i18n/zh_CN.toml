@@ -127,6 +127,12 @@ name = "简体中文"
 "{shown}: line endings changed; run it again" = "{shown}：换行符已修改；请再运行一次"
 "linpath: `{path}` is not a Windows path of this machine (C:\\... or \\\\wsl.localhost\\{distro}\\...)" = "linpath：`{path}` 不是这台机器的 Windows 路径（C:\\... 或 \\\\wsl.localhost\\{distro}\\...）"
 "saved the image as {file}" = "图片已保存为 {file}"
+"wrote {shown}" = "已写入 {shown}"
+"removed {shown}" = "已删除 {shown}"
+"font: {face}" = "字体：{face}"
+"open Windows Terminal again: \"hzksh ({distro})\" is in its list of profiles" = "重新打开 Windows Terminal：“hzksh ({distro})” 已在配置文件列表中"
+"Nerd Font on Windows: {family}" = "Windows 上的 Nerd Font：{family}"
+"{name}: wt.exe not found; Windows Terminal is not installed, or Windows folders are not in PATH" = "{name}：找不到 wt.exe；Windows Terminal 未安装，或 Windows 文件夹不在 PATH 中"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -314,6 +320,16 @@ name = "简体中文"
 "pasteimg: the clipboard holds no image" = "pasteimg：剪贴板里没有图片"
 "no clipboard to read from" = "没有可读取的剪贴板"
 "pasteimg: powershell.exe did not answer" = "pasteimg：powershell.exe 没有响应"
+"Under WSL, splits the Windows Terminal window and opens hzksh in the current folder; -H one above the other, -V side by side." = "在 WSL 中，拆分 Windows Terminal 窗口并在当前文件夹打开 hzksh；-H 上下排列，-V 左右排列。"
+"Under WSL, opens a Windows Terminal tab with hzksh in the current folder." = "在 WSL 中，打开一个在当前文件夹运行 hzksh 的 Windows Terminal 标签页。"
+"wtsplit: only under WSL" = "wtsplit：仅在 WSL 中可用"
+"wttab: only under WSL" = "wttab：仅在 WSL 中可用"
+"hzksh wsl: only under WSL" = "hzksh wsl：仅在 WSL 中可用"
+"hzksh wsl: could not find the Windows user folder" = "hzksh wsl：找不到 Windows 用户文件夹"
+"no Nerd Font is installed on Windows: icons show as boxes until one is (see hzksh doctor)" = "Windows 上没有安装 Nerd Font：安装之前图标会显示为方框（见 hzksh doctor）"
+"no Nerd Font installed on Windows, where Windows Terminal looks for fonts: icons show as boxes" = "Windows 上没有安装 Nerd Font，而 Windows Terminal 在那里找字体：图标会显示为方框"
+"download one from nerdfonts.com, open its .ttf files in Windows and press Install, then run `hzksh wsl profile`" = "从 nerdfonts.com 下载一款，在 Windows 中打开它的 .ttf 文件并点击“安装”，然后运行 `hzksh wsl profile`"
+
 
 
 
