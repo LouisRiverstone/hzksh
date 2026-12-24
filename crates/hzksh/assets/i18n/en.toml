@@ -108,6 +108,7 @@ messages = [
   "no such mark `@{name}`; `marks` lists them",
   "mark: `{name}`: a mark name has only letters, digits, `.`, `-` and `_`",
   "no secret named {name}: add it under [secrets] in config.toml",
+  "tip: {key} does this",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -246,4 +247,10 @@ whole = [
   "Lists the marks and their directories.",
   "Removes marks.",
   "Runs the command with the secrets named in [secrets] of config.toml, read when needed and kept in memory only: the session's variables, env, set and the history never see them.",
+  "palette",
+  "keys",
+  "commands",
+  "settings",
+  "turn on",
+  "turn off",
 ]

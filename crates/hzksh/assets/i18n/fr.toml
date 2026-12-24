@@ -107,6 +107,7 @@ name = "français"
 "no such mark `@{name}`; `marks` lists them" = "aucune marque `@{name}` ; `marks` les liste"
 "mark: `{name}`: a mark name has only letters, digits, `.`, `-` and `_`" = "mark : `{name}` : un nom de marque n'a que des lettres, des chiffres, `.`, `-` et `_`"
 "no secret named {name}: add it under [secrets] in config.toml" = "aucun secret nommé {name} : ajoutez-le dans [secrets] de config.toml"
+"tip: {key} does this" = "astuce : {key} fait ceci"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Change de dossier : le dossier personnel sans argument, le précédent avec -, CDPATH pour les noms simples. -L garde les liens symboliques dans le chemin."
@@ -243,6 +244,13 @@ name = "français"
 "Lists the marks and their directories." = "Liste les marques et leurs dossiers."
 "Removes marks." = "Supprime des marques."
 "Runs the command with the secrets named in [secrets] of config.toml, read when needed and kept in memory only: the session's variables, env, set and the history never see them." = "Lance la commande avec les secrets nommés dans [secrets] de config.toml, lus au besoin et gardés en mémoire seulement : les variables de la session, env, set et l'historique ne les voient jamais."
+"palette" = "palette"
+"keys" = "touches"
+"commands" = "commandes"
+"settings" = "réglages"
+"turn on" = "activer"
+"turn off" = "désactiver"
+
 
 
 

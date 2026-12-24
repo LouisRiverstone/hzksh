@@ -107,6 +107,7 @@ name = "日本語"
 "no such mark `@{name}`; `marks` lists them" = "印 `@{name}` はない。`marks` で一覧を見られる"
 "mark: `{name}`: a mark name has only letters, digits, `.`, `-` and `_`" = "mark: `{name}`: 印の名前に使えるのは英数字、`.`、`-`、`_` だけ"
 "no secret named {name}: add it under [secrets] in config.toml" = "{name} という秘密はない: config.toml の [secrets] に追加する"
+"tip: {key} does this" = "ヒント: {key} でこれができる"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -243,6 +244,13 @@ name = "日本語"
 "Lists the marks and their directories." = "印とそのディレクトリを一覧表示する。"
 "Removes marks." = "印を削除する。"
 "Runs the command with the secrets named in [secrets] of config.toml, read when needed and kept in memory only: the session's variables, env, set and the history never see them." = "config.toml の [secrets] にある秘密を渡してコマンドを実行する。必要なときに読み、メモリにだけ保持する。セッションの変数、env、set、履歴には現れない。"
+"palette" = "パレット"
+"keys" = "キー"
+"commands" = "コマンド"
+"settings" = "設定"
+"turn on" = "有効にする"
+"turn off" = "無効にする"
+
 
 
 

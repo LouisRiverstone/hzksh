@@ -637,6 +637,32 @@ fn run_host_command(
         insert_last_argument(shell, editor);
         return HostOutcome::Continue;
     }
+    if kind == "palette" {
+        let Some(action) = pick_from_palette(shell) else {
+            return HostOutcome::Continue;
+        };
+        return match action {
+            crate::palette::Action::Line(text) => {
+                let mut edits = Vec::new();
+                if !editor.current_buffer_contents().is_empty() {
+                    edits.push(EditCommand::Clear);
+                }
+                edits.push(EditCommand::InsertString(text));
+                editor.run_edit_commands(&edits);
+                HostOutcome::Continue
+            }
+            crate::palette::Action::Key { key, host } => {
+                println!();
+                println!("{}", crate::i18n::tr(&format!("tip: {key} does this")));
+                match host {
+                    Some(kind) => {
+                        run_host_command(shell, editor, &format!("{HOST_PREFIX}{kind}:0"), snippet)
+                    }
+                    None => HostOutcome::Continue,
+                }
+            }
+        };
+    }
     if kind == "whatis" {
         let line = editor.current_buffer_contents().to_owned();
         let cursor = editor.current_insertion_point();
@@ -724,6 +750,37 @@ thread_local! {
 
 /// Alt+S: picks a snippet and puts it at the cursor with its first blank
 /// selected; Tab walks the rest (see [`crate::snippets`]).
+/// Alt+P: the palette's list, and what the entry picked does.
+fn pick_from_palette(shell: &Shell) -> Option<crate::palette::Action> {
+    let entries = crate::palette::entries(shell, &HOST_KEYS);
+    let filter = |key: char, label: &str| hzksh_api::PickFilter {
+        key,
+        label: crate::i18n::tr(label).into_owned(),
+    };
+    let pick = hzksh_api::Pick {
+        title: crate::i18n::tr("palette").into_owned(),
+        items: entries
+            .iter()
+            .map(|entry| hzksh_api::PickItem {
+                value: entry.value.clone(),
+                detail: entry.detail.clone(),
+                tags: entry.tags,
+            })
+            .collect(),
+        filters: vec![
+            filter('k', "keys"),
+            filter('o', "commands"),
+            filter('s', "settings"),
+        ],
+        ..hzksh_api::Pick::default()
+    };
+    let value = crate::picker::run(pick, &shell.cwd)?.into_iter().next()?;
+    entries
+        .into_iter()
+        .find(|entry| entry.value == value)
+        .map(|entry| entry.action)
+}
+
 fn insert_snippet(shell: &Shell, editor: &mut Reedline, slot: &editor::snippet::Slot) {
     let found = match crate::builtins::snip::all(shell) {
         Ok(found) => found,
@@ -923,29 +980,21 @@ fn help_command(shell: &mut Shell, name: &str) -> String {
 /// of an earlier command, Ctrl+Z on an empty line resumes the stopped job,
 /// then
 /// plugin bindings, then user bindings (later ones win).
+/// The shell's keys run by the host, and the host command of each.
+const HOST_KEYS: [(&str, &str); 9] = [
+    ("alt-e", "edit"),
+    ("alt-h", "help"),
+    ("alt-.", "lastarg"),
+    ("ctrl-z", "ctrlz"),
+    ("alt-backspace", "pathback"),
+    ("alt-enter", "indent"),
+    ("alt-s", "snippet"),
+    ("alt-w", "whatis"),
+    ("alt-p", "palette"),
+];
+
 fn all_bindings(shell: &Shell) -> Vec<(Key, String)> {
-    let edit = [
-        "alt-e",
-        "alt-h",
-        "alt-.",
-        "ctrl-z",
-        "alt-backspace",
-        "alt-enter",
-        "alt-s",
-        "alt-w",
-    ]
-    .into_iter()
-    .filter_map(|text| {
-        let kind = match text {
-            "alt-e" => "edit",
-            "alt-s" => "snippet",
-            "alt-w" => "whatis",
-            "alt-." => "lastarg",
-            "ctrl-z" => "ctrlz",
-            "alt-backspace" => "pathback",
-            "alt-enter" => "indent",
-            _ => "help",
-        };
+    let edit = HOST_KEYS.into_iter().filter_map(|(text, kind)| {
         text.parse::<Key>()
             .ok()
             .map(|key| (key, format!("{HOST_PREFIX}{kind}:0")))

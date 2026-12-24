@@ -51,7 +51,7 @@ const RECOVERED: &str = "HZKSH_RECOVERED";
 /// Whether this process runs the interactive shell, for [`recover`].
 static INTERACTIVE: AtomicBool = AtomicBool::new(false);
 
-pub(crate) const HELP: &str = "usage: hzksh [options] [script [args...]]
+pub const HELP: &str = "usage: hzksh [options] [script [args...]]
        hzksh <command> [args...]
 
 options:
