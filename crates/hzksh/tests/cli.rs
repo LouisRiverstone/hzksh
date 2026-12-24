@@ -3,7 +3,7 @@
 //! deliberate change, `HZKSH_BLESS=1 cargo test --test cli` rewrites it.
 #![allow(clippy::unwrap_used)]
 
-const COMMANDS: [&str; 18] = [
+const COMMANDS: [&str; 19] = [
     "bug-report",
     "config",
     "configure",
@@ -20,6 +20,7 @@ const COMMANDS: [&str; 18] = [
     "stats",
     "theme",
     "tour",
+    "ssh",
     "uninstall",
     "update",
 ];
@@ -83,4 +84,107 @@ fn commands_follow_the_locale() {
         .unwrap();
     let shown = String::from_utf8(output.stdout).unwrap();
     assert!(shown.contains("1/7  Sugestões"), "{shown}");
+}
+
+/// A fake `ssh` that runs the command it is given here, with the "host"
+/// HOME in `FAKE_REMOTE`, and logs each call.
+fn fake_ssh(root: &std::path::Path) -> std::path::PathBuf {
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let script = "#!/bin/sh\necho \"ssh $*\" >> \"$FAKE_LOG\"\n\
+        while [ $# -gt 0 ]; do case \"$1\" in -o|-p|-i) shift 2;; -*) shift;; *) break;; esac; done\n\
+        shift\ncd \"$FAKE_REMOTE\" && HOME=\"$FAKE_REMOTE\" exec sh -c \"$*\"\n";
+    let ssh = bin.join("ssh");
+    std::fs::write(&ssh, script).unwrap();
+    std::fs::set_permissions(&ssh, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    bin
+}
+
+fn ssh_session(root: &std::path::Path, args: &[&str], input: &str) -> (String, String) {
+    use std::io::Write;
+    let bin = root.join("bin");
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .arg("ssh")
+        .args(args)
+        .env_clear()
+        .env("HOME", root.join("local"))
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .env("FAKE_LOG", root.join("log"))
+        .env("FAKE_REMOTE", root.join("remote"))
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    (text(&output.stdout), text(&output.stderr))
+}
+
+#[test]
+fn ssh_takes_the_shell_and_config_to_the_host_cache() {
+    let root = std::env::temp_dir().join(format!("hzksh-ssh-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("local/.config/hzksh")).unwrap();
+    std::fs::create_dir_all(root.join("remote")).unwrap();
+    std::fs::write(
+        root.join("local/.config/hzksh/config.toml"),
+        "[prompt]\nlines = 1\n",
+    )
+    .unwrap();
+    fake_ssh(&root);
+    let cache = root.join("remote/.cache/hzksh-remote");
+    let (out, err) = ssh_session(
+        &root,
+        &["myhost"],
+        "echo \"at $HZKSH_CONFIG_HOME ${XDG_CONFIG_HOME:-unset}\"\nexit\n",
+    );
+    assert!(
+        out.contains(&format!("at {}/config unset", cache.display())),
+        "{out}{err}"
+    );
+    assert!(
+        cache
+            .join(format!("bin/{}/hzksh", env!("CARGO_PKG_VERSION")))
+            .is_file()
+    );
+    assert!(cache.join("config/hzksh/config.toml").is_file());
+    // Only the cache folder on the host.
+    let entries: Vec<_> = std::fs::read_dir(root.join("remote"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(entries, [".cache"]);
+    // The second time the binary is already there.
+    std::fs::write(root.join("log"), "").unwrap();
+    ssh_session(&root, &["myhost"], "exit\n");
+    let log = std::fs::read_to_string(root.join("log")).unwrap();
+    assert!(!log.contains("cat >"), "{log}");
+    let (out, _) = ssh_session(&root, &["--clean", "myhost"], "");
+    assert!(out.contains("removed ~/.cache/hzksh-remote on myhost"));
+    assert!(!cache.exists());
+    // A host that is not Linux gets its own shell.
+    std::fs::write(root.join("bin/uname"), "#!/bin/sh\necho Darwin arm64\n").unwrap();
+    std::fs::set_permissions(
+        root.join("bin/uname"),
+        std::os::unix::fs::PermissionsExt::from_mode(0o755),
+    )
+    .unwrap();
+    std::fs::write(root.join("log"), "").unwrap();
+    let (_, err) = ssh_session(&root, &["myhost"], "");
+    assert!(
+        err.contains(
+            "myhost runs Darwin; hzksh ssh takes Linux hosts; opening the host's own shell"
+        ),
+        "{err}"
+    );
+    let log = std::fs::read_to_string(root.join("log")).unwrap();
+    assert_eq!(log.lines().last(), Some("ssh myhost"));
+    let _ = std::fs::remove_dir_all(&root);
 }

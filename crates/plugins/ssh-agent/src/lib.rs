@@ -91,15 +91,7 @@ struct Start {
 
 impl Start {
     fn state_file(shell: &dyn Shell) -> Option<PathBuf> {
-        let data = shell
-            .var("XDG_DATA_HOME")
-            .filter(|d| !d.is_empty())
-            .map(PathBuf::from)
-            .or_else(|| {
-                shell
-                    .var("HOME")
-                    .map(|h| PathBuf::from(h).join(".local/share"))
-            })?;
+        let data = hzksh_api::paths::data_home(&|name| shell.var(name))?;
         Some(data.join("hzksh/ssh-agent"))
     }
 

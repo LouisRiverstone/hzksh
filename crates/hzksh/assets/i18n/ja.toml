@@ -117,6 +117,8 @@ name = "日本語"
 "reminder {id} at {time}" = "リマインダー {id} は {time}"
 "later {id} runs at {time}: {command}" = "later {id} は {time} に実行: {command}"
 "later: nothing waiting as {id}; `later list` shows them" = "later: {id} で待っているものはない。`later list` で一覧を表示する"
+"removed ~/.cache/hzksh-remote on {host}" = "{host} の ~/.cache/hzksh-remote を削除した"
+"hzksh ssh: {reason}; opening the host's own shell" = "hzksh ssh: {reason}。ホスト自身のシェルを開く"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"

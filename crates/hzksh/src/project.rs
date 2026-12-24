@@ -167,15 +167,7 @@ fn keep(file: &Path, dir: &Path, answer: bool) -> std::io::Result<()> {
 /// The file with the directories answered "always" (`allow`) or "never"
 /// (`deny`), shared with `dotenv`.
 fn trust_file(shell: &Shell) -> Option<PathBuf> {
-    let data = shell
-        .var("XDG_DATA_HOME")
-        .filter(|dir| !dir.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| {
-            shell
-                .var("HOME")
-                .map(|home| PathBuf::from(home).join(".local/share"))
-        })?;
+    let data = hzksh_api::paths::data_home(&|name| shell.var(name))?;
     Some(data.join("hzksh/dotenv"))
 }
 

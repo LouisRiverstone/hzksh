@@ -32,6 +32,7 @@ pub mod fuzzy;
 mod hook;
 pub mod icons;
 mod key;
+pub mod paths;
 mod pick;
 mod registry;
 mod segment;
