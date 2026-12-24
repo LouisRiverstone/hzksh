@@ -1,0 +1,106 @@
+$ hzksh --help
+usage: hzksh [options] [script [args...]]
+       hzksh <command> [args...]
+
+options:
+  -c CMD [NAME [ARGS...]]  run CMD; NAME is $0, ARGS are $1, $2...
+  -i                       read the rc files even with -c or a script
+  --rcfile FILE            read FILE instead of ~/.hzkshrc
+  --norc                   skip the rc files
+  -l, --login              login shell: read /etc/profile and ~/.profile first
+  --noprofile              skip the profile files of a login shell
+  --safe                   no plugins, rc files or config.toml, to fix a broken setup
+  -s [ARGS...]             read commands from stdin; ARGS are $1, $2...
+  -e, -u, -x, -f, -C       turn on the `set` option of that letter
+  -o NAME                  turn on the `set` option NAME (pipefail...)
+  --posix                  sh rules: split and glob unquoted expansions, plain echo
+  --version                print the version
+  -h, --help               print this help
+
+commands:
+  update [--check]         install the latest release
+  set-default              make hzksh your login shell (adds it to /etc/shells)
+  uninstall [--purge]      give back the login shell and remove hzksh (--yes: no questions)
+  doctor [--script F]      check font, colors, login shell, config, plugins; --script: lines of F that differ under sh
+  theme list|show NAME     list the themes or preview one
+  design list|show NAME    list the prompt designs or preview one
+  configure                pick the prompt's look step by step
+  keys                     every key that does something: the shell's, the plugins', yours
+  record [FILE]            save this session as an asciicast file to replay later
+  config get|set|unset KEY change one setting (`config set prompt.lines 1`), checked
+  config edit|path|reset   open config.toml, print where it is, back to the default
+  icons                    every icon in its forms, to check the font
+  history import [FILE..]  bring in another shell's history (default ~/.bash_history)
+  stats [--here] [--days N] the commands run most, slowest and failing most
+  profile [--all]          time plugins, rc and prompt segments
+  plugin new|add|remove    manage plugins
+  rebuild                  rebuild the binary with the plugins in config.toml
+
+$ hzksh config --help
+usage: hzksh config get KEY | set KEY VALUE | unset KEY
+       hzksh config edit | path | reset | migrate | schema [--print]
+KEY is section.key: hzksh config set prompt.lines 1
+
+$ hzksh configure --help
+usage: hzksh configure
+picks the prompt's look step by step and writes it into config.toml
+
+$ hzksh design --help
+usage: hzksh design list | show [NAME] | export | import FILE
+draws the prompt designs in your colors; export and import share one
+
+$ hzksh doctor --help
+usage: hzksh doctor [--script FILE]
+checks font, colors, login shell, config and plugins;
+--script: the lines of FILE that run differently under sh
+
+$ hzksh history --help
+usage: hzksh history import [FILE...]
+brings in another shell's history (default ~/.bash_history)
+
+$ hzksh icons --help
+usage: hzksh icons
+every icon in its forms, to check the font
+
+$ hzksh keys --help
+usage: hzksh keys
+every key that does something: the shell's, the plugins', yours
+
+$ hzksh plugin --help
+usage: hzksh plugin new NAME [DIR]
+       hzksh plugin add PATH|GIT-URL [--name N] [--branch B|--tag T|--rev R]
+       hzksh plugin remove NAME | list
+then: hzksh rebuild
+
+$ hzksh profile --help
+usage: hzksh profile [--all]
+times plugins, rc files and prompt segments in this directory
+
+$ hzksh rebuild --help
+usage: hzksh rebuild [--install-to PATH]
+rebuilds the binary with the plugins in config.toml
+
+$ hzksh record --help
+usage: hzksh record [FILE]
+saves this session as an asciicast file (default hzksh-DATE.cast)
+
+$ hzksh set-default --help
+usage: hzksh set-default
+makes hzksh your login shell (adds it to /etc/shells)
+
+$ hzksh stats --help
+usage: hzksh stats [--here] [--days N] [--top N]
+the commands run most, slowest and failing most
+
+$ hzksh theme --help
+usage: hzksh theme list | show [NAME] [--background COLOR]
+       hzksh theme export [NAME] | import FILE [NAME] [--force]
+lists the color themes, draws one, or shares one as a file
+
+$ hzksh uninstall --help
+usage: hzksh uninstall [--purge] [--yes]
+gives back the login shell and removes hzksh; --purge also removes config and history
+
+$ hzksh update --help
+usage: hzksh update [--check]
+installs the latest release; --check only says whether there is one
