@@ -587,3 +587,44 @@ fn the_tour_walks_its_steps_in_a_practice_shell() {
     term.run("next", "2/7");
     term.run("exit", "The practice folder is gone");
 }
+
+/// `gsw`, `glog` and `gstash` with no arguments pick from the repository.
+#[test]
+fn git_commands_pick_branches_commits_and_stashes() {
+    let mut term = Term::start("gitpick");
+    let keys = |term: &mut Term, keys: &str| {
+        term.send(keys);
+        term.read(Duration::from_millis(300));
+    };
+    term.run(
+        "export GIT_PAGER=cat GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=color.ui GIT_CONFIG_VALUE_0=never GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@b GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@b; \
+         mkdir \"$HOME/repo\" && cd \"$HOME/repo\" && git init -q -b main && echo one > f && git add f && git commit -qm first-commit \
+         && git branch other && echo made$((1+1))",
+        "made2",
+    );
+    keys(&mut term, "gsw\r");
+    term.wait_for("other");
+    for c in "other".chars() {
+        keys(&mut term, &c.to_string());
+    }
+    term.send("\r");
+    term.wait_for("Switched to branch 'other'");
+    keys(&mut term, "glog\r");
+    term.wait_for("first-commit");
+    term.send("\r");
+    term.wait_for("+one");
+    term.wait_for("copied ");
+    term.run(
+        "echo two >> f && git stash -q && echo stashed$((1+1))",
+        "stashed2",
+    );
+    keys(&mut term, "gstash\r");
+    term.wait_for("stash@{0}");
+    keys(&mut term, "\r");
+    term.wait_for("puts the changes back");
+    for c in "show".chars() {
+        keys(&mut term, &c.to_string());
+    }
+    term.send("\r");
+    term.wait_for("+two");
+}

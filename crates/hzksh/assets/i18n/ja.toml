@@ -111,6 +111,7 @@ name = "日本語"
 "no secret named {name}: add it under [secrets] in config.toml" = "{name} という秘密はない: config.toml の [secrets] に追加する"
 "tip: {key} does this" = "ヒント: {key} でこれができる"
 "usually ~{usual}" = "普段は ~{usual}"
+"copied {hash}" = "{hash} をコピーした"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -277,6 +278,12 @@ name = "日本語"
 "next: the next step · exit: leave the tour" = "next: 次のステップ · exit: ツアーを終える"
 "That was the last step. Type exit to leave." = "最後のステップでした。exit で終了。"
 "The practice folder is gone. hzksh tour runs the lesson again." = "練習用フォルダーを削除した。hzksh tour でもう一度。"
+"gstash: no stashes" = "gstash: stash はない"
+"puts the changes back and keeps the stash" = "変更を戻し、stash は残す"
+"puts the changes back and drops the stash" = "変更を戻し、stash を消す"
+"shows its diff" = "差分を表示する"
+"deletes it" = "削除する"
+
 
 
 
