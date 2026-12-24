@@ -116,9 +116,6 @@ pub(super) fn absolute(cwd: &Path, path: &str) -> PathBuf {
 fn put(shell: &Shell, names: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let dir =
         trash_dir(shell).ok_or_else(|| error("TRASH_UNAVAILABLE", "trash: HOME is not set"))?;
-    let (files, info) = (dir.join("files"), dir.join("info"));
-    std::fs::create_dir_all(&files).map_err(io_error)?;
-    std::fs::create_dir_all(&info).map_err(io_error)?;
     let mut status = 0;
     for name in names {
         let path = absolute(&shell.cwd, name);
@@ -132,29 +129,49 @@ fn put(shell: &Shell, names: &[String], io: &mut StdIo) -> Result<i32, ShellErro
             status = 1;
             continue;
         }
-        let base = path
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let taken = free_name(&files, &info, &base);
-        let record = info.join(format!("{taken}.trashinfo"));
-        let text = format!(
-            "[Trash Info]\nPath={}\nDeletionDate={}\n",
-            encode(&path.to_string_lossy()),
-            now_local()
-        );
-        std::fs::write(&record, text).map_err(io_error)?;
-        if let Err(failed) = std::fs::rename(&path, files.join(&taken)) {
-            let _ = std::fs::remove_file(&record);
-            let why = match failed.raw_os_error() == Some(nix::libc::EXDEV) {
-                true => "on another disk, kept where it is (`command rm` removes it)".to_owned(),
-                false => failed.to_string(),
-            };
+        if let Err(why) = move_to(&dir, &path) {
             writeln!(io.stderr, "trash: {name}: {why}").map_err(io_error)?;
             status = 1;
         }
     }
     Ok(status)
+}
+
+/// The trash of `HOME` (or `XDG_DATA_HOME`), as the shell's `trash` uses it.
+pub fn dir_for(var: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    let data = var("XDG_DATA_HOME")
+        .filter(|dir| !dir.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| var("HOME").map(|home| Path::new(&home).join(".local/share")))?;
+    Some(data.join("Trash"))
+}
+
+/// Moves `path` (absolute) into the trash at `dir`, with the record that
+/// lets `trash restore` put it back; the name in the trash on success.
+pub fn move_to(dir: &Path, path: &Path) -> Result<String, String> {
+    let (files, info) = (dir.join("files"), dir.join("info"));
+    std::fs::create_dir_all(&files).map_err(|error| error.to_string())?;
+    std::fs::create_dir_all(&info).map_err(|error| error.to_string())?;
+    let base = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let taken = free_name(&files, &info, &base);
+    let record = info.join(format!("{taken}.trashinfo"));
+    let text = format!(
+        "[Trash Info]\nPath={}\nDeletionDate={}\n",
+        encode(&path.to_string_lossy()),
+        now_local()
+    );
+    std::fs::write(&record, text).map_err(|error| error.to_string())?;
+    if let Err(failed) = std::fs::rename(path, files.join(&taken)) {
+        let _ = std::fs::remove_file(&record);
+        return Err(match failed.raw_os_error() == Some(nix::libc::EXDEV) {
+            true => "on another disk, kept where it is (`command rm` removes it)".to_owned(),
+            false => failed.to_string(),
+        });
+    }
+    Ok(taken)
 }
 
 /// Every trashed item: (name in the trash, original path, date), oldest

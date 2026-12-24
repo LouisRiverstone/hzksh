@@ -23,7 +23,7 @@
 <tr><td><code>hzksh update</code>, <code>--check</code></td><td>Installs the latest release, or only reports it. It installs only a release whose <code>SHA256SUMS</code> is signed by the release key. The binary it replaces is kept in <code>~/.local/state/hzksh/previous</code>. Open shells go on running the version they started with; <code>reload</code> switches them.</td></tr>
 <tr><td><code>hzksh update --rollback</code></td><td>Puts back the version the last update replaced, and keeps the newer one: running it again goes forward. Not offered again at the next start. A binary from a distro package goes back with the package manager.</td></tr>
 <tr><td><code>hzksh docs [TOPIC...]</code>, <code>--text</code>, <code>--path</code></td><td>Opens this documentation from the copy installed with hzksh, without the internet: at the section that best matches <var>TOPIC</var> (<code>hzksh docs serve</code>), with the same rule as the search box. Where no browser can open, as over SSH, or with <code>--text</code>, it prints that section in the terminal. The packages put the copy in <code>/usr/share/doc/hzksh/html</code> and <code>install.sh</code> in <code>~/.local/share/doc/hzksh/html</code>; <code>HZKSH_DOC_DIR</code> points elsewhere. <code>man hzksh</code> has the same pages of the guide.</td></tr>
-<tr><td><code>hzksh clean</code>, <code>--dry-run</code>, <code>DIR...</code></td><td>What builds up on the disk and how much each thing takes, biggest group first, with the command that frees it; see <a href="#freeing-disk-space">Freeing disk space</a>.</td></tr>
+<tr><td><code>hzksh clean</code>, <code>--dry-run</code>, <code>DIR...</code></td><td>What builds up on the disk and how much each thing takes, biggest group first, with the command that frees it; in a terminal, frees what you mark after asking. See <a href="#freeing-disk-space">Freeing disk space</a>.</td></tr>
 <tr><td><code>hzksh profile</code>, <code>--all</code></td><td>How long each plugin and segment takes.</td></tr>
 <tr><td><code>hzksh plugin new|add|list|remove</code>, <code>hzksh rebuild</code></td><td>Your own plugins; see <a href="plugins.html">Writing plugins</a>.</td></tr>
 </table>
@@ -32,7 +32,15 @@
 <h2 id="freeing-disk-space">Freeing disk space</h2>
 <p><code>hzksh clean</code> measures what piles up on a developer's machine
 and lists it biggest group first, each line with what it takes and the
-command that frees it. It removes nothing.</p>
+command that frees it. In a terminal it then opens a list where nothing is
+marked: <kbd>Tab</kbd> marks a line, <kbd>Enter</kbd> shows every command that
+will run and asks before running any. A build folder of a project goes to the
+shell's trash (<code>trash restore</code> puts it back, <code>trash empty</code>
+frees the space); caches are emptied or cleaned with their tool's own command;
+system lines run through <code>sudo</code> or <code>doas</code>, which ask for your
+password. Nothing outside your home folder is removed except Windows'
+<code>%TEMP%</code>. <code>--dry-run</code>, or output that is not a terminal,
+only lists.</p>
 <ul>
   <li><strong>Build folders of projects</strong> under your home (or
   <code>[clean] roots</code>, or the folders given): <code>target/</code>,

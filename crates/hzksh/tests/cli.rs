@@ -3,27 +3,11 @@
 //! deliberate change, `HZKSH_BLESS=1 cargo test --test cli` rewrites it.
 #![allow(clippy::unwrap_used)]
 
-const COMMANDS: [&str; 19] = [
-    "bug-report",
-    "config",
-    "configure",
-    "design",
-    "doctor",
-    "history",
-    "icons",
-    "keys",
-    "plugin",
-    "profile",
-    "rebuild",
-    "record",
-    "set-default",
-    "stats",
-    "theme",
-    "tour",
-    "ssh",
-    "uninstall",
-    "update",
-];
+/// Every subcommand, from the binary's own list, so a new one cannot be
+/// left out of the snapshot.
+fn commands() -> Vec<&'static str> {
+    hzksh::SUBCOMMANDS.iter().map(|(name, _)| *name).collect()
+}
 
 fn help(args: &[&str]) -> String {
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
@@ -40,7 +24,7 @@ fn help(args: &[&str]) -> String {
 #[test]
 fn every_command_answers_help_and_matches_the_snapshot() {
     let mut shown = format!("$ hzksh --help\n{}", help(&["--help"]));
-    for command in COMMANDS {
+    for command in commands() {
         let long = help(&[command, "--help"]);
         assert_eq!(
             long,
@@ -59,6 +43,17 @@ fn every_command_answers_help_and_matches_the_snapshot() {
         saved == shown,
         "the command line changed; if on purpose, run HZKSH_BLESS=1 cargo test --test cli\n{shown}"
     );
+}
+
+#[test]
+fn the_general_help_names_every_command() {
+    let general = help(&["--help"]);
+    for command in commands() {
+        assert!(
+            general.contains(&format!("\n  {command} ")),
+            "hzksh --help does not name {command}"
+        );
+    }
 }
 
 #[test]

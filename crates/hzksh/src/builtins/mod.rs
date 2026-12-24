@@ -22,7 +22,7 @@ mod serve;
 pub mod snip;
 mod task;
 mod tools;
-mod trash;
+pub mod trash;
 mod vars;
 mod winpath;
 pub use vars::env_diff;

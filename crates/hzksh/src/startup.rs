@@ -91,6 +91,9 @@ commands:
   plugin new|add|remove    manage plugins
   rebuild                  rebuild the binary with the plugins in config.toml
   bug-report               the text of an issue to paste; nothing is sent
+  clean [--dry-run]        what fills the disk, biggest first; frees what you mark, after asking
+  docs [TOPIC]             open the documentation installed with hzksh at TOPIC
+  tips                     every tip of the day, marking those already shown
   tour                     a five-minute lesson in a practice shell
   ssh HOST                 this shell, with your config, on another Linux machine
   wsl profile              under WSL: a Windows Terminal profile for hzksh
