@@ -311,6 +311,8 @@
 # [clean]
 # roots = ["~"]               # where build folders of projects are looked for
 # keep = []                   # paths it never lists: ["~/work/big/target"]
+# remind = "off"              # "30d": measure in the background every 30 days and
+#                             # say at the next prompt when over 20 GB can be freed
 
 # Once a day an interactive shell looks for a new release in the background;
 # the next shell asks before installing it. `hzksh update` installs now.

@@ -1521,3 +1521,132 @@ mod tests {
         assert_eq!(output_within(&["false"], Duration::from_secs(5)), None);
     }
 }
+
+/// `[clean] remind`: a line at the first prompt after a measure in the
+/// background found more than this.
+pub const REMIND_BYTES: u64 = 20 * 1024 * 1024 * 1024;
+/// A measure started this recently is not started again by another shell.
+const MEASURE_RUNNING: u64 = 3600;
+
+/// What the last measure in the background found: when it started and
+/// ended, the bytes that can be freed, and when the line was shown.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Memory {
+    pub started: u64,
+    pub scanned: u64,
+    pub bytes: u64,
+    pub shown: u64,
+}
+
+impl Memory {
+    pub fn read(file: &Path) -> Memory {
+        let text = std::fs::read_to_string(file).unwrap_or_default();
+        let field = |key: &str| {
+            text.lines()
+                .find_map(|line| line.strip_prefix(&format!("{key}=")))
+                .and_then(|value| value.trim().parse().ok())
+                .unwrap_or(0)
+        };
+        Memory {
+            started: field("started"),
+            scanned: field("scanned"),
+            bytes: field("bytes"),
+            shown: field("shown"),
+        }
+    }
+
+    pub fn write(&self, file: &Path) {
+        if let Some(dir) = file.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(
+            file,
+            format!(
+                "started={}\nscanned={}\nbytes={}\nshown={}\n",
+                self.started, self.scanned, self.bytes, self.shown
+            ),
+        );
+    }
+
+    /// The bytes to remind of now: found by a measure whose line was not
+    /// shown yet, and worth it.
+    pub fn to_show(&self) -> Option<u64> {
+        (self.scanned > self.shown && self.bytes >= REMIND_BYTES).then_some(self.bytes)
+    }
+
+    /// A new measure is due: the last one is older than `period` seconds
+    /// and none is running.
+    pub fn due(&self, now: u64, period: u64) -> bool {
+        now.saturating_sub(self.scanned) >= period
+            && now.saturating_sub(self.started) >= MEASURE_RUNNING
+    }
+}
+
+/// `30d`, `4w`, `12h` in seconds; `None` for anything else, `off` too.
+pub fn period(text: &str) -> Option<u64> {
+    let text = text.trim();
+    let (number, unit) = text.split_at(text.len().checked_sub(1)?);
+    let number: u64 = number.parse().ok().filter(|number| *number > 0)?;
+    let scale = match unit {
+        "h" => 3600,
+        "d" => DAY,
+        "w" => 7 * DAY,
+        _ => return None,
+    };
+    Some(number * scale)
+}
+
+/// Where the measures in the background keep what they found.
+pub fn memory_file(var: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    Some(hzksh_api::paths::data_home(var)?.join("hzksh/clean"))
+}
+
+#[cfg(test)]
+mod remind_tests {
+    use super::*;
+
+    #[test]
+    fn the_reminder_shows_once_and_measures_again_after_the_period() {
+        assert_eq!(period("30d"), Some(30 * DAY));
+        assert_eq!(period("2w"), Some(14 * DAY));
+        assert_eq!(period("12h"), Some(12 * 3600));
+        for bad in ["", "off", "0d", "30", "d", "3x"] {
+            assert_eq!(period(bad), None, "{bad}");
+        }
+        let month = 30 * DAY;
+        let now = 100 * DAY;
+        let fresh = Memory {
+            started: now - 10,
+            scanned: now - 5,
+            bytes: REMIND_BYTES * 2,
+            shown: 0,
+        };
+        assert_eq!(fresh.to_show(), Some(REMIND_BYTES * 2));
+        assert!(!fresh.due(now, month));
+        let shown = Memory {
+            shown: now,
+            ..fresh
+        };
+        assert_eq!(shown.to_show(), None);
+        let small = Memory {
+            bytes: REMIND_BYTES - 1,
+            ..fresh
+        };
+        assert_eq!(small.to_show(), None);
+        // A month later a new measure is due, unless one just started.
+        assert!(shown.due(now + month, month));
+        let running = Memory {
+            started: now + month - 60,
+            ..shown
+        };
+        assert!(!running.due(now + month, month));
+        let file = std::env::temp_dir().join(format!("hzksh-clean-memory-{}", std::process::id()));
+        fresh.write(&file);
+        assert_eq!(Memory::read(&file), fresh);
+        let _ = std::fs::remove_file(&file);
+        assert_eq!(
+            Memory::read(Path::new("/nonexistent/clean")),
+            Memory::default()
+        );
+    }
+}

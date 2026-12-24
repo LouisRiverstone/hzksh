@@ -71,6 +71,13 @@ only lists.</p>
 </ul>
 <p><code>[clean] keep</code> lists paths never shown. Lines under 10&nbsp;MB are
 left out.</p>
+<p>With <code>[clean] remind = "30d"</code> (or <code>"2w"</code>, <code>"12h"</code>), an
+interactive shell measures again in the background, at the lowest priority,
+when the last measure is older than that, and keeps only the total. When it
+found more than 20&nbsp;GB, the next prompt says so in one line, once.
+<code>hzksh doctor</code> warns when the disk with your home folder is over 90%
+full and points to <code>hzksh clean</code>, as does the hint after a command
+fails because the disk is full.</p>
 
 <h2>Finding what is slow</h2>
 <p><code>hzksh profile</code> loads your config and rc files and runs each

@@ -214,6 +214,8 @@ messages = [
   "free {size} with these {count} commands? [y/N]",
   "{path} is outside your home folder: left alone",
   "{count} entries could not be removed",
+  "the disk with your home folder is {percent}% full ({free} free)",
+  "{size} can be freed: `hzksh clean` lists it",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -437,7 +439,7 @@ whole = [
   "add `options = \"metadata\"` under [automount] in /etc/wsl.conf, then `wsl.exe --shutdown`",
   "git sees every file of this repository change mode, because /mnt/c has no modes",
   "core.autocrlf is true here: Linux tools write \\n and git shows whole files as changed",
-  "`du -xh / | sort -h | tail` shows what takes the space",
+  "`hzksh clean` lists what takes the space, biggest first, and frees what you mark",
   "path, converted",
   "list of paths, converted",
   "only from Linux to Windows",
@@ -523,7 +525,7 @@ whole = [
   "follows its logs",
   "opens a shell in it",
   "shows its details and events",
-  "the disk is full: `df -h .` shows what is free and `du -xh -d1 ~ | sort -rh | head` the largest folders",
+  "the disk is full: `hzksh clean` lists what can be freed, biggest first",
   "the remote has commits you do not: `git pull --rebase` brings them, then push again",
   "permission denied: Esc Esc puts `sudo` in front of the line",
   "lines",

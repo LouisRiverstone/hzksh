@@ -89,6 +89,31 @@ impl Check {
 }
 
 /// Internal errors of the last week, from their reports.
+/// The disk with the home folder nearly full; under WSL the WSL part says
+/// it, with the virtual disk beside it.
+fn space_check(vars: &dyn Fn(&str) -> Option<String>) -> Option<Check> {
+    if crate::wsl::distro(vars).is_some() {
+        return None;
+    }
+    let stat = nix::sys::statvfs::statvfs(vars("HOME")?.as_str()).ok()?;
+    let block = stat.fragment_size();
+    let total = stat.blocks() * block;
+    let free = stat.blocks_available() * block;
+    let used = total.saturating_sub(stat.blocks_free() * block);
+    let full = total > 0 && used * 10 > total * 9;
+    full.then(|| {
+        Check::new(
+            Level::Warn,
+            format!(
+                "the disk with your home folder is {}% full ({} free)",
+                used * 100 / total,
+                crate::procs::human_bytes(free)
+            ),
+            "`hzksh clean` lists what takes the space, biggest first, and frees what you mark",
+        )
+    })
+}
+
 fn crash_check(vars: &dyn Fn(&str) -> Option<String>) -> Option<Check> {
     let dir = crate::crash::dir(vars)?;
     let week = std::time::Duration::from_secs(7 * 24 * 3600);
@@ -370,7 +395,7 @@ fn disk_checks(distro: &str) -> Vec<Check> {
                 gb(used),
                 gb(total)
             ),
-            "`du -xh / | sort -h | tail` shows what takes the space",
+            "`hzksh clean` lists what takes the space, biggest first, and frees what you mark",
         ));
     }
     let Some(disk) = crate::wsl::distro_disk(distro) else {
@@ -698,6 +723,7 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
     checks.extend(crash_check(&vars));
     checks.extend(wsl_health(&vars));
     checks.extend(wsl_checks(&vars));
+    checks.extend(space_check(&vars));
     checks.push(font_check(IconMode::from_config(&config)));
     checks.push(color_check(&vars));
     let binary = crate::builtins::current_binary().ok();

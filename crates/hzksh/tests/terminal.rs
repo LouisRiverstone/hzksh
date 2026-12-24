@@ -1213,3 +1213,76 @@ fn clean_frees_only_what_was_marked_and_asked_about() {
     assert!(!term.seen.contains("Tab marks"), "{:?}", term.seen);
     assert!(term.home.join("new/target/debug/blob").exists());
 }
+
+#[test]
+fn clean_reminds_once_and_measures_again_after_the_period() {
+    let mut term = Term::start("clean-remind");
+    let binary = env!("CARGO_BIN_EXE_hzksh");
+    let config = term.home.join(".config/hzksh/config.toml");
+    let mut text = std::fs::read_to_string(&config).unwrap();
+    text.push_str("[clean]\nremind = \"30d\"\n");
+    std::fs::write(&config, text).unwrap();
+    let memory = term.home.join(".local/share/hzksh/clean");
+    std::fs::create_dir_all(memory.parent().unwrap()).unwrap();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let day = 86_400;
+    // A measure from a minute ago found 30 GB.
+    std::fs::write(
+        &memory,
+        format!(
+            "started={}\nscanned={}\nbytes={}\nshown=0\n",
+            now - 60,
+            now - 30,
+            30u64 << 30
+        ),
+    )
+    .unwrap();
+    term.settle();
+    term.send(&format!("{binary}\r"));
+    term.wait_for("30.0 GB can be freed: `hzksh clean` lists it");
+    term.settle();
+    term.send("exit\r");
+    term.settle();
+    let after = std::fs::read_to_string(&memory).unwrap();
+    assert!(!after.contains("shown=0"), "{after}");
+    assert!(
+        after.contains(&format!("started={}", now - 60)),
+        "a fresh measure is not redone: {after}"
+    );
+    // Shown once: the next session says nothing.
+    term.seen.clear();
+    term.send(&format!("{binary}\r"));
+    term.settle();
+    term.send("exit\r");
+    term.settle();
+    assert!(!term.seen.contains("can be freed"), "{:?}", term.seen);
+    // A month later a new measure runs in the background and keeps its
+    // result, without the session waiting for it.
+    let old = now - 31 * day;
+    std::fs::write(
+        &memory,
+        format!("started={old}\nscanned={old}\nbytes=0\nshown={old}\n"),
+    )
+    .unwrap();
+    term.send(&format!("{binary}\r"));
+    term.wait_for("❯");
+    let end = Instant::now() + Duration::from_secs(60);
+    let scanned = loop {
+        let text = std::fs::read_to_string(&memory).unwrap_or_default();
+        let scanned: u64 = text
+            .lines()
+            .find_map(|line| line.strip_prefix("scanned="))
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(0);
+        if scanned >= now || Instant::now() > end {
+            break scanned;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    };
+    assert!(scanned >= now, "the measure in the background never ended");
+    term.send("exit\r");
+    term.settle();
+}
