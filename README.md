@@ -209,6 +209,10 @@ Plain files, files of `: <time>:<seconds>;command` lines and files of
 `- cmd:` entries are understood. Times are kept, a command repeated many
 times is kept once at its last run, and running it again adds nothing new.
 
+`hzksh tour` is a five-minute lesson in a practice shell (suggestions, Tab,
+Ctrl+R, abbreviations, `z`, the palette), in a temporary folder with a history
+of its own; `next` goes to the next step and `exit` removes the folder.
+
 ## Updating
 
 Once a day, in the background, an interactive hzksh checks whether a newer

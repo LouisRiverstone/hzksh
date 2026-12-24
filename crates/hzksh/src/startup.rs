@@ -88,6 +88,7 @@ commands:
   plugin new|add|remove    manage plugins
   rebuild                  rebuild the binary with the plugins in config.toml
   bug-report               the text of an issue to paste; nothing is sent
+  tour                     a five-minute lesson in a practice shell
 ";
 
 /// `-lic` as `-l -i -c`, as editors and terminals call shells, up to the

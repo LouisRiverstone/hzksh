@@ -567,3 +567,23 @@ fn the_title_says_how_long_a_command_usually_takes() {
     term.send("sleep 1.1; echo slept$((1+1))\r");
     term.wait_for("sleep 1.1; echo slept$((1+1)) ~1.1s");
 }
+
+/// `hzksh tour` opens a practice shell with a history of its own, `next`
+/// walks the steps and `exit` removes the practice folder.
+#[test]
+fn the_tour_walks_its_steps_in_a_practice_shell() {
+    let mut term = Term::start("tour");
+    let keys = |term: &mut Term, keys: &str| {
+        term.send(keys);
+        term.read(Duration::from_millis(300));
+    };
+    term.run(&format!("{} tour", env!("CARGO_BIN_EXE_hzksh")), "1/7");
+    term.read(Duration::from_millis(500));
+    // The practice history suggests `git status` for `./dep`.
+    keys(&mut term, "./dep");
+    keys(&mut term, "\x1b[C");
+    term.send("\r");
+    term.wait_for("deploying to");
+    term.run("next", "2/7");
+    term.run("exit", "The practice folder is gone");
+}

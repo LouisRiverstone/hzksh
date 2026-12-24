@@ -20,6 +20,7 @@ mod record;
 mod share;
 mod stats;
 mod theme;
+mod tour;
 mod uninstall;
 
 use std::path::{Path, PathBuf};
@@ -98,7 +99,7 @@ fn env() -> Result<Env, ShellError> {
 
 /// What `hzksh <command> --help` prints. Part of the stable surface: the
 /// snapshot in `tests/fixtures/cli-help.txt` changes only on purpose.
-pub const USAGES: [(&str, &str); 17] = [
+pub const USAGES: [(&str, &str); 18] = [
     (
         "bug-report",
         "usage: hzksh bug-report\n\
@@ -171,6 +172,10 @@ pub const USAGES: [(&str, &str); 17] = [
                 lists the color themes, draws one, or shares one as a file",
     ),
     (
+        "tour",
+        "usage: hzksh tour\na five-minute lesson in a practice shell: suggestions, Tab, Ctrl+R, abbreviations, z and configure",
+    ),
+    (
         "uninstall",
         "usage: hzksh uninstall [--purge] [--yes]\n\
                 gives back the login shell and removes hzksh; --purge also removes config and history",
@@ -184,7 +189,7 @@ pub const USAGES: [(&str, &str); 17] = [
 /// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
 /// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
-    const COMMANDS: [&str; 17] = [
+    const COMMANDS: [&str; 18] = [
         "bug-report",
         "keys",
         "plugin",
@@ -202,6 +207,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "config",
         "stats",
         "record",
+        "tour",
     ];
     let command = args.get(1)?.as_str();
     if !COMMANDS.contains(&command) {
@@ -249,6 +255,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "stats" => stats::run(&args[2..]),
         "record" => record::run(&args[2..]),
         "bug-report" => bug_report::run(&args[2..]),
+        "tour" => tour::run(&args[2..]),
         _ => return None,
     };
     Some(match result {
