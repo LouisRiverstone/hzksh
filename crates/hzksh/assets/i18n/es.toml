@@ -480,6 +480,18 @@ name = "español"
 "gfixup: nothing staged; stage the fix first (gadd)" = "gfixup: nada en el stage; añade antes la corrección (gadd)"
 "already pushed" = "ya enviado"
 "commit to fix" = "commit a corregir"
+"no container is running" = "no hay ningún contenedor en marcha"
+"container" = "contenedor"
+"current" = "actual"
+"no contexts in the kubeconfig" = "no hay contextos en el kubeconfig"
+"context" = "contexto"
+"namespace" = "namespace"
+"pod" = "pod"
+"no pods in this namespace" = "no hay pods en este namespace"
+"follows its logs" = "sigue sus logs"
+"opens a shell in it" = "abre una shell dentro"
+"shows its details and events" = "muestra sus detalles y eventos"
+
 
 
 

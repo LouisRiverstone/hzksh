@@ -480,6 +480,18 @@ name = "日本語"
 "gfixup: nothing staged; stage the fix first (gadd)" = "gfixup: ステージされた変更がありません。先に修正をステージしてください (gadd)"
 "already pushed" = "プッシュ済み"
 "commit to fix" = "修正するコミット"
+"no container is running" = "実行中のコンテナはありません"
+"container" = "コンテナ"
+"current" = "現在"
+"no contexts in the kubeconfig" = "kubeconfig にコンテキストがありません"
+"context" = "コンテキスト"
+"namespace" = "ネームスペース"
+"pod" = "Pod"
+"no pods in this namespace" = "このネームスペースに Pod はありません"
+"follows its logs" = "ログを追い続ける"
+"opens a shell in it" = "中でシェルを開く"
+"shows its details and events" = "詳細とイベントを表示"
+
 
 
 
