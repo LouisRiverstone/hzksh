@@ -554,3 +554,16 @@ fn the_palette_runs_keys_and_fills_the_line() {
     term.send("\r");
     term.wait_for("tip: Alt+W does this");
 }
+
+/// A command run before in the same directory shows its usual time in the
+/// tab title while it runs.
+#[test]
+fn the_title_says_how_long_a_command_usually_takes() {
+    let mut term = Term::start("estimate");
+    for _ in 0..2 {
+        term.run("sleep 1.1; echo slept$((1+1))", "slept2");
+        term.read(Duration::from_millis(300));
+    }
+    term.send("sleep 1.1; echo slept$((1+1))\r");
+    term.wait_for("sleep 1.1; echo slept$((1+1)) ~1.1s");
+}

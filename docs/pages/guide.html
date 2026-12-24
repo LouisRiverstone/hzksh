@@ -420,6 +420,11 @@ compiling anything. <code>[plugins] &lt;name&gt; = false</code> turns one
 off, like any plugin.</p>
 
 <h2>Notifications for long commands</h2>
+<p>A command that ran before in the same directory shows how long it usually
+takes in the tab title while it runs, as <code>make test ~3m10s</code>: the
+median of its last successful runs, from the history. When it ends after at
+least twice that, the duration in the prompt says so:
+<code>40s (usually ~12s)</code>.</p>
 <p>When a command runs for 30&nbsp;seconds or more, the <code>bgnotify</code>
 plugin sends a desktop notification when it ends: <em>Finished in 1m 2s</em> or
 <em>Failed (status 2) after 1m 2s</em>, with the command. Under WSL it shows a

@@ -108,6 +108,7 @@ name = "日本語"
 "mark: `{name}`: a mark name has only letters, digits, `.`, `-` and `_`" = "mark: `{name}`: 印の名前に使えるのは英数字、`.`、`-`、`_` だけ"
 "no secret named {name}: add it under [secrets] in config.toml" = "{name} という秘密はない: config.toml の [secrets] に追加する"
 "tip: {key} does this" = "ヒント: {key} でこれができる"
+"usually ~{usual}" = "普段は ~{usual}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"

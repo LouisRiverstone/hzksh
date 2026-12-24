@@ -108,6 +108,7 @@ name = "français"
 "mark: `{name}`: a mark name has only letters, digits, `.`, `-` and `_`" = "mark : `{name}` : un nom de marque n'a que des lettres, des chiffres, `.`, `-` et `_`"
 "no secret named {name}: add it under [secrets] in config.toml" = "aucun secret nommé {name} : ajoutez-le dans [secrets] de config.toml"
 "tip: {key} does this" = "astuce : {key} fait ceci"
+"usually ~{usual}" = "d'habitude ~{usual}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Change de dossier : le dossier personnel sans argument, le précédent avec -, CDPATH pour les noms simples. -L garde les liens symboliques dans le chemin."
