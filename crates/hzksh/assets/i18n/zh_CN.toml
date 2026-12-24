@@ -114,6 +114,9 @@ name = "简体中文"
 "copied {hash}" = "已复制 {hash}"
 "port {port} is held by a process of another user; `sudo ss -ltnp 'sport = :{port}'` names it" = "端口 {port} 被另一个用户的进程占用；`sudo ss -ltnp 'sport = :{port}'` 可以查看"
 "nothing listens on port {port}" = "没有进程在端口 {port} 上监听"
+"reminder {id} at {time}" = "提醒 {id} 于 {time}"
+"later {id} runs at {time}: {command}" = "later {id} 将于 {time} 运行：{command}"
+"later: nothing waiting as {id}; `later list` shows them" = "later：没有编号为 {id} 的等待项；`later list` 可以查看"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -287,6 +290,11 @@ name = "简体中文"
 "deletes it" = "删除它"
 "Shows what listens on the port: command, pid and folder, and asks whether to stop it; --kill stops it without asking." = "显示在该端口监听的进程：命令、pid 和文件夹，并询问是否停止；--kill 不询问直接停止。"
 "stop it? [y/N] " = "停止它？[y/N] "
+"Reminds you after the delay (10m, 1h, 90s), in the terminal and on the desktop; later list shows the reminders waiting." = "在指定时间 (10m、1h、90s) 后在终端和桌面提醒你；later list 显示等待中的提醒。"
+"Runs the command after the delay (10m, 1h, 90s) as a background job; list shows what is waiting, cancel stops it." = "在指定时间 (10m、1h、90s) 后以后台作业运行命令；list 显示等待中的项目，cancel 取消。"
+"reminder" = "提醒"
+"command" = "命令"
+
 
 
 

@@ -172,6 +172,17 @@ fn spawn(mut command: Command) {
     }
 }
 
+/// Shows `title` and `body` on the desktop the way `[plugins.bgnotify]
+/// method` says (`auto` when unset), for the shell's own notices.
+pub fn notify(configured: &str, title: &str, body: &str, shell: &dyn Shell) {
+    let path = shell.var("PATH").unwrap_or_default();
+    let wsl = shell
+        .var("WSL_DISTRO_NAME")
+        .is_some_and(|name| !name.is_empty());
+    let method = pick_method(configured, wsl, &|name| find_program(&path, name).is_some());
+    send(method, title, body, shell);
+}
+
 fn send(method: Method, title: &str, body: &str, shell: &dyn Shell) {
     match method {
         Method::NotifySend => {

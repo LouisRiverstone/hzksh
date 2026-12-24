@@ -633,3 +633,17 @@ fn git_commands_pick_branches_commits_and_stashes() {
         "1\r\npiped2",
     );
 }
+
+/// `remind` speaks up at the prompt when it is due; `later` runs its
+/// command then, and `later list` shows only what is still waiting.
+#[test]
+fn reminders_and_later_commands_arrive_on_time() {
+    let mut term = Term::start("remind");
+    term.run("remind 1s stretch your legs", "reminder 1 at");
+    term.run("later 1s echo late$((1+1))", "later 2 runs at");
+    term.run("later 50s echo never; later list", "command: echo never");
+    term.wait_for("reminder: stretch your legs");
+    term.wait_for("late2");
+    term.run("later cancel 3; later list; echo listed$((1+1))", "listed2");
+    term.run("later cancel 3", "nothing waiting as 3");
+}
