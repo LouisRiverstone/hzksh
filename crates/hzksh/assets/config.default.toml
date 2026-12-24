@@ -255,6 +255,7 @@
 # [plugins.clipboard]
 # windows_path_key = "alt-shift-c"  # under WSL: copy the folder as Windows writes it
 # paste_key = "alt-v"         # the clipboard into the line
+# history_key = "alt-shift-v" # pick something copied before and put it in the line
 #
 # [plugins.you-should-use]
 # ignore = ["g"]              # aliases never suggested

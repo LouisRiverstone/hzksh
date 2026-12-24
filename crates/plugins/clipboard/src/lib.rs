@@ -18,6 +18,7 @@ use hzksh_api::{
     Shell, process, ui,
 };
 
+mod history;
 mod paste;
 
 const SERVICE_UNAVAILABLE: &str = "SERVICE_UNAVAILABLE";
@@ -34,6 +35,9 @@ impl Plugin for Clipboard {
         registry.command("clipcopy", ClipCopy);
         registry.command("clippaste", ClipPaste);
         registry.command("pasteimg", PasteImage);
+        registry.command("cliphist", history::ClipHistory);
+        let history_key = config.str("history_key", "alt-shift-v").parse()?;
+        registry.bind(history_key, history::PasteFromHistory);
         let key = config.str("paste_key", "alt-v").parse()?;
         registry.bind(key, PasteLine);
         // Under WSL, a key copies the current folder as Windows writes it.
@@ -242,10 +246,12 @@ fn copy(shell: &dyn Shell, text: &str) -> Result<(), PluginError> {
         if let Some(command) = process(shell, program)
             && pipe_to(command, args, &bytes)
         {
+            history::record(shell, text);
             return Ok(());
         }
     }
     if osc52(text) {
+        history::record(shell, text);
         return Ok(());
     }
     Err(PluginError::new(
