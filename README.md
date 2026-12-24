@@ -248,7 +248,9 @@ typing:
 - `intro`: the first prompt of a session appears from left to right.
 - `long_command`: after a command that took longer than the duration
   segment's threshold, its duration (and the exit code, if it failed) shows
-  in bold for a moment.
+  in bold for a moment. When it took at least twice its usual time (the
+  median of its last runs in the same directory), the duration says so:
+  `40s (usually ~12s)`.
 - `error_shake`: the prompt char shakes once when a command fails (not on
   Ctrl+C).
 - `segment_fade`: a segment that arrives late, such as the git status,
@@ -358,7 +360,8 @@ hzksh tells the terminal the current directory, so a new tab or split opens
 there (Windows Terminal under WSL included), and marks where each prompt,
 command and its output start and end, with the exit status. Terminals that
 read these marks can jump from command to command and flag the ones that
-failed. The window title shows the directory, and the command while it runs.
+failed. The window title shows the directory, and the command while it runs, with
+how long it usually takes when it ran there before (`make test ~3m10s`).
 Both are off on the Linux console; turn them off elsewhere in `[terminal]`:
 
 ```toml

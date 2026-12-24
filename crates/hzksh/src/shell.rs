@@ -534,6 +534,8 @@ pub struct Shell {
     pub config: Config,
     /// How long the last command line took (for the prompt).
     pub last_duration: Option<std::time::Duration>,
+    /// How long the last command usually takes, from the history.
+    pub usual_duration: Option<std::time::Duration>,
     /// The last line typed at the prompt that failed, with its status
     /// (for `fix`).
     pub last_failed: Option<(String, i32)>,
@@ -684,6 +686,7 @@ impl Shell {
             command_lister: None,
             config: Config::default(),
             last_duration: None,
+            usual_duration: None,
             functions: HashMap::new(),
             deferred_plugins: None,
             function_places: HashMap::new(),

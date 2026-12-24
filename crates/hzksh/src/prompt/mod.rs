@@ -299,6 +299,8 @@ struct State {
     reveal: Option<f32>,
     shake: bool,
     pulse: bool,
+    /// The last command took much longer than this, its usual time.
+    usual: Option<Duration>,
 }
 
 /// Segments the long-command pulse makes bold.
@@ -324,7 +326,14 @@ fn paint(name: &str, out: &SegmentOut, stale: bool, fade: u8, look: &Look) -> Pa
         .and_then(|icon| look.icons.icon(icon))
         .map(|i| format!("{i} "))
         .unwrap_or_default();
-    let plain = format!("{icon}{}", look.icons.render(&out.text));
+    let slower = match (name, look.usual) {
+        ("duration", Some(usual)) => {
+            let usual = hzksh_seg_duration::format_duration(usual);
+            format!(" ({})", crate::i18n::tr(&format!("usually ~{usual}")))
+        }
+        _ => String::new(),
+    };
+    let plain = format!("{icon}{}{slower}", look.icons.render(&out.text));
     let styled = format!("\x1b[{weight}{}m{plain}\x1b[0m", color.sgr());
     let styled = match (&out.link, look.links) {
         (Some(url), true) => style::link(url, &styled),
@@ -345,6 +354,8 @@ struct Look {
     colors: SegmentColors,
     /// The long-command pulse is on.
     pulse: bool,
+    /// The last command took much longer than this, its usual time.
+    usual: Option<Duration>,
     /// Segments with a link are drawn as links.
     links: bool,
 }
@@ -727,6 +738,11 @@ impl PromptEngine {
         let pulse = effects.long_command
             && ran
             && shell.last_duration.is_some_and(|d| d >= effects.long_after);
+        let usual = shell
+            .usual_duration
+            .zip(shell.last_duration)
+            .filter(|(usual, took)| ran && crate::estimate::much_slower(*took, *usual))
+            .map(|(usual, _)| usual);
 
         let (now, later): (Vec<_>, Vec<_>) = jobs
             .into_iter()
@@ -757,6 +773,7 @@ impl PromptEngine {
                     reveal: intro.then_some(0.0),
                     shake: false,
                     pulse,
+                    usual,
                 };
             }
         }
@@ -1045,6 +1062,7 @@ impl LeanPrompt {
                     icons: self.config.glyphs.clone(),
                     colors: self.config.segment_colors.clone(),
                     pulse: s.pulse,
+                    usual: s.usual,
                     links: self.config.links,
                 };
                 let side = if right { Side::Right } else { Side::Left };
@@ -1390,6 +1408,7 @@ mod tests {
             icons: Icons::default(),
             colors: SegmentColors::default(),
             pulse: false,
+            usual: None,
             links: false,
         }
     }
@@ -1534,6 +1553,20 @@ mod tests {
         let cut = effects::reveal_line(&linked.styled, 2);
         assert_eq!(style::strip_ansi(&cut), "ma");
         assert!(cut.ends_with("\x1b]8;;\x1b\\"));
+    }
+
+    #[test]
+    fn a_much_slower_run_says_its_usual_time() {
+        let slower = Look {
+            usual: Some(Duration::from_secs(12)),
+            ..look()
+        };
+        let out = SegmentOut::new("40s", 101);
+        assert_eq!(
+            paint("duration", &out, false, 0, &slower).plain,
+            "40s (usually ~12s)"
+        );
+        assert_eq!(paint("status", &out, false, 0, &slower).plain, "40s");
     }
 
     #[test]

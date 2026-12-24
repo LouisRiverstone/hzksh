@@ -13,6 +13,7 @@ pub mod config_check;
 pub mod crash;
 pub mod editor;
 pub mod error;
+pub mod estimate;
 pub mod exec;
 pub mod guard;
 pub mod i18n;

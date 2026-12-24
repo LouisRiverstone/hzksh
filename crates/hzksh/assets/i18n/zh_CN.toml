@@ -108,6 +108,7 @@ name = "简体中文"
 "mark: `{name}`: a mark name has only letters, digits, `.`, `-` and `_`" = "mark：`{name}`：标记名只能包含字母、数字、`.`、`-` 和 `_`"
 "no secret named {name}: add it under [secrets] in config.toml" = "没有名为 {name} 的密钥：请在 config.toml 的 [secrets] 中添加"
 "tip: {key} does this" = "提示：{key} 可以做到这一点"
+"usually ~{usual}" = "通常 ~{usual}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"

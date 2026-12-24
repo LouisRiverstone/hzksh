@@ -109,6 +109,7 @@ messages = [
   "mark: `{name}`: a mark name has only letters, digits, `.`, `-` and `_`",
   "no secret named {name}: add it under [secrets] in config.toml",
   "tip: {key} does this",
+  "usually ~{usual}",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.

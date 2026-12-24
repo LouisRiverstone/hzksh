@@ -320,12 +320,39 @@ fn announce_prompt(shell: &Shell) {
     }
 }
 
+/// How long `line` usually takes in `cwd`: its last successful runs there.
+fn usual_duration(editor: &Reedline, line: &str, cwd: &str) -> Option<std::time::Duration> {
+    let mut filter = reedline::SearchFilter::anything(None);
+    filter.command_line = Some(reedline::CommandLineSearch::Exact(line.to_owned()));
+    filter.cwd_exact = Some(cwd.to_owned());
+    filter.exit_successful = Some(true);
+    let query = reedline::SearchQuery {
+        direction: reedline::SearchDirection::Backward,
+        start_time: None,
+        end_time: None,
+        start_id: None,
+        end_id: None,
+        limit: Some(20),
+        filter,
+    };
+    let runs = editor.history().search(query).ok()?;
+    crate::estimate::usual(runs.into_iter().filter_map(|item| item.duration).collect())
+}
+
 /// Where the output of `line` starts, and the title while it runs.
 fn announce_command(shell: &Shell, line: &str) {
     let integration = shell.terminal;
     if integration.title {
         let first = line.lines().next().unwrap_or_default().trim();
-        emit(&terminal::title(&format!("{first} · {}", title_dir(shell))));
+        let usual = shell
+            .usual_duration
+            .filter(|usual| *usual >= crate::estimate::SHOWN_FROM)
+            .map(|usual| format!(" ~{}", hzksh_seg_duration::format_duration(usual)))
+            .unwrap_or_default();
+        emit(&terminal::title(&format!(
+            "{first}{usual} · {}",
+            title_dir(shell)
+        )));
     }
     if integration.marks {
         emit(terminal::OUTPUT_START);
@@ -460,6 +487,7 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
     }
     shell.fire(&HookEvent::Preexec { line });
     let cwd = shell.cwd.to_string_lossy().into_owned();
+    shell.usual_duration = usual_duration(editor, line, &cwd);
     announce_command(shell, line);
     let started = Instant::now();
     let started_at = std::time::SystemTime::now();
