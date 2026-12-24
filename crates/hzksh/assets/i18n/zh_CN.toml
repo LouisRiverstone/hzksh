@@ -480,6 +480,18 @@ name = "简体中文"
 "gfixup: nothing staged; stage the fix first (gadd)" = "gfixup：没有暂存的改动；先暂存修复（gadd）"
 "already pushed" = "已推送"
 "commit to fix" = "要修正的提交"
+"no container is running" = "没有正在运行的容器"
+"container" = "容器"
+"current" = "当前"
+"no contexts in the kubeconfig" = "kubeconfig 中没有上下文"
+"context" = "上下文"
+"namespace" = "命名空间"
+"pod" = "Pod"
+"no pods in this namespace" = "此命名空间中没有 Pod"
+"follows its logs" = "持续查看日志"
+"opens a shell in it" = "在其中打开 shell"
+"shows its details and events" = "显示详情和事件"
+
 
 
 

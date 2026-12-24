@@ -13,6 +13,8 @@ use std::path::Path;
 
 use hzksh_api::{Plugin, PluginConfig, PluginError, Registry};
 
+mod pickers;
+
 const KUBECTL: &[(&str, &str)] = &[
     ("k", "kubectl"),
     ("kaf", "kubectl apply -f"),
@@ -37,10 +39,8 @@ const KUBECTL: &[(&str, &str)] = &[
     ("klf", "kubectl logs -f"),
     ("keti", "kubectl exec -t -i"),
     ("kpf", "kubectl port-forward"),
-    ("kctx", "kubectl config use-context"),
     ("kcgc", "kubectl config get-contexts"),
     ("kccc", "kubectl config current-context"),
-    ("kns", "kubectl config set-context --current --namespace"),
     ("krr", "kubectl rollout restart"),
     ("krs", "kubectl rollout status"),
     ("ksd", "kubectl scale deployment"),
@@ -264,6 +264,20 @@ impl Plugin for ToolAliases {
             }
             for (name, value) in aliases {
                 registry.alias(name, value);
+            }
+            match group {
+                "kubectl" => {
+                    registry.command("kctx", pickers::KubeContext);
+                    registry.command("kns", pickers::KubeNamespace);
+                    registry.command("kpod", pickers::KubePod);
+                }
+                "docker" => {
+                    registry.command("dsh", pickers::DockerShell);
+                    registry.command("dlogs", pickers::DockerLogs);
+                    registry.completer("dsh", pickers::ContainerCompleter);
+                    registry.completer("dlogs", pickers::ContainerCompleter);
+                }
+                _ => {}
             }
         }
         Ok(())

@@ -478,6 +478,68 @@ fn git_pickers_stage_throw_away_and_fix_up_with_the_diff_beside() {
     assert_eq!(first, "one\nfixed-line\n");
 }
 
+/// `dsh`, `kctx`, `kns` and `kpod` pick from what fake `docker` and
+/// `kubectl` list, and run the command for the choice.
+#[test]
+fn container_and_cluster_pickers_run_the_command_for_the_choice() {
+    use std::os::unix::fs::PermissionsExt;
+    let bin = Term::home_for("pods").join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let fake = |name: &str, body: &str| {
+        let path = bin.join(name);
+        std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    fake(
+        "docker",
+        r#"case "$1" in
+  ps) printf 'web\tnginx:1.27\tUp 2 hours\ndb\tpostgres:17\tUp 3 hours\n' ;;
+  logs) echo "LOG-OF $*" ;;
+  *) echo "RAN docker $*" ;;
+esac"#,
+    );
+    fake(
+        "kubectl",
+        r#"case "$*" in
+  "config get-contexts -o name") printf 'dev\nprod\n' ;;
+  "config current-context") echo prod ;;
+  "get namespaces -o name") printf 'namespace/default\nnamespace/team\n' ;;
+  "config view --minify -o jsonpath={..namespace}") printf team ;;
+  "get pods --no-headers") echo 'api-1 1/1 Running 0 4d' ;;
+  *) echo "RAN kubectl $*" ;;
+esac"#,
+    );
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+    let mut term = Term::start_sized("pods", &[("PATH", &path)], sized(120, 30));
+    let keys = |term: &mut Term, keys: &str| {
+        term.send(keys);
+        term.read(Duration::from_millis(300));
+    };
+    term.settle();
+    keys(&mut term, "dsh\r");
+    term.wait_for("nginx:1.27");
+    keys(&mut term, "db");
+    term.wait_for("LOG-OF logs --tail 40 db");
+    keys(&mut term, "\r");
+    term.wait_for("RAN docker exec -it db sh -c");
+    keys(&mut term, "kctx\r");
+    term.wait_for("current");
+    keys(&mut term, "dev");
+    keys(&mut term, "\r");
+    term.wait_for("RAN kubectl config use-context dev");
+    keys(&mut term, "kns\r");
+    term.wait_for("namespace");
+    keys(&mut term, "default");
+    keys(&mut term, "\r");
+    term.wait_for("--current --namespace default");
+    keys(&mut term, "kpod\r");
+    term.wait_for("api-1");
+    keys(&mut term, "\r");
+    term.wait_for("follows its logs");
+    keys(&mut term, "\r");
+    term.wait_for("RAN kubectl logs -f --tail 200 api-1");
+}
+
 #[test]
 fn resizing_updates_columns() {
     let mut term = Term::start("resize");
