@@ -208,6 +208,11 @@ name = "italiano"
 "this distribution's disk ({name}): {size} on Windows, {used} used" = "disco di questa distribuzione ({name}): {size} su Windows, {used} usati"
 "from PowerShell: `wsl.exe --shutdown`, then `wsl.exe --manage {name} --set-sparse true` (from then on freed space goes back by itself), or compact it once: `Optimize-VHD -Path '{path}' -Mode Full`" = "da PowerShell: `wsl.exe --shutdown`, poi `wsl.exe --manage {name} --set-sparse true` (da lì lo spazio liberato torna da solo), oppure compattalo una volta: `Optimize-VHD -Path '{path}' -Mode Full`"
 "after the Docker lines above: quit Docker Desktop, `wsl.exe --shutdown`, then from PowerShell `Optimize-VHD -Path '{path}' -Mode Full` (or Docker Desktop → Troubleshoot → Clean / Purge data, which also removes images)" = "dopo le righe Docker sopra: chiudi Docker Desktop, `wsl.exe --shutdown`, poi da PowerShell `Optimize-VHD -Path '{path}' -Mode Full` (oppure Docker Desktop → Troubleshoot → Clean / Purge data, che rimuove anche le immagini)"
+"about {size} freed" = "circa {size} liberati"
+"{size} moved to the trash: `trash empty` frees it, `trash restore NAME` puts one back" = "{size} spostati nel cestino: `trash empty` libera lo spazio, `trash restore NOME` ne rimette uno"
+"free {size} with these {count} commands? [y/N]" = "liberare {size} con questi {count} comandi? [s/N]"
+"{path} is outside your home folder: left alone" = "{path} è fuori dalla tua cartella home: lasciato com'è"
+"{count} entries could not be removed" = "{count} voci non sono state rimosse"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia directory: la home senza argomenti, la precedente con -, CDPATH per i nomi semplici. -L mantiene i link simbolici nel percorso."
@@ -592,6 +597,14 @@ name = "italiano"
 "Docker Desktop's disk (Docker.raw)" = "disco di Docker Desktop (Docker.raw)"
 "after the Docker lines above, Docker Desktop → Troubleshoot → Clean / Purge data; the file is sparse, so this is what it really takes" = "dopo le righe Docker sopra, Docker Desktop → Troubleshoot → Clean / Purge data; il file è sparso, quindi questo è lo spazio che occupa davvero"
 "app caches in ~/Library/Caches" = "cache delle app in ~/Library/Caches"
+"in a terminal, `hzksh clean` lets you pick what to free" = "in un terminale, `hzksh clean` ti fa scegliere cosa liberare"
+"nothing was removed" = "non è stato rimosso nulla"
+"Tab marks what to free, Enter goes on" = "Tab segna cosa liberare, Invio prosegue"
+"this will run:" = "verrà eseguito:"
+"this includes the project you are in" = "questo include il progetto in cui sei"
+"the lines with sudo ask for your password" = "le righe con sudo chiedono la tua password"
+"there is no trash folder" = "non c'è una cartella del cestino"
+
 
 
 

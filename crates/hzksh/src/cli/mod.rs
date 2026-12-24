@@ -110,7 +110,8 @@ pub const USAGES: [(&str, &str); 26] = [
         "usage: hzksh clean [--dry-run] [DIR...]\n\
                 what builds up on the disk, biggest first: build folders of projects under DIR\n\
                 (default [clean] roots, else HOME), tool caches, Docker, package caches and\n\
-                virtual disks, each with the command that frees it; nothing is removed",
+                virtual disks, each with the command that frees it; in a terminal Tab marks\n\
+                what to free and it asks before running anything; --dry-run only lists",
     ),
     (
         "bug-report",

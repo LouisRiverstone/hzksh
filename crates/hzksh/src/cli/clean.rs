@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use crate::ShellError;
-use crate::clean::{Found, Group, Item, Scan, Windows};
+use crate::clean::{Action, Found, Group, Item, Scan, Windows};
 use crate::config::Config;
 use crate::i18n::tr;
 use crate::procs::human_bytes;
@@ -70,9 +70,10 @@ fn windows() -> Option<Windows> {
 
 pub fn run(args: &[String]) -> Result<(), ShellError> {
     let mut roots = Vec::new();
+    let mut dry_run = false;
     for arg in args {
         match arg.as_str() {
-            "--dry-run" => {}
+            "--dry-run" => dry_run = true,
             flag if flag.starts_with('-') => {
                 let usage = super::USAGES
                     .iter()
@@ -111,6 +112,13 @@ pub fn run(args: &[String]) -> Result<(), ShellError> {
         home: home.clone(),
         roots,
     };
+    // Besides HOME, only Windows' %TEMP% may be emptied.
+    let allowed: Vec<PathBuf> = scan
+        .windows
+        .iter()
+        .filter_map(|windows| windows.local_app_data.as_ref().map(|dir| dir.join("Temp")))
+        .collect();
+    let cwd = scan.cwd.clone();
     let interactive = std::io::IsTerminal::is_terminal(&std::io::stderr());
     if interactive {
         eprint!("{}", tr("measuring… (folders, caches, Docker)"));
@@ -121,7 +129,210 @@ pub fn run(args: &[String]) -> Result<(), ShellError> {
         eprint!("\r\x1b[2K");
     }
     print!("{}", report(&found, &home, started.elapsed()));
+    let freeable: Vec<&Item> = found.items.iter().filter(|item| item.freeable()).collect();
+    let can_pick = interactive && std::io::IsTerminal::is_terminal(&std::io::stdin());
+    if freeable.is_empty() || dry_run {
+        return Ok(());
+    }
+    if !can_pick {
+        println!(
+            "{}",
+            tr("in a terminal, `hzksh clean` lets you pick what to free")
+        );
+        return Ok(());
+    }
+    let Some(chosen) = pick(&freeable, &home, &cwd) else {
+        println!("{}", tr("nothing was removed"));
+        return Ok(());
+    };
+    if !confirm(&chosen, &home) {
+        println!("{}", tr("nothing was removed"));
+        return Ok(());
+    }
+    let trash = crate::builtins::trash::dir_for(&var);
+    let mut freed = 0;
+    let mut trashed = 0;
+    for item in &chosen {
+        match free(item, &home, &allowed, trash.as_deref()) {
+            Ok(()) => {
+                println!("✓ {}", tr(&item.what));
+                match item.action {
+                    Action::Trash(_) => trashed += item.bytes,
+                    _ => freed += item.bytes,
+                }
+            }
+            Err(why) => println!("✗ {}: {}", tr(&item.what), tr(&why)),
+        }
+    }
+    if freed > 0 {
+        println!("{}", tr(&format!("about {} freed", human_bytes(freed))));
+    }
+    if trashed > 0 {
+        println!(
+            "{}",
+            tr(&format!(
+                "{} moved to the trash: `trash empty` frees it, `trash restore NAME` puts one back",
+                human_bytes(trashed)
+            ))
+        );
+    }
     Ok(())
+}
+
+/// The picker over what can be freed: Tab marks, nothing marked at first.
+fn pick<'a>(items: &[&'a Item], home: &Path, cwd: &Path) -> Option<Vec<&'a Item>> {
+    let values: Vec<String> = items
+        .iter()
+        .map(|item| format!("{:>9}  {}", human_bytes(item.bytes), line(item)))
+        .collect();
+    let pick = hzksh_api::Pick {
+        title: tr("Tab marks what to free, Enter goes on").into_owned(),
+        query: String::new(),
+        items: items
+            .iter()
+            .zip(&values)
+            .map(|(item, value)| hzksh_api::PickItem {
+                value: value.clone(),
+                detail: item.command(home),
+                tags: 0,
+            })
+            .collect(),
+        multi: true,
+        preview: false,
+        filters: Vec::new(),
+        removable: false,
+    };
+    let chosen = crate::picker::run(pick, cwd)?;
+    let picked: Vec<&Item> = items
+        .iter()
+        .zip(&values)
+        .filter(|(_, value)| chosen.contains(value))
+        .map(|(item, _)| *item)
+        .collect();
+    (!picked.is_empty()).then_some(picked)
+}
+
+/// Shows what will run and asks; only a yes goes on.
+fn confirm(chosen: &[&Item], home: &Path) -> bool {
+    use std::io::Write;
+    println!("\n{}", tr("this will run:"));
+    for item in chosen {
+        println!("{:>10}  {}", human_bytes(item.bytes), item.command(home));
+    }
+    if chosen.iter().any(|item| item.current) {
+        println!("{}", tr("this includes the project you are in"));
+    }
+    if chosen
+        .iter()
+        .any(|item| matches!(item.action, Action::Root(_)))
+    {
+        println!("{}", tr("the lines with sudo ask for your password"));
+    }
+    let total: u64 = chosen.iter().map(|item| item.bytes).sum();
+    print!(
+        "{} ",
+        tr(&format!(
+            "free {} with these {} commands? [y/N]",
+            human_bytes(total),
+            chosen.len()
+        ))
+    );
+    let _ = std::io::stdout().flush();
+    let mut answer = String::new();
+    if std::io::stdin().read_line(&mut answer).is_err() {
+        return false;
+    }
+    yes(&answer)
+}
+
+/// `y`, `yes`, and the first letter of yes in the shell's languages
+/// (`s` for sim/sí, `o` for oui, `j` for ja).
+fn yes(answer: &str) -> bool {
+    matches!(
+        answer.trim().chars().next().map(|c| c.to_ascii_lowercase()),
+        Some('y' | 's' | 'o' | 'j')
+    )
+}
+
+/// Removing `path` is allowed: below HOME (never HOME itself) or in one
+/// of `allowed`, and written without `..`.
+fn safe(path: &Path, home: &Path, allowed: &[PathBuf]) -> bool {
+    let plain = path.is_absolute()
+        && path
+            .components()
+            .all(|part| !matches!(part, std::path::Component::ParentDir));
+    let under_home = path.starts_with(home) && path != home;
+    plain && (under_home || allowed.iter().any(|dir| path.starts_with(dir)))
+}
+
+/// Does what frees `item`.
+fn free(item: &Item, home: &Path, allowed: &[PathBuf], trash: Option<&Path>) -> Result<(), String> {
+    let refuse =
+        |path: &Path| format!("{} is outside your home folder: left alone", path.display());
+    match &item.action {
+        Action::Trash(path) => {
+            if !safe(path, home, allowed) {
+                return Err(refuse(path));
+            }
+            let trash = trash.ok_or("there is no trash folder")?;
+            crate::builtins::trash::move_to(trash, path).map(|_| ())
+        }
+        Action::Empty(dir) => {
+            if !safe(dir, home, allowed) {
+                return Err(refuse(dir));
+            }
+            let entries = std::fs::read_dir(dir).map_err(|error| error.to_string())?;
+            let failed = entries
+                .flatten()
+                .filter(|entry| remove(&entry.path()).is_err())
+                .count();
+            match failed {
+                0 => Ok(()),
+                count => Err(format!("{count} entries could not be removed")),
+            }
+        }
+        Action::Remove(paths) => {
+            if let Some(path) = paths.iter().find(|path| !safe(path, home, allowed)) {
+                return Err(refuse(path));
+            }
+            let failed = paths.iter().filter(|path| remove(path).is_err()).count();
+            match failed {
+                0 => Ok(()),
+                count => Err(format!("{count} entries could not be removed")),
+            }
+        }
+        Action::Run(words) => run_command(words),
+        Action::Root(words) => {
+            let mut words = words.clone();
+            if let Some(program) =
+                super::default_shell::elevator().map_err(|error| error.message)?
+            {
+                words.insert(0, program.to_owned());
+            }
+            run_command(&words)
+        }
+        Action::Advice(_) => Ok(()),
+    }
+}
+
+/// A file, a link or a folder with what is inside.
+fn remove(path: &Path) -> std::io::Result<()> {
+    match path.symlink_metadata()?.is_dir() {
+        true => std::fs::remove_dir_all(path),
+        false => std::fs::remove_file(path),
+    }
+}
+
+fn run_command(words: &[String]) -> Result<(), String> {
+    let (program, args) = words.split_first().ok_or("no command")?;
+    let status = std::process::Command::new(program)
+        .args(args)
+        .status()
+        .map_err(|error| format!("{program}: {error}"))?;
+    match status.success() {
+        true => Ok(()),
+        false => Err(format!("{} failed ({status})", words.join(" "))),
+    }
 }
 
 /// The list, grouped, with the total that can be freed.
@@ -195,7 +406,83 @@ fn line(item: &Item) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::clean::Action;
+
+    #[test]
+    fn only_paths_under_home_or_windows_temp_are_removed() {
+        let home = Path::new("/home/me");
+        let temp = vec![PathBuf::from("/mnt/c/Users/me/AppData/Local/Temp")];
+        assert!(safe(Path::new("/home/me/p/target"), home, &temp));
+        assert!(safe(
+            Path::new("/mnt/c/Users/me/AppData/Local/Temp"),
+            home,
+            &temp
+        ));
+        assert!(!safe(home, home, &temp));
+        assert!(!safe(Path::new("/home/me/../other"), home, &temp));
+        assert!(!safe(Path::new("/home/meow/x"), home, &temp));
+        assert!(!safe(Path::new("/var/cache/apt"), home, &temp));
+        assert!(!safe(Path::new("relative/x"), home, &temp));
+    }
+
+    #[test]
+    fn freeing_trashes_project_folders_and_empties_caches() {
+        let home = std::env::temp_dir().join(format!("hzksh-free-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let target = home.join("p/target");
+        std::fs::create_dir_all(target.join("debug")).unwrap();
+        std::fs::write(target.join("debug/x"), "x").unwrap();
+        std::fs::write(home.join("p/Cargo.toml"), "x").unwrap();
+        let cache = home.join(".npm/_cacache");
+        std::fs::create_dir_all(cache.join("index")).unwrap();
+        std::fs::write(cache.join("a"), "x").unwrap();
+        let trash = home.join(".local/share/Trash");
+        let item = |action| Item {
+            group: Group::Cache,
+            what: String::new(),
+            bytes: 1,
+            idle_days: None,
+            action,
+            note: None,
+            current: false,
+        };
+        free(
+            &item(Action::Trash(target.clone())),
+            &home,
+            &[],
+            Some(&trash),
+        )
+        .unwrap();
+        assert!(!target.exists());
+        assert!(trash.join("files/target/debug/x").exists());
+        assert!(home.join("p/Cargo.toml").exists(), "the project stays");
+        free(
+            &item(Action::Empty(cache.clone())),
+            &home,
+            &[],
+            Some(&trash),
+        )
+        .unwrap();
+        assert!(cache.is_dir());
+        assert_eq!(std::fs::read_dir(&cache).unwrap().count(), 0);
+        let outside = item(Action::Remove(vec![PathBuf::from("/etc/hostname")]));
+        assert!(
+            free(&outside, &home, &[], Some(&trash))
+                .unwrap_err()
+                .contains("outside your home")
+        );
+        assert!(Path::new("/etc/hostname").exists());
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn yes_is_understood_in_the_shell_languages() {
+        for answer in ["y\n", "Yes", "s", "sim", "sí", "oui", "ja"] {
+            assert!(yes(answer), "{answer}");
+        }
+        for answer in ["", "\n", "n", "não", "nein"] {
+            assert!(!yes(answer), "{answer}");
+        }
+    }
 
     #[test]
     fn the_report_groups_and_totals_what_can_be_freed() {

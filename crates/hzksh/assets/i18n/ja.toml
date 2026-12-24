@@ -208,6 +208,11 @@ name = "日本語"
 "this distribution's disk ({name}): {size} on Windows, {used} used" = "このディストリビューションのディスク ({name}): Windows 上で {size}、使用中 {used}"
 "from PowerShell: `wsl.exe --shutdown`, then `wsl.exe --manage {name} --set-sparse true` (from then on freed space goes back by itself), or compact it once: `Optimize-VHD -Path '{path}' -Mode Full`" = "PowerShell で `wsl.exe --shutdown`、次に `wsl.exe --manage {name} --set-sparse true`（以後、空いた容量は自動で戻ります）。または一度だけ圧縮: `Optimize-VHD -Path '{path}' -Mode Full`"
 "after the Docker lines above: quit Docker Desktop, `wsl.exe --shutdown`, then from PowerShell `Optimize-VHD -Path '{path}' -Mode Full` (or Docker Desktop → Troubleshoot → Clean / Purge data, which also removes images)" = "上の Docker の行のあとで、Docker Desktop を終了し `wsl.exe --shutdown`、次に PowerShell で `Optimize-VHD -Path '{path}' -Mode Full`（または Docker Desktop → Troubleshoot → Clean / Purge data。イメージも消えます）"
+"about {size} freed" = "約 {size} を解放しました"
+"{size} moved to the trash: `trash empty` frees it, `trash restore NAME` puts one back" = "{size} をごみ箱に移しました。`trash empty` で容量を解放、`trash restore 名前` で元に戻せます"
+"free {size} with these {count} commands? [y/N]" = "この {count} 個のコマンドで {size} を解放しますか? [y/N]"
+"{path} is outside your home folder: left alone" = "{path} はホームフォルダーの外なので触れません"
+"{count} entries could not be removed" = "{count} 個は削除できませんでした"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -592,6 +597,14 @@ name = "日本語"
 "Docker Desktop's disk (Docker.raw)" = "Docker Desktop のディスク (Docker.raw)"
 "after the Docker lines above, Docker Desktop → Troubleshoot → Clean / Purge data; the file is sparse, so this is what it really takes" = "上の Docker の行のあとで、Docker Desktop → Troubleshoot → Clean / Purge data。スパースファイルなので、これが実際の使用量です"
 "app caches in ~/Library/Caches" = "~/Library/Caches のアプリキャッシュ"
+"in a terminal, `hzksh clean` lets you pick what to free" = "端末では `hzksh clean` で解放するものを選べます"
+"nothing was removed" = "何も削除していません"
+"Tab marks what to free, Enter goes on" = "Tab で解放するものに印、Enter で次へ"
+"this will run:" = "実行する内容:"
+"this includes the project you are in" = "今いるプロジェクトも含まれます"
+"the lines with sudo ask for your password" = "sudo の行ではパスワードを聞かれます"
+"there is no trash folder" = "ごみ箱フォルダーがありません"
+
 
 
 

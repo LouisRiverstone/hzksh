@@ -208,6 +208,11 @@ name = "简体中文"
 "this distribution's disk ({name}): {size} on Windows, {used} used" = "本发行版的磁盘 ({name})：在 Windows 上占 {size}，已用 {used}"
 "from PowerShell: `wsl.exe --shutdown`, then `wsl.exe --manage {name} --set-sparse true` (from then on freed space goes back by itself), or compact it once: `Optimize-VHD -Path '{path}' -Mode Full`" = "在 PowerShell 中：`wsl.exe --shutdown`，然后 `wsl.exe --manage {name} --set-sparse true`（此后释放的空间会自动归还），或压缩一次：`Optimize-VHD -Path '{path}' -Mode Full`"
 "after the Docker lines above: quit Docker Desktop, `wsl.exe --shutdown`, then from PowerShell `Optimize-VHD -Path '{path}' -Mode Full` (or Docker Desktop → Troubleshoot → Clean / Purge data, which also removes images)" = "先处理上面的 Docker 行：退出 Docker Desktop，`wsl.exe --shutdown`，然后在 PowerShell 中运行 `Optimize-VHD -Path '{path}' -Mode Full`（或 Docker Desktop → Troubleshoot → Clean / Purge data，这也会删除镜像）"
+"about {size} freed" = "约释放了 {size}"
+"{size} moved to the trash: `trash empty` frees it, `trash restore NAME` puts one back" = "已将 {size} 移到回收站：`trash empty` 释放空间，`trash restore 名称` 可恢复"
+"free {size} with these {count} commands? [y/N]" = "用这 {count} 条命令释放 {size}？[y/N]"
+"{path} is outside your home folder: left alone" = "{path} 在主文件夹之外：未处理"
+"{count} entries could not be removed" = "有 {count} 项无法删除"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -592,6 +597,14 @@ name = "简体中文"
 "Docker Desktop's disk (Docker.raw)" = "Docker Desktop 的磁盘 (Docker.raw)"
 "after the Docker lines above, Docker Desktop → Troubleshoot → Clean / Purge data; the file is sparse, so this is what it really takes" = "先处理上面的 Docker 行，再到 Docker Desktop → Troubleshoot → Clean / Purge data；该文件是稀疏文件，这就是它实际占用的空间"
 "app caches in ~/Library/Caches" = "~/Library/Caches 中的应用缓存"
+"in a terminal, `hzksh clean` lets you pick what to free" = "在终端中，`hzksh clean` 可以让你选择要释放的内容"
+"nothing was removed" = "未删除任何内容"
+"Tab marks what to free, Enter goes on" = "Tab 标记要释放的内容，Enter 继续"
+"this will run:" = "将运行："
+"this includes the project you are in" = "其中包括你所在的项目"
+"the lines with sudo ask for your password" = "带 sudo 的行会要求输入密码"
+"there is no trash folder" = "没有回收站文件夹"
+
 
 
 

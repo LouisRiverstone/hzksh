@@ -209,6 +209,11 @@ messages = [
   "this distribution's disk ({name}): {size} on Windows, {used} used",
   "from PowerShell: `wsl.exe --shutdown`, then `wsl.exe --manage {name} --set-sparse true` (from then on freed space goes back by itself), or compact it once: `Optimize-VHD -Path '{path}' -Mode Full`",
   "after the Docker lines above: quit Docker Desktop, `wsl.exe --shutdown`, then from PowerShell `Optimize-VHD -Path '{path}' -Mode Full` (or Docker Desktop → Troubleshoot → Clean / Purge data, which also removes images)",
+  "about {size} freed",
+  "{size} moved to the trash: `trash empty` frees it, `trash restore NAME` puts one back",
+  "free {size} with these {count} commands? [y/N]",
+  "{path} is outside your home folder: left alone",
+  "{count} entries could not be removed",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -595,4 +600,11 @@ whole = [
   "Docker Desktop's disk (Docker.raw)",
   "after the Docker lines above, Docker Desktop → Troubleshoot → Clean / Purge data; the file is sparse, so this is what it really takes",
   "app caches in ~/Library/Caches",
+  "in a terminal, `hzksh clean` lets you pick what to free",
+  "nothing was removed",
+  "Tab marks what to free, Enter goes on",
+  "this will run:",
+  "this includes the project you are in",
+  "the lines with sudo ask for your password",
+  "there is no trash folder",
 ]

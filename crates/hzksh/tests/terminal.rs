@@ -1162,3 +1162,54 @@ fn kept_output_comes_back_through_out() {
     term.run("out | tr a-z A-Z", "KEPT2");
     term.run("out 2 | wc -l | tr -d ' ' | sed 's/^/lines:/'", "lines:3");
 }
+
+#[test]
+fn clean_frees_only_what_was_marked_and_asked_about() {
+    let mut term = Term::start("clean");
+    let binary = env!("CARGO_BIN_EXE_hzksh");
+    let big = vec![1u8; 11 * 1024 * 1024];
+    for project in ["old", "new"] {
+        let dir = term.home.join(project);
+        std::fs::create_dir_all(dir.join("target/debug")).unwrap();
+        std::fs::write(dir.join("Cargo.toml"), "[package]\n").unwrap();
+        std::fs::write(dir.join("target/debug/blob"), &big).unwrap();
+    }
+    term.settle();
+    // Saying no leaves everything where it was.
+    term.send(&format!("{binary} clean\r"));
+    term.wait_for("Tab marks what to free");
+    term.send("old/target");
+    term.read(Duration::from_millis(300));
+    term.send("\t\r");
+    term.wait_for("this will run:");
+    term.wait_for("[y/N]");
+    term.send("n\r");
+    term.wait_for("nothing was removed");
+    assert!(term.home.join("old/target/debug/blob").exists());
+    term.settle();
+    // Marked and confirmed: the build folder goes to the trash, the
+    // project and the other build folder stay.
+    term.send(&format!("{binary} clean\r"));
+    term.wait_for("Tab marks what to free");
+    term.send("old/target");
+    term.read(Duration::from_millis(300));
+    term.send("\t\r");
+    term.wait_for("[y/N]");
+    term.send("y\r");
+    term.wait_for("moved to the trash");
+    assert!(!term.home.join("old/target").exists());
+    assert!(
+        term.home
+            .join(".local/share/Trash/files/target/debug/blob")
+            .exists()
+    );
+    assert!(term.home.join("old/Cargo.toml").exists());
+    assert!(term.home.join("new/target/debug/blob").exists());
+    term.settle();
+    // --dry-run only lists.
+    term.send(&format!("{binary} clean --dry-run\r"));
+    term.wait_for("nothing was removed");
+    term.read(Duration::from_millis(500));
+    assert!(!term.seen.contains("Tab marks"), "{:?}", term.seen);
+    assert!(term.home.join("new/target/debug/blob").exists());
+}

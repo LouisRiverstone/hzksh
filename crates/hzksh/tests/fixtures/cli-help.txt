@@ -39,9 +39,19 @@ commands:
   plugin new|add|remove    manage plugins
   rebuild                  rebuild the binary with the plugins in config.toml
   bug-report               the text of an issue to paste; nothing is sent
+  clean [--dry-run]        what fills the disk, biggest first; frees what you mark, after asking
+  docs [TOPIC]             open the documentation installed with hzksh at TOPIC
+  tips                     every tip of the day, marking those already shown
   tour                     a five-minute lesson in a practice shell
   ssh HOST                 this shell, with your config, on another Linux machine
   wsl profile              under WSL: a Windows Terminal profile for hzksh
+
+$ hzksh clean --help
+usage: hzksh clean [--dry-run] [DIR...]
+what builds up on the disk, biggest first: build folders of projects under DIR
+(default [clean] roots, else HOME), tool caches, Docker, package caches and
+virtual disks, each with the command that frees it; in a terminal Tab marks
+what to free and it asks before running anything; --dry-run only lists
 
 $ hzksh bug-report --help
 usage: hzksh bug-report
@@ -104,19 +114,47 @@ $ hzksh stats --help
 usage: hzksh stats [--here] [--days N] [--top N]
 the commands run most, slowest and failing most
 
+$ hzksh sync --help
+usage: hzksh sync [init URL | clone URL | status]
+keeps config.toml, ~/.hzkshrc, themes, snippets, plugins and marks in a git
+repository; history and files with secrets never go in
+
+$ hzksh lint --help
+usage: hzksh lint FILE...
+the lines of a script that give another result under sh rules than under hzksh's,
+each with the way to write it for both; exits 1 when there is any
+
+$ hzksh fmt --help
+usage: hzksh fmt [-w | --check] FILE...
+reindents a script two spaces a block and puts `then`/`do` on their line;
+-w writes it back, --check lists the files it would change; it never changes what the script does
+
 $ hzksh theme --help
 usage: hzksh theme list | show [NAME] [--background COLOR]
        hzksh theme export [NAME] | import FILE [NAME] [--force]
 lists the color themes, draws one, or shares one as a file
 
-$ hzksh tour --help
-usage: hzksh tour
-a five-minute lesson in a practice shell: suggestions, Tab, Ctrl+R, abbreviations, z and configure
-
 $ hzksh ssh --help
 usage: hzksh ssh [--clean] [--rc] [SSH OPTIONS] HOST
 opens hzksh on a Linux host with your config, kept in ~/.cache/hzksh-remote there;
 --rc also takes ~/.hzkshrc; --clean removes that folder from the host
+
+$ hzksh wsl --help
+usage: hzksh wsl profile [--font FACE] [--remove]
+under WSL: a Windows Terminal profile that opens hzksh in this distribution
+
+$ hzksh docs --help
+usage: hzksh docs [TOPIC...] [--text] [--path]
+opens the documentation installed with hzksh at the section that matches TOPIC
+(in a browser, or as text where none can open); --path prints its folder
+
+$ hzksh tips --help
+usage: hzksh tips
+every tip shown at the first prompt of the day, ✓ for those already shown; [ui] tips = false turns them off
+
+$ hzksh tour --help
+usage: hzksh tour
+a five-minute lesson in a practice shell: suggestions, Tab, Ctrl+R, abbreviations, z and configure
 
 $ hzksh uninstall --help
 usage: hzksh uninstall [--purge] [--yes]
