@@ -85,7 +85,7 @@ pub fn cd(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, She
             .unwrap_or_else(|| ".".to_owned()),
         false => target,
     };
-    let Err(error) = shell.change_dir(Path::new(&target), logical) else {
+    let Err(error) = shell.change_dir(&crate::bytes::path(&target), logical) else {
         return Ok(0);
     };
     if !asks(shell) {
@@ -440,6 +440,9 @@ pub fn unset(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
 
 /// Quotes a value for display so it can be pasted back.
 pub fn quote(value: &str) -> String {
+    if value.chars().any(|c| crate::bytes::raw_byte(c).is_some()) {
+        return raw_quote(value);
+    }
     let plain = value
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || "-_./:@%+=,".contains(c));
@@ -447,6 +450,23 @@ pub fn quote(value: &str) -> String {
         return value.to_owned();
     }
     format!("'{}'", value.replace('\'', r"'\''"))
+}
+
+/// `value` as `$'...'`, its raw bytes as `\xHH`.
+fn raw_quote(value: &str) -> String {
+    let mut out = String::from("$'");
+    for c in value.chars() {
+        match (crate::bytes::raw_byte(c), c) {
+            (Some(byte), _) => out.push_str(&format!("\\x{byte:02x}")),
+            (None, '\'' | '\\') => {
+                out.push('\\');
+                out.push(c);
+            }
+            (None, _) => out.push(c),
+        }
+    }
+    out.push('\'');
+    out
 }
 
 /// What a command name runs, in the order the shell looks.

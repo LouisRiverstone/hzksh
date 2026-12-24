@@ -1080,3 +1080,53 @@ fn scripts_cannot_cd_into_a_file() {
     let cwd = std::env::current_dir().unwrap();
     assert_eq!((out, status), (format!("1\n{}\n", cwd.display()), 0));
 }
+
+/// Like [`hzksh`], stdout as raw bytes.
+fn hzksh_bytes(source: &str, env: &[(&str, &[u8])]) -> Vec<u8> {
+    use std::os::unix::ffi::OsStrExt;
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"));
+    command.args(["--norc", "-c", source]);
+    for (name, value) in env {
+        command.env(name, std::ffi::OsStr::from_bytes(value));
+    }
+    command.output().unwrap().stdout
+}
+
+#[test]
+fn bytes_that_are_not_utf8_pass_through_unchanged() {
+    let all = (0x80..=0xff_u8).collect::<Vec<u8>>();
+    let printf: String = all.iter().map(|b| format!("\\x{b:02x}")).collect();
+    let out = hzksh_bytes(&format!("x=$(printf '{printf}'); printf %s \"$x\""), &[]);
+    assert_eq!(out, all);
+    assert_eq!(
+        hzksh_bytes("x=$(printf 'a\\xffb'); echo ${#x}", &[]),
+        b"3\n"
+    );
+    assert_eq!(hzksh_bytes("printf %s $'\\xe9\\351'", &[]), b"\xe9\xe9");
+    assert_eq!(hzksh_bytes("printf %s $'\\u00e9'", &[]), "é".as_bytes());
+    let env = hzksh_bytes(
+        "printf %s \"$V\"; sh -c 'printf %s \"$V\"'",
+        &[("V", b"\xfe")],
+    );
+    assert_eq!(env, b"\xfe\xfe");
+    assert_eq!(
+        hzksh_bytes(
+            "read l <<< $'a\\xe9'; printf %s \"$l\"; printf %q \"$l\"",
+            &[]
+        ),
+        b"a\xe9$'a\\xe9'"
+    );
+}
+
+#[test]
+fn file_names_that_are_not_utf8_are_found_again() {
+    let dir = std::env::temp_dir().join(format!("hzksh-raw-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let source = format!(
+        "cd {}; touch $'\\xff'; for f in *; do [ -e \"$f\" ] && [[ -f $f ]] && echo found; done; \
+         echo data > $'\\xff'; cat < $'\\xff'; rm -- $'\\xff'; ls | wc -l",
+        dir.display()
+    );
+    assert_eq!(hzksh_bytes(&source, &[]), b"found\ndata\n0\n");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

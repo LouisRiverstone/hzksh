@@ -582,12 +582,7 @@ fn entries(dir: &Path) -> Vec<(String, PathBuf)> {
         return Vec::new();
     };
     read.filter_map(Result::ok)
-        .map(|entry| {
-            (
-                entry.file_name().to_string_lossy().into_owned(),
-                entry.path(),
-            )
-        })
+        .map(|entry| (crate::bytes::from_os(&entry.file_name()), entry.path()))
         .collect()
 }
 

@@ -415,7 +415,9 @@ fn run_rc_files(shell: &mut Shell, args: &Args, home: Option<&Path>) {
 /// Entry point of the shell binary. `plugins` are compiled in: the built-in
 /// ones plus any added with `hzksh plugin add`.
 pub fn run(plugins: Vec<Box<dyn Plugin>>) -> ExitCode {
-    let raw: Vec<String> = std::env::args().collect();
+    let raw: Vec<String> = std::env::args_os()
+        .map(|arg| crate::bytes::from_os(&arg))
+        .collect();
     // Lives as long as the process: a script loads them only when it
     // first needs one (see `Shell::deferred_plugins`).
     let plugins: &'static [Box<dyn Plugin>] = Box::leak(plugins.into_boxed_slice());

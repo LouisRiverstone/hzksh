@@ -152,9 +152,11 @@ pub fn source_file(shell: &mut Shell, path: &Path) -> Result<i32, ShellError> {
 
 /// Runs a file with `base` as its streams (`source file > out`).
 fn source_with(shell: &mut Shell, path: &Path, base: &Streams) -> Result<i32, ShellError> {
-    let text = std::fs::read_to_string(path).map_err(|error| {
-        ShellError::new(SOURCE_NOT_FOUND, format!("{}: {error}", path.display()))
-    })?;
+    let text = std::fs::read(path)
+        .map(crate::bytes::decode_vec)
+        .map_err(|error| {
+            ShellError::new(SOURCE_NOT_FOUND, format!("{}: {error}", path.display()))
+        })?;
     source_text(shell, path, &text, base)
 }
 
@@ -229,10 +231,10 @@ pub fn source(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
     let text = match own {
         Some(fd) => {
             let mut input = crate::builtins::flow::input_from_fd(shell, io, fd, "source")?;
-            let mut text = String::new();
-            std::io::Read::read_to_string(&mut input, &mut text)
+            let mut bytes = Vec::new();
+            std::io::Read::read_to_end(&mut input, &mut bytes)
                 .map_err(|error| ShellError::new(SOURCE_NOT_FOUND, format!("{file}: {error}")))?;
-            Some(text)
+            Some(crate::bytes::decode_vec(bytes))
         }
         None => None,
     };

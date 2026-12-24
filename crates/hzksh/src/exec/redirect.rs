@@ -9,6 +9,7 @@ use std::path::Path;
 use std::process::Stdio;
 
 use crate::ShellError;
+use crate::bytes::RawOut;
 use crate::parse::ast::RedirectKind;
 
 pub const REDIRECT_OPEN_FAILED: &str = "REDIRECT_OPEN_FAILED";
@@ -195,7 +196,7 @@ impl Streams {
         }
         let open_error =
             |error: io::Error| ShellError::new(REDIRECT_OPEN_FAILED, format!("{target}: {error}"));
-        let path = cwd.join(target);
+        let path = cwd.join(crate::bytes::path(target));
         let overwrites = matches!(kind, RedirectKind::Write | RedirectKind::WriteBoth);
         if noclobber && overwrites && path.is_file() {
             let message = format!("{target}: cannot overwrite existing file");
@@ -392,13 +393,13 @@ impl StdIo {
         // Line-buffered like `io::stdout()`: a line goes out in one write,
         // and the rest when the builtin's StdIo is dropped.
         let stdout: Box<dyn Write> = match stdout {
-            Io::Inherit => Box::new(io::LineWriter::new(ShellFd(1))),
-            Io::Fd(fd) => Box::new(File::from(fd)),
+            Io::Inherit => Box::new(RawOut::new(io::LineWriter::new(ShellFd(1)))),
+            Io::Fd(fd) => Box::new(RawOut::new(File::from(fd))),
         };
         let stderr: Box<dyn Write> = match stderr {
             // Unbuffered like `io::stderr()`: `read -p` prompts show at once.
-            Io::Inherit => Box::new(ShellFd(2)),
-            Io::Fd(fd) => Box::new(File::from(fd)),
+            Io::Inherit => Box::new(RawOut::new(ShellFd(2))),
+            Io::Fd(fd) => Box::new(RawOut::new(File::from(fd))),
         };
         StdIo {
             stdin,

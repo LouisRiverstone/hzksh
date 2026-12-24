@@ -614,7 +614,12 @@ fn capture_nested(shell: &mut Shell, source: &str) -> Result<String, ShellError>
         .join()
         .map_err(|_| ShellError::new(EXEC_SPAWN_FAILED, "output reader panicked"))?
         .map_err(spawn_error)?;
-    Ok(String::from_utf8_lossy(&output).into_owned())
+    Ok(crate::bytes::decode_vec(output))
+}
+
+/// A variable for a child's environment, raw bytes restored.
+fn raw_pair((name, value): (&str, &str)) -> (std::ffi::OsString, std::ffi::OsString) {
+    (crate::bytes::os(name), crate::bytes::os(value))
 }
 
 fn parse_with_aliases(shell: &Shell, source: &str) -> Result<Program, ShellError> {
@@ -842,7 +847,7 @@ fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellErr
     }
     // A path names one file: say what is wrong with it, not "not found".
     if name.contains('/') {
-        let path = shell.cwd.join(name);
+        let path = shell.cwd.join(crate::bytes::path(name));
         let why = match path.metadata() {
             Ok(meta) if meta.is_dir() => "is a directory",
             Ok(_) => "permission denied (not executable; run it with `sh` or `chmod +x` it)",
@@ -973,11 +978,17 @@ fn spawn(shell: &Shell, stage: Stage, pgid: Option<Pid>) -> Result<Child, (Shell
     let mut process = Process::new(path);
     redirect::pass_fds(&mut process, child_fds);
     process
-        .arg0(&stage.args[0])
-        .args(&stage.args[1..])
+        .arg0(crate::bytes::os(&stage.args[0]))
+        .args(stage.args[1..].iter().map(|arg| crate::bytes::os(arg)))
         .env_clear()
-        .envs(shell.vars.exported())
-        .envs(stage.assignments.iter().filter_map(Assigned::plain))
+        .envs(shell.vars.exported().map(raw_pair))
+        .envs(
+            stage
+                .assignments
+                .iter()
+                .filter_map(Assigned::plain)
+                .map(raw_pair),
+        )
         .current_dir(&shell.cwd)
         .stdin(stdin.into_stdio())
         .stdout(stdout.into_stdio())

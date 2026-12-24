@@ -55,10 +55,12 @@ impl DirIndex {
 /// Lean `dir` segment text: `~` for home, parents dimmed and shortened to
 /// one letter when the path is too long, last component bold.
 pub fn render_dir(cwd: &Path, home: Option<&Path>, max_width: usize, colors: &DirColors) -> String {
-    let text = cwd.to_string_lossy();
+    // Bytes that are not UTF-8 show as `\xHH`, not as a replacement mark.
+    let shown =
+        |path: &Path| crate::bytes::visible(&crate::bytes::from_os(path.as_os_str())).into_owned();
     let (prefix, rest) = match home.and_then(|h| cwd.strip_prefix(h).ok()) {
-        Some(rest) => ("~".to_owned(), rest.to_string_lossy().into_owned()),
-        None => (String::new(), text.trim_start_matches('/').to_owned()),
+        Some(rest) => ("~".to_owned(), shown(rest)),
+        None => (String::new(), shown(cwd).trim_start_matches('/').to_owned()),
     };
     let parts: Vec<&str> = rest.split('/').filter(|p| !p.is_empty()).collect();
     let Some((last, parents)) = parts.split_last() else {

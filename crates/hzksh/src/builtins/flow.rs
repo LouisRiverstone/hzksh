@@ -329,7 +329,7 @@ pub fn mapfile(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
         if seen <= skip {
             continue;
         }
-        let mut line = String::from_utf8_lossy(&line).into_owned();
+        let mut line = crate::bytes::decode_vec(line);
         if !trim {
             line.push(char::from(delimiter));
         }
@@ -571,7 +571,7 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         }
         return Ok(1);
     };
-    let line = String::from_utf8_lossy(&line);
+    let line = crate::bytes::decode_vec(line);
     let line = line.strip_suffix('\r').unwrap_or(&line);
     let line = if raw { line.to_owned() } else { unescape(line) };
     let ifs = shell.var("IFS").unwrap_or_else(|| " \t\n".to_owned());

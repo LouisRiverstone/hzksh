@@ -45,7 +45,7 @@ impl PathCache {
     /// `cwd`. A cached entry that disappeared is searched again.
     pub fn lookup(&mut self, name: &str, path_var: &str, cwd: &Path) -> Option<PathBuf> {
         if name.contains('/') {
-            let candidate = cwd.join(name);
+            let candidate = cwd.join(crate::bytes::path(name));
             return is_executable(&candidate).then_some(candidate);
         }
         if self.path_var != path_var {
