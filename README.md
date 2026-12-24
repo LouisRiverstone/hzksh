@@ -198,6 +198,12 @@ a directory anyone can write to in `PATH`. An interactive shell shows those
 when it opens too. Windows drives under WSL are skipped: their permissions
 are made up.
 
+`hzksh lint script.sh` lists the lines that run differently under sh rules
+than under hzksh's, each with the way to write it for both. `hzksh fmt -w
+script.sh` reindents a script two spaces a block without changing what it
+does: comments, here-documents and multi-line strings stay as written, and the
+file is left alone unless the result parses to the same commands.
+
 To keep the commands you typed in your previous shell, import its history:
 
 ```sh

@@ -20,6 +20,7 @@ mod record;
 mod share;
 mod ssh;
 
+mod script;
 mod stats;
 mod sync;
 mod theme;
@@ -101,7 +102,7 @@ fn env() -> Result<Env, ShellError> {
 
 /// What `hzksh <command> --help` prints. Part of the stable surface: the
 /// snapshot in `tests/fixtures/cli-help.txt` changes only on purpose.
-pub const USAGES: [(&str, &str); 21] = [
+pub const USAGES: [(&str, &str); 23] = [
     (
         "bug-report",
         "usage: hzksh bug-report\n\
@@ -174,6 +175,14 @@ pub const USAGES: [(&str, &str); 21] = [
                 repository; history and files with secrets never go in",
     ),
     (
+        "lint",
+        "usage: hzksh lint FILE...\nthe lines of a script that give another result under sh rules than under hzksh's,\neach with the way to write it for both; exits 1 when there is any",
+    ),
+    (
+        "fmt",
+        "usage: hzksh fmt [-w | --check] FILE...\nreindents a script two spaces a block and puts `then`/`do` on their line;\n-w writes it back, --check lists the files it would change; it never changes what the script does",
+    ),
+    (
         "theme",
         "usage: hzksh theme list | show [NAME] [--background COLOR]\n       \
                 hzksh theme export [NAME] | import FILE [NAME] [--force]\n\
@@ -205,7 +214,7 @@ pub const USAGES: [(&str, &str); 21] = [
 /// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
 /// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
-    const COMMANDS: [&str; 21] = [
+    const COMMANDS: [&str; 23] = [
         "bug-report",
         "keys",
         "plugin",
@@ -227,6 +236,8 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "ssh",
         "wsl",
         "sync",
+        "lint",
+        "fmt",
     ];
     let command = args.get(1)?.as_str();
     if !COMMANDS.contains(&command) {
@@ -284,10 +295,14 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "ssh" => ssh::run(&args[2..]),
         "wsl" => wsl::run(&args[2..]),
         "sync" => sync::run(&args[2..]),
+        "lint" => script::lint(&args[2..]),
+        "fmt" => script::fmt(&args[2..]),
         _ => return None,
     };
     Some(match result {
         Ok(()) => ExitCode::SUCCESS,
+        // An empty message: the command already said what it found.
+        Err(error) if error.message.is_empty() => ExitCode::from(1),
         Err(error) => {
             eprintln!("{error}");
             ExitCode::from(1)

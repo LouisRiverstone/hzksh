@@ -33,6 +33,8 @@ commands:
   history import [FILE..]  bring in another shell's history (default ~/.bash_history)
   stats [--here] [--days N] the commands run most, slowest and failing most
   sync [init|clone URL]    config, rc, themes and marks kept in a git repository
+  lint FILE...             lines of a script that run differently under sh rules, with the fix
+  fmt [-w|--check] FILE... reindent a script without changing what it does
   profile [--all]          time plugins, rc and prompt segments
   plugin new|add|remove    manage plugins
   rebuild                  rebuild the binary with the plugins in config.toml

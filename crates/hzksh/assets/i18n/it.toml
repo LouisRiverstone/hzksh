@@ -167,6 +167,12 @@ name = "italiano"
 "hzksh: left {name} out: {why}" = "hzksh: {name} lasciato fuori: {why}"
 "hzksh: built without {names}: fix them or `hzksh plugin remove` them" = "hzksh: compilato senza {names}: correggili o usa `hzksh plugin remove`"
 "{name} is not a plugin from git in plugins.toml" = "{name} non è un plugin da git in plugins.toml"
+"`${name}` without quotes is split into words and globbed under sh" = "con sh, `${name}` senza virgolette viene diviso in parole ed espanso come glob"
+"\"${name}\" keeps it one word under both; for a list of words, use an array" = "\"${name}\" resta una sola parola in entrambi; per una lista di parole, usa un array"
+"`{name}` in a pipeline runs in a subshell under sh: what it changes is lost after the pipe" = "con sh, `{name}` in una pipeline gira in una subshell: ciò che cambia si perde dopo la pipe"
+"~/.hzkshrc parses; {n} line(s) would run differently under sh rules" = "~/.hzkshrc è corretto; {n} riga/righe girerebbero diversamente con le regole di sh"
+"hzksh: reindented {file}" = "hzksh: {file} reindentato"
+"left as is: the reindented text does not parse ({error})" = "lasciato com'era: il testo reindentato non è valido ({error})"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia directory: la home senza argomenti, la precedente con -, CDPATH per i nomi semplici. -L mantiene i link simbolici nel percorso."
@@ -420,6 +426,20 @@ name = "italiano"
 "not built yet" = "non ancora compilato"
 "it was written for another version of hzksh-api" = "è stato scritto per un'altra versione di hzksh-api"
 "no plugin from git in plugins.toml" = "nessun plugin da git in plugins.toml"
+"it runs with sh rules (its first line names sh or bash)" = "gira con le regole di sh (la prima riga nomina sh o bash)"
+"it runs with hzksh rules; `#!/bin/sh`, `#!/bin/bash` or `hzksh --posix` give it sh rules" = "gira con le regole di hzksh; `#!/bin/sh`, `#!/bin/bash` o `hzksh --posix` gli danno quelle di sh"
+"no line gives another result under the other rules" = "nessuna riga dà un altro risultato con le altre regole"
+"fix:" = "correzione:"
+"an assignment in a pipeline runs in a subshell under sh: it is lost" = "un'assegnazione in una pipeline gira in una subshell con sh: va persa"
+"make the assignment before or after the pipeline" = "fai l'assegnazione prima o dopo la pipeline"
+"feed it from a redirection instead of a pipe: `read x < <(cmd)` or `read x <<< \"$(cmd)\"`" = "dagli l'input con una redirezione invece di una pipe: `read x < <(cmd)` o `read x <<< \"$(cmd)\"`"
+"`echo` keeps `\\` as written under sh: use `printf` or `echo -e`" = "con sh `echo` lascia `\\` com'è: usa `printf` o `echo -e`"
+"`printf '%s\\n' ...` prints the text as is under both; `printf` with escapes in its format turns them into characters under both" = "`printf '%s\\n' ...` stampa il testo com'è in entrambi; `printf` con escape nel formato li trasforma in caratteri in entrambi"
+"left as is: reindenting it would change what it does" = "lasciato com'era: reindentarlo cambierebbe ciò che fa"
+"~/.hzkshrc parses, and runs the same under sh rules" = "~/.hzkshrc è corretto e gira uguale con le regole di sh"
+"~/.hzkshrc is not indented the way `hzksh fmt` writes it" = "~/.hzkshrc non è indentato come lo scrive `hzksh fmt`"
+"only if you source it from bash: hzksh lint ~/.hzkshrc" = "conta solo se lo carichi da bash: hzksh lint ~/.hzkshrc"
+
 
 
 

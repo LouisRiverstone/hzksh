@@ -19,23 +19,46 @@ use crate::theme::IconMode;
 fn script_report(file: &Path) -> Result<(), ShellError> {
     let text = std::fs::read_to_string(file)
         .map_err(|error| ShellError::new("USAGE", format!("{}: {error}", file.display())))?;
-    let differences = crate::posix_check::check(&text)?;
-    let shown = file.display();
-    let mode = match crate::rc::wants_posix(file) {
-        true => "it runs with sh rules (its first line names sh or bash)",
-        false => {
-            "it runs with hzksh rules; `#!/bin/sh`, `#!/bin/bash` or `hzksh --posix` give it sh rules"
-        }
-    };
-    println!("{shown}: {mode}");
-    if differences.is_empty() {
-        println!("✓ no line gives another result under the other rules");
-        return Ok(());
-    }
-    for difference in &differences {
-        println!("{shown}:{}: {}", difference.line, difference.what);
-    }
+    print!("{}", super::script::lint_report(file, &text).0);
     Ok(())
+}
+
+/// `~/.hzkshrc` read by `lint` and `fmt`: whether it parses, and whether
+/// it is indented the way `fmt` writes it.
+fn rc_check(vars: &dyn Fn(&str) -> Option<String>) -> Vec<Check> {
+    let Some(rc) = vars("HOME").map(|home| PathBuf::from(home).join(".hzkshrc")) else {
+        return Vec::new();
+    };
+    let Ok(text) = std::fs::read_to_string(&rc) else {
+        return Vec::new();
+    };
+    let shown = "~/.hzkshrc";
+    if let Err(error) = crate::parse::parse(&text, &|_: &str| None) {
+        return vec![Check::new(
+            Level::Fail,
+            format!("{shown}: {}", error.message),
+            format!("hzksh lint {shown}"),
+        )];
+    }
+    let mut checks = Vec::new();
+    let notes = crate::posix_check::check(&text).map_or(0, |found| found.len());
+    let title = match notes {
+        0 => format!("{shown} parses, and runs the same under sh rules"),
+        n => format!("{shown} parses; {n} line(s) would run differently under sh rules"),
+    };
+    let fix = match notes {
+        0 => String::new(),
+        _ => format!("only if you source it from bash: hzksh lint {shown}"),
+    };
+    checks.push(Check::new(Level::Ok, title, fix));
+    if crate::fmt::format(&text).is_ok_and(|formatted| formatted != text) {
+        checks.push(Check::new(
+            Level::Warn,
+            format!("{shown} is not indented the way `hzksh fmt` writes it"),
+            format!("hzksh fmt -w {shown}"),
+        ));
+    }
+    checks
 }
 
 /// A plugin slower than this to load is reported.
@@ -671,6 +694,7 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
         .chain(scripts.iter().map(String::as_str))
         .collect();
     checks.extend(safety_checks(&shell, &vars));
+    checks.extend(rc_check(&vars));
     checks.extend(crash_check(&vars));
     checks.extend(wsl_health(&vars));
     checks.extend(wsl_checks(&vars));

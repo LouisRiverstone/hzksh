@@ -168,6 +168,12 @@ messages = [
   "hzksh: left {name} out: {why}",
   "hzksh: built without {names}: fix them or `hzksh plugin remove` them",
   "{name} is not a plugin from git in plugins.toml",
+  "`${name}` without quotes is split into words and globbed under sh",
+  "\"${name}\" keeps it one word under both; for a list of words, use an array",
+  "`{name}` in a pipeline runs in a subshell under sh: what it changes is lost after the pipe",
+  "~/.hzkshrc parses; {n} line(s) would run differently under sh rules",
+  "hzksh: reindented {file}",
+  "left as is: the reindented text does not parse ({error})",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -423,4 +429,17 @@ whole = [
   "not built yet",
   "it was written for another version of hzksh-api",
   "no plugin from git in plugins.toml",
+  "it runs with sh rules (its first line names sh or bash)",
+  "it runs with hzksh rules; `#!/bin/sh`, `#!/bin/bash` or `hzksh --posix` give it sh rules",
+  "no line gives another result under the other rules",
+  "fix:",
+  "an assignment in a pipeline runs in a subshell under sh: it is lost",
+  "make the assignment before or after the pipeline",
+  "feed it from a redirection instead of a pipe: `read x < <(cmd)` or `read x <<< \"$(cmd)\"`",
+  "`echo` keeps `\\` as written under sh: use `printf` or `echo -e`",
+  "`printf '%s\\n' ...` prints the text as is under both; `printf` with escapes in its format turns them into characters under both",
+  "left as is: reindenting it would change what it does",
+  "~/.hzkshrc parses, and runs the same under sh rules",
+  "~/.hzkshrc is not indented the way `hzksh fmt` writes it",
+  "only if you source it from bash: hzksh lint ~/.hzkshrc",
 ]

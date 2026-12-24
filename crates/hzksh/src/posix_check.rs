@@ -11,6 +11,8 @@ pub struct Difference {
     /// From 1.
     pub line: usize,
     pub what: String,
+    /// How to write it so both rules give the same result.
+    pub fix: String,
 }
 
 /// Builtins whose effect on the shell is lost in a pipeline under sh rules,
@@ -119,18 +121,33 @@ fn simple_differences(
         .words
         .first()
         .and_then(crate::parse::ast::literal_text);
-    let mut note = |what: String| found.push(Difference { line, what });
+    let mut note = |what: String, fix: &str| {
+        found.push(Difference {
+            line,
+            what,
+            fix: fix.to_owned(),
+        })
+    };
     if in_pipeline && simple.words.is_empty() {
-        note("an assignment in a pipeline runs in a subshell under sh: it is lost".to_owned());
+        note(
+            "an assignment in a pipeline runs in a subshell under sh: it is lost".to_owned(),
+            "make the assignment before or after the pipeline",
+        );
     }
     if let Some(name) = name.as_deref() {
         if in_pipeline && STATEFUL.contains(&name) {
-            note(format!(
-                "`{name}` in a pipeline runs in a subshell under sh: what it changes is lost after the pipe"
-            ));
+            note(
+                format!(
+                    "`{name}` in a pipeline runs in a subshell under sh: what it changes is lost after the pipe"
+                ),
+                "feed it from a redirection instead of a pipe: `read x < <(cmd)` or `read x <<< \"$(cmd)\"`",
+            );
         }
         if name == "echo" && echo_has_escapes(&simple.words[1..]) {
-            note("`echo` keeps `\\` as written under sh: use `printf` or `echo -e`".to_owned());
+            note(
+                "`echo` keeps `\\` as written under sh: use `printf` or `echo -e`".to_owned(),
+                "`printf '%s\\n' ...` prints the text as is under both; `printf` with escapes in its format turns them into characters under both",
+            );
         }
     }
     for word in &simple.words {
@@ -178,6 +195,9 @@ fn word_differences(word: &Word, line: usize, found: &mut Vec<Difference>) {
         found.push(Difference {
             line,
             what: format!("`${name}` without quotes is split into words and globbed under sh"),
+            fix: format!(
+                "\"${name}\" keeps it one word under both; for a list of words, use an array"
+            ),
         });
     }
 }
