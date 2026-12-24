@@ -378,6 +378,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "With [terminal] keep_output on, prints what the Nth last command line wrote (1 = the last) as plain text, to pipe it on without running the command again: out | grep error.",
     ),
     (
+        "t",
+        "t [NAME [ARGS...]] | t -l",
+        "Runs one of the project's tasks from the folder of the file that defines it: [tasks] of .hzksh.toml, the scripts of package.json, the Makefile's targets, the justfile's recipes, the Taskfile's tasks and the aliases of .cargo/config.toml. Without a name, a list to pick from, with how long each one took last time and whether it failed.",
+    ),
+    (
         "imgcat",
         "imgcat FILE... [--width N]",
         "Draws pictures in the terminal (kitty, iTerm2 and WezTerm, or sixel in Windows Terminal, foot and xterm). Where the terminal cannot draw them, or piped, prints one line instead: [image 800×600, PNG, 120 KB]. HZKSH_IMAGES=kitty, iterm, sixel or off picks the way by hand.",

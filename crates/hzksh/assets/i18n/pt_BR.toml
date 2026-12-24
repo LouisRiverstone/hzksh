@@ -174,6 +174,9 @@ name = "português (Brasil)"
 "hzksh: reindented {file}" = "hzksh: {file} reindentado"
 "left as is: the reindented text does not parse ({error})" = "ficou como estava: o texto reindentado não é válido ({error})"
 "exit {code} after {took}" = "saiu com {code} após {took}"
+"t: no task called {name} here; `t -l` lists them" = "t: não há tarefa chamada {name} aqui; `t -l` lista as que existem"
+"last time {took}" = "da última vez {took}"
+"last time failed with {status} after {took}" = "da última vez falhou com {status} após {took}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Muda o diretório: a home sem argumento, o anterior com -, CDPATH para nomes simples. -L mantém os links simbólicos no caminho."
@@ -449,6 +452,10 @@ name = "português (Brasil)"
 "image" = "imagem"
 "not a picture" = "não é uma imagem"
 "Draws pictures in the terminal (kitty, iTerm2 and WezTerm, or sixel in Windows Terminal, foot and xterm). Where the terminal cannot draw them, or piped, prints one line instead: [image 800×600, PNG, 120 KB]. HZKSH_IMAGES=kitty, iterm, sixel or off picks the way by hand." = "Desenha imagens no terminal (kitty, iTerm2 e WezTerm, ou sixel no Windows Terminal, foot e xterm). Onde o terminal não desenha, ou num pipe, escreve uma linha no lugar: [imagem 800×600, PNG, 120 KB]. HZKSH_IMAGES=kitty, iterm, sixel ou off escolhe o jeito à mão."
+"task" = "tarefa"
+"t: no tasks here: add [tasks] to .hzksh.toml, or use a package.json, Makefile, justfile, Taskfile or cargo aliases" = "t: nenhuma tarefa aqui: adicione [tasks] ao .hzksh.toml, ou use um package.json, Makefile, justfile, Taskfile ou aliases do cargo"
+"Runs one of the project's tasks from the folder of the file that defines it: [tasks] of .hzksh.toml, the scripts of package.json, the Makefile's targets, the justfile's recipes, the Taskfile's tasks and the aliases of .cargo/config.toml. Without a name, a list to pick from, with how long each one took last time and whether it failed." = "Roda uma das tarefas do projeto a partir da pasta do arquivo que a define: [tasks] do .hzksh.toml, os scripts do package.json, os alvos do Makefile, as receitas do justfile, as tarefas do Taskfile e os aliases do .cargo/config.toml. Sem nome, abre uma lista para escolher, com quanto cada uma levou da última vez e se falhou."
+
 
 
 

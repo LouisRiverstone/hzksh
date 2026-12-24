@@ -175,6 +175,9 @@ messages = [
   "hzksh: reindented {file}",
   "left as is: the reindented text does not parse ({error})",
   "exit {code} after {took}",
+  "t: no task called {name} here; `t -l` lists them",
+  "last time {took}",
+  "last time failed with {status} after {took}",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -452,4 +455,7 @@ whole = [
   "image",
   "not a picture",
   "Draws pictures in the terminal (kitty, iTerm2 and WezTerm, or sixel in Windows Terminal, foot and xterm). Where the terminal cannot draw them, or piped, prints one line instead: [image 800×600, PNG, 120 KB]. HZKSH_IMAGES=kitty, iterm, sixel or off picks the way by hand.",
+  "task",
+  "t: no tasks here: add [tasks] to .hzksh.toml, or use a package.json, Makefile, justfile, Taskfile or cargo aliases",
+  "Runs one of the project's tasks from the folder of the file that defines it: [tasks] of .hzksh.toml, the scripts of package.json, the Makefile's targets, the justfile's recipes, the Taskfile's tasks and the aliases of .cargo/config.toml. Without a name, a list to pick from, with how long each one took last time and whether it failed.",
 ]

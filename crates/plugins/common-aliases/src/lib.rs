@@ -25,7 +25,6 @@ const COMMON: &[(&str, &str)] = &[
         "sgrep",
         "grep -R -n -H -C 5 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=CVS",
     ),
-    ("t", "tail -f"),
     ("dud", "du -d 1 -h"),
     ("ff", "find . -type f -name"),
     ("h", "history"),

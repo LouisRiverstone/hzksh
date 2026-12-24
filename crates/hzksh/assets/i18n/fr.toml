@@ -174,6 +174,9 @@ name = "français"
 "hzksh: reindented {file}" = "hzksh : {file} réindenté"
 "left as is: the reindented text does not parse ({error})" = "laissé tel quel : le texte réindenté n'est pas valide ({error})"
 "exit {code} after {took}" = "sortie {code} après {took}"
+"t: no task called {name} here; `t -l` lists them" = "t : aucune tâche nommée {name} ici ; `t -l` les liste"
+"last time {took}" = "la dernière fois {took}"
+"last time failed with {status} after {took}" = "la dernière fois a échoué avec {status} après {took}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Change de dossier : le dossier personnel sans argument, le précédent avec -, CDPATH pour les noms simples. -L garde les liens symboliques dans le chemin."
@@ -449,6 +452,10 @@ name = "français"
 "image" = "image"
 "not a picture" = "ce n'est pas une image"
 "Draws pictures in the terminal (kitty, iTerm2 and WezTerm, or sixel in Windows Terminal, foot and xterm). Where the terminal cannot draw them, or piped, prints one line instead: [image 800×600, PNG, 120 KB]. HZKSH_IMAGES=kitty, iterm, sixel or off picks the way by hand." = "Affiche des images dans le terminal (kitty, iTerm2 et WezTerm, ou sixel dans Windows Terminal, foot et xterm). Là où le terminal ne peut pas les afficher, ou dans un tube, écrit une ligne à la place : [image 800×600, PNG, 120 KB]. HZKSH_IMAGES=kitty, iterm, sixel ou off choisit la méthode à la main."
+"task" = "tâche"
+"t: no tasks here: add [tasks] to .hzksh.toml, or use a package.json, Makefile, justfile, Taskfile or cargo aliases" = "t : aucune tâche ici : ajoutez [tasks] à .hzksh.toml, ou utilisez un package.json, un Makefile, un justfile, un Taskfile ou des alias cargo"
+"Runs one of the project's tasks from the folder of the file that defines it: [tasks] of .hzksh.toml, the scripts of package.json, the Makefile's targets, the justfile's recipes, the Taskfile's tasks and the aliases of .cargo/config.toml. Without a name, a list to pick from, with how long each one took last time and whether it failed." = "Lance une des tâches du projet depuis le dossier du fichier qui la définit : [tasks] de .hzksh.toml, les scripts de package.json, les cibles du Makefile, les recettes du justfile, les tâches du Taskfile et les alias de .cargo/config.toml. Sans nom, une liste où choisir, avec la durée de la dernière exécution de chacune et si elle a échoué."
+
 
 
 

@@ -174,6 +174,9 @@ name = "Deutsch"
 "hzksh: reindented {file}" = "hzksh: {file} neu eingerückt"
 "left as is: the reindented text does not parse ({error})" = "unverändert gelassen: der neu eingerückte Text ist ungültig ({error})"
 "exit {code} after {took}" = "Ende {code} nach {took}"
+"t: no task called {name} here; `t -l` lists them" = "t: hier gibt es keine Aufgabe {name}; `t -l` listet sie auf"
+"last time {took}" = "zuletzt {took}"
+"last time failed with {status} after {took}" = "zuletzt mit {status} nach {took} fehlgeschlagen"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Wechselt das Verzeichnis: ohne Argument ins Home-Verzeichnis, mit - ins vorherige, CDPATH für einfache Namen. -L behält symbolische Links im Pfad."
@@ -449,6 +452,10 @@ name = "Deutsch"
 "image" = "Bild"
 "not a picture" = "kein Bild"
 "Draws pictures in the terminal (kitty, iTerm2 and WezTerm, or sixel in Windows Terminal, foot and xterm). Where the terminal cannot draw them, or piped, prints one line instead: [image 800×600, PNG, 120 KB]. HZKSH_IMAGES=kitty, iterm, sixel or off picks the way by hand." = "Zeichnet Bilder im Terminal (kitty, iTerm2 und WezTerm, oder Sixel in Windows Terminal, foot und xterm). Wo das Terminal sie nicht zeichnen kann, oder in einer Pipe, schreibt es stattdessen eine Zeile: [Bild 800×600, PNG, 120 KB]. HZKSH_IMAGES=kitty, iterm, sixel oder off wählt den Weg von Hand."
+"task" = "Aufgabe"
+"t: no tasks here: add [tasks] to .hzksh.toml, or use a package.json, Makefile, justfile, Taskfile or cargo aliases" = "t: hier gibt es keine Aufgaben: [tasks] in .hzksh.toml eintragen oder package.json, Makefile, justfile, Taskfile oder cargo-Aliase verwenden"
+"Runs one of the project's tasks from the folder of the file that defines it: [tasks] of .hzksh.toml, the scripts of package.json, the Makefile's targets, the justfile's recipes, the Taskfile's tasks and the aliases of .cargo/config.toml. Without a name, a list to pick from, with how long each one took last time and whether it failed." = "Führt eine Aufgabe des Projekts im Ordner der Datei aus, die sie festlegt: [tasks] aus .hzksh.toml, die Skripte aus package.json, die Ziele des Makefile, die Rezepte des justfile, die Aufgaben des Taskfile und die Aliase aus .cargo/config.toml. Ohne Namen eine Liste zur Auswahl, mit der Dauer des letzten Laufs und ob er fehlschlug."
+
 
 
 

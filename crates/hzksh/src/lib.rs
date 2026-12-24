@@ -36,6 +36,7 @@ pub mod secrets;
 pub mod shell;
 pub mod snippets;
 mod startup;
+pub mod tasks;
 pub mod terminal;
 pub mod theme;
 pub mod ui;

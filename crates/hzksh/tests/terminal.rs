@@ -326,6 +326,41 @@ fn pictures_show_in_the_terminal_and_in_the_file_preview() {
 }
 
 #[test]
+fn project_tasks_are_picked_with_how_their_last_run_went() {
+    let mut term = Term::start("tasks");
+    let project = term.home.join("proj");
+    std::fs::create_dir_all(project.join("sub")).unwrap();
+    std::fs::write(
+        project.join(".hzksh.toml"),
+        "[tasks]\ngreet = \"echo hello-from-$(basename $PWD)\"\nbreak = \"false\"\n",
+    )
+    .unwrap();
+    term.settle();
+    // The project's file is asked about once: never use it, the tasks are
+    // read anyway.
+    term.send(&format!("cd {}\r", project.join("sub").display()));
+    term.read(Duration::from_millis(600));
+    term.send("v\r");
+    term.settle();
+    // The only task starting with `gr`: completed in the line.
+    term.send("t gr\t");
+    term.wait_for("eet");
+    term.send("\r");
+    term.wait_for("hello-from-proj");
+    term.settle();
+    term.send("t break\r");
+    term.settle();
+    // The list says how each one went last time.
+    term.send("t\r");
+    term.wait_for("last time failed with 1 after 0s");
+    term.send("greet\r");
+    term.wait_for("hello-from-proj");
+    term.settle();
+    term.send("echo still-in-$(basename $PWD)\r");
+    term.wait_for("still-in-sub");
+}
+
+#[test]
 fn resizing_updates_columns() {
     let mut term = Term::start("resize");
     term.resize(123);

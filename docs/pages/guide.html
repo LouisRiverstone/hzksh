@@ -525,7 +525,7 @@ it (or below it) and is undone when you leave. The first time, the shell
 asks; "always" and "never" are kept in the same list as
 <code>dotenv</code>'s answers, so it does not ask again.</p>
 <pre><code>[aliases]
-t = "cargo test"
+ct = "cargo test"
 [abbr]
 gb = "git branch"
 [env]
@@ -534,6 +534,24 @@ RUST_LOG = "debug"
 right = ["rust"]            # added to your own segments
 [snippets]
 migrate = "cargo run --bin migrate -- &#123;&#123;direction:up}}"</code></pre>
+
+<h2 id="tasks">Project tasks</h2>
+<p><code>t</code> runs the project's tasks. They come from <code>[tasks]</code>
+in <code>.hzksh.toml</code> (<code>dev = "cargo run -- serve"</code>), the
+scripts of <code>package.json</code> (run with bun, pnpm, yarn or npm by the
+lockfile), the targets of the Makefile, the recipes of the justfile, the
+tasks of the Taskfile and the aliases of <code>.cargo/config.toml</code>; when
+two share a name, that order decides. Each file is looked for from the
+current folder up, and its tasks run from the folder that holds it, so
+<code>t dev</code> works from any subfolder and leaves you where you were.
+Arguments after the name are passed on: <code>t test --watch</code>.</p>
+<ul>
+  <li><code>t &lt;Tab&gt;</code> completes the names, each with its command.</li>
+  <li><code>t</code> alone opens a list with each task's command and how its
+  last run went: <code>last time 12s</code> or <code>last time failed with 2
+  after 12s</code>, from the history.</li>
+  <li><code>t -l</code> prints them, with the file each comes from.</li>
+</ul>
 
 <h2>Functions and plugins in files</h2>
 <p>A function kept in <code>~/.config/hzksh/functions/&lt;name&gt;.sh</code>
