@@ -12,10 +12,16 @@
   <nav>
 {{menu}}
   </nav>
+  <div class="search">
+    <label for="search">Search the docs</label>
+    <input type="search" id="search" placeholder="serve, Ctrl+R, prompt colors…" autocomplete="off" spellcheck="false">
+    <ul id="results" hidden></ul>
+  </div>
 </header>
 <main>
 {{content}}
 </main>
 <footer>hzksh {{version}} · MIT · generated from the source by <code>hzksh-docs</code></footer>
+<script src="search.js" defer></script>
 </body>
 </html>

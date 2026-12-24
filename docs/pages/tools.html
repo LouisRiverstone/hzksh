@@ -1,0 +1,108 @@
+<h1>Tools</h1>
+
+<p>Commands for work that would otherwise need a script or another program: pickers for git, running many things at once or again on change, sharing a folder, pictures, JSON, reminders and ports.</p>
+
+<h2 id="git">Git with a picker</h2>
+<p>Some git aliases open a list when given no arguments, with a preview beside it:</p>
+<ul>
+  <li><code>gsw</code> picks a branch, newest first, each with its last commit, and switches to it.</li>
+  <li><code>glog</code> picks a commit, shows it and copies its hash.</li>
+  <li><code>gstash</code> picks a stash and offers to apply, pop, show or drop it.</li>
+  <li><code>gadd</code> picks files to stage and <code>grestore</code> files whose changes to throw away (after asking), with each file's diff beside the list; <kbd>Tab</kbd> marks several.</li>
+  <li><code>gfixup</code> picks the commit the staged changes belong to, then runs <code>git commit --fixup</code> and an autosquash rebase, asking first when that commit is already pushed.</li>
+</ul>
+<p>With arguments they run <code>git switch</code>, <code>git log --oneline --decorate --graph</code>, <code>git stash</code>, <code>git add</code>, <code>git restore</code> and <code>git commit --fixup</code>.</p>
+
+<h2 id="each">Running a command for many items</h2>
+<p><code>each -j4 'cwebp {} -o {.}.webp' *.png</code> runs the command once
+per item, four at a time (without <code>-j</code>, as many as there are
+CPUs). Without items it reads one per line of stdin:
+<code>git ls-files '*.md' | each 'markdownlint {}'</code>. In the command,
+<code>{}</code> is the item, <code>{.}</code> the item without its extension,
+<code>{/}</code> its name without the folder and <code>{//}</code> its folder,
+each quoted for the shell; with none of them the item goes at the end. Each
+run's output is kept apart and printed whole when it ends, so lines never
+mix. At the terminal a line shows how far it got (<code>37/120, 2
+failed</code>); at the end comes what failed, with each exit status, and
+<code>each</code> returns 1. <kbd>Ctrl+C</kbd> stops every run.</p>
+
+<h2 id="onchange">Running again when files change</h2>
+<p><code>onchange 'src/**/*.rs' -- cargo test</code> runs the command, then
+again each time a watched file changes, until <kbd>Ctrl+C</kbd>. Without
+patterns every file under the current folder is watched; files git ignores,
+and <code>.git</code>, <code>node_modules</code> and <code>target</code>, never
+are. It waits for saves to stop, clears the screen (<code>--no-clear</code>
+keeps it), names the file that changed, and ends each run with
+<code>✓ 3s</code> or <code>✗ exit 101 after 3s</code>. A change while the
+command still runs stops it, and everything it started, and runs it
+again. Files are compared every so often rather than through file-system
+events, so it also works on <code>/mnt/c</code> under WSL and on macOS; the
+pause between looks grows with the size of the tree. A command that writes
+into the watched folder starts itself again: point the patterns elsewhere or
+add the file to <code>.gitignore</code>.</p>
+
+<h2 id="serve">Sharing a folder on the network</h2>
+<p><code>serve</code> serves the current folder over HTTP until
+<kbd>Ctrl+C</kbd> (<code>serve dist</code> another one), on port 8000 or the
+next free one (<code>--port 3000</code> picks it). It prints the address for
+this machine, the one for the network and a QR code of it, so a phone on the
+same Wi-Fi opens it with its camera. A folder answers with its
+<code>index.html</code>, or a list of what it holds. It only reads, never
+shows anything outside the folder, and logs each request. Anyone on the
+network can read what it serves; <code>--local</code> answers only this
+machine. Under WSL with the default NAT networking, the network address is
+the virtual machine's and other devices cannot reach it;
+<code>networkingMode=mirrored</code> in <code>.wslconfig</code> shares the
+Windows address. <code>qr TEXT</code> draws the QR code of any text.</p>
+
+<h2 id="pictures">Pictures in the terminal</h2>
+<p><code>imgcat photo.png</code> draws a PNG or JPEG in the terminal, fitted to
+its width (<code>--width 40</code> for fewer columns). It uses what the terminal
+understands: the kitty protocol (kitty, Ghostty), iTerm2's (iTerm2, WezTerm) or
+sixel (Windows Terminal 1.22 and later, foot, xterm, mlterm, asked of the
+terminal when nothing else tells). Inside tmux, piped, or in a terminal that
+draws none of them, each picture is one line:
+<code>[image 800×600, PNG, 120 KB]</code>; GIF, WebP and BMP get that line too.
+<code>HZKSH_IMAGES=kitty</code>, <code>iterm</code>, <code>sixel</code> or
+<code>off</code> picks by hand.</p>
+<p>In the shell's own file list (<kbd>Ctrl+T</kbd> without <code>fzf</code>,
+on a terminal 100 columns or wider), the preview draws the selected picture
+the same way, and a PDF's first page when <code>pdftoppm</code> is
+installed.</p>
+
+<h2>JSON and tables</h2>
+<p><code>json</code> takes a value out of a JSON document, from a file or
+standard input, with no other program needed:</p>
+<pre><code>json .items[0].name data.json      # "first"
+curl -s api | json -r .items[].id  # every id, as plain text
+json keys package.json             # the keys, one per line
+json length &lt; list.json           # how many items</code></pre>
+<p>Paths read <code>.a.b</code>, <code>[0]</code>, <code>[-1]</code> for the
+last item, <code>[]</code> for every item and <code>.["a key"]</code> for keys
+with spaces. A path that reaches nothing prints <code>null</code> and exits
+with 1, so <code>if json .error reply.json; then</code> works. Output is
+colored with the theme; <code>-c</code> prints it on one line.</p>
+<p><code>table</code> lines up columns: words split by spaces
+(<code>ps -o pid,comm | table</code>), CSV with <code>-s ,</code> (quoted
+fields kept whole), or JSON, where an array of objects gives one column per
+key. Columns of numbers are aligned right; <code>--no-header</code> leaves the
+first row unpainted.</p>
+
+<h2>Reminders and commands for later</h2>
+<p><code>remind 10m stretch your legs</code> says so at the prompt when the
+time comes, and on the desktop the way <code>[plugins.bgnotify] method</code>
+picks (a Windows notification under WSL). <code>later 5m make deploy</code>
+runs the command then, as a background job of this shell, so your functions
+and aliases work in it. Delays are written <code>90s</code>, <code>10m</code>,
+<code>1h</code> or <code>2d</code>. <code>later list</code> shows what is still
+waiting, with the time it is due; <code>later cancel 2</code> stops one. Both
+end with the shell: for something that must outlive it, use <code>at</code>
+or a timer of the system.</p>
+
+<h2>Ports and processes</h2>
+<p><code>port 3000</code> says what listens on the port: the command, its pid
+and the folder it runs in, and asks whether to stop it.
+<code>port 3000 --kill</code> stops it without asking. A port held by another
+user's process says so, with the command that names it. Tab after
+<code>kill</code> offers your processes, busiest first, by their command
+line, with pid, CPU and memory; picking one puts in its pid.</p>

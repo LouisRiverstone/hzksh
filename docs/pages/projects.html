@@ -1,0 +1,101 @@
+<h1>Projects and machines</h1>
+
+<p>Settings, tasks and functions that belong to one project, secrets read only when needed, and the same config on every computer and server.</p>
+
+<h2>Settings for one project</h2>
+<p>A <code>.hzksh.toml</code> in a project holds while the shell is inside
+it (or below it) and is undone when you leave. The first time, the shell
+asks; "always" and "never" are kept in the same list as
+<code>dotenv</code>'s answers, so it does not ask again.</p>
+<pre><code>[aliases]
+ct = "cargo test"
+[abbr]
+gb = "git branch"
+[env]
+RUST_LOG = "debug"
+[prompt]
+right = ["rust"]            # added to your own segments
+[snippets]
+migrate = "cargo run --bin migrate -- &#123;&#123;direction:up}}"</code></pre>
+
+<h2 id="tasks">Project tasks</h2>
+<p><code>t</code> runs the project's tasks. They come from <code>[tasks]</code>
+in <code>.hzksh.toml</code> (<code>dev = "cargo run -- serve"</code>), the
+scripts of <code>package.json</code> (run with bun, pnpm, yarn or npm by the
+lockfile), the targets of the Makefile, the recipes of the justfile, the
+tasks of the Taskfile and the aliases of <code>.cargo/config.toml</code>; when
+two share a name, that order decides. Each file is looked for from the
+current folder up, and its tasks run from the folder that holds it, so
+<code>t dev</code> works from any subfolder and leaves you where you were.
+Arguments after the name are passed on: <code>t test --watch</code>.</p>
+<ul>
+  <li><code>t &lt;Tab&gt;</code> completes the names, each with its command.</li>
+  <li><code>t</code> alone opens a list with each task's command and how its
+  last run went: <code>last time 12s</code> or <code>last time failed with 2
+  after 12s</code>, from the history.</li>
+  <li><code>t -l</code> prints them, with the file each comes from.</li>
+</ul>
+
+<h2>Functions and plugins in files</h2>
+<p>A function kept in <code>~/.config/hzksh/functions/&lt;name&gt;.sh</code>
+is read the first time <code>&lt;name&gt;</code> runs, so a long list of
+functions does not slow down opening the shell. Each
+<code>~/.config/hzksh/plugins/&lt;name&gt;/plugin.sh</code> is read at
+startup, before <code>~/.hzkshrc</code>: a plugin you can write without
+compiling anything. <code>[plugins] &lt;name&gt; = false</code> turns one
+off, like any plugin.</p>
+
+<h2>Secrets on demand</h2>
+<p>An API key does not need to live in <code>.hzkshrc</code>. Name, under
+<code>[secrets]</code> in <code>config.toml</code>, the command that prints
+it: <code>pass</code>, <code>secret-tool lookup</code>, <code>op read</code>,
+<code>gh auth token</code>.</p>
+<pre><code>[secrets]
+OPENAI_API_KEY = "pass show openai"
+GITHUB_TOKEN = { command = "gh auth token", for = ["terraform"], keep = "1h" }</code></pre>
+<p><code>with OPENAI_API_KEY -- aider</code> gives the key to that one
+command. The commands in <code>for</code> get it every time they run, with
+no <code>with</code>. The value is read the first time it is needed and kept
+in memory for <code>keep</code> (15 minutes by default, <code>"0"</code>
+reads it every time). It never becomes a variable of the session, so
+<code>env</code>, <code>set</code>, <code>set -x</code> and the history
+never show it.</p>
+
+<h2 id="sync">The same config on every computer</h2>
+<p><code>hzksh sync init URL</code> takes a new, empty git repository (a private
+one on any host) and keeps in it <code>config.toml</code>,
+<code>~/.hzkshrc</code>, your themes, snippets, the list of third-party
+plugins and your marks. On the next computer, <code>hzksh sync clone URL</code>
+brings it all in; a file that already existed is kept next to it as
+<code>.before-sync</code>. From then on <code>hzksh sync</code> sends what
+changed here and takes what changed elsewhere; <code>hzksh sync status</code>
+shows what is waiting.</p>
+<p>History never goes in, and a file with a line that looks like a secret (a
+token, a key, a password value) stays out, named on each sync.
+<code>[secrets]</code> entries are commands that fetch keys, so they travel.
+A mark whose folder does not exist on this computer stays saved but is not
+offered by Tab. When the same file changed on two computers, nothing is
+overwritten: the sync stops and names the file.</p>
+<p>A table under <code>[host.&lt;name&gt;]</code> applies only on the computer
+with that host name, over the rest of the file:</p>
+<pre><code>[prompt]
+lines = 2
+
+[host.laptop.prompt]
+lines = 1             # the small screen gets a one-line prompt</code></pre>
+
+<h2>The same shell on another machine</h2>
+<p><code>hzksh ssh server</code> opens hzksh on a Linux host, with your
+config and theme. It sends this binary when the host has the same
+architecture (else the static build of this version, downloaded from the
+release and checked against its signature) and your config folder, all into
+<code>~/.cache/hzksh-remote</code> on the host. History and the other data
+stay there too, and the programs on the host still find their own config
+where it was. The next time only the config is sent again. Options before
+the host go to ssh as they are (<code>hzksh ssh -p 2222 me@server</code>),
+and every step shares one connection, so a password is asked once.</p>
+<p><code>--rc</code> also takes <code>~/.hzkshrc</code>; it is left behind by
+default because it often holds keys and paths of this machine.
+<code>hzksh ssh --clean server</code> removes the folder from the host. When a
+step fails (the host is not Linux, the binary does not run there), the
+host's own shell opens instead, with a line saying why.</p>

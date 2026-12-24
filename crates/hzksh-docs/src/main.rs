@@ -19,6 +19,7 @@ use hzksh_api::{PluginConfig, Registry};
 
 const LAYOUT: &str = include_str!("../../../docs/layout.html");
 const STYLE: &str = include_str!("../../../docs/style.css");
+const SEARCH: &str = include_str!("../../../docs/search.js");
 
 /// `(file, title, body)` of every page, in menu order.
 const PAGES: &[(&str, &str, &str)] = &[
@@ -31,6 +32,26 @@ const PAGES: &[(&str, &str, &str)] = &[
         "guide.html",
         "User guide",
         include_str!("../../../docs/pages/guide.html"),
+    ),
+    (
+        "tools.html",
+        "Tools",
+        include_str!("../../../docs/pages/tools.html"),
+    ),
+    (
+        "projects.html",
+        "Projects and machines",
+        include_str!("../../../docs/pages/projects.html"),
+    ),
+    (
+        "wsl.html",
+        "WSL",
+        include_str!("../../../docs/pages/wsl.html"),
+    ),
+    (
+        "commands.html",
+        "hzksh commands",
+        include_str!("../../../docs/pages/commands.html"),
     ),
     (
         "reference.html",
@@ -300,17 +321,165 @@ fn render() -> Vec<(&'static str, String)> {
             let html = LAYOUT
                 .replace("{{title}}", title)
                 .replace("{{menu}}", &menu(file))
-                .replace("{{content}}", &fill(body, &facts))
+                .replace("{{content}}", &anchored(&fill(body, &facts)))
                 .replace("{{version}}", env!("CARGO_PKG_VERSION"));
             (*file, html)
         })
         .collect()
 }
 
+/// `Running commands` → `running-commands`.
+fn slug(title: &str) -> String {
+    let mut slug = String::new();
+    for c in title.chars() {
+        match c.is_ascii_alphanumeric() {
+            true => slug.push(c.to_ascii_lowercase()),
+            false if !slug.is_empty() && !slug.ends_with('-') => slug.push('-'),
+            false => {}
+        }
+    }
+    slug.trim_end_matches('-').to_owned()
+}
+
+/// Text without its tags and entities, spaces collapsed. A block tag
+/// (`<p>`, `<li>`, a cell…) leaves a space; an inline one (`<code>`) none,
+/// so `<code>each</code>, ` stays `each,`.
+fn plain(html: &str) -> String {
+    const BLOCKS: &[&str] = &[
+        "p", "li", "ul", "ol", "dt", "dd", "dl", "pre", "tr", "td", "th", "table", "br", "h1",
+        "h2", "h3", "div",
+    ];
+    let mut text = String::new();
+    let mut tag = String::new();
+    let mut in_tag = false;
+    for c in html.chars() {
+        match c {
+            '<' => {
+                in_tag = true;
+                tag.clear();
+            }
+            '>' if in_tag => {
+                in_tag = false;
+                let name: String = tag
+                    .trim_start_matches('/')
+                    .chars()
+                    .take_while(char::is_ascii_alphanumeric)
+                    .collect();
+                if BLOCKS.contains(&name.as_str()) {
+                    text.push(' ');
+                }
+            }
+            c if in_tag => tag.push(c),
+            c => text.push(c),
+        }
+    }
+    let text = text
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&nbsp;", " ")
+        .replace("&#123;", "{")
+        .replace("&#125;", "}")
+        .replace("&amp;", "&");
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Gives each `<h2>` without an id one made from its text, and a link to
+/// itself, so every section can be linked to.
+fn anchored(html: &str) -> String {
+    let mut out = String::new();
+    let mut rest = html;
+    while let Some(start) = rest.find("<h2") {
+        out.push_str(&rest[..start]);
+        rest = &rest[start..];
+        let (Some(open_end), Some(close)) = (rest.find('>'), rest.find("</h2>")) else {
+            break;
+        };
+        let attributes = &rest[3..open_end];
+        let inner = &rest[open_end + 1..close];
+        let id = match attributes
+            .split("id=\"")
+            .nth(1)
+            .and_then(|tail| tail.split('"').next())
+        {
+            Some(id) => id.to_owned(),
+            None => slug(&plain(inner)),
+        };
+        out.push_str(&format!(
+            "<h2 id=\"{id}\">{inner} <a class=\"self\" href=\"#{id}\" aria-label=\"Link to this section\">#</a></h2>"
+        ));
+        rest = &rest[close + "</h2>".len()..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// One entry per section of every page: its link, its title, the page's
+/// title and its text, for the search box. A JSON string escapes quotes,
+/// backslashes and control characters.
+fn search_index(pages: &[(&str, String)]) -> String {
+    let json = |text: &str| {
+        let mut out = String::from("\"");
+        for c in text.chars() {
+            match c {
+                '"' => out.push_str("\\\""),
+                '\\' => out.push_str("\\\\"),
+                '<' => out.push_str("\\u003c"),
+                c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+                c => out.push(c),
+            }
+        }
+        out.push('"');
+        out
+    };
+    let mut entries = Vec::new();
+    for (file, html) in pages {
+        let page_title = PAGES
+            .iter()
+            .find(|(name, _, _)| name == file)
+            .map_or("", |(_, title, _)| title);
+        let Some(main) = html
+            .split("<main>")
+            .nth(1)
+            .and_then(|m| m.split("</main>").next())
+        else {
+            continue;
+        };
+        let mut sections = main.split("<h2 id=\"");
+        if let Some(lead) = sections.next() {
+            entries.push(format!(
+                "{{\"u\":{},\"t\":{},\"p\":{},\"x\":{}}}",
+                json(file),
+                json(page_title),
+                json(page_title),
+                json(&plain(lead))
+            ));
+        }
+        for section in sections {
+            let Some((id, body)) = section.split_once('"') else {
+                continue;
+            };
+            let (heading, text) = body
+                .split_once("</h2>")
+                .map_or((body, ""), |(heading, text)| (heading, text));
+            let heading = plain(heading.trim_start_matches('>'));
+            entries.push(format!(
+                "{{\"u\":{},\"t\":{},\"p\":{},\"x\":{}}}",
+                json(&format!("{file}#{id}")),
+                json(heading.trim_end_matches(" #")),
+                json(page_title),
+                json(&plain(text))
+            ));
+        }
+    }
+    format!("const INDEX = [\n{}\n];\n{SEARCH}", entries.join(",\n"))
+}
+
 fn write_site(out: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(out)?;
     std::fs::write(out.join("style.css"), STYLE)?;
-    for (file, html) in render() {
+    let pages = render();
+    std::fs::write(out.join("search.js"), search_index(&pages))?;
+    for (file, html) in pages {
         std::fs::write(out.join(file), html)?;
     }
     Ok(())
@@ -398,14 +567,74 @@ mod tests {
                 "builtin `{name}` has no entry in help"
             );
         }
-        let guide = include_str!("../../../docs/pages/guide.html");
+        let pages: String = PAGES.iter().map(|(_, _, body)| *body).collect();
         let readme = include_str!("../../../README.md");
         for (command, _) in hzksh::SUBCOMMANDS {
             let written = format!("hzksh {command}");
             assert!(
-                guide.contains(&written) || readme.contains(&written),
-                "`{written}` is in neither docs/pages/guide.html nor README.md"
+                pages.contains(&written) || readme.contains(&written),
+                "`{written}` is in neither docs/pages/ nor README.md"
             );
+        }
+    }
+
+    #[test]
+    fn every_section_has_an_anchor_and_is_in_the_search() {
+        assert_eq!(slug("The <hzksh> commands!"), "the-hzksh-commands");
+        let html = anchored("<h2>Running commands</h2><p>x</p><h2 id=\"tips\">A tip</h2>");
+        assert!(html.contains("<h2 id=\"running-commands\">Running commands <a class=\"self\" href=\"#running-commands\""));
+        assert!(html.contains("<h2 id=\"tips\">A tip"));
+        let pages = render();
+        let ids: Vec<String> = pages
+            .iter()
+            .flat_map(|(file, html)| {
+                html.split("<h2 id=\"")
+                    .skip(1)
+                    .filter_map(|tail| tail.split('"').next())
+                    .map(|id| format!("{file}#{id}"))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        let mut unique = ids.clone();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(
+            unique.len(),
+            ids.len(),
+            "two sections share an id on one page"
+        );
+        let index = search_index(&pages);
+        assert!(index.contains("\"u\":\"tools.html#serve\""));
+        assert!(index.contains("\"t\":\"Sharing a folder on the network\""));
+        assert!(!index.contains("</"), "tags left in the index");
+        assert_eq!(
+            plain("<p><code>each</code>, <code>t</code></p><p>next</p>"),
+            "each, t next"
+        );
+        for (file, html) in &pages {
+            for link in html
+                .split("href=\"")
+                .skip(1)
+                .filter_map(|tail| tail.split('"').next())
+            {
+                let Some((page, id)) = link.split_once('#') else {
+                    continue;
+                };
+                let page = match page.is_empty() {
+                    true => *file,
+                    false => page,
+                };
+                if page.starts_with("http") || page.starts_with("api/") {
+                    continue;
+                }
+                assert!(
+                    ids.contains(&format!("{page}#{id}")) || id.is_empty() || {
+                        let target = pages.iter().find(|(name, _)| *name == page);
+                        target.is_some_and(|(_, html)| html.contains(&format!("id=\"{id}\"")))
+                    },
+                    "{file} links to {link}, which does not exist"
+                );
+            }
         }
     }
 
