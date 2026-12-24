@@ -198,6 +198,7 @@ name = "简体中文"
 "{text} is not a whole number" = "{text} 不是整数"
 "{from} does not convert to {to}" = "{from} 无法换算为 {to}"
 "{days} days" = "{days} 天"
+"nothing in the docs matches {topic}" = "文档中没有与 {topic} 匹配的内容"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -548,6 +549,8 @@ name = "简体中文"
 "Alt+. puts the last argument of the previous command in the line" = "Alt+. 把上一条命令的最后一个参数放入当前行"
 "Esc Esc puts sudo in front of the line, or takes it away" = "Esc Esc 在行首加上或去掉 sudo"
 "Alt+H shows the help of the command being typed" = "Alt+H 显示正在输入的命令的帮助"
+"the documentation is not installed here: it comes with the packages and with install.sh; `help NAME` and `man hzksh` work without it" = "此处未安装文档：它随软件包和 install.sh 一起提供；没有它也可以用 `help 名称` 和 `man hzksh`"
+
 
 
 

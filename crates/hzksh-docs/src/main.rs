@@ -193,7 +193,7 @@ fn keys_table(facts: &[PluginFacts]) -> String {
 
 /// The list in the guide, each name a link to its reference entry.
 fn builtin_links() -> String {
-    let documented: Vec<&str> = hzksh::builtins::reference()
+    let documented: Vec<&str> = hzksh::builtins::help_entries()
         .iter()
         .map(|(name, _, _)| *name)
         .collect();
@@ -230,7 +230,7 @@ fn builtins() -> Vec<String> {
 /// entities, so a `{{blank}}` of a snippet is not read as a slot.
 fn builtin_reference() -> String {
     let mut out = String::from("<dl class=\"reference\">\n");
-    for (name, usage, description) in hzksh::builtins::reference() {
+    for (name, usage, description) in hzksh::builtins::help_entries() {
         let example = examples::EXAMPLES
             .iter()
             .find(|(builtin, _)| builtin == name)
@@ -280,6 +280,22 @@ fn plugin_summaries(facts: &[PluginFacts]) -> Vec<(String, String)> {
             };
             (plugin.name.to_owned(), text)
         })
+        .collect()
+}
+
+/// The pages of the guide that go into the manual page, `(title, html)`.
+fn guide_for_man(facts: &[PluginFacts]) -> Vec<(String, String)> {
+    const GUIDE: &[&str] = &[
+        "guide.html",
+        "tools.html",
+        "projects.html",
+        "wsl.html",
+        "commands.html",
+    ];
+    PAGES
+        .iter()
+        .filter(|(file, _, _)| GUIDE.contains(file))
+        .map(|(_, title, body)| ((*title).to_owned(), fill(body, facts)))
         .collect()
 }
 
@@ -414,8 +430,49 @@ fn anchored(html: &str) -> String {
 }
 
 /// One entry per section of every page: its link, its title, the page's
-/// title and its text, for the search box. A JSON string escapes quotes,
-/// backslashes and control characters.
+/// title and its text.
+fn sections(pages: &[(&str, String)]) -> Vec<[String; 4]> {
+    let mut entries = Vec::new();
+    for (file, html) in pages {
+        let page_title = PAGES
+            .iter()
+            .find(|(name, _, _)| name == file)
+            .map_or("", |(_, title, _)| title);
+        let Some(main) = html
+            .split("<main>")
+            .nth(1)
+            .and_then(|m| m.split("</main>").next())
+        else {
+            continue;
+        };
+        let mut parts = main.split("<h2 id=\"");
+        if let Some(lead) = parts.next() {
+            entries.push([
+                (*file).to_owned(),
+                page_title.to_owned(),
+                page_title.to_owned(),
+                plain(lead),
+            ]);
+        }
+        for section in parts {
+            let Some((id, body)) = section.split_once('"') else {
+                continue;
+            };
+            let (heading, text) = body.split_once("</h2>").unwrap_or((body, ""));
+            let heading = plain(heading.trim_start_matches('>'));
+            entries.push([
+                format!("{file}#{id}"),
+                heading.trim_end_matches(" #").to_owned(),
+                page_title.to_owned(),
+                plain(text),
+            ]);
+        }
+    }
+    entries
+}
+
+/// The index of the search box: `sections` as JSON, then the script. A
+/// JSON string escapes quotes, backslashes and control characters.
 fn search_index(pages: &[(&str, String)]) -> String {
     let json = |text: &str| {
         let mut out = String::from("\"");
@@ -431,47 +488,28 @@ fn search_index(pages: &[(&str, String)]) -> String {
         out.push('"');
         out
     };
-    let mut entries = Vec::new();
-    for (file, html) in pages {
-        let page_title = PAGES
-            .iter()
-            .find(|(name, _, _)| name == file)
-            .map_or("", |(_, title, _)| title);
-        let Some(main) = html
-            .split("<main>")
-            .nth(1)
-            .and_then(|m| m.split("</main>").next())
-        else {
-            continue;
-        };
-        let mut sections = main.split("<h2 id=\"");
-        if let Some(lead) = sections.next() {
-            entries.push(format!(
+    let entries: Vec<String> = sections(pages)
+        .iter()
+        .map(|[url, title, page, text]| {
+            format!(
                 "{{\"u\":{},\"t\":{},\"p\":{},\"x\":{}}}",
-                json(file),
-                json(page_title),
-                json(page_title),
-                json(&plain(lead))
-            ));
-        }
-        for section in sections {
-            let Some((id, body)) = section.split_once('"') else {
-                continue;
-            };
-            let (heading, text) = body
-                .split_once("</h2>")
-                .map_or((body, ""), |(heading, text)| (heading, text));
-            let heading = plain(heading.trim_start_matches('>'));
-            entries.push(format!(
-                "{{\"u\":{},\"t\":{},\"p\":{},\"x\":{}}}",
-                json(&format!("{file}#{id}")),
-                json(heading.trim_end_matches(" #")),
-                json(page_title),
-                json(&plain(text))
-            ));
-        }
-    }
+                json(url),
+                json(title),
+                json(page),
+                json(text)
+            )
+        })
+        .collect();
     format!("const INDEX = [\n{}\n];\n{SEARCH}", entries.join(",\n"))
+}
+
+/// The same sections as tab-separated lines (link, title, page, text) for
+/// `hzksh docs TOPIC`. `plain` leaves no tab or newline in a field.
+fn topic_index(pages: &[(&str, String)]) -> String {
+    sections(pages)
+        .iter()
+        .map(|fields| fields.join("\t") + "\n")
+        .collect()
 }
 
 fn write_site(out: &Path) -> std::io::Result<()> {
@@ -479,6 +517,7 @@ fn write_site(out: &Path) -> std::io::Result<()> {
     std::fs::write(out.join("style.css"), STYLE)?;
     let pages = render();
     std::fs::write(out.join("search.js"), search_index(&pages))?;
+    std::fs::write(out.join("index.tsv"), topic_index(&pages))?;
     for (file, html) in pages {
         std::fs::write(out.join(file), html)?;
     }
@@ -503,7 +542,12 @@ fn main() -> ExitCode {
     if let [_, man, out] = args.as_slice()
         && man == "man"
     {
-        let page = man::page(env!("CARGO_PKG_VERSION"), &plugin_summaries(&facts()));
+        let facts = facts();
+        let page = man::page_with_guide(
+            env!("CARGO_PKG_VERSION"),
+            &plugin_summaries(&facts),
+            &guide_for_man(&facts),
+        );
         return match std::fs::write(out, page) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
@@ -545,7 +589,7 @@ mod tests {
     /// default config, which the configuration page shows, is unknown.
     #[test]
     fn everything_the_shell_offers_is_documented() {
-        let reference = hzksh::builtins::reference();
+        let reference = hzksh::builtins::help_entries();
         for (name, _, _) in reference {
             assert!(
                 examples::EXAMPLES
@@ -607,6 +651,9 @@ mod tests {
         assert!(index.contains("\"u\":\"tools.html#serve\""));
         assert!(index.contains("\"t\":\"Sharing a folder on the network\""));
         assert!(!index.contains("</"), "tags left in the index");
+        let topics = topic_index(&pages);
+        assert!(topics.lines().all(|line| line.split('\t').count() == 4));
+        assert!(topics.contains("tools.html#serve\tSharing a folder on the network\tTools\t"));
         assert_eq!(
             plain("<p><code>each</code>, <code>t</code></p><p>next</p>"),
             "each, t next"

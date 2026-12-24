@@ -2,7 +2,8 @@
 # release workflow fills these in with envsubst:
 # VERSION (0.1.0), ARCH (amd64 | arm64), BINARY (path of the built hzksh:
 # the glibc build for deb, rpm and Arch, the static musl one for apk),
-# MANPAGE (path of the gzipped hzksh.1).
+# MANPAGE (path of the gzipped hzksh.1), HTML (folder of the documentation
+# site, read by `hzksh docs`).
 name: hzksh
 arch: ${ARCH}
 platform: linux
@@ -25,6 +26,11 @@ contents:
       mode: 0755
   - src: ${MANPAGE}
     dst: /usr/share/man/man1/hzksh.1.gz
+    file_info:
+      mode: 0644
+  - src: ${HTML}
+    dst: /usr/share/doc/hzksh/html
+    type: tree
     file_info:
       mode: 0644
   - src: LICENSE

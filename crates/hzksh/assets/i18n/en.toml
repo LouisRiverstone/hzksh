@@ -199,6 +199,7 @@ messages = [
   "{text} is not a whole number",
   "{from} does not convert to {to}",
   "{days} days",
+  "nothing in the docs matches {topic}",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -551,4 +552,5 @@ whole = [
   "Alt+. puts the last argument of the previous command in the line",
   "Esc Esc puts sudo in front of the line, or takes it away",
   "Alt+H shows the help of the command being typed",
+  "the documentation is not installed here: it comes with the packages and with install.sh; `help NAME` and `man hzksh` work without it",
 ]

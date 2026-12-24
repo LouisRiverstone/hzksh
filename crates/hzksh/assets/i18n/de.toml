@@ -198,6 +198,7 @@ name = "Deutsch"
 "{text} is not a whole number" = "{text} ist keine ganze Zahl"
 "{from} does not convert to {to}" = "{from} lässt sich nicht in {to} umrechnen"
 "{days} days" = "{days} Tage"
+"nothing in the docs matches {topic}" = "nichts in der Dokumentation passt zu {topic}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Wechselt das Verzeichnis: ohne Argument ins Home-Verzeichnis, mit - ins vorherige, CDPATH für einfache Namen. -L behält symbolische Links im Pfad."
@@ -548,6 +549,8 @@ name = "Deutsch"
 "Alt+. puts the last argument of the previous command in the line" = "Alt+. setzt das letzte Argument des vorigen Befehls in die Zeile"
 "Esc Esc puts sudo in front of the line, or takes it away" = "Esc Esc setzt sudo an den Zeilenanfang oder entfernt es"
 "Alt+H shows the help of the command being typed" = "Alt+H zeigt die Hilfe zum gerade getippten Befehl"
+"the documentation is not installed here: it comes with the packages and with install.sh; `help NAME` and `man hzksh` work without it" = "die Dokumentation ist hier nicht installiert: sie kommt mit den Paketen und mit install.sh; `help NAME` und `man hzksh` gehen auch ohne sie"
+
 
 
 
