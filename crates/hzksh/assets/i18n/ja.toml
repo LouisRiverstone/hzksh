@@ -398,6 +398,20 @@ name = "日本語"
 "out: nothing kept; turn on [terminal] keep_output" = "out: 保存なし。[terminal] keep_output をオンにする"
 "usage: out [N]" = "使い方: out [N]"
 "With [terminal] keep_output on, prints what the Nth last command line wrote (1 = the last) as plain text, to pipe it on without running the command again: out | grep error." = "[terminal] keep_output がオンのとき、N 個前のコマンドラインの出力 (1 = 直前) をプレーンテキストで表示する。コマンドを再実行せずにパイプへ渡せる: out | grep error。"
+"nothing matches" = "一致なし"
+"everyone may run it" = "誰でも実行できる"
+"the owner may run it" = "所有者が実行できる"
+"nobody may run it" = "誰も実行できない"
+"the owner may read and change it" = "所有者が読み書きできる"
+"only the owner may change it" = "所有者だけが変更できる"
+"everyone may read it" = "誰でも読める"
+"the owner reads and writes, the others only read" = "所有者は読み書き、他は読むだけ"
+"the owner and the group read and write, the others only read" = "所有者とグループは読み書き、他は読むだけ"
+"the owner does everything, the others read and run" = "所有者は全権、他は読んで実行できる"
+"the owner and the group do everything, the others read and run" = "所有者とグループは全権、他は読んで実行できる"
+"only the owner reads and writes" = "所有者だけが読み書きできる"
+"only the owner, and the owner does everything" = "所有者だけで、所有者は全権"
+
 
 
 

@@ -398,6 +398,20 @@ name = "简体中文"
 "out: nothing kept; turn on [terminal] keep_output" = "out：没有保留；请开启 [terminal] keep_output"
 "usage: out [N]" = "用法：out [N]"
 "With [terminal] keep_output on, prints what the Nth last command line wrote (1 = the last) as plain text, to pipe it on without running the command again: out | grep error." = "开启 [terminal] keep_output 后，以纯文本显示倒数第 N 条命令行的输出（1 = 最后一条），无需重新运行命令即可传给管道：out | grep error。"
+"nothing matches" = "没有匹配项"
+"everyone may run it" = "所有人都可执行"
+"the owner may run it" = "所有者可执行"
+"nobody may run it" = "任何人都不可执行"
+"the owner may read and change it" = "所有者可读可改"
+"only the owner may change it" = "只有所有者可修改"
+"everyone may read it" = "所有人都可读"
+"the owner reads and writes, the others only read" = "所有者可读写，其他人只读"
+"the owner and the group read and write, the others only read" = "所有者和组可读写，其他人只读"
+"the owner does everything, the others read and run" = "所有者完全权限，其他人可读可执行"
+"the owner and the group do everything, the others read and run" = "所有者和组完全权限，其他人可读可执行"
+"only the owner reads and writes" = "只有所有者可读写"
+"only the owner, and the owner does everything" = "只有所有者，且拥有完全权限"
+
 
 
 

@@ -107,7 +107,10 @@ pub fn option_values(spec: &str, description: &str) -> Vec<String> {
         let rest = &description[at..];
         let rest = rest.split([']', ')', ';']).next()?;
         let rest = rest.split(". ").next()?.trim_end_matches('.');
-        listed(rest.split([',', '|']).flat_map(|part| part.split(" or ")))
+        listed(
+            rest.split([',', '|', '•'])
+                .flat_map(|part| part.split(" or ")),
+        )
     };
     from_spec.or_else(from_description).unwrap_or_default()
 }
@@ -217,16 +220,26 @@ pub fn parse(text: &str) -> Parsed {
             let (spec, text) = split_columns(trimmed);
             let description =
                 short(text).or_else(|| description_below(&lines, index + 1, indent(line)));
-            // The lines under the option belong to its description too.
-            let below: Vec<&str> = lines[index + 1..]
+            // The lines under the option belong to its description too, blank
+            // ones included: a man page lists `Possible values:` as bullets
+            // between empty lines.
+            let below: Vec<String> = lines[index + 1..]
                 .iter()
                 .take_while(|next| {
-                    !next.trim().is_empty()
-                        && indent(next) > indent(line)
-                        && !next.trim_start().starts_with('-')
+                    next.trim().is_empty()
+                        || (indent(next) > indent(line) && !next.trim_start().starts_with('-'))
                 })
-                .take(6)
-                .map(|next| next.trim())
+                .filter(|next| !next.trim().is_empty())
+                .take(12)
+                .map(|next| {
+                    // A bullet (`•`, or `o` and `·` in the C locale) is one
+                    // more item of a list.
+                    let next = next.trim();
+                    ["• ", "o ", "· ", "* "]
+                        .iter()
+                        .find_map(|bullet| next.strip_prefix(bullet))
+                        .map_or(next.to_owned(), |item| format!(", {item}"))
+                })
                 .collect();
             let values = option_values(spec, &format!("{text} {}", below.join(" ")));
             for token in spec.split([',', ' ']).filter(|t| t.starts_with('-')) {
@@ -541,6 +554,20 @@ fn now() -> u64 {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn values_listed_under_the_option_are_found() {
+        let help = "Options:\n      --color[=<color>]\n          Color output based on file type. [possible values: always, auto, never]\n      --indicator-style <indicator-style>\n          Append indicator\n";
+        let man = "OPTIONS\n       --color\n              Color output based on file type.\n\n              Possible values:\n\n                     \u{2022} always\n\n                     \u{2022} auto\n\n                     \u{2022} never\n\n       --indicator-style\n              Append indicator\n";
+        let want = vec![(
+            "--color".to_owned(),
+            vec!["always".to_owned(), "auto".to_owned(), "never".to_owned()],
+        )];
+        assert_eq!(parse(help).values, want);
+        assert_eq!(parse(man).values, want);
+        assert_eq!(parse(&man.replace('\u{2022}', "o")).values, want);
+    }
+
     #[test]
     fn whatis_summary_prefers_commands() {
         let out = "printf (3)           - formatted output conversion\nprintf (1)           - format and print data\n";

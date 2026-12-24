@@ -375,3 +375,23 @@ fn kill_offers_processes_by_their_command_and_inserts_the_pid() {
             .all(|value| value.starts_with('-'))
     );
 }
+
+#[test]
+fn chmod_offers_modes_with_what_they_do() {
+    let completer = completer(std::env::temp_dir());
+    let found = completer.items(&split("chmod +"));
+    let item = found
+        .iter()
+        .find(|item| item.value == "+x")
+        .expect("+x offered");
+    assert_eq!(item.description.as_deref(), Some("everyone may run it"));
+    let numeric = completer.items(&split("chmod -R 7"));
+    assert!(numeric.iter().any(|item| item.value == "755"));
+    // After the mode come the files.
+    assert!(
+        completer
+            .items(&split("chmod +x "))
+            .iter()
+            .all(|item| item.value != "+x")
+    );
+}
