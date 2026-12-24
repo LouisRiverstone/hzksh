@@ -398,6 +398,20 @@ name = "español"
 "out: nothing kept; turn on [terminal] keep_output" = "out: nada guardado; activa [terminal] keep_output"
 "usage: out [N]" = "uso: out [N]"
 "With [terminal] keep_output on, prints what the Nth last command line wrote (1 = the last) as plain text, to pipe it on without running the command again: out | grep error." = "Con [terminal] keep_output activado, muestra lo que escribió la N-ésima línea de comandos anterior (1 = la última) como texto plano, para pasarlo por un pipe sin volver a ejecutar el comando: out | grep error."
+"nothing matches" = "nada coincide"
+"everyone may run it" = "todos pueden ejecutarlo"
+"the owner may run it" = "el dueño puede ejecutarlo"
+"nobody may run it" = "nadie puede ejecutarlo"
+"the owner may read and change it" = "el dueño puede leerlo y cambiarlo"
+"only the owner may change it" = "solo el dueño puede cambiarlo"
+"everyone may read it" = "todos pueden leerlo"
+"the owner reads and writes, the others only read" = "el dueño lee y escribe, los demás solo leen"
+"the owner and the group read and write, the others only read" = "el dueño y el grupo leen y escriben, los demás solo leen"
+"the owner does everything, the others read and run" = "el dueño hace todo, los demás leen y ejecutan"
+"the owner and the group do everything, the others read and run" = "el dueño y el grupo hacen todo, los demás leen y ejecutan"
+"only the owner reads and writes" = "solo el dueño lee y escribe"
+"only the owner, and the owner does everything" = "solo el dueño, y puede hacer todo"
+
 
 
 

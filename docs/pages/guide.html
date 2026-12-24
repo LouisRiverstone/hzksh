@@ -149,6 +149,13 @@ env diff                      # exported variables added (+), changed (~), remov
 <code>*PATH</code> in <code>env diff</code> shows only the directories added and
 removed.</p>
 
+<p>Tab knows a few more corners: <code>chmod &lt;Tab&gt;</code> offers the
+usual modes (<code>+x</code>, <code>644</code>, <code>755</code>…) with what each
+one does; short options a completion script lists bare (<code>tar -c -t
+-x</code>) get their description from the man page or <code>--help</code>; and
+after <code>=</code> an option offers its values (<code>ls --color=</code> gives
+<code>always</code>, <code>auto</code>, <code>never</code>). When nothing
+matches, the menu says so in your language.</p>
 <h2>Editing the line</h2>
 <ul>
   <li>The default keys are the emacs ones: <kbd>Ctrl+A</kbd>/<kbd>Ctrl+E</kbd>

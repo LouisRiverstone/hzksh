@@ -273,16 +273,138 @@ pub fn completion_menu(theme: &crate::theme::Theme) -> ReedlineMenu {
     let selected = Style::new().fg(accent).on(theme.selection.to_nu());
     // The `❯` that stands for the prompt while the menu is open.
     let marker = format!("{} ", theme.accent.wrap("❯"));
-    ReedlineMenu::EngineCompleter(Box::new(
-        ColumnarMenu::default()
-            .with_name(COMPLETION_MENU)
-            .with_marker(&marker)
-            .with_text_style(Style::new())
-            .with_selected_text_style(selected)
-            .with_match_text_style(Style::new().fg(accent))
-            .with_selected_match_text_style(selected.bold())
-            .with_description_text_style(theme.suggestion.to_nu().normal()),
-    ))
+    let menu = ColumnarMenu::default()
+        .with_name(COMPLETION_MENU)
+        .with_marker(&marker)
+        .with_text_style(Style::new())
+        .with_selected_text_style(selected)
+        .with_match_text_style(Style::new().fg(accent))
+        .with_selected_match_text_style(selected.bold())
+        .with_description_text_style(theme.suggestion.to_nu().normal());
+    let empty = theme.suggestion.wrap(&crate::i18n::tr("nothing matches"));
+    ReedlineMenu::EngineCompleter(Box::new(Completions {
+        inner: menu,
+        empty: empty.to_string(),
+    }))
+}
+
+/// The completion menu, saying "nothing matches" in the user's language
+/// and the theme's muted color where the editor would print its own
+/// `NO RECORDS FOUND`.
+struct Completions {
+    inner: ColumnarMenu,
+    empty: String,
+}
+
+impl reedline::Menu for Completions {
+    fn settings(&self) -> &reedline::MenuSettings {
+        self.inner.settings()
+    }
+    fn is_active(&self) -> bool {
+        self.inner.is_active()
+    }
+    fn set_active(&mut self, active: bool) {
+        self.inner.set_active(active);
+    }
+    fn clear_input(&mut self) {
+        self.inner.clear_input();
+    }
+    fn on_activate(&mut self) {
+        self.inner.on_activate();
+    }
+    fn on_deactivate(&mut self) {
+        self.inner.on_deactivate();
+    }
+    fn handle_menu_event(&mut self, event: &reedline::MenuEvent) {
+        self.inner.handle_menu_event(event);
+    }
+    fn menu_event(&mut self, event: reedline::MenuEvent) {
+        self.inner.menu_event(event);
+    }
+    fn can_quick_complete(&self) -> bool {
+        self.inner.can_quick_complete()
+    }
+    fn can_partially_complete(
+        &mut self,
+        values_updated: bool,
+        editor: &mut reedline::Editor,
+        completer: &mut dyn reedline::Completer,
+    ) -> bool {
+        self.inner
+            .can_partially_complete(values_updated, editor, completer)
+    }
+    fn update_values(
+        &mut self,
+        editor: &mut reedline::Editor,
+        completer: &mut dyn reedline::Completer,
+    ) {
+        self.inner.update_values(editor, completer);
+    }
+    fn reset_position(&mut self) {
+        self.inner.reset_position();
+    }
+    fn reload(
+        &mut self,
+        updated: bool,
+        editor: &mut reedline::Editor,
+        completer: &mut dyn reedline::Completer,
+    ) {
+        self.inner.reload(updated, editor, completer);
+    }
+    fn update_working_details(
+        &mut self,
+        editor: &mut reedline::Editor,
+        completer: &mut dyn reedline::Completer,
+        painter: &reedline::Painter,
+    ) {
+        self.inner
+            .update_working_details(editor, completer, painter);
+    }
+    fn replace_in_buffer(&self, editor: &mut reedline::Editor) {
+        self.inner.replace_in_buffer(editor);
+    }
+    fn menu_required_lines(&self, terminal_columns: u16) -> u16 {
+        self.inner.menu_required_lines(terminal_columns)
+    }
+    fn menu_string(&self, available_lines: u16, use_ansi_coloring: bool) -> String {
+        let text = self.inner.menu_string(available_lines, use_ansi_coloring);
+        match self.inner.get_values().is_empty() && text.contains("NO RECORDS FOUND") {
+            true if use_ansi_coloring => self.empty.clone(),
+            true => crate::prompt::style::strip_ansi(&self.empty),
+            false => text,
+        }
+    }
+    fn min_rows(&self) -> u16 {
+        self.inner.min_rows()
+    }
+    fn get_values(&self) -> &[reedline::Suggestion] {
+        self.inner.get_values()
+    }
+    fn results_are_provisional(&self) -> bool {
+        self.inner.results_are_provisional()
+    }
+    fn is_awaiting_first_answer(&self) -> bool {
+        self.inner.is_awaiting_first_answer()
+    }
+    fn is_visible(&self) -> bool {
+        self.inner.is_visible()
+    }
+    fn set_cursor_pos(&mut self, pos: (u16, u16)) {
+        self.inner.set_cursor_pos(pos);
+    }
+    fn selection_at(
+        &self,
+        column: u16,
+        menu_row: u16,
+        terminal_columns: u16,
+        available_lines: u16,
+    ) -> Option<usize> {
+        self.inner
+            .selection_at(column, menu_row, terminal_columns, available_lines)
+    }
+    fn set_selection(&mut self, index: usize) {
+        self.inner.set_selection(index);
+    }
 }
 
 /// The autosuggestion, in the theme's suggestion color.

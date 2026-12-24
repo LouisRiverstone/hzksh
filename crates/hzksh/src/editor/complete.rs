@@ -419,6 +419,26 @@ impl ShellCompleter {
         if let Some(items) = self.plugin(&words, &state.cwd, &state.glyphs) {
             return items;
         }
+        // `chmod <Tab>`: the usual modes, each with what it does.
+        let modes_wanted = words[0] == "chmod"
+            && words[1..words.len() - 1]
+                .iter()
+                .all(|arg| arg.starts_with('-'))
+            && !word.starts_with('-');
+        if modes_wanted {
+            return best(CHMOD_MODES.to_vec(), word, |(mode, _)| mode)
+                .into_iter()
+                .map(|((mode, what), matched)| Item {
+                    value: mode.to_owned(),
+                    display: mode.to_owned(),
+                    description: Some(crate::i18n::tr(what).into_owned()),
+                    complete: true,
+                    verbatim: true,
+                    style: None,
+                    matched,
+                })
+                .collect();
+        }
         // `kill <Tab>`: the user's processes, busiest first.
         if words[0] == "kill" && !word.starts_with(['-', '%']) {
             let processes = crate::procs::own();
@@ -465,6 +485,28 @@ impl ShellCompleter {
         paths(word, &state.cwd, state.home.as_deref(), dirs_only, &look)
     }
 }
+
+/// Modes `chmod` is most often given, and what each one does.
+const CHMOD_MODES: [(&str, &str); 12] = [
+    ("+x", "everyone may run it"),
+    ("u+x", "the owner may run it"),
+    ("-x", "nobody may run it"),
+    ("u+rw", "the owner may read and change it"),
+    ("go-w", "only the owner may change it"),
+    ("a+r", "everyone may read it"),
+    ("644", "the owner reads and writes, the others only read"),
+    (
+        "664",
+        "the owner and the group read and write, the others only read",
+    ),
+    ("755", "the owner does everything, the others read and run"),
+    (
+        "775",
+        "the owner and the group do everything, the others read and run",
+    ),
+    ("600", "only the owner reads and writes"),
+    ("700", "only the owner, and the owner does everything"),
+];
 
 /// Candidates of a `complete` definition: its words, then paths.
 fn from_spec(spec: &crate::shell::CompleteSpec, word: &str, state: &CompletionState) -> Vec<Item> {

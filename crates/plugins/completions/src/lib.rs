@@ -80,11 +80,46 @@ struct Installed {
 
 impl hzksh_api::Completer for Installed {
     fn complete(&self, ctx: &hzksh_api::CompletionCtx<'_>) -> Result<Vec<Candidate>, PluginError> {
-        let found = self.scripts.complete(ctx);
-        if !found.is_empty() {
-            return Ok(found);
+        let mut found = self.scripts.complete(ctx);
+        if found.is_empty() {
+            return self.help.complete(ctx);
         }
-        self.help.complete(ctx)
+        // A script splits `--color=` at the `=` and answers `always`: the
+        // word Tab replaces is the whole `--color=always`.
+        if let Some((option, _)) = ctx
+            .current_word()
+            .split_once('=')
+            .filter(|(option, _)| option.starts_with('-'))
+        {
+            for candidate in &mut found {
+                if !candidate.value.starts_with(&format!("{option}=")) {
+                    candidate.value = format!("{option}={}", candidate.value);
+                }
+            }
+        }
+        // Scripts give `-c -t -x` bare: the same index `explain` reads
+        // says what each one does.
+        let bare = found
+            .iter()
+            .any(|candidate| candidate.description.is_none());
+        let options = ctx.current_word().starts_with('-');
+        if bare
+            && options
+            && let Some(name) = ctx.words.first()
+            && let Some(parsed) = help::options_of(name, ctx.cwd)
+        {
+            for candidate in found
+                .iter_mut()
+                .filter(|candidate| candidate.description.is_none())
+            {
+                candidate.description = parsed
+                    .options
+                    .iter()
+                    .find(|option| option.value == candidate.value)
+                    .and_then(|option| option.description.clone());
+            }
+        }
+        Ok(found)
     }
 }
 
