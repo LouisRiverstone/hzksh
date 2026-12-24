@@ -321,6 +321,13 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Says what each part of a command line does: options from the man pages and --help installed, pipes, redirections, and why the shell would ask before running it. Alt+W shows the summary of the command under the cursor.",
     ),
     (
+        "mark",
+        "mark [name]",
+        "Marks the current directory (named after it by default), so cd @name goes back to it from anywhere; cd @name/sub goes inside it.",
+    ),
+    ("marks", "marks", "Lists the marks and their directories."),
+    ("unmark", "unmark name...", "Removes marks."),
+    (
         "times",
         "times",
         "Prints the user and system time used by the shell and by the commands it ran.",

@@ -60,6 +60,7 @@ phrases = [
   "usage:",
   "configure: run it in a terminal",
   "no snippets yet: save one with `snip add NAME TEMPLATE`",
+  "(missing)",
 ]
 
 messages = [
@@ -104,6 +105,8 @@ messages = [
   "a command from plugin {owner}",
   "it removes {target} and all below it",
   "it changes infrastructure with {tool}; the shell asks when the target looks like production",
+  "no such mark `@{name}`; `marks` lists them",
+  "mark: `{name}`: a mark name has only letters, digits, `.`, `-` and `_`",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -238,4 +241,7 @@ whole = [
   "the shell asks before running this line:",
   "no summary: it has no man page",
   "Says what each part of a command line does: options from the man pages and --help installed, pipes, redirections, and why the shell would ask before running it. Alt+W shows the summary of the command under the cursor.",
+  "Marks the current directory (named after it by default), so cd @name goes back to it from anywhere; cd @name/sub goes inside it.",
+  "Lists the marks and their directories.",
+  "Removes marks.",
 ]

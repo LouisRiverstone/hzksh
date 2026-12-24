@@ -60,6 +60,7 @@ name = "简体中文"
 "usage:" = "用法："
 "configure: run it in a terminal" = "configure：请在终端中运行"
 "no snippets yet: save one with `snip add NAME TEMPLATE`" = "还没有 snippet：用 `snip add NAME TEMPLATE` 保存一条"
+"(missing)" = "（已不存在）"
 
 [messages]
 "missing `{word}` to close the `{block}`" = "缺少 `{word}` 来结束 `{block}`"
@@ -103,6 +104,8 @@ name = "简体中文"
 "a command from plugin {owner}" = "来自插件 {owner} 的命令"
 "it removes {target} and all below it" = "删除 {target} 及其中的所有内容"
 "it changes infrastructure with {tool}; the shell asks when the target looks like production" = "用 {tool} 修改基础设施；目标看起来像生产环境时 shell 会询问"
+"no such mark `@{name}`; `marks` lists them" = "没有标记 `@{name}`；`marks` 会列出所有标记"
+"mark: `{name}`: a mark name has only letters, digits, `.`, `-` and `_`" = "mark：`{name}`：标记名只能包含字母、数字、`.`、`-` 和 `_`"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -235,5 +238,9 @@ name = "简体中文"
 "the shell asks before running this line:" = "运行这一行之前 shell 会询问："
 "no summary: it has no man page" = "没有摘要：它没有手册页"
 "Says what each part of a command line does: options from the man pages and --help installed, pipes, redirections, and why the shell would ask before running it. Alt+W shows the summary of the command under the cursor." = "说明命令行每一部分的作用：来自已安装的手册页和 --help 的选项、管道、重定向，以及 shell 运行前为何会询问。Alt+W 显示光标下命令的摘要。"
+"Marks the current directory (named after it by default), so cd @name goes back to it from anywhere; cd @name/sub goes inside it." = "标记当前目录（默认用目录名），之后 cd @name 可从任何地方回到这里；cd @name/sub 进入其中。"
+"Lists the marks and their directories." = "列出标记及其目录。"
+"Removes marks." = "删除标记。"
+
 
 

@@ -60,6 +60,7 @@ name = "português (Brasil)"
 "usage:" = "uso:"
 "configure: run it in a terminal" = "configure: rode num terminal"
 "no snippets yet: save one with `snip add NAME TEMPLATE`" = "nenhum snippet ainda: guarde um com `snip add NAME TEMPLATE`"
+"(missing)" = "(não existe mais)"
 
 [messages]
 "missing `{word}` to close the `{block}`" = "falta `{word}` para fechar o `{block}`"
@@ -103,6 +104,8 @@ name = "português (Brasil)"
 "a command from plugin {owner}" = "um comando do plugin {owner}"
 "it removes {target} and all below it" = "apaga {target} e tudo que está dentro"
 "it changes infrastructure with {tool}; the shell asks when the target looks like production" = "altera infraestrutura com {tool}; o shell pergunta quando o alvo parece produção"
+"no such mark `@{name}`; `marks` lists them" = "marca `@{name}` não existe; `marks` lista as marcas"
+"mark: `{name}`: a mark name has only letters, digits, `.`, `-` and `_`" = "mark: `{name}`: o nome de uma marca só tem letras, dígitos, `.`, `-` e `_`"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Muda o diretório: a home sem argumento, o anterior com -, CDPATH para nomes simples. -L mantém os links simbólicos no caminho."
@@ -235,5 +238,9 @@ name = "português (Brasil)"
 "the shell asks before running this line:" = "o shell pergunta antes de rodar esta linha:"
 "no summary: it has no man page" = "sem resumo: não tem man page"
 "Says what each part of a command line does: options from the man pages and --help installed, pipes, redirections, and why the shell would ask before running it. Alt+W shows the summary of the command under the cursor." = "Diz o que faz cada parte de uma linha de comando: opções tiradas das man pages e do --help instalados, pipes, redirecionamentos e por que o shell perguntaria antes de rodar. Alt+W mostra o resumo do comando sob o cursor."
+"Marks the current directory (named after it by default), so cd @name goes back to it from anywhere; cd @name/sub goes inside it." = "Marca o diretório atual (por padrão com o nome dele), para que cd @name volte a ele de qualquer lugar; cd @name/sub entra nele."
+"Lists the marks and their directories." = "Lista as marcas e seus diretórios."
+"Removes marks." = "Remove marcas."
+
 
 

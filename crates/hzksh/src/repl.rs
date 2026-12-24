@@ -127,6 +127,7 @@ fn completion_state(shell: &Shell) -> CompletionState {
             .cloned()
             .collect(),
         plain: shell.var("NO_COLOR").is_some_and(|value| !value.is_empty()),
+        marks: crate::marks::names(shell),
     }
 }
 

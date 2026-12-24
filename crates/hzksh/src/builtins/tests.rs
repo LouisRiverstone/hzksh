@@ -463,3 +463,27 @@ fn getopts_walks_the_options() {
     let attached = "OPTIND=1; getopts 'b:' o -bVALUE file; echo $o=$OPTARG $OPTIND";
     assert_eq!(out(&mut shell, attached), "b=VALUE 2\n");
 }
+
+#[test]
+fn marks_take_cd_back_to_a_directory() {
+    let mut shell = shell();
+    let home = std::env::temp_dir().join(format!("hzksh-mark-test-{}", std::process::id()));
+    let project = home.join("proj");
+    std::fs::create_dir_all(project.join("src")).unwrap();
+    shell
+        .vars
+        .set("XDG_DATA_HOME", &home.join("data").to_string_lossy());
+    run_line(&mut shell, &format!("cd {}", project.display()));
+    assert_eq!(run_line(&mut shell, "mark api"), 0);
+    run_line(&mut shell, "cd /");
+    assert_eq!(run_line(&mut shell, "cd @api/src"), 0);
+    assert_eq!(shell.cwd, project.join("src"));
+    assert_eq!(
+        out(&mut shell, "marks").split_whitespace().next(),
+        Some("@api")
+    );
+    assert_eq!(run_line(&mut shell, "cd @nothing 2>/dev/null"), 1);
+    assert_eq!(run_line(&mut shell, "unmark api"), 0);
+    assert_eq!(run_line(&mut shell, "cd @api 2>/dev/null"), 1);
+    let _ = std::fs::remove_dir_all(home);
+}

@@ -279,6 +279,20 @@ cd !$         # the last word of the last command
 !42  !-2      # entry 42 of fc -l, the one before the last
 echo !!:1     # one word of an event; also :$, :^ and :*</code></pre>
 
+<h2>Marks</h2>
+<p>A mark is a name for a directory you go back to often.</p>
+<pre><code>mark api                       # this directory is now @api
+mark                           # named after the directory
+cd @api                        # from anywhere
+cd @api/src/routes             # inside it
+marks                          # list them; a directory that is gone says so
+unmark api</code></pre>
+<p>Tab after <code>cd @</code> offers the marks with their directories.
+A directory really called <code>@api</code> in the current one still wins.
+Marks are kept in <code>~/.local/share/hzksh/marks.toml</code>. To list a
+directory when you enter it, set <code>list = true</code> under
+<code>[cd]</code>.</p>
+
 <h2>Jumping around with <code>z</code></h2>
 <p>Every <code>cd</code> is recorded. <code>z</code> goes to the most frequent and
 most recent directory that matches a few letters:</p>
