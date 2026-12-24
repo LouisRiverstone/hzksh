@@ -186,6 +186,8 @@ name = "português (Brasil)"
 "{hash} is already pushed: fixing it rewrites history and needs a force push. Go on?" = "{hash} já foi enviado: corrigi-lo reescreve o histórico e exige um push forçado. Continuar?"
 "the port is taken: `port {port}` shows what holds it and can stop it" = "a porta está ocupada: `port {port}` mostra quem a ocupa e pode encerrá-lo"
 "`{command}` is from another system; here: `{instead}`" = "`{command}` é de outro sistema; aqui: `{instead}`"
+"serving {shown_root}" = "servindo {shown_root}"
+"serve: port {which} is taken" = "serve: a porta {which} está ocupada"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Muda o diretório: a home sem argumento, o anterior com -, CDPATH para nomes simples. -L mantém os links simbólicos no caminho."
@@ -499,6 +501,13 @@ name = "português (Brasil)"
 "lines" = "linhas"
 "copied before" = "copiados antes"
 "cliphist: nothing copied yet" = "cliphist: nada copiado ainda"
+"Serves FOLDER (the current one by default) over HTTP until Ctrl+C, on port 8000 or the next free one. It prints the local address, the network address and a QR code of it for a phone. A folder answers with its index.html, or a listing. Read-only, and nothing outside the folder; --local answers this machine only." = "Serve FOLDER (por padrão, a pasta atual) por HTTP até o Ctrl+C, na porta 8000 ou na próxima livre. Mostra o endereço local, o da rede e um QR code dele para o celular. Uma pasta responde com o index.html dela, ou com a lista do que tem. Só leitura e nada fora da pasta; --local só atende esta máquina."
+"Draws the QR code of TEXT in the terminal." = "Desenha no terminal o QR code de TEXT."
+"under WSL with NAT networking this address is the VM's, which other devices cannot reach; networkingMode=mirrored in .wslconfig shares Windows' address" = "no WSL com rede NAT, este endereço é o da VM, que outros aparelhos não alcançam; networkingMode=mirrored no .wslconfig usa o endereço do Windows"
+"anyone on this network can read these files; --local keeps them to this machine" = "qualquer pessoa nesta rede pode ler estes arquivos; --local deixa só nesta máquina"
+"Ctrl+C stops" = "Ctrl+C para"
+"qr: the text is too long for a QR code" = "qr: o texto é longo demais para um QR code"
+
 
 
 

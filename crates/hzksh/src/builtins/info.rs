@@ -378,6 +378,16 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "With [terminal] keep_output on, prints what the Nth last command line wrote (1 = the last) as plain text, to pipe it on without running the command again: out | grep error.",
     ),
     (
+        "serve",
+        "serve [FOLDER] [--port N] [--local]",
+        "Serves FOLDER (the current one by default) over HTTP until Ctrl+C, on port 8000 or the next free one. It prints the local address, the network address and a QR code of it for a phone. A folder answers with its index.html, or a listing. Read-only, and nothing outside the folder; --local answers this machine only.",
+    ),
+    (
+        "qr",
+        "qr TEXT",
+        "Draws the QR code of TEXT in the terminal.",
+    ),
+    (
         "each",
         "each [-jN] TEMPLATE [ITEM...]",
         "Runs TEMPLATE once for each item, N at a time (the number of CPUs by default); without items, one per line of stdin. {} is the item, {.} the item without its extension, {/} its name without the folder and {//} its folder; with none of them the item goes at the end. Each run's output is printed whole when it ends, and at the end what failed, with its exit status.",

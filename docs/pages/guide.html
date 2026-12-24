@@ -117,6 +117,20 @@ pause between looks grows with the size of the tree. A command that writes
 into the watched folder starts itself again: point the patterns elsewhere or
 add the file to <code>.gitignore</code>.</p>
 
+<h2 id="serve">Sharing a folder on the network</h2>
+<p><code>serve</code> serves the current folder over HTTP until
+<kbd>Ctrl+C</kbd> (<code>serve dist</code> another one), on port 8000 or the
+next free one (<code>--port 3000</code> picks it). It prints the address for
+this machine, the one for the network and a QR code of it, so a phone on the
+same Wi-Fi opens it with its camera. A folder answers with its
+<code>index.html</code>, or a list of what it holds. It only reads, never
+shows anything outside the folder, and logs each request. Anyone on the
+network can read what it serves; <code>--local</code> answers only this
+machine. Under WSL with the default NAT networking, the network address is
+the virtual machine's and other devices cannot reach it;
+<code>networkingMode=mirrored</code> in <code>.wslconfig</code> shares the
+Windows address. <code>qr TEXT</code> draws the QR code of any text.</p>
+
 <h2 id="each">Running a command for many items</h2>
 <p><code>each -j4 'cwebp {} -o {.}.webp' *.png</code> runs the command once
 per item, four at a time (without <code>-j</code>, as many as there are

@@ -186,6 +186,8 @@ name = "Deutsch"
 "{hash} is already pushed: fixing it rewrites history and needs a force push. Go on?" = "{hash} ist bereits gepusht: die Korrektur schreibt die Historie um und braucht einen Force-Push. Weiter?"
 "the port is taken: `port {port}` shows what holds it and can stop it" = "der Port ist belegt: `port {port}` zeigt, wer ihn hält, und kann es beenden"
 "`{command}` is from another system; here: `{instead}`" = "`{command}` stammt von einem anderen System; hier: `{instead}`"
+"serving {shown_root}" = "stelle {shown_root} bereit"
+"serve: port {which} is taken" = "serve: Port {which} ist belegt"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Wechselt das Verzeichnis: ohne Argument ins Home-Verzeichnis, mit - ins vorherige, CDPATH für einfache Namen. -L behält symbolische Links im Pfad."
@@ -499,6 +501,13 @@ name = "Deutsch"
 "lines" = "Zeilen"
 "copied before" = "früher kopiert"
 "cliphist: nothing copied yet" = "cliphist: noch nichts kopiert"
+"Serves FOLDER (the current one by default) over HTTP until Ctrl+C, on port 8000 or the next free one. It prints the local address, the network address and a QR code of it for a phone. A folder answers with its index.html, or a listing. Read-only, and nothing outside the folder; --local answers this machine only." = "Stellt FOLDER (standardmäßig den aktuellen Ordner) per HTTP bereit, bis Ctrl+C, auf Port 8000 oder dem nächsten freien. Zeigt die lokale Adresse, die Netzwerkadresse und deren QR-Code fürs Handy. Ein Ordner antwortet mit seiner index.html oder einer Liste. Nur lesend, nichts außerhalb des Ordners; --local antwortet nur diesem Rechner."
+"Draws the QR code of TEXT in the terminal." = "Zeichnet den QR-Code von TEXT im Terminal."
+"under WSL with NAT networking this address is the VM's, which other devices cannot reach; networkingMode=mirrored in .wslconfig shares Windows' address" = "unter WSL mit NAT-Netzwerk ist das die Adresse der VM, die andere Geräte nicht erreichen; networkingMode=mirrored in .wslconfig teilt die Adresse von Windows"
+"anyone on this network can read these files; --local keeps them to this machine" = "jeder in diesem Netzwerk kann diese Dateien lesen; --local beschränkt sie auf diesen Rechner"
+"Ctrl+C stops" = "Ctrl+C beendet"
+"qr: the text is too long for a QR code" = "qr: der Text ist zu lang für einen QR-Code"
+
 
 
 

@@ -25,6 +25,7 @@ unicode-width = "0.2"
 png = "0.18"
 zune-jpeg = { version = "0.5", default-features = false, features = ["std"] }
 zune-core = "0.5"
+qrcode = { version = "0.15", default-features = false, features = ["std"] }
 crossterm = "0.29"
 regex = { version = "1.13", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 hzksh-api = { path = "../hzksh-api" }
