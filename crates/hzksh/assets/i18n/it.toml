@@ -126,6 +126,7 @@ name = "italiano"
 "{shown}: left as it was" = "{shown}: lasciato com'era"
 "{shown}: line endings changed; run it again" = "{shown}: fine riga cambiati; eseguilo di nuovo"
 "linpath: `{path}` is not a Windows path of this machine (C:\\... or \\\\wsl.localhost\\{distro}\\...)" = "linpath: `{path}` non è un percorso Windows di questa macchina (C:\\... o \\\\wsl.localhost\\{distro}\\...)"
+"saved the image as {file}" = "immagine salvata come {file}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia directory: la home senza argomenti, la precedente con -, CDPATH per i nomi semplici. -L mantiene i link simbolici nel percorso."
@@ -310,6 +311,10 @@ name = "italiano"
 "change them to Unix line endings? [y/N] " = "passare ai fine riga Unix? [y/N] "
 "winpath: only under WSL" = "winpath: solo sotto WSL"
 "linpath: only under WSL" = "linpath: solo sotto WSL"
+"pasteimg: the clipboard holds no image" = "pasteimg: gli appunti non contengono immagini"
+"no clipboard to read from" = "nessun appunto da leggere"
+"pasteimg: powershell.exe did not answer" = "pasteimg: powershell.exe non ha risposto"
+
 
 
 

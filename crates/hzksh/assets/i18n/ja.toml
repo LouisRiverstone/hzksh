@@ -126,6 +126,7 @@ name = "日本語"
 "{shown}: left as it was" = "{shown}: そのままにした"
 "{shown}: line endings changed; run it again" = "{shown}: 改行を変えた。もう一度実行して"
 "linpath: `{path}` is not a Windows path of this machine (C:\\... or \\\\wsl.localhost\\{distro}\\...)" = "linpath: `{path}` はこのマシンの Windows パスではない (C:\\... または \\\\wsl.localhost\\{distro}\\...)"
+"saved the image as {file}" = "画像を {file} として保存した"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -310,6 +311,10 @@ name = "日本語"
 "change them to Unix line endings? [y/N] " = "Unix の改行に変える? [y/N] "
 "winpath: only under WSL" = "winpath: WSL でのみ使える"
 "linpath: only under WSL" = "linpath: WSL でのみ使える"
+"pasteimg: the clipboard holds no image" = "pasteimg: クリップボードに画像がない"
+"no clipboard to read from" = "読み取れるクリップボードがない"
+"pasteimg: powershell.exe did not answer" = "pasteimg: powershell.exe が応答しなかった"
+
 
 
 

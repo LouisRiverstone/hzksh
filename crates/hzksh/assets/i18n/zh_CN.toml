@@ -126,6 +126,7 @@ name = "简体中文"
 "{shown}: left as it was" = "{shown}：保持原样"
 "{shown}: line endings changed; run it again" = "{shown}：换行符已修改；请再运行一次"
 "linpath: `{path}` is not a Windows path of this machine (C:\\... or \\\\wsl.localhost\\{distro}\\...)" = "linpath：`{path}` 不是这台机器的 Windows 路径（C:\\... 或 \\\\wsl.localhost\\{distro}\\...）"
+"saved the image as {file}" = "图片已保存为 {file}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -310,6 +311,10 @@ name = "简体中文"
 "change them to Unix line endings? [y/N] " = "改成 Unix 换行符？[y/N] "
 "winpath: only under WSL" = "winpath：仅在 WSL 中可用"
 "linpath: only under WSL" = "linpath：仅在 WSL 中可用"
+"pasteimg: the clipboard holds no image" = "pasteimg：剪贴板里没有图片"
+"no clipboard to read from" = "没有可读取的剪贴板"
+"pasteimg: powershell.exe did not answer" = "pasteimg：powershell.exe 没有响应"
+
 
 
 

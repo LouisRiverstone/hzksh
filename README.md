@@ -610,7 +610,7 @@ fill = "·"
 | `history` | `history [n]` lists numbered entries, `history -d N` deletes one, `history -c` clears it; `hl` pages through all of it, `hs <text>` searches it, `hsi <text>` ignores case. |
 | `per_directory_history` | `Ctrl+G` switches `↑` / `↓` and `Ctrl+R` between all commands and the ones run in this directory. |
 | `nvm` | `nvm use`, `nvm ls` and `nvm current` run natively. Other `nvm` commands run through `nvm.sh`. |
-| `clipboard` | `copypath` and `copyfile`. |
+| `clipboard` | `copypath`, `copyfile` and `clipcopy` put things on the clipboard; `clippaste` prints it (Windows line endings made Unix ones), Alt+V puts it in the line, and `pasteimg FILE.png` saves the image on it. Under WSL it reads through `win32yank.exe` when installed, else one `powershell.exe` kept open for the session; Alt+Shift+C copies the current folder as Windows writes it. |
 | `copybuffer` | `Ctrl+O` copies the line being typed without running it. |
 | `bat` | When `bat` (or `batcat` on Debian and Ubuntu) is installed, `cat` runs it for syntax highlighting, line numbers and git marks. Into pipes and files the output stays plain. |
 | `jsontools` | `pp_json` prints JSON from stdin indented and colored (`curl -s url \| pp_json`); `json .items[0].name file.json` takes a value out (`-r` raw text, `keys`, `length`, `[]` for every item); `table` lines up text, CSV (`-s ,`) or JSON in columns; also `is_json`, `urlencode_json` and `urldecode_json`. |
