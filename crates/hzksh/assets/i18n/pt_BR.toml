@@ -161,6 +161,12 @@ name = "português (Brasil)"
 "left out, a line looks like a secret: {name}" = "fora da sincronização, uma linha parece segredo: {name}"
 "copied the last output ({count} lines)" = "saída do último comando copiada ({count} linhas)"
 "out: only {count} outputs kept" = "out: só {count} saídas guardadas"
+"a newer commit exists: hzksh plugin update {name}" = "há um commit mais novo: hzksh plugin update {name}"
+"{name} is not a hzksh plugin: its Cargo.toml does not depend on hzksh-api" = "{name} não é um plugin do hzksh: o Cargo.toml dele não depende de hzksh-api"
+"{url}: no repository there, or it cannot be read ({why})" = "{url}: não há repositório aí, ou não dá para ler ({why})"
+"hzksh: left {name} out: {why}" = "hzksh: {name} ficou de fora: {why}"
+"hzksh: built without {names}: fix them or `hzksh plugin remove` them" = "hzksh: compilado sem {names}: corrija ou use `hzksh plugin remove`"
+"{name} is not a plugin from git in plugins.toml" = "{name} não é um plugin vindo de git no plugins.toml"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Muda o diretório: a home sem argumento, o anterior com -, CDPATH para nomes simples. -L mantém os links simbólicos no caminho."
@@ -411,6 +417,12 @@ name = "português (Brasil)"
 "the owner and the group do everything, the others read and run" = "o dono e o grupo fazem tudo, os outros leem e executam"
 "only the owner reads and writes" = "só o dono lê e escreve"
 "only the owner, and the owner does everything" = "só o dono, e ele faz tudo"
+"not built yet" = "ainda não compilado"
+"it was written for another version of hzksh-api" = "foi escrito para outra versão do hzksh-api"
+"no plugin from git in plugins.toml" = "nenhum plugin vindo de git no plugins.toml"
+
+
+
 
 
 

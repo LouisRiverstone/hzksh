@@ -12,7 +12,9 @@ const USAGE: &str = "usage:
   hzksh plugin new <name> [dir]        scaffold a plugin crate
   hzksh plugin add <path|git-url> [--name n] [--branch b|--tag t|--rev r]
   hzksh plugin remove <name>
-  hzksh plugin list
+  hzksh plugin list                    with the commit of each one from git
+  hzksh plugin update [name] [--install-to path]
+                                       newer commits of git plugins, then rebuild
 then: hzksh rebuild";
 
 fn bad_args(message: &str) -> ShellError {
@@ -35,7 +37,8 @@ pub fn run(args: &[String], env: &Env, compiled: &[Box<dyn Plugin>]) -> Result<(
             let target = args
                 .get(1)
                 .ok_or_else(|| bad_args("missing path or git url"))?;
-            let entry = entry_for(target, &args[2..])?;
+            let named = args[2..].iter().any(|flag| flag == "--name");
+            let entry = verify(entry_for(target, &args[2..])?, named)?;
             let mut entries = manifest::load(&manifest_file)?;
             if entries.iter().any(|e| e.name == entry.name) {
                 return Err(ShellError::new(
@@ -65,14 +68,73 @@ pub fn run(args: &[String], env: &Env, compiled: &[Box<dyn Plugin>]) -> Result<(
         Some("list") | None => {
             let names: Vec<&str> = compiled.iter().map(|p| p.name()).collect();
             println!("compiled in: {}", names.join(", "));
+            let lock =
+                std::fs::read_to_string(env.data_dir.join("build/Cargo.lock")).unwrap_or_default();
             for entry in manifest::load(&manifest_file)? {
-                let origin = match &entry.origin {
-                    Origin::Path(path) => path.clone(),
-                    Origin::Git { url, .. } => url.clone(),
+                let line = match &entry.origin {
+                    Origin::Path(path) => format!("crate {}: {path}", entry.name),
+                    Origin::Git { url, reference } => {
+                        let built = locked_commit(&lock, &entry.name);
+                        let pinned = reference
+                            .as_ref()
+                            .map(|(kind, value)| format!(" ({kind} {value})"))
+                            .unwrap_or_default();
+                        let at = built.as_deref().map_or_else(
+                            || crate::i18n::tr("not built yet").into_owned(),
+                            |commit| commit.chars().take(10).collect(),
+                        );
+                        let newer = built.as_deref().is_some_and(|commit| {
+                            remote_commit(url, reference.as_ref())
+                                .is_some_and(|remote| remote != commit)
+                        });
+                        let note = match newer {
+                            true => format!(
+                                "; {}",
+                                crate::i18n::tr(&format!(
+                                    "a newer commit exists: hzksh plugin update {}",
+                                    entry.name
+                                ))
+                            ),
+                            false => String::new(),
+                        };
+                        format!("crate {}: {url}{pinned} @ {at}{note}", entry.name)
+                    }
                 };
-                println!("crate {}: {origin}", entry.name);
+                println!("{line}");
             }
             Ok(())
+        }
+        Some("update") => {
+            // `update [name] [--install-to path]`: the options go to rebuild.
+            let name = args.get(1).filter(|arg| !arg.starts_with("--"));
+            let options = &args[1 + usize::from(name.is_some())..];
+            let entries = manifest::load(&manifest_file)?;
+            let wanted: Vec<&Entry> = entries
+                .iter()
+                .filter(|entry| matches!(entry.origin, Origin::Git { .. }))
+                .filter(|entry| name.is_none_or(|name| *name == entry.name))
+                .collect();
+            if wanted.is_empty() {
+                let why = match name {
+                    Some(name) => format!("{name} is not a plugin from git in plugins.toml"),
+                    None => "no plugin from git in plugins.toml".to_owned(),
+                };
+                return Err(ShellError::new(
+                    PLUGIN_NOT_FOUND,
+                    crate::i18n::tr(&why).into_owned(),
+                ));
+            }
+            let project = env.data_dir.join("build");
+            if project.join("Cargo.lock").exists() {
+                let cargo = super::rebuild::cargo_binary()?;
+                for entry in &wanted {
+                    let _ = std::process::Command::new(&cargo)
+                        .args(["update", "-q", "-p", &entry.name])
+                        .current_dir(&project)
+                        .status();
+                }
+            }
+            super::rebuild::run(options, env)
         }
         Some(other) => Err(bad_args(&format!("unknown subcommand {other}"))),
     }
@@ -96,6 +158,143 @@ fn package_name(dir: &Path) -> Result<String, ShellError> {
                 format!("{}: no package name", file.display()),
             )
         })
+}
+
+/// The commit `Cargo.lock` of the build project holds for `name`:
+/// `source = "git+URL?tag=v1#<commit>"`.
+pub fn locked_commit(lock: &str, name: &str) -> Option<String> {
+    let mut lines = lock.lines();
+    while let Some(line) = lines.next() {
+        if line.trim() != format!("name = \"{name}\"") {
+            continue;
+        }
+        for next in lines.by_ref() {
+            if next.trim().is_empty() {
+                break;
+            }
+            if let Some(source) = next.trim().strip_prefix("source = \"git+") {
+                return source
+                    .trim_end_matches('"')
+                    .rsplit_once('#')
+                    .map(|(_, commit)| commit.to_owned());
+            }
+        }
+        return None;
+    }
+    None
+}
+
+fn git_quiet() -> std::process::Command {
+    let mut git = std::process::Command::new("git");
+    // Never stop to ask for a password: a private repository fails at once.
+    git.env("GIT_TERMINAL_PROMPT", "0")
+        .stdin(std::process::Stdio::null());
+    git
+}
+
+/// The commit the remote has for the reference (or HEAD).
+fn remote_commit(url: &str, reference: Option<&(String, String)>) -> Option<String> {
+    let name = match reference {
+        Some((kind, value)) if kind == "rev" => return Some(value.clone()),
+        Some((_, value)) => value.as_str(),
+        None => "HEAD",
+    };
+    let output = git_quiet().args(["ls-remote", url, name]).output().ok()?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.lines()
+        .next()
+        .and_then(|line| line.split_whitespace().next())
+        .map(str::to_owned)
+}
+
+/// The package name of a plugin crate in `dir`, or why it is not one: a
+/// plugin depends on `hzksh-api`.
+fn plugin_crate(dir: &Path) -> Result<String, ShellError> {
+    let name = package_name(dir)?;
+    let text = std::fs::read_to_string(dir.join("Cargo.toml")).unwrap_or_default();
+    let table: toml::Table = text.parse().unwrap_or_default();
+    let depends = ["dependencies", "build-dependencies"]
+        .iter()
+        .filter_map(|section| table.get(*section).and_then(toml::Value::as_table))
+        .any(|deps| deps.contains_key("hzksh-api"));
+    match depends {
+        true => Ok(name),
+        false => Err(ShellError::new(
+            PLUGIN_INVALID,
+            crate::i18n::tr(&format!(
+                "{name} is not a hzksh plugin: its Cargo.toml does not depend on hzksh-api"
+            ))
+            .into_owned(),
+        )),
+    }
+}
+
+/// Checks before `add` writes anything: a directory holds a plugin crate;
+/// a git URL is reachable and holds one (fetched once, shallow). The entry
+/// takes the crate's package name unless `--name` gave one.
+fn verify(mut entry: Entry, named: bool) -> Result<Entry, ShellError> {
+    let package = match &entry.origin {
+        Origin::Path(path) => plugin_crate(Path::new(path))?,
+        Origin::Git { url, reference } => {
+            let dir =
+                std::env::temp_dir().join(format!("hzksh-plugin-check-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            let mut clone = git_quiet();
+            clone.args(["clone", "-q"]);
+            match reference {
+                Some((kind, value)) if kind != "rev" => {
+                    clone.args(["--depth", "1", "--branch", value]);
+                }
+                Some(_) => {}
+                None => {
+                    clone.args(["--depth", "1"]);
+                }
+            }
+            let output = clone
+                .arg(url)
+                .arg(&dir)
+                .output()
+                .map_err(|error| ShellError::new(PLUGIN_NOT_FOUND, format!("git: {error}")))?;
+            if !output.status.success() {
+                let _ = std::fs::remove_dir_all(&dir);
+                let why = String::from_utf8_lossy(&output.stderr);
+                let why = why
+                    .lines()
+                    .rfind(|line| !line.trim().is_empty())
+                    .unwrap_or_default()
+                    .trim()
+                    .to_owned();
+                return Err(ShellError::new(
+                    PLUGIN_NOT_FOUND,
+                    crate::i18n::tr(&format!(
+                        "{url}: no repository there, or it cannot be read ({why})"
+                    ))
+                    .into_owned(),
+                ));
+            }
+            if let Some((_, rev)) = reference.as_ref().filter(|(kind, _)| kind == "rev") {
+                let checked = git_quiet()
+                    .arg("-C")
+                    .arg(&dir)
+                    .args(["checkout", "-q", rev])
+                    .status();
+                if !checked.is_ok_and(|status| status.success()) {
+                    let _ = std::fs::remove_dir_all(&dir);
+                    return Err(ShellError::new(
+                        PLUGIN_NOT_FOUND,
+                        format!("{url}: no commit {rev}"),
+                    ));
+                }
+            }
+            let found = plugin_crate(&dir);
+            let _ = std::fs::remove_dir_all(&dir);
+            found?
+        }
+    };
+    if !named {
+        entry.name = package;
+    }
+    Ok(entry)
 }
 
 /// `add` arguments → manifest entry. A local directory is read for its
@@ -236,6 +435,42 @@ impl Command for Greet {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_lock_file_gives_the_built_commit() {
+        let lock = "[[package]]\nname = \"hzk-weather\"\nversion = \"0.1.0\"\nsource = \"git+https://github.com/me/hzk-weather?tag=v2#0123456789abcdef\"\n\n[[package]]\nname = \"other\"\n";
+        assert_eq!(
+            locked_commit(lock, "hzk-weather").as_deref(),
+            Some("0123456789abcdef")
+        );
+        assert_eq!(locked_commit(lock, "other"), None);
+        assert_eq!(locked_commit(lock, "missing"), None);
+    }
+
+    #[test]
+    fn add_refuses_what_is_not_a_plugin() {
+        let dir = std::env::temp_dir().join(format!("hzksh-not-plugin-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("Cargo.toml"),
+            "[package]\nname = \"plain\"\n[dependencies]\nserde = \"1\"\n",
+        )
+        .unwrap();
+        let entry = entry_for(dir.to_str().unwrap(), &[]).unwrap();
+        let error = verify(entry, false).unwrap_err();
+        assert_eq!(error.code, PLUGIN_INVALID);
+        assert!(error.message.contains("hzksh-api"), "{}", error.message);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn add_refuses_a_repository_that_does_not_exist() {
+        let missing = std::env::temp_dir().join(format!("hzksh-no-repo-{}", std::process::id()));
+        let url = format!("file://{}", missing.display());
+        let entry = entry_for(&url, &[]).unwrap();
+        let error = verify(entry, false).unwrap_err();
+        assert_eq!(error.code, PLUGIN_NOT_FOUND);
+    }
 
     #[test]
     fn git_urls_name_the_entry() {
