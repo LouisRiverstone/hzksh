@@ -352,10 +352,7 @@ impl Config {
 }
 
 pub fn config_dir(vars: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
-    if let Some(dir) = vars("XDG_CONFIG_HOME").filter(|d| !d.is_empty()) {
-        return Some(PathBuf::from(dir).join("hzksh"));
-    }
-    vars("HOME").map(|home| PathBuf::from(home).join(".config/hzksh"))
+    hzksh_api::paths::config_home(vars).map(|dir| dir.join("hzksh"))
 }
 
 #[cfg(test)]

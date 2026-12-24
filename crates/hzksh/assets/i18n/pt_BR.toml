@@ -117,6 +117,8 @@ name = "português (Brasil)"
 "reminder {id} at {time}" = "lembrete {id} às {time}"
 "later {id} runs at {time}: {command}" = "later {id} roda às {time}: {command}"
 "later: nothing waiting as {id}; `later list` shows them" = "later: nada esperando como {id}; `later list` mostra a lista"
+"removed ~/.cache/hzksh-remote on {host}" = "removido ~/.cache/hzksh-remote em {host}"
+"hzksh ssh: {reason}; opening the host's own shell" = "hzksh ssh: {reason}; abrindo o shell do próprio host"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Muda o diretório: a home sem argumento, o anterior com -, CDPATH para nomes simples. -L mantém os links simbólicos no caminho."

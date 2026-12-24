@@ -92,11 +92,10 @@ pub struct EditorShared {
 }
 
 pub fn history_path(home: Option<&str>) -> Option<PathBuf> {
-    let data = std::env::var("XDG_DATA_HOME")
-        .ok()
-        .filter(|d| !d.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| home.map(|h| PathBuf::from(h).join(".local/share")))?;
+    let data = hzksh_api::paths::data_home(&|name| match name {
+        "HOME" => home.map(str::to_owned),
+        other => std::env::var(other).ok(),
+    })?;
     Some(data.join("hzksh/history.db"))
 }
 

@@ -10,17 +10,9 @@ use crate::shell::Shell;
 pub const MARK_IO: &str = "MARK_IO";
 pub const MARK_NOT_FOUND: &str = "MARK_NOT_FOUND";
 
-/// Where marks are kept: `$XDG_DATA_HOME/hzksh/marks.toml`.
+/// Where marks are kept: `hzksh/marks.toml` in the data folder.
 pub fn file(shell: &Shell) -> Option<PathBuf> {
-    let data = shell
-        .var("XDG_DATA_HOME")
-        .filter(|dir| !dir.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| {
-            shell
-                .var("HOME")
-                .map(|home| Path::new(&home).join(".local/share"))
-        })?;
+    let data = hzksh_api::paths::data_home(&|name| shell.var(name))?;
     Some(data.join("hzksh/marks.toml"))
 }
 

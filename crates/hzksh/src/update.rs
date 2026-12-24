@@ -22,7 +22,7 @@ pub const UPDATE_UNSIGNED: &str = "UPDATE_UNSIGNED";
 
 /// The public key releases are signed with (minisign, Ed25519); the same
 /// as `packaging/minisign.pub` and `install.sh`.
-const RELEASE_KEY: &str = "untrusted comment: minisign public key: 98A2E8A03B62E5B7\nRWS35WI7oOiimINl5bCvX/SJV0sr8gYm22sC1hnTcQtV/9t45+pT+ZWg";
+pub const RELEASE_KEY: &str = "untrusted comment: minisign public key: 98A2E8A03B62E5B7\nRWS35WI7oOiimINl5bCvX/SJV0sr8gYm22sC1hnTcQtV/9t45+pT+ZWg";
 
 const REPO: &str = "LouisRiverstone/hzksh";
 const CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -345,7 +345,7 @@ pub fn check_signed(
 
 /// Downloads asset `name` of release `tag` into `dir`, with `gh` when it
 /// is logged in, else over HTTPS.
-fn download(tag: &str, name: &str, dir: &Path) -> bool {
+pub fn download(tag: &str, name: &str, dir: &Path) -> bool {
     let dir_text = dir.display().to_string();
     let args = [
         "release",

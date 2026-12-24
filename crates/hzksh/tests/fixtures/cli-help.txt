@@ -37,6 +37,7 @@ commands:
   rebuild                  rebuild the binary with the plugins in config.toml
   bug-report               the text of an issue to paste; nothing is sent
   tour                     a five-minute lesson in a practice shell
+  ssh HOST                 this shell, with your config, on another Linux machine
 
 $ hzksh bug-report --help
 usage: hzksh bug-report
@@ -107,6 +108,11 @@ lists the color themes, draws one, or shares one as a file
 $ hzksh tour --help
 usage: hzksh tour
 a five-minute lesson in a practice shell: suggestions, Tab, Ctrl+R, abbreviations, z and configure
+
+$ hzksh ssh --help
+usage: hzksh ssh [--clean] [--rc] [SSH OPTIONS] HOST
+opens hzksh on a Linux host with your config, kept in ~/.cache/hzksh-remote there;
+--rc also takes ~/.hzkshrc; --clean removes that folder from the host
 
 $ hzksh uninstall --help
 usage: hzksh uninstall [--purge] [--yes]

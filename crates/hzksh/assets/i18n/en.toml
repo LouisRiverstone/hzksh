@@ -118,6 +118,8 @@ messages = [
   "reminder {id} at {time}",
   "later {id} runs at {time}: {command}",
   "later: nothing waiting as {id}; `later list` shows them",
+  "removed ~/.cache/hzksh-remote on {host}",
+  "hzksh ssh: {reason}; opening the host's own shell",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.

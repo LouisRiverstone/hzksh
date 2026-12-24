@@ -209,6 +209,13 @@ Plain files, files of `: <time>:<seconds>;command` lines and files of
 `- cmd:` entries are understood. Times are kept, a command repeated many
 times is kept once at its last run, and running it again adds nothing new.
 
+`hzksh ssh server` opens hzksh on a Linux host with your config: the binary
+(this one, or the static build of this version for another architecture) and
+the config folder go to `~/.cache/hzksh-remote` there, with history and data
+beside them; nothing else on the host changes. `--rc` also takes
+`~/.hzkshrc`, `--clean` removes the folder, and when a step fails the host's
+own shell opens instead.
+
 `hzksh tour` is a five-minute lesson in a practice shell (suggestions, Tab,
 Ctrl+R, abbreviations, `z`, the palette), in a temporary folder with a history
 of its own; `next` goes to the next step and `exit` removes the folder.

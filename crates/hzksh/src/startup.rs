@@ -89,6 +89,7 @@ commands:
   rebuild                  rebuild the binary with the plugins in config.toml
   bug-report               the text of an issue to paste; nothing is sent
   tour                     a five-minute lesson in a practice shell
+  ssh HOST                 this shell, with your config, on another Linux machine
 ";
 
 /// `-lic` as `-l -i -c`, as editors and terminals call shells, up to the

@@ -18,6 +18,7 @@ mod profile;
 mod rebuild;
 mod record;
 mod share;
+mod ssh;
 mod stats;
 mod theme;
 mod tour;
@@ -84,9 +85,7 @@ fn resolve_source(config: &Config) -> Source {
 fn env() -> Result<Env, ShellError> {
     let config_dir =
         config_dir(&var).ok_or_else(|| ShellError::new("CONFIG_INVALID", "HOME is not set"))?;
-    let data_dir = var("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .or_else(|| var("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+    let data_dir = hzksh_api::paths::data_home(&var)
         .ok_or_else(|| ShellError::new("CONFIG_INVALID", "HOME is not set"))?
         .join("hzksh");
     let (config, _) = Config::load(&config_dir.join("config.toml"));
@@ -99,7 +98,7 @@ fn env() -> Result<Env, ShellError> {
 
 /// What `hzksh <command> --help` prints. Part of the stable surface: the
 /// snapshot in `tests/fixtures/cli-help.txt` changes only on purpose.
-pub const USAGES: [(&str, &str); 18] = [
+pub const USAGES: [(&str, &str); 19] = [
     (
         "bug-report",
         "usage: hzksh bug-report\n\
@@ -172,6 +171,10 @@ pub const USAGES: [(&str, &str); 18] = [
                 lists the color themes, draws one, or shares one as a file",
     ),
     (
+        "ssh",
+        "usage: hzksh ssh [--clean] [--rc] [SSH OPTIONS] HOST\nopens hzksh on a Linux host with your config, kept in ~/.cache/hzksh-remote there;\n--rc also takes ~/.hzkshrc; --clean removes that folder from the host",
+    ),
+    (
         "tour",
         "usage: hzksh tour\na five-minute lesson in a practice shell: suggestions, Tab, Ctrl+R, abbreviations, z and configure",
     ),
@@ -189,7 +192,7 @@ pub const USAGES: [(&str, &str); 18] = [
 /// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
 /// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
-    const COMMANDS: [&str; 18] = [
+    const COMMANDS: [&str; 19] = [
         "bug-report",
         "keys",
         "plugin",
@@ -208,6 +211,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "stats",
         "record",
         "tour",
+        "ssh",
     ];
     let command = args.get(1)?.as_str();
     if !COMMANDS.contains(&command) {
@@ -261,6 +265,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "record" => record::run(&args[2..]),
         "bug-report" => bug_report::run(&args[2..]),
         "tour" => tour::run(&args[2..]),
+        "ssh" => ssh::run(&args[2..]),
         _ => return None,
     };
     Some(match result {

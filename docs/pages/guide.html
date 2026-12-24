@@ -310,6 +310,22 @@ reads it every time). It never becomes a variable of the session, so
 <code>env</code>, <code>set</code>, <code>set -x</code> and the history
 never show it.</p>
 
+<h2>The same shell on another machine</h2>
+<p><code>hzksh ssh server</code> opens hzksh on a Linux host, with your
+config and theme. It sends this binary when the host has the same
+architecture (else the static build of this version, downloaded from the
+release and checked against its signature) and your config folder, all into
+<code>~/.cache/hzksh-remote</code> on the host. History and the other data
+stay there too, and the programs on the host still find their own config
+where it was. The next time only the config is sent again. Options before
+the host go to ssh as they are (<code>hzksh ssh -p 2222 me@server</code>),
+and every step shares one connection, so a password is asked once.</p>
+<p><code>--rc</code> also takes <code>~/.hzkshrc</code>; it is left behind by
+default because it often holds keys and paths of this machine.
+<code>hzksh ssh --clean server</code> removes the folder from the host. When a
+step fails (the host is not Linux, the binary does not run there), the
+host's own shell opens instead, with a line saying why.</p>
+
 <h2>JSON and tables</h2>
 <p><code>json</code> takes a value out of a JSON document, from a file or
 standard input, with no other program needed:</p>
