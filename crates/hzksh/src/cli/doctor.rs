@@ -186,6 +186,111 @@ fn wsl_checks(vars: &dyn Fn(&str) -> Option<String>) -> Vec<Check> {
     checks
 }
 
+/// Under WSL: its version, systemd, interop, `appendWindowsPath`, a
+/// project on the Windows disk, the memory limit and the clock.
+fn wsl_health(vars: &dyn Fn(&str) -> Option<String>) -> Vec<Check> {
+    if vars("WSL_DISTRO_NAME").is_none_or(|name| name.is_empty()) {
+        return Vec::new();
+    }
+    let mut checks = Vec::new();
+    let version = std::fs::read_to_string("/proc/version").unwrap_or_default();
+    let two = version.contains("WSL2");
+    checks.push(Check::new(
+        Level::Ok,
+        if two { "WSL 2" } else { "WSL 1" },
+        "",
+    ));
+    let conf = std::fs::read_to_string("/etc/wsl.conf").unwrap_or_default();
+    let systemd =
+        std::fs::read_to_string("/proc/1/comm").is_ok_and(|name| name.trim() == "systemd");
+    checks.push(match systemd {
+        true => Check::new(Level::Ok, "systemd runs", ""),
+        false => Check::new(
+            Level::Warn,
+            "systemd is off: services such as docker do not start by themselves",
+            "add `systemd=true` under [boot] in /etc/wsl.conf, then run `wsl.exe --shutdown` and open the terminal again",
+        ),
+    });
+    let interop = ["WSLInterop", "WSLInterop-late"]
+        .iter()
+        .any(|name| Path::new("/proc/sys/fs/binfmt_misc").join(name).exists());
+    checks.push(match interop {
+        true => Check::new(Level::Ok, "Windows programs run from Linux (interop)", ""),
+        false => Check::new(
+            Level::Warn,
+            "interop is off: Windows programs (explorer.exe, clip.exe, code) cannot run from here",
+            "set `enabled=true` under [interop] in /etc/wsl.conf, then run `wsl.exe --shutdown`",
+        ),
+    });
+    let appended = crate::wsl::ini_value(&conf, "interop", "appendWindowsPath")
+        .is_none_or(|value| !value.eq_ignore_ascii_case("false"));
+    checks.push(Check::new(
+        Level::Ok,
+        match appended {
+            true => "Windows folders are added to PATH (appendWindowsPath)",
+            false => "Windows folders are not added to PATH (appendWindowsPath = false)",
+        },
+        "",
+    ));
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let on_windows_disk = cwd
+        .to_str()
+        .and_then(|dir| dir.strip_prefix("/mnt/"))
+        .is_some_and(|rest| {
+            rest.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+                && rest.chars().nth(1).is_none_or(|c| c == '/')
+        });
+    if on_windows_disk && cwd.join(".git").exists() {
+        checks.push(Check::new(
+            Level::Warn,
+            format!("{} is on the Windows disk: git and builds run many times slower there", cwd.display()),
+            "keep projects under ~ (move it with `mv`); Windows still opens them at \\\\wsl.localhost\\<distro>\\home\\...",
+        ));
+    }
+    let data = hzksh_api::paths::data_home(vars);
+    if two {
+        let limit = crate::wsl::user_folder(data.as_deref())
+            .and_then(|home| std::fs::read_to_string(home.join(".wslconfig")).ok())
+            .and_then(|text| crate::wsl::ini_value(&text, "wsl2", "memory"));
+        let total = std::fs::read_to_string("/proc/meminfo")
+            .ok()
+            .and_then(|info| {
+                info.lines().find_map(|line| {
+                    line.strip_prefix("MemTotal:").map(|kb| {
+                        kb.trim()
+                            .trim_end_matches(" kB")
+                            .trim()
+                            .parse::<u64>()
+                            .unwrap_or(0)
+                    })
+                })
+            })
+            .map(|kb| format!("{:.1} GB", kb as f64 / 1_048_576.0))
+            .unwrap_or_default();
+        checks.push(Check::new(
+            Level::Ok,
+            match limit {
+                Some(limit) => format!("memory for WSL: {limit}, set in .wslconfig ({total} seen)"),
+                None => {
+                    format!("memory for WSL: {total}, Windows' default (no memory = in .wslconfig)")
+                }
+            },
+            "",
+        ));
+    }
+    if let Some(offset) = crate::wsl::clock_offset(data.as_deref()) {
+        checks.push(match offset.abs() > 30 {
+            false => Check::new(Level::Ok, "the clock agrees with Windows", ""),
+            true => Check::new(
+                Level::Warn,
+                format!("the Linux clock is {}s off Windows' (usual after Windows sleeps): TLS, git and make fail", offset.abs()),
+                "run `sudo hwclock -s`; if it does not help, `wsl.exe --shutdown` and open the terminal again",
+            ),
+        });
+    }
+    checks
+}
+
 /// Windows Terminal draws with the fonts Windows has, not Linux's.
 fn nerd_font_check() -> Check {
     match crate::wsl::nerd_fonts().into_iter().next() {
@@ -371,6 +476,7 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
         .collect();
     checks.extend(safety_checks(&shell, &vars));
     checks.extend(crash_check(&vars));
+    checks.extend(wsl_health(&vars));
     checks.extend(wsl_checks(&vars));
     checks.push(font_check(IconMode::from_config(&config)));
     checks.push(color_check(&vars));

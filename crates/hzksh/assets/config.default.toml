@@ -295,6 +295,8 @@
 # [plugins.ssh-agent]
 # identities = []             # keys to add, e.g. ["id_ed25519"]
 # lifetime = ""               # e.g. "4h"
+# agent = "linux"            # "windows" under WSL: the Windows agent, via socat and npiperelay.exe
+# windows_pipe = "//./pipe/openssh-ssh-agent"
 
 # Your own plugin crates: `hzksh plugin new <name>`, `hzksh plugin add <dir>`,
 # then `hzksh rebuild` (they are listed in plugins.toml next to this file).

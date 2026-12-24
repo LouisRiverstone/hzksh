@@ -133,6 +133,12 @@ name = "日本語"
 "open Windows Terminal again: \"hzksh ({distro})\" is in its list of profiles" = "Windows Terminal を開き直す: \"hzksh ({distro})\" がプロファイル一覧にある"
 "Nerd Font on Windows: {family}" = "Windows の Nerd Font: {family}"
 "{name}: wt.exe not found; Windows Terminal is not installed, or Windows folders are not in PATH" = "{name}: wt.exe が見つからない。Windows Terminal がないか、Windows のフォルダーが PATH にない"
+"Windows pid {pid}" = "Windows の pid {pid}"
+"ssh-agent: agent = \"windows\" needs {missing}: `sudo apt install socat`, and npiperelay.exe in a Windows folder of PATH" = "ssh-agent: agent = \"windows\" には {missing} が必要: `sudo apt install socat`、それと PATH の Windows フォルダーに npiperelay.exe"
+"{dir} is on the Windows disk: git and builds run many times slower there" = "{dir} は Windows のディスク上にある: そこでは git やビルドが何倍も遅い"
+"memory for WSL: {limit}, set in .wslconfig ({total} seen)" = "WSL のメモリー: {limit}、.wslconfig で設定 ({total} 認識)"
+"memory for WSL: {total}, Windows' default (no memory = in .wslconfig)" = "WSL のメモリー: {total}、Windows の既定値 (.wslconfig に memory = がない)"
+"the Linux clock is {seconds}s off Windows' (usual after Windows sleeps): TLS, git and make fail" = "Linux の時計が Windows と {seconds} 秒ずれている (Windows のスリープ後によくある): TLS、git、make が失敗する"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -329,6 +335,19 @@ name = "日本語"
 "no Nerd Font is installed on Windows: icons show as boxes until one is (see hzksh doctor)" = "Windows に Nerd Font がない: 入れるまでアイコンは四角で表示される (hzksh doctor を参照)"
 "no Nerd Font installed on Windows, where Windows Terminal looks for fonts: icons show as boxes" = "Windows Terminal がフォントを探す Windows に Nerd Font がない: アイコンは四角で表示される"
 "download one from nerdfonts.com, open its .ttf files in Windows and press Install, then run `hzksh wsl profile`" = "nerdfonts.com から入手し、Windows で .ttf を開いて「インストール」を押してから `hzksh wsl profile` を実行する"
+"Windows did not stop it" = "Windows が止めなかった"
+"systemd runs" = "systemd が動いている"
+"systemd is off: services such as docker do not start by themselves" = "systemd がオフ: docker などのサービスが自動で起動しない"
+"add `systemd=true` under [boot] in /etc/wsl.conf, then run `wsl.exe --shutdown` and open the terminal again" = "/etc/wsl.conf の [boot] に `systemd=true` を加え、`wsl.exe --shutdown` を実行してターミナルを開き直す"
+"Windows programs run from Linux (interop)" = "Linux から Windows のプログラムを実行できる (interop)"
+"interop is off: Windows programs (explorer.exe, clip.exe, code) cannot run from here" = "interop がオフ: Windows のプログラム (explorer.exe、clip.exe、code) をここから実行できない"
+"set `enabled=true` under [interop] in /etc/wsl.conf, then run `wsl.exe --shutdown`" = "/etc/wsl.conf の [interop] に `enabled=true` を設定し、`wsl.exe --shutdown` を実行する"
+"Windows folders are added to PATH (appendWindowsPath)" = "Windows のフォルダーが PATH に加わる (appendWindowsPath)"
+"Windows folders are not added to PATH (appendWindowsPath = false)" = "Windows のフォルダーは PATH に加わらない (appendWindowsPath = false)"
+"keep projects under ~ (move it with `mv`); Windows still opens them at \\\\wsl.localhost\\<distro>\\home\\..." = "プロジェクトは ~ の下に置く (`mv` で移す)。Windows からは \\\\wsl.localhost\\<distro>\\home\\... で開ける"
+"the clock agrees with Windows" = "時計は Windows と合っている"
+"run `sudo hwclock -s`; if it does not help, `wsl.exe --shutdown` and open the terminal again" = "`sudo hwclock -s` を実行する。直らなければ `wsl.exe --shutdown` してターミナルを開き直す"
+
 
 
 

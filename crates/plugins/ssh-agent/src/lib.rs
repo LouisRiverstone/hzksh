@@ -9,7 +9,14 @@
 //! [plugins.ssh-agent]
 //! identities = ["id_ed25519"]     # under ~/.ssh, or full paths
 //! lifetime = ""                   # e.g. "4h": keys expire from the agent
+//! agent = "windows"               # under WSL: use the Windows agent
+//! windows_pipe = "//./pipe/openssh-ssh-agent"
 //! ```
+//!
+//! `agent = "windows"` bridges a socket to the agent of Windows (its
+//! OpenSSH service, or a password manager serving the same pipe) with
+//! `socat` and `npiperelay.exe`. The bridge is started once and shared by
+//! every session, like an agent this plugin starts.
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
@@ -38,6 +45,10 @@ impl Plugin for SshAgent {
         registry.hook(Start {
             identities,
             lifetime: config.str("lifetime", "").to_owned(),
+            windows: config.str("agent", "linux") == "windows",
+            pipe: config
+                .str("windows_pipe", "//./pipe/openssh-ssh-agent")
+                .to_owned(),
         });
         Ok(())
     }
@@ -87,6 +98,72 @@ pub fn identity_path(home: &Path, name: &str) -> PathBuf {
 struct Start {
     identities: Vec<String>,
     lifetime: String,
+    windows: bool,
+    pipe: String,
+}
+
+/// `socket` and `pid` of a running bridge, from its state file.
+fn bridge_alive(text: &str) -> Option<String> {
+    let (socket, pid) = text.trim().split_once('\n')?;
+    (Path::new(socket).exists() && pid_alive(pid.trim())).then(|| socket.to_owned())
+}
+
+impl Start {
+    /// The socket of the bridge to the Windows agent, started when none
+    /// runs. None, after saying what is missing, when it cannot start.
+    fn windows_bridge(&self, shell: &dyn Shell) -> Option<String> {
+        let data = hzksh_api::paths::data_home(&|name| shell.var(name))?.join("hzksh");
+        let state = data.join("ssh-agent-windows");
+        if let Some(socket) = std::fs::read_to_string(&state)
+            .ok()
+            .as_deref()
+            .and_then(bridge_alive)
+        {
+            return Some(socket);
+        }
+        let path = shell.var("PATH").unwrap_or_default();
+        let missing: Vec<&str> = ["socat", "npiperelay.exe"]
+            .into_iter()
+            .filter(|program| hzksh_api::find_program(&path, program).is_none())
+            .collect();
+        if !missing.is_empty() {
+            eprintln!(
+                "{}",
+                hzksh_api::ui::tr(&format!(
+                    "ssh-agent: agent = \"windows\" needs {}: `sudo apt install socat`, and npiperelay.exe in a Windows folder of PATH",
+                    missing.join(" and ")
+                ))
+            );
+            return None;
+        }
+        let socket = data.join("windows-agent.sock");
+        let _ = std::fs::create_dir_all(&data);
+        let _ = std::fs::remove_file(&socket);
+        let mut command = hzksh_api::process(shell, "socat")?;
+        let child = {
+            use std::os::unix::process::CommandExt;
+            command
+                .arg(format!("UNIX-LISTEN:{},fork,umask=077", socket.display()))
+                .arg(format!("EXEC:npiperelay.exe -ei -s {},nofork", self.pipe))
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                // Its own group: Ctrl+C and the end of this session leave
+                // it for the others.
+                .process_group(0)
+                .spawn()
+                .ok()?
+        };
+        for _ in 0..50 {
+            if socket.exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let socket = socket.to_string_lossy().into_owned();
+        let _ = std::fs::write(&state, format!("{socket}\n{}\n", child.id()));
+        Some(socket)
+    }
 }
 
 impl Start {
@@ -150,6 +227,16 @@ impl Hook for Start {
             .var("SSH_AUTH_SOCK")
             .filter(|sock| Path::new(sock).exists());
         if current.is_some() {
+            return Ok(());
+        }
+        if self.windows
+            && shell
+                .var("WSL_DISTRO_NAME")
+                .is_some_and(|name| !name.is_empty())
+        {
+            if let Some(socket) = self.windows_bridge(shell) {
+                shell.set_var("SSH_AUTH_SOCK", &socket, true);
+            }
             return Ok(());
         }
         let state = Self::state_file(shell);
