@@ -228,7 +228,11 @@ says so, and offers to fix them.
 `hzksh wsl profile` adds a Windows Terminal profile for hzksh (with the Nerd
 Font Windows has), `wtsplit` and `wttab` open a pane or a tab in the current
 folder, and `theme = "auto"` follows Windows' light or dark mode when the
-terminal does not tell its background.
+terminal does not tell its background. `port` lists Windows programs on the
+port too, `agent = "windows"` in `[plugins.ssh-agent]` uses the Windows SSH
+agent through `socat` and `npiperelay.exe`, and `hzksh doctor` checks
+systemd, interop, the memory limit, a project on the Windows disk and a clock
+left behind after Windows slept.
 
 `hzksh tour` is a five-minute lesson in a practice shell (suggestions, Tab,
 Ctrl+R, abbreviations, `z`, the palette), in a temporary folder with a history

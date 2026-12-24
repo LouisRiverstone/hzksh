@@ -547,6 +547,16 @@ open a pane or a tab in the current folder. Windows Terminal draws with the
 fonts installed on Windows, so that is where <code>hzksh doctor</code> looks
 for a Nerd Font. With <code>theme = "auto"</code>, a terminal that does not
 tell its background gets the theme of Windows' light or dark mode.</p>
+<p><code>port 3000</code> also lists Windows programs on the port, which
+block <code>localhost</code> just as much, and stops them on
+<code>--kill</code>. With <code>agent = "windows"</code> under
+<code>[plugins.ssh-agent]</code>, the keys of the Windows agent (its OpenSSH
+service, or a password manager on the same pipe) work in Linux: the shell
+starts one bridge with <code>socat</code> and <code>npiperelay.exe</code>, and
+every session shares it. <code>hzksh doctor</code> has a WSL part: WSL 1 or
+2, systemd, interop, <code>appendWindowsPath</code>, a repository on the
+Windows disk, the memory WSL may use and a clock left behind after Windows
+slept, with the command that fixes each.</p>
 <p>A script saved on Windows ends its lines in <code>\r\n</code>, and its
 first line then names a program that does not exist. Running it says so, and
 at the prompt offers to change its line endings.</p>

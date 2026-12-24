@@ -133,6 +133,12 @@ name = "português (Brasil)"
 "open Windows Terminal again: \"hzksh ({distro})\" is in its list of profiles" = "abra o Windows Terminal de novo: \"hzksh ({distro})\" está na lista de perfis"
 "Nerd Font on Windows: {family}" = "Nerd Font no Windows: {family}"
 "{name}: wt.exe not found; Windows Terminal is not installed, or Windows folders are not in PATH" = "{name}: wt.exe não encontrado; o Windows Terminal não está instalado, ou as pastas do Windows não estão no PATH"
+"Windows pid {pid}" = "pid {pid} do Windows"
+"ssh-agent: agent = \"windows\" needs {missing}: `sudo apt install socat`, and npiperelay.exe in a Windows folder of PATH" = "ssh-agent: agent = \"windows\" precisa de {missing}: `sudo apt install socat`, e o npiperelay.exe numa pasta do Windows no PATH"
+"{dir} is on the Windows disk: git and builds run many times slower there" = "{dir} está no disco do Windows: git e builds rodam muitas vezes mais devagar ali"
+"memory for WSL: {limit}, set in .wslconfig ({total} seen)" = "memória do WSL: {limit}, definida no .wslconfig ({total} visto)"
+"memory for WSL: {total}, Windows' default (no memory = in .wslconfig)" = "memória do WSL: {total}, o padrão do Windows (sem memory = no .wslconfig)"
+"the Linux clock is {seconds}s off Windows' (usual after Windows sleeps): TLS, git and make fail" = "o relógio do Linux está {seconds}s diferente do Windows (comum depois de o Windows hibernar): TLS, git e make falham"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Muda o diretório: a home sem argumento, o anterior com -, CDPATH para nomes simples. -L mantém os links simbólicos no caminho."
@@ -329,6 +335,19 @@ name = "português (Brasil)"
 "no Nerd Font is installed on Windows: icons show as boxes until one is (see hzksh doctor)" = "nenhuma Nerd Font instalada no Windows: os ícones aparecem como quadrados até instalar uma (veja hzksh doctor)"
 "no Nerd Font installed on Windows, where Windows Terminal looks for fonts: icons show as boxes" = "nenhuma Nerd Font instalada no Windows, que é onde o Windows Terminal procura fontes: os ícones aparecem como quadrados"
 "download one from nerdfonts.com, open its .ttf files in Windows and press Install, then run `hzksh wsl profile`" = "baixe uma em nerdfonts.com, abra os .ttf no Windows e clique em Instalar, depois rode `hzksh wsl profile`"
+"Windows did not stop it" = "o Windows não o encerrou"
+"systemd runs" = "o systemd está rodando"
+"systemd is off: services such as docker do not start by themselves" = "o systemd está desligado: serviços como o docker não sobem sozinhos"
+"add `systemd=true` under [boot] in /etc/wsl.conf, then run `wsl.exe --shutdown` and open the terminal again" = "acrescente `systemd=true` em [boot] no /etc/wsl.conf, depois rode `wsl.exe --shutdown` e abra o terminal de novo"
+"Windows programs run from Linux (interop)" = "programas do Windows rodam a partir do Linux (interop)"
+"interop is off: Windows programs (explorer.exe, clip.exe, code) cannot run from here" = "o interop está desligado: programas do Windows (explorer.exe, clip.exe, code) não rodam daqui"
+"set `enabled=true` under [interop] in /etc/wsl.conf, then run `wsl.exe --shutdown`" = "defina `enabled=true` em [interop] no /etc/wsl.conf, depois rode `wsl.exe --shutdown`"
+"Windows folders are added to PATH (appendWindowsPath)" = "as pastas do Windows entram no PATH (appendWindowsPath)"
+"Windows folders are not added to PATH (appendWindowsPath = false)" = "as pastas do Windows não entram no PATH (appendWindowsPath = false)"
+"keep projects under ~ (move it with `mv`); Windows still opens them at \\\\wsl.localhost\\<distro>\\home\\..." = "mantenha os projetos dentro de ~ (mova com `mv`); o Windows continua abrindo em \\\\wsl.localhost\\<distro>\\home\\..."
+"the clock agrees with Windows" = "o relógio bate com o do Windows"
+"run `sudo hwclock -s`; if it does not help, `wsl.exe --shutdown` and open the terminal again" = "rode `sudo hwclock -s`; se não resolver, `wsl.exe --shutdown` e abra o terminal de novo"
+
 
 
 

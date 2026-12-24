@@ -133,6 +133,12 @@ name = "italiano"
 "open Windows Terminal again: \"hzksh ({distro})\" is in its list of profiles" = "riapri Windows Terminal: \"hzksh ({distro})\" è nell'elenco dei profili"
 "Nerd Font on Windows: {family}" = "Nerd Font su Windows: {family}"
 "{name}: wt.exe not found; Windows Terminal is not installed, or Windows folders are not in PATH" = "{name}: wt.exe non trovato; Windows Terminal non è installato, o le cartelle di Windows non sono nel PATH"
+"Windows pid {pid}" = "pid Windows {pid}"
+"ssh-agent: agent = \"windows\" needs {missing}: `sudo apt install socat`, and npiperelay.exe in a Windows folder of PATH" = "ssh-agent: agent = \"windows\" richiede {missing}: `sudo apt install socat`, e npiperelay.exe in una cartella di Windows nel PATH"
+"{dir} is on the Windows disk: git and builds run many times slower there" = "{dir} è sul disco di Windows: git e le build lì sono molto più lenti"
+"memory for WSL: {limit}, set in .wslconfig ({total} seen)" = "memoria per WSL: {limit}, impostata in .wslconfig ({total} visti)"
+"memory for WSL: {total}, Windows' default (no memory = in .wslconfig)" = "memoria per WSL: {total}, il valore predefinito di Windows (nessun memory = in .wslconfig)"
+"the Linux clock is {seconds}s off Windows' (usual after Windows sleeps): TLS, git and make fail" = "l'orologio di Linux differisce di {seconds}s da quello di Windows (frequente dopo la sospensione): TLS, git e make falliscono"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia directory: la home senza argomenti, la precedente con -, CDPATH per i nomi semplici. -L mantiene i link simbolici nel percorso."
@@ -329,6 +335,19 @@ name = "italiano"
 "no Nerd Font is installed on Windows: icons show as boxes until one is (see hzksh doctor)" = "nessuna Nerd Font installata su Windows: le icone appaiono come quadrati finché non se ne installa una (vedi hzksh doctor)"
 "no Nerd Font installed on Windows, where Windows Terminal looks for fonts: icons show as boxes" = "nessuna Nerd Font installata su Windows, dove Windows Terminal cerca i font: le icone appaiono come quadrati"
 "download one from nerdfonts.com, open its .ttf files in Windows and press Install, then run `hzksh wsl profile`" = "scaricane una da nerdfonts.com, apri i suoi .ttf in Windows e premi Installa, poi esegui `hzksh wsl profile`"
+"Windows did not stop it" = "Windows non l'ha fermato"
+"systemd runs" = "systemd è attivo"
+"systemd is off: services such as docker do not start by themselves" = "systemd è spento: servizi come docker non partono da soli"
+"add `systemd=true` under [boot] in /etc/wsl.conf, then run `wsl.exe --shutdown` and open the terminal again" = "aggiungi `systemd=true` sotto [boot] in /etc/wsl.conf, poi esegui `wsl.exe --shutdown` e riapri il terminale"
+"Windows programs run from Linux (interop)" = "i programmi Windows si avviano da Linux (interop)"
+"interop is off: Windows programs (explorer.exe, clip.exe, code) cannot run from here" = "interop è spento: i programmi Windows (explorer.exe, clip.exe, code) non si avviano da qui"
+"set `enabled=true` under [interop] in /etc/wsl.conf, then run `wsl.exe --shutdown`" = "imposta `enabled=true` sotto [interop] in /etc/wsl.conf, poi esegui `wsl.exe --shutdown`"
+"Windows folders are added to PATH (appendWindowsPath)" = "le cartelle di Windows sono aggiunte al PATH (appendWindowsPath)"
+"Windows folders are not added to PATH (appendWindowsPath = false)" = "le cartelle di Windows non sono aggiunte al PATH (appendWindowsPath = false)"
+"keep projects under ~ (move it with `mv`); Windows still opens them at \\\\wsl.localhost\\<distro>\\home\\..." = "tieni i progetti sotto ~ (spostalo con `mv`); Windows li apre comunque in \\\\wsl.localhost\\<distro>\\home\\..."
+"the clock agrees with Windows" = "l'orologio coincide con quello di Windows"
+"run `sudo hwclock -s`; if it does not help, `wsl.exe --shutdown` and open the terminal again" = "esegui `sudo hwclock -s`; se non basta, `wsl.exe --shutdown` e riapri il terminale"
+
 
 
 

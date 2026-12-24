@@ -205,6 +205,121 @@ pub fn nerd_fonts() -> Vec<String> {
     families
 }
 
+/// The port a `netstat -ano` line listens on, with the pid holding it:
+/// `  TCP  0.0.0.0:3000  0.0.0.0:0  LISTENING  4242`.
+fn listener(line: &str) -> Option<(u16, u32)> {
+    let fields: Vec<&str> = line.split_whitespace().collect();
+    let (local, pid) = match fields.as_slice() {
+        ["TCP", local, _, "LISTENING", pid] => (*local, *pid),
+        ["UDP", local, _, pid] => (*local, *pid),
+        _ => return None,
+    };
+    let port = local.rsplit(':').next()?.parse().ok()?;
+    Some((port, pid.parse().ok()?))
+}
+
+/// A `tasklist /FO CSV /NH` line's program name: `"node.exe","4242",...`.
+fn task_name(line: &str) -> Option<String> {
+    let name = line.split("\",\"").next()?.trim_start_matches('"');
+    (!name.is_empty() && !name.starts_with("INFO:")).then(|| name.to_owned())
+}
+
+/// Windows programs listening on `port`, by pid and name. WSL's own
+/// forwarder (`wslrelay.exe`) is left out: it stands for a Linux process.
+pub fn windows_listeners(port: u16) -> Vec<(u32, String)> {
+    let Ok(output) = system_program("netstat.exe").arg("-ano").output() else {
+        return Vec::new();
+    };
+    let mut pids: Vec<u32> = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(listener)
+        .filter(|(on, pid)| *on == port && *pid != 0)
+        .map(|(_, pid)| pid)
+        .collect();
+    pids.sort_unstable();
+    pids.dedup();
+    pids.into_iter()
+        .filter_map(|pid| {
+            let output = system_program("tasklist.exe")
+                .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
+                .output()
+                .ok()?;
+            let name = String::from_utf8_lossy(&output.stdout)
+                .lines()
+                .find_map(task_name)?;
+            (name != "wslrelay.exe").then_some((pid, name))
+        })
+        .collect()
+}
+
+/// Stops a Windows program (`taskkill /F`).
+pub fn stop_windows(pid: u32) -> bool {
+    system_program("taskkill.exe")
+        .args(["/PID", &pid.to_string(), "/F"])
+        .stdout(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+/// How many seconds the Linux clock runs ahead of Windows' (negative when
+/// behind): Windows stamps a file it creates with its own clock.
+pub fn clock_offset(data: Option<&std::path::Path>) -> Option<i64> {
+    let temp = local_app_data(data)?.join("Temp");
+    let file = temp.join("hzksh-clock");
+    let _ = std::fs::remove_file(&file);
+    // Run in that folder: a path with quotes would not survive the trip
+    // to Windows' command line.
+    system_program("cmd.exe")
+        .args(["/d", "/c", "type", "nul", ">", "hzksh-clock"])
+        .current_dir(&temp)
+        .stdout(std::process::Stdio::null())
+        .status()
+        .ok()?;
+    let now = std::time::SystemTime::now();
+    let stamped = std::fs::metadata(&file)
+        .and_then(|meta| meta.modified())
+        .ok();
+    let _ = std::fs::remove_file(&file);
+    let seconds = |time: std::time::SystemTime| {
+        time.duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0))
+    };
+    Some(seconds(now) - seconds(stamped?))
+}
+
+/// `key` under `[section]` of an ini file such as `/etc/wsl.conf` or
+/// `.wslconfig`, case ignored.
+pub fn ini_value(text: &str, section: &str, key: &str) -> Option<String> {
+    let mut current = String::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.starts_with('#') || line.starts_with(';') {
+            continue;
+        }
+        if let Some(name) = line
+            .strip_prefix('[')
+            .and_then(|rest| rest.strip_suffix(']'))
+        {
+            current = name.trim().to_ascii_lowercase();
+            continue;
+        }
+        if current != section.to_ascii_lowercase() {
+            continue;
+        }
+        if let Some((name, value)) = line.split_once('=')
+            && name.trim().eq_ignore_ascii_case(key)
+        {
+            return Some(value.trim().trim_matches('"').to_owned());
+        }
+    }
+    None
+}
+
+/// The Windows user's folder (`%USERPROFILE%`), as a Linux path.
+pub fn user_folder(data: Option<&std::path::Path>) -> Option<std::path::PathBuf> {
+    windows_home(data)
+}
+
 /// `%LOCALAPPDATA%`, as a Linux path.
 pub fn local_app_data(data: Option<&std::path::Path>) -> Option<std::path::PathBuf> {
     Some(windows_home(data)?.join("AppData/Local"))
@@ -309,6 +424,41 @@ fn quoted(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn windows_tables_and_ini_files_read_right() {
+        assert_eq!(
+            listener("  TCP    0.0.0.0:3000           0.0.0.0:0              LISTENING       4242"),
+            Some((3000, 4242))
+        );
+        assert_eq!(
+            listener("  TCP    [::]:8080              [::]:0                 LISTENING       17"),
+            Some((8080, 17))
+        );
+        assert_eq!(
+            listener("  TCP    127.0.0.1:3000         127.0.0.1:50000        ESTABLISHED     4242"),
+            None
+        );
+        assert_eq!(
+            listener("  UDP    0.0.0.0:5353           *:*                                    900"),
+            Some((5353, 900))
+        );
+        assert_eq!(
+            task_name("\"node.exe\",\"4242\",\"Console\",\"1\",\"50.000 K\""),
+            Some("node.exe".to_owned())
+        );
+        assert_eq!(
+            task_name("INFO: No tasks are running which match the specified criteria."),
+            None
+        );
+        let conf = "[boot]\nsystemd=true\n# x\n[interop]\nappendWindowsPath = false\n";
+        assert_eq!(ini_value(conf, "boot", "systemd").as_deref(), Some("true"));
+        assert_eq!(
+            ini_value(conf, "interop", "appendwindowspath").as_deref(),
+            Some("false")
+        );
+        assert_eq!(ini_value(conf, "boot", "appendWindowsPath"), None);
+    }
+
     #[test]
     fn nerd_font_files_name_their_family() {
         assert_eq!(

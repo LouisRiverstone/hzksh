@@ -133,6 +133,12 @@ name = "français"
 "open Windows Terminal again: \"hzksh ({distro})\" is in its list of profiles" = "rouvrez Windows Terminal : « hzksh ({distro}) » est dans sa liste de profils"
 "Nerd Font on Windows: {family}" = "Nerd Font sous Windows : {family}"
 "{name}: wt.exe not found; Windows Terminal is not installed, or Windows folders are not in PATH" = "{name} : wt.exe introuvable ; Windows Terminal n'est pas installé, ou les dossiers Windows ne sont pas dans PATH"
+"Windows pid {pid}" = "pid Windows {pid}"
+"ssh-agent: agent = \"windows\" needs {missing}: `sudo apt install socat`, and npiperelay.exe in a Windows folder of PATH" = "ssh-agent : agent = \"windows\" a besoin de {missing} : `sudo apt install socat`, et npiperelay.exe dans un dossier Windows de PATH"
+"{dir} is on the Windows disk: git and builds run many times slower there" = "{dir} est sur le disque Windows : git et les compilations y sont bien plus lents"
+"memory for WSL: {limit}, set in .wslconfig ({total} seen)" = "mémoire pour WSL : {limit}, réglée dans .wslconfig ({total} vus)"
+"memory for WSL: {total}, Windows' default (no memory = in .wslconfig)" = "mémoire pour WSL : {total}, la valeur par défaut de Windows (pas de memory = dans .wslconfig)"
+"the Linux clock is {seconds}s off Windows' (usual after Windows sleeps): TLS, git and make fail" = "l'horloge Linux a {seconds}s d'écart avec celle de Windows (fréquent après une mise en veille) : TLS, git et make échouent"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Change de dossier : le dossier personnel sans argument, le précédent avec -, CDPATH pour les noms simples. -L garde les liens symboliques dans le chemin."
@@ -329,6 +335,19 @@ name = "français"
 "no Nerd Font is installed on Windows: icons show as boxes until one is (see hzksh doctor)" = "aucune Nerd Font installée sous Windows : les icônes s'affichent en carrés tant qu'il n'y en a pas (voir hzksh doctor)"
 "no Nerd Font installed on Windows, where Windows Terminal looks for fonts: icons show as boxes" = "aucune Nerd Font installée sous Windows, où Windows Terminal cherche les polices : les icônes s'affichent en carrés"
 "download one from nerdfonts.com, open its .ttf files in Windows and press Install, then run `hzksh wsl profile`" = "téléchargez-en une sur nerdfonts.com, ouvrez ses .ttf dans Windows et cliquez sur Installer, puis lancez `hzksh wsl profile`"
+"Windows did not stop it" = "Windows ne l'a pas arrêté"
+"systemd runs" = "systemd tourne"
+"systemd is off: services such as docker do not start by themselves" = "systemd est désactivé : des services comme docker ne démarrent pas seuls"
+"add `systemd=true` under [boot] in /etc/wsl.conf, then run `wsl.exe --shutdown` and open the terminal again" = "ajoutez `systemd=true` sous [boot] dans /etc/wsl.conf, puis lancez `wsl.exe --shutdown` et rouvrez le terminal"
+"Windows programs run from Linux (interop)" = "les programmes Windows se lancent depuis Linux (interop)"
+"interop is off: Windows programs (explorer.exe, clip.exe, code) cannot run from here" = "interop est désactivé : les programmes Windows (explorer.exe, clip.exe, code) ne se lancent pas d'ici"
+"set `enabled=true` under [interop] in /etc/wsl.conf, then run `wsl.exe --shutdown`" = "mettez `enabled=true` sous [interop] dans /etc/wsl.conf, puis lancez `wsl.exe --shutdown`"
+"Windows folders are added to PATH (appendWindowsPath)" = "les dossiers Windows sont ajoutés à PATH (appendWindowsPath)"
+"Windows folders are not added to PATH (appendWindowsPath = false)" = "les dossiers Windows ne sont pas ajoutés à PATH (appendWindowsPath = false)"
+"keep projects under ~ (move it with `mv`); Windows still opens them at \\\\wsl.localhost\\<distro>\\home\\..." = "gardez les projets sous ~ (déplacez-le avec `mv`) ; Windows les ouvre toujours via \\\\wsl.localhost\\<distro>\\home\\..."
+"the clock agrees with Windows" = "l'horloge est d'accord avec celle de Windows"
+"run `sudo hwclock -s`; if it does not help, `wsl.exe --shutdown` and open the terminal again" = "lancez `sudo hwclock -s` ; si cela ne suffit pas, `wsl.exe --shutdown` et rouvrez le terminal"
+
 
 
 

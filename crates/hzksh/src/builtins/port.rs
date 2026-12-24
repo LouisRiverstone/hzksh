@@ -22,7 +22,12 @@ pub fn port(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     };
     let port: u16 = number.parse().map_err(|_| usage())?;
     let (owners, hidden) = crate::procs::on_port(port);
-    if owners.is_empty() {
+    // Under WSL a Windows program on the port blocks `localhost` too.
+    let windows = match crate::wsl::distro(&|name| shell.var(name)) {
+        Some(_) => crate::wsl::windows_listeners(port),
+        None => Vec::new(),
+    };
+    if owners.is_empty() && windows.is_empty() {
         let message = match hidden {
             true => format!(
                 "port {port} is held by a process of another user; `sudo ss -ltnp 'sport = :{port}'` names it"
@@ -46,6 +51,14 @@ pub fn port(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         )
         .map_err(io_error)?;
     }
+    for (pid, name) in &windows {
+        writeln!(
+            io.stdout,
+            ":{port}  {name}  {}",
+            tr(&format!("Windows pid {pid}"))
+        )
+        .map_err(io_error)?;
+    }
     let asks = !kill && shell.job_control.is_some() && std::io::stdin().is_terminal();
     if !kill && !asks {
         return Ok(0);
@@ -63,6 +76,17 @@ pub fn port(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         let pid = nix::unistd::Pid::from_raw(i32::try_from(process.pid).unwrap_or(0));
         if let Err(errno) = nix::sys::signal::kill(pid, nix::sys::signal::Signal::SIGTERM) {
             writeln!(io.stderr, "port: {}: {}", process.pid, errno.desc()).map_err(io_error)?;
+            status = 1;
+        }
+    }
+    for (pid, name) in &windows {
+        if !crate::wsl::stop_windows(*pid) {
+            writeln!(
+                io.stderr,
+                "port: {name} ({pid}): {}",
+                tr("Windows did not stop it")
+            )
+            .map_err(io_error)?;
             status = 1;
         }
     }
