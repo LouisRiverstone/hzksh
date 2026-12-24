@@ -41,6 +41,7 @@ mod startup;
 pub mod tasks;
 pub mod terminal;
 pub mod theme;
+pub mod tips;
 pub mod ui;
 pub mod vault;
 pub mod wsl_path;

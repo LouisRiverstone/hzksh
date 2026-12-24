@@ -219,6 +219,14 @@ it:</p>
 <p>Only the last one works from the command alone; the others read the error
 text, so they need <code>keep_output = true</code> (above). Each hint shows at
 most three times, and <code>[ui] hints = false</code> turns them all off.</p>
+<h2 id="tips">A tip a day</h2>
+<p>Once the history holds some use, the first prompt of each day shows one
+muted line about something the shell does that the history shows you never
+used: <code>z</code> for someone who types <code>cd</code> a lot,
+<code>dsh</code> for someone who uses <code>docker</code>, a key like
+<kbd>Alt+P</kbd>. A tip is never shown twice. <code>hzksh tips</code> lists
+them all, <code>✓</code> for those already shown, and
+<code>[ui] tips = false</code> turns them off.</p>
 <h2>Builtins</h2>
 <p>{{builtins}}</p>
 <p>Plugins add more, such as <code>z</code>, <code>extract</code>,

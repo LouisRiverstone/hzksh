@@ -674,6 +674,38 @@ fn the_calculator_converts_units_dates_and_bases() {
     term.run("= 5 km in kg", "km does not convert to kg");
 }
 
+/// Once the history has some use in it, the first prompt of the day shows
+/// one tip; the next session that day shows none, and `hzksh tips` marks
+/// the one shown. The later sessions run inside the first, same HOME.
+#[test]
+fn a_tip_shows_once_a_day_for_what_was_never_used() {
+    let mut term = Term::start("tips");
+    term.settle();
+    assert!(!term.seen.contains("tip:"), "no tip with an empty history");
+    // Distinct lines: the history keeps one of each.
+    for n in 0..50 {
+        term.send(&format!(": {n}\r"));
+    }
+    term.run("echo filled$((1+1))", "filled2");
+    let binary = env!("CARGO_BIN_EXE_hzksh");
+    term.send(&format!("{binary}\r"));
+    term.wait_for("Alt+P searches everything");
+    term.settle();
+    term.send("exit\r");
+    term.settle();
+    term.seen.clear();
+    term.send(&format!("{binary}\r"));
+    term.settle();
+    term.send("exit\r");
+    term.settle();
+    assert!(!term.seen.contains("tip:"), "a second tip the same day");
+    term.run(&format!("LC_ALL=C {binary} tips | grep -c '✓'"), "1");
+    term.run(
+        &format!("LC_ALL=C {binary} tips | grep '✓' | cut -c1-20"),
+        "✓ Alt+P searches",
+    );
+}
+
 #[test]
 fn resizing_updates_columns() {
     let mut term = Term::start("resize");
