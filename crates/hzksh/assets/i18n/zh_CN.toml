@@ -496,6 +496,10 @@ name = "简体中文"
 "the disk is full: `df -h .` shows what is free and `du -xh -d1 ~ | sort -rh | head` the largest folders" = "磁盘已满：`df -h .` 显示剩余空间，`du -xh -d1 ~ | sort -rh | head` 显示最大的文件夹"
 "the remote has commits you do not: `git pull --rebase` brings them, then push again" = "远程有你本地没有的提交：先 `git pull --rebase` 拉取，再重新 push"
 "permission denied: Esc Esc puts `sudo` in front of the line" = "权限被拒绝：按 Esc Esc 会在行首加上 `sudo`"
+"lines" = "行"
+"copied before" = "之前复制的"
+"cliphist: nothing copied yet" = "cliphist：还没有复制过内容"
+
 
 
 

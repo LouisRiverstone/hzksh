@@ -496,6 +496,10 @@ name = "Deutsch"
 "the disk is full: `df -h .` shows what is free and `du -xh -d1 ~ | sort -rh | head` the largest folders" = "die Platte ist voll: `df -h .` zeigt den freien Platz und `du -xh -d1 ~ | sort -rh | head` die größten Ordner"
 "the remote has commits you do not: `git pull --rebase` brings them, then push again" = "das Remote hat Commits, die dir fehlen: `git pull --rebase` holt sie, danach erneut pushen"
 "permission denied: Esc Esc puts `sudo` in front of the line" = "Zugriff verweigert: Esc Esc setzt `sudo` an den Zeilenanfang"
+"lines" = "Zeilen"
+"copied before" = "früher kopiert"
+"cliphist: nothing copied yet" = "cliphist: noch nichts kopiert"
+
 
 
 

@@ -1034,6 +1034,10 @@ impl hzksh_api::Shell for Shell {
         crate::picker::run(pick, &self.cwd)
     }
 
+    fn looks_secret(&self, text: &str) -> bool {
+        text.lines().any(|line| self.secrets.found_in(line)) || self.secrets.found_in(text)
+    }
+
     fn pick_with_preview(
         &mut self,
         pick: hzksh_api::Pick,

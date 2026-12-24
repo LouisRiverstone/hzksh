@@ -62,6 +62,13 @@ pub trait Shell {
         let _ = pick;
         None
     }
+    /// Whether `text` looks like a secret (a token, a password, a key) by the
+    /// patterns the shell keeps out of the history; such text should not be
+    /// stored. A shell without those patterns says no.
+    fn looks_secret(&self, text: &str) -> bool {
+        let _ = text;
+        false
+    }
     /// Like [`Shell::pick`], with `preview` giving the lines shown beside
     /// the list for the selected value (a diff, a log), asked once per value.
     /// Lines starting with `+`, `-` or `@@` are colored as in a diff. A shell

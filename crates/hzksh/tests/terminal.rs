@@ -572,6 +572,46 @@ fn errors_with_a_next_step_get_a_hint_three_times() {
     term.wait_for("from another system");
 }
 
+/// What the shell copies is kept (secrets left out); `cliphist` copies one
+/// again and Alt+Shift+V puts one in the line. A fake `wl-copy` stands in
+/// for the clipboard.
+#[test]
+fn copied_texts_come_back_from_the_clipboard_history() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = Term::home_for("cliphist");
+    let bin = home.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let fake = bin.join("wl-copy");
+    std::fs::write(&fake, "#!/bin/sh\ncat > \"$HOME/clip\"\n").unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+    let mut term = Term::start_with("cliphist", &[("PATH", &path), ("WAYLAND_DISPLAY", "fake")]);
+    term.settle();
+    term.run("clipcopy first-text; clipcopy 'export GITHUB_TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789'; clipcopy second-text; echo copied$((1+2))", "copied3");
+    term.run(
+        "cliphist -l | tr -d ' ' | paste -sd, -",
+        "1second-text,2first-text",
+    );
+    term.send("cliphist\r");
+    term.wait_for("copied before");
+    term.send("first");
+    term.read(Duration::from_millis(300));
+    term.send("\r");
+    term.settle();
+    assert_eq!(
+        std::fs::read_to_string(home.join("clip")).unwrap(),
+        "first-text"
+    );
+    term.send("echo pasted:");
+    term.send("\x1bV");
+    term.wait_for("copied before");
+    term.read(Duration::from_millis(300));
+    term.send("\r");
+    term.settle();
+    term.send("\r");
+    term.wait_for("pasted:first-text");
+}
+
 #[test]
 fn resizing_updates_columns() {
     let mut term = Term::start("resize");
