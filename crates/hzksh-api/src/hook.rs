@@ -5,8 +5,10 @@ use std::time::Duration;
 
 use crate::{PluginError, Shell};
 
-/// Lifecycle events a plugin can listen to.
+/// Lifecycle events a plugin can listen to. New events may come in a
+/// minor version: a `match` needs a `_ =>` arm.
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub enum HookEvent<'a> {
     /// Working directory changed.
     Chpwd {
