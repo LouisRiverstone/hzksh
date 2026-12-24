@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{title}} · hzksh</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="{{root}}style.css">
 </head>
 <body>
 <header>
@@ -13,15 +13,20 @@
 {{menu}}
   </nav>
   <div class="search">
-    <label for="search">Search the docs</label>
-    <input type="search" id="search" placeholder="serve, Ctrl+R, prompt colors…" autocomplete="off" spellcheck="false">
-    <ul id="results" hidden></ul>
+    <label for="search">{{search_label}}</label>
+    <input type="search" id="search" placeholder="{{search_placeholder}}" autocomplete="off" spellcheck="false">
+    <ul id="results" data-empty="{{nothing}}" hidden></ul>
   </div>
 </header>
 <main>
 {{content}}
 </main>
-<footer>hzksh {{version}} · MIT · generated from the source by <code>hzksh-docs</code></footer>
+<footer>
+  <nav class="languages" aria-label="{{language_label}}">
+{{languages}}
+  </nav>
+  <p>hzksh {{version}} · MIT · {{footer_by}} <code>hzksh-docs</code></p>
+</footer>
 <script src="search.js" defer></script>
 </body>
 </html>

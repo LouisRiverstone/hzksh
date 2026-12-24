@@ -1,0 +1,114 @@
+<h1>No WSL</h1>
+
+<p>Um caminho do Windows colado num comando roda como o caminho do Linux:
+<code>cd C:\Users\eu</code> roda <code>cd /mnt/c/Users/eu</code>, e a linha
+que roda aparece embaixo. Um caminho entre aspas, como o "copiar como
+caminho" do Windows entrega, também funciona, assim como os caminhos
+<code>\\wsl.localhost\&lt;distro&gt;\...</code> desta distribuição. Um
+comando terminado em <code>.exe</code> mantém os caminhos do Windows.
+<kbd>Tab</kbd> completa a partir de <code>C:\</code> como a partir de
+<code>/mnt/c/</code>.</p>
+<p><code>open arquivo</code>, <code>open .</code> ou <code>open https://...</code>
+abre no programa do Windows, pelo <code>wslview</code> ou pelo
+<code>explorer.exe</code> (fora do WSL, pelo <code>xdg-open</code>). O
+segmento <code>wsl</code> mostra a distribuição e fica amarelo enquanto você
+está num disco do Windows, onde o git e as completions são mais lentos.</p>
+<p>O Windows acrescenta dezenas de pastas suas ao <code>PATH</code>, e cada
+busca nelas espera pelo disco do Windows. A lista delas fica guardada em
+<code>~/.cache/hzksh/windows-path</code> e é relida em segundo plano por cada
+sessão, então um comando que não existe avisa na hora
+(<code>hash -r</code> relê agora). No <kbd>Tab</kbd>, os programas do Windows
+vêm depois dos comandos do Linux e saem da frente de um de mesmo nome:
+<code>nod</code> oferece <code>node</code>, não <code>node.exe</code>, até
+você digitar o ponto. Um nome que o Linux não tem roda o programa do Windows:
+<code>notepad notas.txt</code> roda <code>notepad.exe</code>, avisando na
+primeira vez. <code>hzksh doctor</code> avisa quando um comando do Windows vem
+antes no <code>PATH</code> e esconde um do Linux de mesmo nome.</p>
+<p>A distribuição começa no locale <code>C.UTF-8</code>, seja qual for a
+língua do Windows. Quando nem <code>[ui] language</code> nem
+<code>LANG</code>/<code>LC_ALL</code> pedem uma, o prompt e os comandos
+<code>hzksh</code> falam o primeiro idioma de exibição do Windows (guardado em
+<code>~/.local/share/hzksh/windows-language</code> e perguntado de novo pelo
+<code>hzksh doctor</code>). Scripts e <code>-c</code> mantêm o locale que
+receberam, por causa dos programas que leem a saída deles. O doctor também
+compara o fuso horário do Linux com o do Windows.</p>
+<p>Um programa do Windows recebe os caminhos do Linux que você passa já no
+formato do Windows: <code>notepad.exe ~/notas.txt</code> abre
+<code>\\wsl.localhost\&lt;distro&gt;\home\...\notas.txt</code>, e
+<code>/mnt/c/...</code> vira <code>C:\...</code>. Só mudam os caminhos
+absolutos que existem (ou cuja pasta existe), então o <code>cmd.exe /c</code>
+mantém o seu <code>/c</code>. <code>cd @downloads</code>, <code>@desktop</code>,
+<code>@documents</code> e <code>@winhome</code> vão para as pastas do Windows
+(dentro do OneDrive quando foram movidas para lá), a não ser que um marcador
+seu tenha esse nome. <code>winpath [caminho]</code> mostra um caminho do jeito
+que o Windows escreve, <code>linpath 'C:\Users'</code> faz o contrário, e
+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> copia a pasta atual no formato do
+Windows (<code>[plugins.clipboard] windows_path_key</code>).</p>
+<p><code>clippaste</code> mostra o que está na área de transferência do
+Windows, com as quebras de linha convertidas para as do Unix, e
+<code>pasteimg print.png</code> salva a imagem que está nela. Eles leem pelo
+<code>win32yank.exe</code> quando está instalado; senão, por um
+<code>powershell.exe</code> aberto na primeira vez e mantido durante a sessão:
+a primeira colagem leva um quarto de segundo, as seguintes alguns
+centésimos.</p>
+<p><code>hzksh wsl profile</code> cria um perfil do Windows Terminal que abre o
+hzksh nesta distribuição, com a primeira Nerd Font que o Windows tiver (ou
+<code>--font 'Nome'</code>); <code>--remove</code> o apaga. É um arquivo de
+fragmento, então o seu <code>settings.json</code> fica intocado.
+<code>wtsplit</code> (<code>-H</code>, <code>-V</code>) e <code>wttab</code>
+abrem um painel ou uma aba na pasta atual. O Windows Terminal desenha com as
+fontes instaladas no Windows, por isso é lá que o <code>hzksh doctor</code>
+procura uma Nerd Font. Com <code>theme = "auto"</code>, um terminal que não
+informa a cor de fundo recebe o tema do modo claro ou escuro do Windows.</p>
+<p><code>port 3000</code> também lista os programas do Windows na porta, que
+bloqueiam o <code>localhost</code> do mesmo jeito, e os encerra com
+<code>--kill</code>. Com <code>agent = "windows"</code> em
+<code>[plugins.ssh-agent]</code>, as chaves do agente do Windows (o serviço
+OpenSSH dele, ou um gerenciador de senhas no mesmo pipe) funcionam no Linux:
+o shell abre uma ponte com <code>socat</code> e <code>npiperelay.exe</code>, e
+todas as sessões a compartilham. O <code>hzksh doctor</code> tem uma parte de
+WSL: WSL 1 ou 2, systemd, interop, <code>appendWindowsPath</code>, um
+repositório no disco do Windows, a memória que o WSL pode usar e o relógio
+atrasado depois de o Windows hibernar, com o comando que resolve cada um.</p>
+<p><code>./build.ps1</code> roda pelo <code>powershell.exe -File</code>, e
+<code>./setup.bat</code> ou <code>.cmd</code> pelo <code>cmd.exe /c</code>,
+com ou sem permissão de execução. O <code>cmd.exe</code> não consegue começar
+numa pasta do Linux, então o hzksh o abre no <code>C:</code> e volta para a
+sua pasta com <code>pushd</code> (ela aparece como um drive <code>Z:</code>
+enquanto o cmd roda), tanto em scripts quanto num <code>cmd.exe</code>
+interativo. Ferramentas de console como <code>ipconfig</code>,
+<code>netstat</code>, <code>ping</code> e <code>cmd /c</code> escrevem na
+página de código do console do Windows (850 ou 437), que mostra os acentos
+como <code>�</code>; a saída delas é convertida para UTF-8, e
+<code>\r\n</code> para <code>\n</code> quando vai para um pipe ou um arquivo.</p>
+<p><code>$WINHOST</code> guarda o endereço do Windows visto do Linux: o
+gateway do NAT, ou <code>127.0.0.1</code> com
+<code>networkingMode=mirrored</code>. <code>curl $WINHOST:8080</code> chega a
+um servidor rodando no Windows; <code>winhost 8080</code> diz se algo responde
+ali e, se não, se a culpa é do firewall ou do endereço em que o servidor
+escuta. O <code>hzksh doctor</code> mostra o modo de rede e confere se os
+nomes resolvem, o que uma VPN no Windows costuma quebrar. O modo é lido do
+<code>.wslconfig</code> uma vez e guardado; depois de mudá-lo, rode
+<code>hzksh doctor</code> para ler de novo.</p>
+<p>O doctor também olha as ferramentas que um desenvolvedor encontra no WSL:
+o Docker Desktop instalado mas sem chegar a esta distribuição (o
+<code>docker</code> que ele deixa só reclama), o git sem um credential helper
+enquanto o Windows tem o Git Credential Manager, drives do Windows montados
+sem <code>metadata</code> (onde o <code>chmod</code> não faz nada) e, num
+repositório em <code>/mnt/c</code>, as opções <code>core.fileMode</code> e
+<code>core.autocrlf</code> que mostram todos os arquivos como alterados. Cada
+aviso vem com o comando ou a opção que resolve.</p>
+<p>A distribuição vive num <code>ext4.vhdx</code> no Windows, que cresce
+conforme arquivos são gravados e não encolhe quando eles são apagados. O
+doctor compara o tamanho dele com o espaço realmente usado, mostra o
+<code>wsl.exe --manage &lt;distro&gt; --set-sparse true</code> que devolve o
+espaço, e avisa quando o disco passa de 90%.</p>
+<p><code>WSLENV</code> decide quais variáveis passam entre os programas do
+Linux e os do Windows. <code>wslenv</code> as lista; <code>wslenv add PROJ/p</code>
+passa <code>$PROJ</code> convertido como caminho, <code>/l</code> como uma
+lista de caminhos, <code>/u</code> só para o Windows, <code>/w</code> só vindo
+dele; <code>wslenv rm PROJ</code> tira uma. Isso muda a sessão; a mesma linha
+no <code>.hzkshrc</code> a mantém.</p>
+<p>Um script salvo no Windows termina as linhas em <code>\r\n</code>, e a
+primeira linha dele passa a nomear um programa que não existe. Rodá-lo avisa
+isso e, no prompt, oferece converter as quebras de linha.</p>

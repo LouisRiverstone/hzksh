@@ -43,7 +43,7 @@
     list.hidden = false;
     if (!found.length) {
       const item = document.createElement("li");
-      item.textContent = "Nothing matches " + box.value;
+      item.textContent = (list.dataset.empty || "Nothing matches") + " " + box.value;
       list.append(item);
       return;
     }
