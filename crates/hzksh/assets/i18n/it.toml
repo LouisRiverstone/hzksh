@@ -177,6 +177,10 @@ name = "italiano"
 "t: no task called {name} here; `t -l` lists them" = "t: nessuna attività chiamata {name} qui; `t -l` le elenca"
 "last time {took}" = "l'ultima volta {took}"
 "last time failed with {status} after {took}" = "l'ultima volta è fallita con {status} dopo {took}"
+"{done} done in {took}" = "{done} completati in {took}"
+"{count} of {total} failed" = "{count} su {total} non riusciti"
+"{failed} failed" = "{failed} non riusciti"
+"exit {code}" = "uscito con {code}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia directory: la home senza argomenti, la precedente con -, CDPATH per i nomi semplici. -L mantiene i link simbolici nel percorso."
@@ -458,6 +462,8 @@ name = "italiano"
 "✗ cut short: files changed" = "✗ interrotto: i file sono cambiati"
 "waiting for changes (Ctrl+C stops)" = "in attesa di modifiche (Ctrl+C ferma)"
 "Runs COMMAND, then again each time a file it watches changes, until Ctrl+C: every file under the current folder, or those matching the patterns (src/**/*.rs). Files git ignores are not watched. A change while COMMAND runs stops it and starts again." = "Esegue COMMAND, e di nuovo ogni volta che un file osservato cambia, fino a Ctrl+C: tutti i file della cartella corrente, o quelli che corrispondono ai modelli (src/**/*.rs). I file ignorati da git non sono osservati. Una modifica mentre COMMAND è in esecuzione lo interrompe e ricomincia."
+"Runs TEMPLATE once for each item, N at a time (the number of CPUs by default); without items, one per line of stdin. {} is the item, {.} the item without its extension, {/} its name without the folder and {//} its folder; with none of them the item goes at the end. Each run's output is printed whole when it ends, and at the end what failed, with its exit status." = "Esegue TEMPLATE una volta per ogni elemento, N alla volta (di default, il numero di CPU); senza elementi, uno per riga di stdin. {} è l'elemento, {.} l'elemento senza estensione, {/} il nome senza la cartella e {//} la cartella; senza nessuno di questi, l'elemento va in fondo. L'output di ogni esecuzione è stampato intero quando finisce e, alla fine, ciò che è fallito con il suo codice di uscita."
+
 
 
 

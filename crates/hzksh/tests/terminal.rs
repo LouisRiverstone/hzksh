@@ -387,6 +387,26 @@ fn onchange_runs_again_when_a_watched_file_changes() {
 }
 
 #[test]
+fn each_runs_in_parallel_shows_progress_and_stops_on_ctrl_c() {
+    let mut term = Term::start("each");
+    term.settle();
+    term.send("each -j2 'echo got {}' a b c\r");
+    term.wait_for("3 done in");
+    term.settle();
+    term.send("each -j2 'sleep {}' 30 31 32\r");
+    term.wait_for("0/3");
+    let started = Instant::now();
+    term.send("\x03");
+    term.settle();
+    term.send("echo back$((40+2))\r");
+    term.wait_for("back42");
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "each did not stop"
+    );
+}
+
+#[test]
 fn resizing_updates_columns() {
     let mut term = Term::start("resize");
     term.resize(123);

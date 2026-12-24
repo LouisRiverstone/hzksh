@@ -5,6 +5,7 @@ mod complete;
 mod core;
 mod declare;
 mod dirs;
+mod each;
 mod explain;
 mod fc;
 mod fix;
@@ -59,7 +60,7 @@ pub fn help_entries() -> &'static [(&'static str, &'static str, &'static str)] {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 89] = [
+    let core: [(&'static str, crate::shell::Builtin); 90] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -139,6 +140,7 @@ pub fn install(shell: &mut Shell) {
         ("imgcat", imgcat::imgcat),
         ("t", task::t),
         ("onchange", onchange::onchange),
+        ("each", each::each),
         // Run by the executor (`crate::vault::inject`); here for `type` and `help`.
         ("with", |_, _, _| {
             Err(crate::ShellError::new(

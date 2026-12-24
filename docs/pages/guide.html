@@ -117,6 +117,19 @@ pause between looks grows with the size of the tree. A command that writes
 into the watched folder starts itself again: point the patterns elsewhere or
 add the file to <code>.gitignore</code>.</p>
 
+<h2 id="each">Running a command for many items</h2>
+<p><code>each -j4 'cwebp {} -o {.}.webp' *.png</code> runs the command once
+per item, four at a time (without <code>-j</code>, as many as there are
+CPUs). Without items it reads one per line of stdin:
+<code>git ls-files '*.md' | each 'markdownlint {}'</code>. In the command,
+<code>{}</code> is the item, <code>{.}</code> the item without its extension,
+<code>{/}</code> its name without the folder and <code>{//}</code> its folder,
+each quoted for the shell; with none of them the item goes at the end. Each
+run's output is kept apart and printed whole when it ends, so lines never
+mix. At the terminal a line shows how far it got (<code>37/120, 2
+failed</code>); at the end comes what failed, with each exit status, and
+<code>each</code> returns 1. <kbd>Ctrl+C</kbd> stops every run.</p>
+
 <h2 id="pictures">Pictures in the terminal</h2>
 <p><code>imgcat photo.png</code> draws a PNG or JPEG in the terminal, fitted to
 its width (<code>--width 40</code> for fewer columns). It uses what the terminal
