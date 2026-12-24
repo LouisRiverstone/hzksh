@@ -679,7 +679,9 @@ the NAT gateway, or <code>127.0.0.1</code> with
 server running on Windows; <code>winhost 8080</code> says whether something
 answers there and, when not, whether the firewall or the bind address is to
 blame. <code>hzksh doctor</code> shows the network mode and checks that names
-resolve, which a VPN on Windows often breaks.</p>
+resolve, which a VPN on Windows often breaks. The mode is read from
+<code>.wslconfig</code> once and kept; after changing it, run
+<code>hzksh doctor</code> to read it again.</p>
 <p>The doctor also looks at the tools a developer meets under WSL: Docker
 Desktop installed but not reaching this distribution (the
 <code>docker</code> it leaves behind only complains), git without a credential

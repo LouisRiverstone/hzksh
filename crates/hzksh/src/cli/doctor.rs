@@ -306,7 +306,7 @@ fn wsl_health(vars: &dyn Fn(&str) -> Option<String>) -> Vec<Check> {
         ));
     }
     if two {
-        let mode = crate::wsl::networking_mode(data.as_deref()).unwrap_or_else(|| "nat".to_owned());
+        let mode = crate::wsl::kept_networking_mode(data.as_deref(), true);
         let host = crate::wsl::windows_host(data.as_deref()).unwrap_or_default();
         checks.push(Check::new(
             Level::Ok,
