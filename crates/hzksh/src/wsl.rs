@@ -204,6 +204,18 @@ pub fn distro_disk(distro: &str) -> Option<std::path::PathBuf> {
     to_linux(&path, distro).map(std::path::PathBuf::from)
 }
 
+/// Every distribution's virtual disk as a Linux path: (name, path).
+pub fn all_disks(distro: &str) -> Vec<(String, std::path::PathBuf)> {
+    let lines = registry(
+        r"HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss",
+        &["/s"],
+    );
+    distro_disks(&lines)
+        .into_iter()
+        .filter_map(|(name, path)| Some((name, std::path::PathBuf::from(to_linux(&path, distro)?))))
+        .collect()
+}
+
 /// `WSLENV` entries: the name and its flags (`PATH/l` → `("PATH", "l")`).
 pub fn wslenv_entries(value: &str) -> Vec<(String, String)> {
     value

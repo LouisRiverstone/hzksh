@@ -8,6 +8,7 @@ mod plugin;
 
 pub use plugin::TEMPLATE as PLUGIN_TEMPLATE;
 mod bug_report;
+mod clean;
 pub mod complete;
 mod config;
 mod configure;
@@ -103,7 +104,14 @@ fn env() -> Result<Env, ShellError> {
 
 /// What `hzksh <command> --help` prints. Part of the stable surface: the
 /// snapshot in `tests/fixtures/cli-help.txt` changes only on purpose.
-pub const USAGES: [(&str, &str); 25] = [
+pub const USAGES: [(&str, &str); 26] = [
+    (
+        "clean",
+        "usage: hzksh clean [--dry-run] [DIR...]\n\
+                what builds up on the disk, biggest first: build folders of projects under DIR\n\
+                (default [clean] roots, else HOME), tool caches, Docker, package caches and\n\
+                virtual disks, each with the command that frees it; nothing is removed",
+    ),
     (
         "bug-report",
         "usage: hzksh bug-report\n\
@@ -225,8 +233,9 @@ pub const USAGES: [(&str, &str); 25] = [
 /// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
 /// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
-    const COMMANDS: [&str; 25] = [
+    const COMMANDS: [&str; 26] = [
         "bug-report",
+        "clean",
         "keys",
         "plugin",
         "rebuild",
@@ -306,6 +315,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "bug-report" => bug_report::run(&args[2..]),
         "tour" => tour::run(&args[2..]),
         "docs" => docs::run(&args[2..]),
+        "clean" => clean::run(&args[2..]),
         "tips" => {
             let data = hzksh_api::paths::data_home(&var);
             print!(
