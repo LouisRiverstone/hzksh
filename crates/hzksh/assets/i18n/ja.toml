@@ -167,6 +167,12 @@ name = "日本語"
 "hzksh: left {name} out: {why}" = "hzksh: {name} を外しました: {why}"
 "hzksh: built without {names}: fix them or `hzksh plugin remove` them" = "hzksh: {names} なしでビルドしました: 修正するか `hzksh plugin remove` してください"
 "{name} is not a plugin from git in plugins.toml" = "{name} は plugins.toml の git プラグインではありません"
+"`${name}` without quotes is split into words and globbed under sh" = "sh では引用符のない `${name}` は単語に分割され、グロブ展開されます"
+"\"${name}\" keeps it one word under both; for a list of words, use an array" = "\"${name}\" ならどちらでも 1 語のままです。単語のリストには配列を使ってください"
+"`{name}` in a pipeline runs in a subshell under sh: what it changes is lost after the pipe" = "sh ではパイプ内の `{name}` はサブシェルで動くため、変更はパイプの後で失われます"
+"~/.hzkshrc parses; {n} line(s) would run differently under sh rules" = "~/.hzkshrc は正しいですが、{n} 行が sh のルールでは違う動きになります"
+"hzksh: reindented {file}" = "hzksh: {file} をインデントし直しました"
+"left as is: the reindented text does not parse ({error})" = "そのままにしました: インデントし直した文が解析できません ({error})"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -420,6 +426,20 @@ name = "日本語"
 "not built yet" = "未ビルド"
 "it was written for another version of hzksh-api" = "別のバージョンの hzksh-api 向けに書かれています"
 "no plugin from git in plugins.toml" = "plugins.toml に git のプラグインがありません"
+"it runs with sh rules (its first line names sh or bash)" = "sh のルールで動きます (1 行目が sh か bash を指定)"
+"it runs with hzksh rules; `#!/bin/sh`, `#!/bin/bash` or `hzksh --posix` give it sh rules" = "hzksh のルールで動きます。`#!/bin/sh`、`#!/bin/bash`、`hzksh --posix` で sh のルールになります"
+"no line gives another result under the other rules" = "もう一方のルールで結果が変わる行はありません"
+"fix:" = "修正:"
+"an assignment in a pipeline runs in a subshell under sh: it is lost" = "sh ではパイプ内の代入はサブシェルで動くため失われます"
+"make the assignment before or after the pipeline" = "代入はパイプの前か後で行ってください"
+"feed it from a redirection instead of a pipe: `read x < <(cmd)` or `read x <<< \"$(cmd)\"`" = "パイプではなくリダイレクトで渡してください: `read x < <(cmd)` または `read x <<< \"$(cmd)\"`"
+"`echo` keeps `\\` as written under sh: use `printf` or `echo -e`" = "sh の `echo` は `\\` をそのまま出します: `printf` か `echo -e` を使ってください"
+"`printf '%s\\n' ...` prints the text as is under both; `printf` with escapes in its format turns them into characters under both" = "`printf '%s\\n' ...` はどちらでも文字どおり出力します。書式にエスケープを入れた `printf` はどちらでも文字に変換します"
+"left as is: reindenting it would change what it does" = "そのままにしました: インデントし直すと動作が変わります"
+"~/.hzkshrc parses, and runs the same under sh rules" = "~/.hzkshrc は正しく、sh のルールでも同じように動きます"
+"~/.hzkshrc is not indented the way `hzksh fmt` writes it" = "~/.hzkshrc は `hzksh fmt` のインデントになっていません"
+"only if you source it from bash: hzksh lint ~/.hzkshrc" = "bash から読み込む場合のみ: hzksh lint ~/.hzkshrc"
+
 
 
 

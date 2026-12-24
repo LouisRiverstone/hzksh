@@ -93,8 +93,41 @@ fn a_bash_shebang_picks_posix_mode_and_source_gives_it_back() {
         run(hzksh, &["--norc", "-c", sourced], &dir).0,
         "[a][b]\n[c  d]\n"
     );
-    let report = run(hzksh, &["doctor", "--script", "b.sh"], &dir).0;
+    // English whatever the machine speaks: `LC_ALL=C` is a choice.
+    let english = |args: &[&str]| {
+        let output = Command::new(hzksh)
+            .args(args)
+            .current_dir(&dir)
+            .env("LC_ALL", "C")
+            .output()
+            .unwrap();
+        (
+            String::from_utf8_lossy(&output.stdout).into_owned(),
+            output.status.code(),
+        )
+    };
+    let (report, _) = english(&["doctor", "--script", "b.sh"]);
     assert!(report.contains("b.sh:2: `$x` without quotes"), "{report}");
+    let (report, status) = english(&["lint", "b.sh", "own.sh"]);
+    assert!(
+        report.contains("    fix: \"$x\" keeps it one word"),
+        "{report}"
+    );
+    assert_eq!(status, Some(1));
+    std::fs::write(dir.join("loop.sh"), "for i in 1 2\ndo\necho $i\ndone\n").unwrap();
+    assert_eq!(
+        english(&["fmt", "--check", "loop.sh"]),
+        ("loop.sh\n".to_owned(), Some(1))
+    );
+    assert_eq!(english(&["fmt", "-w", "loop.sh"]).1, Some(0));
+    assert_eq!(
+        std::fs::read_to_string(dir.join("loop.sh")).unwrap(),
+        "for i in 1 2; do\n  echo $i\ndone\n"
+    );
+    assert_eq!(
+        english(&["fmt", "--check", "loop.sh"]),
+        (String::new(), Some(0))
+    );
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
