@@ -26,10 +26,17 @@ merged. Pull requests, commits and code comments are written in English.</p>
 <p>Run the gate. It is the same check the CI runs, and while the CI is off it
 is the only one:</p>
 <pre><code>set -o pipefail
-bash scripts/gate.sh --fix    # fmt, clippy -D warnings, every test, the API docs
-bash scripts/gate.sh --bench  # also startup, loop and memory against the last release</code></pre>
+bash scripts/gate.sh --fix        # fmt, clippy -D warnings, every test, the API docs,
+                                  # cargo audit, speed and memory against the last release
+bash scripts/gate.sh --no-bench   # the same without the speed check, while iterating
+bash scripts/gate.sh --slower-ok  # reports the speed without failing, for a change slower on purpose</code></pre>
 <p>It must end with <code>GATE OK</code>. Do not pipe it into
 <code>tail</code> without <code>pipefail</code>: that hides a failure.</p>
+<p>The speed check builds the last release once in
+<code>target/bench-base/&lt;tag&gt;</code> and keeps it, then runs both binaries
+in turns. It fails when startup or a benchmark is more than 30% slower, or a
+script or the memory of <code>hzksh -c true</code> more than 10%. Say in the PR
+when you used <code>--slower-ok</code>, and why.</p>
 <p>The same change also carries:</p>
 <ul>
   <li><strong>Tests.</strong> A unit test for each piece of logic (a parser,

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compares the speed of two hzksh checkouts built side by side.
 
-    bench-compare.py BASE_DIR NEW_DIR [--report-only]
+    bench-compare.py BASE_DIR NEW_DIR [--report-only] [--names BASE,NEW]
 
 Each directory is a checkout where `cargo build --release -p hzksh` ran and
 `cargo bench -p hzksh --bench interactive -- --save-baseline rN` ran one or
@@ -134,6 +134,13 @@ def readable(ns, name=""):
 def main(args):
     report_only = "--report-only" in args
     args = [arg for arg in args if arg != "--report-only"]
+    # Column titles: main and the PR in the CI, a release and this tree
+    # in scripts/gate.sh.
+    names = ["main", "PR"]
+    if "--names" in args:
+        at = args.index("--names")
+        names = args[at + 1].split(",", 1)
+        del args[at:at + 2]
     if len(args) != 2:
         print(__doc__.strip(), file=sys.stderr)
         return 2
@@ -150,7 +157,7 @@ def main(args):
             rows.append((name, base_benches[name], new_benches[name], 0, THRESHOLD))
 
     slower = []
-    lines = ["| | main | PR | change |", "|---|---:|---:|---:|"]
+    lines = [f"| | {names[0]} | {names[1]} | change |", "|---|---:|---:|---:|"]
     for name, before, after, floor, threshold in rows:
         change = (after - before) / before
         regressed = change > threshold and after - before > floor
