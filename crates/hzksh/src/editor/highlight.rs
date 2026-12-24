@@ -809,4 +809,73 @@ mod tests {
             "erased"
         );
     }
+
+    /// Random lines, each cursor position: nothing may panic.
+    #[test]
+    fn survives_random_lines_at_every_cursor() {
+        const PIECES: &[&str] = &[
+            "git ",
+            "ls ",
+            "cd ",
+            "echo ",
+            "$",
+            "${",
+            "}",
+            "(",
+            ")",
+            "[[ ",
+            " ]]",
+            "'",
+            "\"",
+            "\\",
+            "|",
+            "&&",
+            ";",
+            "~/",
+            "/",
+            "*",
+            "{",
+            "é",
+            "😀",
+            "\t",
+            " ",
+            "-",
+            "--",
+            "=",
+            "#",
+            "<<",
+            ">",
+            "a",
+            "$(",
+            "`",
+            "if ",
+            "then ",
+            "fi",
+            "C:\\Users",
+        ];
+        let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
+        let mut next = |n: usize| {
+            seed ^= seed >> 12;
+            seed ^= seed << 25;
+            seed ^= seed >> 27;
+            usize::try_from(seed.wrapping_mul(0x2545_f491_4f6c_dd1d) % n as u64).unwrap_or(0)
+        };
+        for _ in 0..600 {
+            let len = next(12) + 1;
+            let line: String = (0..len).map(|_| PIECES[next(PIECES.len())]).collect();
+            let cursors = line.char_indices().map(|(i, _)| i).chain([line.len()]);
+            for cursor in cursors {
+                let highlighter = ShellHighlighter {
+                    commands: CommandIndex::with_names(&["ls", "echo", "git"]),
+                    cwd: Arc::new(RwLock::new(PathBuf::from("/"))),
+                    typed: Default::default(),
+                    theme: Default::default(),
+                    completion: Default::default(),
+                };
+                let _ = highlighter.highlight(&line, cursor);
+                let _ = matching_pair(&line, cursor);
+                let _ = unclosed(&line);
+            }
+        }
+    }
 }

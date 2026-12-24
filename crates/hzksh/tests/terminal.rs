@@ -21,8 +21,12 @@ struct Term {
 }
 
 fn winsize(cols: u16) -> Winsize {
+    sized(cols, 30)
+}
+
+fn sized(cols: u16, rows: u16) -> Winsize {
     Winsize {
-        ws_row: 30,
+        ws_row: rows,
         ws_col: cols,
         ws_xpixel: 0,
         ws_ypixel: 0,
@@ -39,6 +43,11 @@ impl Term {
 
     /// Starts hzksh with `env` added, without waiting for anything.
     fn start_with(name: &str, env: &[(&str, &str)]) -> Term {
+        Term::start_sized(name, env, sized(80, 30))
+    }
+
+    /// [`Term::start_with`] on a terminal of `size`.
+    fn start_sized(name: &str, env: &[(&str, &str)], size: Winsize) -> Term {
         let home = std::env::temp_dir().join(format!("hzksh-term-{name}-{}", std::process::id()));
         std::fs::create_dir_all(home.join(".config/hzksh")).unwrap();
         // No update check, no blank lines: less to wait for and to read.
@@ -48,7 +57,7 @@ impl Term {
         )
         .unwrap();
         std::fs::write(home.join(".hzkshrc"), "RC_RAN=yes\n").unwrap();
-        let pty = openpty(&winsize(80), None).unwrap();
+        let pty = openpty(&size, None).unwrap();
         let slave: OwnedFd = pty.slave;
         let fd = |f: &OwnedFd| Stdio::from(f.try_clone().unwrap());
         let mut command = Command::new(env!("CARGO_BIN_EXE_hzksh"));
@@ -135,7 +144,10 @@ impl Term {
     }
 
     fn resize(&mut self, cols: u16) {
-        let size = winsize(cols);
+        self.resize_to(winsize(cols));
+    }
+
+    fn resize_to(&mut self, size: Winsize) {
         // SAFETY: TIOCSWINSZ reads one `winsize` from the pointer.
         let rc = unsafe {
             nix::libc::ioctl(
@@ -145,6 +157,25 @@ impl Term {
             )
         };
         assert_eq!(rc, 0);
+    }
+}
+
+impl Term {
+    /// Resident memory of the shell, in kB.
+    fn rss_kb(&self) -> u64 {
+        let status = std::fs::read_to_string(format!("/proc/{}/status", self.child.id())).unwrap();
+        status
+            .lines()
+            .find_map(|line| line.strip_prefix("VmRSS:"))
+            .and_then(|rest| rest.split_whitespace().next())
+            .and_then(|kb| kb.parse().ok())
+            .unwrap()
+    }
+
+    /// Runs `line` and waits for the marker it prints.
+    fn run(&mut self, line: &str, marker: &str) {
+        self.send(&format!("{line}\r"));
+        self.wait_for(marker);
     }
 }
 
@@ -259,4 +290,91 @@ fn a_second_internal_error_falls_back_to_sh() {
     term.settle();
     term.send("echo fallback$((6*7))\r");
     term.wait_for("fallback42");
+}
+
+/// A long session must not grow without bound: the memory after many
+/// commands stays near the memory after the first ones.
+#[test]
+#[cfg(target_os = "linux")]
+fn memory_stays_flat_over_a_long_session() {
+    let mut term = Term::start("soak");
+    // Ten lines typed ahead at a time, then wait for the last one.
+    let batch = |term: &mut Term, from: usize| {
+        let lines: String = (from..from + 10)
+            .map(|i| format!("x{}=$(printf %0200d {i}); echo w$((i+{i}))z\r", i % 20))
+            .collect();
+        term.send(&lines);
+        term.wait_for(&format!("w{}z", from + 9));
+    };
+    for from in (0..60).step_by(10) {
+        batch(&mut term, from);
+    }
+    let warm = term.rss_kb();
+    for from in (60..400).step_by(10) {
+        batch(&mut term, from);
+    }
+    let grown = term.rss_kb().saturating_sub(warm);
+    // Measured: about 1 MB over 2000 commands in a release build.
+    assert!(
+        grown < 4096,
+        "grew {grown} kB over 340 commands (from {warm} kB)"
+    );
+}
+
+#[test]
+fn a_tiny_terminal_and_resizes_keep_the_prompt_working() {
+    let mut term = Term::start_sized("tiny", &[], sized(20, 5));
+    term.wait_for("❯");
+    term.settle();
+    term.run("echo $((6*7))", "42");
+    for (cols, rows) in [(8, 2), (200, 60), (1, 1), (40, 10)] {
+        term.resize_to(sized(cols, rows));
+        term.read(Duration::from_millis(150));
+    }
+    term.run("echo cols=$COLUMNS", "cols=40");
+}
+
+#[test]
+fn a_dumb_terminal_and_the_c_locale_still_run_commands() {
+    for (name, env) in [
+        ("dumb", [("TERM", "dumb"), ("LANG", "en_US.UTF-8")]),
+        ("clocale", [("TERM", "xterm-256color"), ("LANG", "C")]),
+    ] {
+        let mut term = Term::start_with(name, &env);
+        term.read(Duration::from_millis(1500));
+        term.run("echo ok$((1+1))", "ok2");
+    }
+}
+
+/// A segment whose program hangs (a `node` that never answers, a slow
+/// disk) must not hold back the prompt.
+#[test]
+fn a_hanging_segment_does_not_hold_the_prompt() {
+    let bin = std::env::temp_dir().join(format!("hzksh-slow-bin-{}", std::process::id()));
+    std::fs::create_dir_all(&bin).unwrap();
+    let node = bin.join("node");
+    std::fs::write(&node, "#!/bin/sh\nsleep 20\necho v1.0.0\n").unwrap();
+    let mut permissions = std::fs::metadata(&node).unwrap().permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut permissions, 0o755);
+    std::fs::set_permissions(&node, permissions).unwrap();
+    let path = format!("{}:/usr/bin:/bin", bin.display());
+    let mut term = Term::start_with("slowseg", &[("PATH", &path)]);
+    term.wait_for("❯");
+    term.settle();
+    let project = term.home.join("app");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join("package.json"), "{}").unwrap();
+    let started = Instant::now();
+    term.run(
+        &format!("cd {}; echo in$((1+1))app", project.display()),
+        "in2app",
+    );
+    term.wait_for("❯");
+    term.run("echo next$((2+2))", "next4");
+    let took = started.elapsed();
+    let _ = std::fs::remove_dir_all(&bin);
+    assert!(
+        took < Duration::from_secs(5),
+        "the prompt waited {took:?} for a hanging segment"
+    );
 }
