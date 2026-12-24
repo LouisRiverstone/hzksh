@@ -230,6 +230,7 @@ through their interpreter, `cmd.exe` opens in the current Linux folder, and
 the output of Windows console tools (`ipconfig`, `netstat`, `cmd /c`) comes
 out in UTF-8, accents included. `$WINHOST` is the address of Windows as
 seen from Linux, and `winhost PORT` tells whether a Windows server answers.
+`wslenv add NAME/p` passes a variable to Windows programs.
 `hzksh wsl profile` adds a Windows Terminal profile for hzksh (with the Nerd
 Font Windows has), `wtsplit` and `wttab` open a pane or a tab in the current
 folder, and `theme = "auto"` follows Windows' light or dark mode when the

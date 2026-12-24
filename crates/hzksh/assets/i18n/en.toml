@@ -149,6 +149,10 @@ messages = [
   "network: {mode}, Windows at {host}",
   "names resolve (DNS {server})",
   "names do not resolve through {server}: often a VPN on Windows",
+  "the WSL disk is {percent}% full ({used} of {total})",
+  "the virtual disk takes {size} on Windows for {used} used here: it does not shrink by itself",
+  "from PowerShell: `wsl.exe --shutdown`, then `wsl.exe --manage {distro} --set-sparse true` (from then on it gives freed space back to Windows)",
+  "virtual disk: {size} on Windows, {used} used",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -372,4 +376,12 @@ whole = [
   "add `options = \"metadata\"` under [automount] in /etc/wsl.conf, then `wsl.exe --shutdown`",
   "git sees every file of this repository change mode, because /mnt/c has no modes",
   "core.autocrlf is true here: Linux tools write \\n and git shows whole files as changed",
+  "`du -xh / | sort -h | tail` shows what takes the space",
+  "path, converted",
+  "list of paths, converted",
+  "only from Linux to Windows",
+  "only from Windows to Linux",
+  "(unset)",
+  "usage: wslenv [list | add NAME[/FLAGS]... | rm NAME...]",
+  "Under WSL, lists or changes WSLENV, the variables passed between Linux and Windows programs. Flags: p converts a path, l a list of paths, u only to Windows, w only from Windows. Put the line in .hzkshrc to keep it.",
 ]

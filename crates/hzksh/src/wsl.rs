@@ -150,6 +150,72 @@ fn registry(key: &str, args: &[&str]) -> Vec<String> {
         .collect()
 }
 
+/// Each WSL distribution Windows knows, with its virtual disk, from the
+/// lines of `reg.exe query ...\Lxss /s`.
+pub fn distro_disks(lines: &[String]) -> Vec<(String, String)> {
+    let mut disks = Vec::new();
+    let mut name = None;
+    let mut base = None;
+    let mut file = None;
+    let flush = |name: &mut Option<String>,
+                 base: &mut Option<String>,
+                 file: &mut Option<String>,
+                 disks: &mut Vec<(String, String)>| {
+        if let (Some(name), Some(base)) = (name.take(), base.take()) {
+            let base = base
+                .trim_start_matches(r"\\?\")
+                .trim_end_matches('\\')
+                .to_owned();
+            let file = file.take().unwrap_or_else(|| "ext4.vhdx".to_owned());
+            disks.push((name, format!("{base}\\{file}")));
+        }
+        *file = None;
+    };
+    for line in lines {
+        if line.starts_with("HKEY_") {
+            flush(&mut name, &mut base, &mut file, &mut disks);
+            continue;
+        }
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        let value = || {
+            line.split_once("REG_SZ")
+                .map(|(_, value)| value.trim().to_owned())
+        };
+        match fields.first() {
+            Some(&"DistributionName") => name = value(),
+            Some(&"BasePath") => base = value(),
+            Some(&"VhdFileName") => file = value(),
+            _ => {}
+        }
+    }
+    flush(&mut name, &mut base, &mut file, &mut disks);
+    disks
+}
+
+/// The virtual disk of `distro` as a Linux path (`/mnt/c/.../ext4.vhdx`).
+pub fn distro_disk(distro: &str) -> Option<std::path::PathBuf> {
+    let lines = registry(
+        r"HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss",
+        &["/s"],
+    );
+    let (_, path) = distro_disks(&lines)
+        .into_iter()
+        .find(|(name, _)| name == distro)?;
+    to_linux(&path, distro).map(std::path::PathBuf::from)
+}
+
+/// `WSLENV` entries: the name and its flags (`PATH/l` → `("PATH", "l")`).
+pub fn wslenv_entries(value: &str) -> Vec<(String, String)> {
+    value
+        .split(':')
+        .filter(|entry| !entry.is_empty())
+        .map(|entry| match entry.split_once('/') {
+            Some((name, flags)) => (name.to_owned(), flags.to_owned()),
+            None => (entry.to_owned(), String::new()),
+        })
+        .collect()
+}
+
 /// Whether Windows uses its light mode for apps, for `theme = "auto"` when
 /// the terminal does not tell its background.
 pub fn windows_light() -> Option<bool> {
@@ -718,6 +784,44 @@ fn quoted(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn each_distribution_has_its_disk() {
+        let lines: Vec<String> = [
+            r"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Lxss",
+            r"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Lxss\{c367}",
+            r"    DistributionName    REG_SZ    docker-desktop",
+            r"    BasePath    REG_SZ    \\?\C:\Users\me\AppData\Local\Docker\wsl\main",
+            r"    VhdFileName    REG_SZ    ext4.vhdx",
+            r"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Lxss\{ced1}",
+            r"    DistributionName    REG_SZ    Ubuntu",
+            r"    BasePath    REG_SZ    C:\Users\me\AppData\Local\Packages\Ubuntu\LocalState",
+        ]
+        .iter()
+        .map(|line| (*line).to_owned())
+        .collect();
+        assert_eq!(
+            distro_disks(&lines),
+            [
+                (
+                    "docker-desktop".to_owned(),
+                    r"C:\Users\me\AppData\Local\Docker\wsl\main\ext4.vhdx".to_owned()
+                ),
+                (
+                    "Ubuntu".to_owned(),
+                    r"C:\Users\me\AppData\Local\Packages\Ubuntu\LocalState\ext4.vhdx".to_owned()
+                ),
+            ]
+        );
+        assert_eq!(
+            wslenv_entries("WT_SESSION:PROJ/p::GOPATH/l"),
+            [
+                ("WT_SESSION".to_owned(), String::new()),
+                ("PROJ".to_owned(), "p".to_owned()),
+                ("GOPATH".to_owned(), "l".to_owned())
+            ]
+        );
+    }
+
     #[test]
     fn the_gateway_comes_from_the_route_table() {
         let table = "Iface\tDestination\tGateway \tFlags\n\

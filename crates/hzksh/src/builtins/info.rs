@@ -373,6 +373,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Under WSL, prints the address of Windows as seen from Linux ($WINHOST); with ports, says whether something on Windows answers on each.",
     ),
     (
+        "wslenv",
+        "wslenv [list | add NAME[/FLAGS]... | rm NAME...]",
+        "Under WSL, lists or changes WSLENV, the variables passed between Linux and Windows programs. Flags: p converts a path, l a list of paths, u only to Windows, w only from Windows. Put the line in .hzkshrc to keep it.",
+    ),
+    (
         "times",
         "times",
         "Prints the user and system time used by the shell and by the commands it ran.",
