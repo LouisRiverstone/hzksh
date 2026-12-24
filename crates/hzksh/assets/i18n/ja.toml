@@ -192,6 +192,12 @@ name = "日本語"
 "{open} open" = "未完了 {open} 件"
 "noted, {open} open" = "メモしました。未完了 {open} 件"
 "{open} open notes here (`note` lists them)" = "ここに未完了のメモが {open} 件あります (`note` で一覧)"
+"unknown unit {unit}" = "不明な単位: {unit}"
+"{text} has no unit" = "{text} に単位がありません"
+"{text} is not a number" = "{text} は数値ではありません"
+"{text} is not a whole number" = "{text} は整数ではありません"
+"{from} does not convert to {to}" = "{from} は {to} に換算できません"
+"{days} days" = "{days} 日"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -513,6 +519,14 @@ name = "日本語"
 "qr: the text is too long for a QR code" = "qr: QR コードにするには文字が長すぎます"
 "no notes for this project; `note TEXT` adds one" = "このプロジェクトにメモはありません。`note テキスト` で追加できます"
 "note: no open note has that number (`note` lists them)" = "note: その番号の未完了メモはありません (`note` で一覧)"
+"Sunday" = "日曜日"
+"Monday" = "月曜日"
+"Tuesday" = "火曜日"
+"Wednesday" = "水曜日"
+"Thursday" = "木曜日"
+"Friday" = "金曜日"
+"Saturday" = "土曜日"
+
 
 
 
