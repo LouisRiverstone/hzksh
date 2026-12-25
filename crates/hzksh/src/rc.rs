@@ -185,7 +185,7 @@ fn source_nested(
 ) -> Result<i32, ShellError> {
     let name = path.display().to_string();
     // Errors name the file as short as it reads: from here, or from `~`.
-    let home = shell.var("HOME").map(std::path::PathBuf::from);
+    let home = shell.var("HOME").map(|home| crate::bytes::path(&home));
     let shown = match path.strip_prefix(&shell.cwd) {
         Ok(relative) if path.is_absolute() => relative.display().to_string(),
         _ => match home
@@ -274,7 +274,18 @@ fn find_sourced(shell: &Shell, file: &str) -> std::path::PathBuf {
 }
 
 fn write_new(path: &Path, text: &str) -> Result<bool, ShellError> {
-    if path.exists() {
+    // A link counts as the user's file even when it leads nowhere.
+    if path.symlink_metadata().is_ok() {
+        if !path.exists() {
+            ShellError::new(
+                "RC_LINK_DANGLING",
+                format!(
+                    "{} is a link to a missing file; left as it is",
+                    path.display()
+                ),
+            )
+            .print();
+        }
         return Ok(false);
     }
     let failed = |error: std::io::Error| {
@@ -447,5 +458,18 @@ mod tests {
         assert!(create_user_files(&home, &config).unwrap().is_empty());
 
         std::fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn a_dangling_rc_link_is_left_alone_and_config_is_still_created() {
+        let home = std::env::temp_dir().join(format!("hzksh-dangling-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(&home).unwrap();
+        std::os::unix::fs::symlink(home.join("gone/rc"), home.join(".hzkshrc")).unwrap();
+        let config = home.join(".config/hzksh/config.toml");
+        let created = super::create_user_files(&home, &config);
+        assert_eq!(created.unwrap(), vec![config]);
+        assert!(!home.join("gone").exists());
+        std::fs::remove_dir_all(&home).unwrap();
     }
 }

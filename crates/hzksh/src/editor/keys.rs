@@ -25,7 +25,7 @@ pub fn path_piece_start(line: &str, cursor: usize) -> usize {
 /// Two spaces for each block still open in `text` (see
 /// [`super::indent::block_depth`]).
 pub fn indent_after(text: &str) -> String {
-    "  ".repeat(super::indent::block_depth(text))
+    "  ".repeat(super::indent::block_depth(text).unwrap_or(0))
 }
 
 /// The shell's own keys, in the order shown by `bind --all`.

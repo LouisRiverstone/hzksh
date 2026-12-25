@@ -85,6 +85,9 @@ name = "Deutsch"
 "is the current directory or holds it, kept" = "ist das aktuelle Verzeichnis oder enthält es, bleibt erhalten"
 
 [messages]
+"{path} is a link to a missing file; left as it is" = "{path} ist ein Link auf eine fehlende Datei; bleibt unverändert"
+"the history was corrupt; it is now {path} and a new one started" = "der Verlauf war beschädigt; er liegt jetzt in {path} und ein neuer wurde begonnen"
+"could not read the edited line: {error}" = "die bearbeitete Zeile konnte nicht gelesen werden: {error}"
 "Docker needs {sudo} here: `{sudo} hzksh clean` or add yourself to the docker group" = "Docker braucht hier {sudo}: `{sudo} hzksh clean` oder füge dich der Gruppe docker hinzu"
 "{count} packages no longer needed: `{sudo} apt-get autoremove` removes them" = "{count} Pakete werden nicht mehr gebraucht: `{sudo} apt-get autoremove` entfernt sie"
 "plugin {refused}: plugin {holder} already has the command `{name}`, and keeps it" = "Plugin {refused}: Plugin {holder} hat den Befehl `{name}` schon und behält ihn"

@@ -35,8 +35,16 @@ impl Trail {
         self.forward.clear();
     }
 
-    /// Next directory going back (or forward), recording `current` on the
-    /// opposite stack.
+    /// Next directory going back (or forward).
+    pub fn peek(&self, back: bool) -> Option<PathBuf> {
+        match back {
+            true => self.back.last().cloned(),
+            false => self.forward.last().cloned(),
+        }
+    }
+
+    /// Takes that directory off, recording `current` on the opposite stack:
+    /// call it once the move worked.
     pub fn step(&mut self, current: &Path, back: bool) -> Option<PathBuf> {
         let (from, to) = match back {
             true => (&mut self.back, &mut self.forward),
@@ -121,8 +129,8 @@ impl KeyAction for Walk {
             return Ok(KeyOutcome::Redraw);
         };
         let target = match self.direction {
-            Move::Back => trail.step(&current, true),
-            Move::Forward => trail.step(&current, false),
+            Move::Back => trail.peek(true),
+            Move::Forward => trail.peek(false),
             Move::Up => current.parent().map(Path::to_owned),
             Move::Down => first_subdir(&current),
         };
@@ -135,6 +143,9 @@ impl KeyAction for Walk {
         let result = shell.chdir(&target);
         if let Ok(mut trail) = self.trail.lock() {
             trail.walking = false;
+            if walking && result.is_ok() {
+                trail.step(&current, matches!(self.direction, Move::Back));
+            }
         }
         result.map(|()| KeyOutcome::Redraw)
     }
@@ -170,5 +181,49 @@ mod tests {
         };
         trail.visit(Path::new("/a"));
         assert!(trail.back.is_empty());
+    }
+
+    struct NoWay(PathBuf);
+
+    impl Shell for NoWay {
+        fn cwd(&self) -> &Path {
+            &self.0
+        }
+        fn chdir(&mut self, path: &Path) -> Result<(), PluginError> {
+            if path == Path::new("/gone") {
+                return Err(PluginError::new("CD", "gone"));
+            }
+            self.0 = path.to_owned();
+            Ok(())
+        }
+        fn var(&self, _: &str) -> Option<String> {
+            None
+        }
+        fn set_var(&mut self, _: &str, _: &str, _: bool) {}
+        fn unset_var(&mut self, _: &str) {}
+        fn last_status(&self) -> i32 {
+            0
+        }
+        fn history(&self, _: usize) -> Vec<String> {
+            Vec::new()
+        }
+        fn env(&self) -> Vec<(String, String)> {
+            Vec::new()
+        }
+    }
+
+    #[test]
+    fn a_failed_walk_keeps_the_trail() {
+        let trail = Shared::default();
+        trail.lock().unwrap().visit(Path::new("/gone"));
+        let walk = Walk {
+            trail: Arc::clone(&trail),
+            direction: Move::Back,
+        };
+        let mut shell = NoWay("/here".into());
+        assert!(walk.act(&mut LineBuffer::default(), &mut shell).is_err());
+        let trail = trail.lock().unwrap();
+        assert_eq!(trail.back, [PathBuf::from("/gone")]);
+        assert!(trail.forward.is_empty(), "{:?}", trail.forward);
     }
 }

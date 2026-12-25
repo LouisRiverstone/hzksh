@@ -1442,5 +1442,28 @@ fn z_goes_back_below_and_to_paths() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
+}
+
+#[test]
+fn profile_files_of_a_non_utf8_home_run_except_in_safe_mode() {
+    use std::os::unix::ffi::OsStrExt;
+    let mut name = format!("hzksh-profile-{}-", std::process::id()).into_bytes();
+    name.push(0xff);
+    let home = std::env::temp_dir().join(std::ffi::OsStr::from_bytes(&name));
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(home.join(".profile"), "FROM_PROFILE=yes\n").unwrap();
+    let run = |flags: &[&str]| {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+            .args(flags)
+            .args(["-l", "-c", "echo \"[$FROM_PROFILE]\""])
+            .env("HOME", &home)
+            .env_remove("XDG_CONFIG_HOME")
+            .env_remove("HZKSH_CONFIG_HOME")
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    };
+    assert!(run(&[]).ends_with("[yes]\n"));
+    assert!(run(&["--safe"]).ends_with("[]\n"));
     std::fs::remove_dir_all(home).unwrap();
 }

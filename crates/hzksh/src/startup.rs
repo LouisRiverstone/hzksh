@@ -534,7 +534,7 @@ fn run_shell(raw: &[String], plugins: &'static [Box<dyn Plugin>]) -> ExitCode {
         shell.invocation_flags.push('c');
     }
 
-    let home = shell.var("HOME").map(PathBuf::from);
+    let home = shell.var("HOME").map(|home| crate::bytes::path(&home));
     let config_file = config_dir(&|name| shell.var(name)).map(|dir| dir.join("config.toml"));
     let interactive =
         args.command.is_none() && args.script.is_none() && std::io::stdin().is_terminal();
@@ -612,7 +612,7 @@ fn run_shell(raw: &[String], plugins: &'static [Box<dyn Plugin>]) -> ExitCode {
             return ExitCode::from(2);
         }
     }
-    if args.login && !args.noprofile {
+    if args.login && !args.noprofile && !args.safe {
         run_profile_files(&mut shell, home.as_deref());
     }
     if args.force_interactive && !args.norc && !interactive {

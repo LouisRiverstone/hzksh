@@ -3,6 +3,7 @@
 pub mod commands;
 pub mod complete;
 pub mod highlight;
+mod history;
 pub mod history_expand;
 pub mod indent;
 pub mod keys;
@@ -17,8 +18,8 @@ use hzksh_api::{Key, KeyCode as ApiKey};
 use reedline::{
     ColumnarMenu, CursorConfig, CwdAwareHinter, EditCommand, EditMode, Emacs, KeyCode,
     KeyModifiers, Keybindings, MenuBuilder, Reedline, ReedlineEvent, ReedlineMenu,
-    SqliteBackedHistory, ValidationResult, Validator, Vi, default_emacs_keybindings,
-    default_vi_insert_keybindings, default_vi_normal_keybindings, default_vi_visual_keybindings,
+    ValidationResult, Validator, Vi, default_emacs_keybindings, default_vi_insert_keybindings,
+    default_vi_normal_keybindings, default_vi_visual_keybindings,
 };
 
 use crate::ShellError;
@@ -90,6 +91,8 @@ pub struct EditorShared {
     pub theme: Arc<RwLock<crate::theme::Theme>>,
     /// The snippet Alt+S put in the line, for Tab.
     pub snippet: snippet::Slot,
+    /// Lines these match are never saved to the history.
+    pub secrets: Arc<RwLock<crate::secrets::Secrets>>,
 }
 
 pub fn history_path(home: Option<&str>) -> Option<PathBuf> {
@@ -625,13 +628,14 @@ pub fn build(
         // A paste arrives as one insert: not auto-paired, not run line by line.
         .use_bracketed_paste(true);
     if let Some(file) = history_file {
-        keep_private(&file);
         // With the session's start time, Up shows this tab's commands and
         // those from before it opened; without it, every tab's at once.
         let opened = (!share).then(reedline::HistoryTimestamp::now);
-        let history = SqliteBackedHistory::with_file(file, session, opened)
-            .map_err(|error| ShellError::new("HISTORY_UNAVAILABLE", error.to_string()))?;
-        editor = editor.with_history(Box::new(history));
+        let inner = history::open(&file, session, opened)?;
+        editor = editor.with_history(Box::new(history::NoSecrets {
+            inner,
+            secrets: Arc::clone(&shared.secrets),
+        }));
     }
     Ok(editor)
 }
@@ -816,5 +820,40 @@ mod abbr_cursor_tests {
         assert_eq!(changed, "sudo git commit -m \"\" ");
         assert_eq!(&changed[..at], "sudo git commit -m \"");
         assert!(place_cursor("echo hi ", 8, &expansions).is_none());
+    }
+
+    #[test]
+    fn a_corrupt_history_is_moved_aside_and_a_new_one_starts() {
+        let dir = std::env::temp_dir().join(format!("hzksh-corrupt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("history.db");
+        let garbage = "not a database, ".repeat(64);
+        std::fs::write(&file, &garbage).unwrap();
+        let shared = super::EditorShared {
+            commands: Default::default(),
+            cwd: std::sync::Arc::new(std::sync::RwLock::new(dir.clone())),
+            completion: Default::default(),
+            plugins: std::sync::Arc::new(crate::plugin_host::PluginHost::empty()),
+            typed: Default::default(),
+            theme: std::sync::Arc::new(std::sync::RwLock::new(crate::theme::Theme::DARK)),
+            snippet: Default::default(),
+            secrets: Default::default(),
+        };
+        let style = super::EditStyle::from_config(&Default::default());
+        assert!(super::build(&shared, Some(file.clone()), &[], style, false).is_ok());
+        let aside: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("history.db.corrupt-")
+            })
+            .collect();
+        assert_eq!(aside.len(), 1);
+        assert_eq!(std::fs::read_to_string(aside[0].path()).unwrap(), garbage);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

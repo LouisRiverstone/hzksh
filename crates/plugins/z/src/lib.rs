@@ -64,6 +64,15 @@ fn format(entries: &[Entry]) -> String {
 /// Records a visit, scaling everything down once the total grows too big
 /// so stale directories fade out.
 pub fn visit(entries: &mut Vec<Entry>, path: &Path, now: u64) {
+    // One entry a line: a name with a line break would read as two.
+    if path
+        .as_os_str()
+        .as_encoded_bytes()
+        .iter()
+        .any(|b| matches!(b, b'\n' | b'\r'))
+    {
+        return;
+    }
     match entries.iter_mut().find(|e| e.path == path) {
         Some(entry) => {
             entry.visits += 1.0;
@@ -417,5 +426,14 @@ mod tests {
             "scaled below 1 and dropped"
         );
         assert!(entries.iter().any(|e| e.path == Path::new("/a")));
+    }
+
+    #[test]
+    fn a_name_with_a_line_break_cannot_add_an_entry() {
+        let mut entries = Vec::new();
+        for path in ["/tmp/a\n/etc\t9000\t1", "/tmp/b\rc"] {
+            visit(&mut entries, Path::new(path), 1);
+        }
+        assert!(entries.is_empty(), "{entries:?}");
     }
 }
