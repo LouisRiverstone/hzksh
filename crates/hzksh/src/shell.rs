@@ -512,6 +512,26 @@ pub type HistoryReader = Box<dyn HistoryStore>;
 /// Lists every command name, `$PATH` included (the editor's index).
 pub type CommandLister = Box<dyn Fn() -> Vec<String>>;
 
+/// A `$(...)` run by the shell process: `exec` there must not replace it
+/// or leave its redirections behind.
+pub struct InProcess {
+    /// A fork of the substitution has another pid and is free to `exec`.
+    pub pid: u32,
+    /// Standard streams `exec` redirected, to put back: `None` was closed.
+    pub replaced: Vec<(i32, Option<std::os::fd::OwnedFd>)>,
+    /// `exec command` ran: the substitution's `EXIT` trap does not.
+    pub execed: bool,
+}
+
+impl Shell {
+    /// The substitution this very process is running, if any.
+    pub fn in_process(&mut self) -> Option<&mut InProcess> {
+        self.substitution
+            .as_mut()
+            .filter(|running| running.pid == std::process::id())
+    }
+}
+
 pub struct Shell {
     pub vars: Vars,
     pub aliases: HashMap<String, String>,
@@ -623,6 +643,8 @@ pub struct Shell {
     /// How many subshells deep this copy of the shell runs: `$(...)`,
     /// `( )`, pipelines and `&` each add one (`HZKSH_SUBSHELL`).
     pub subshell: usize,
+    /// Set while this process runs a `$(...)` itself, without a fork.
+    pub substitution: Option<InProcess>,
     /// Started as a login shell (`-l`, or `argv[0]` starting with `-`).
     pub login: bool,
     /// `exit` (or Ctrl+D) already warned about jobs: the next one leaves.
@@ -734,6 +756,7 @@ impl Shell {
             calls: Vec::new(),
             sources: Vec::new(),
             subshell: 0,
+            substitution: None,
             login: false,
             exit_warned: false,
             plugin_names: Vec::new(),

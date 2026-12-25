@@ -16,7 +16,7 @@ const ULIMIT_FAILED: &str = "ULIMIT_FAILED";
 
 const PERMISSIONS: u32 = 0o777;
 
-fn current_umask() -> u32 {
+pub(crate) fn current_umask() -> u32 {
     let mask = set_umask(Mode::empty());
     set_umask(mask);
     // u32 on Linux, u16 on macOS.
@@ -104,8 +104,13 @@ pub fn umask(_: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, Shel
         false => apply_symbolic(current_umask(), mode),
     }
     .ok_or_else(bad)?;
-    set_umask(Mode::from_bits_truncate(mask as nix::libc::mode_t));
+    restore_umask(mask);
     Ok(0)
+}
+
+/// Sets the process mask; also puts it back after a `$(...)`.
+pub(crate) fn restore_umask(mask: u32) {
+    set_umask(Mode::from_bits_truncate(mask as nix::libc::mode_t));
 }
 
 /// A resource `ulimit` knows: flag, description, unit in bytes (1 for

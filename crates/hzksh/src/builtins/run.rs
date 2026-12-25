@@ -1,7 +1,7 @@
 //! Builtins that run other commands: `eval`, `exec`, `command`, `hash`.
 
 use std::io::Write;
-use std::os::fd::AsRawFd;
+use std::os::fd::{AsRawFd, BorrowedFd};
 use std::os::unix::process::CommandExt;
 use std::process::Command as Process;
 
@@ -46,6 +46,12 @@ fn redirect_shell(shell: &mut Shell, io: &mut StdIo) -> Result<i32, ShellError> 
         let Io::Fd(fd) = stream else {
             continue;
         };
+        if let Some(running) = shell.in_process() {
+            // SAFETY: only borrowed to be copied; a closed one fails there.
+            let current = unsafe { BorrowedFd::borrow_raw(target) };
+            let saved = current.try_clone_to_owned().ok();
+            running.replaced.push((target, saved));
+        }
         // SAFETY: dup2 onto 0-2 only replaces the shell's standard streams.
         if unsafe { nix::libc::dup2(fd.as_raw_fd(), target) } < 0 {
             let error = std::io::Error::last_os_error();
@@ -59,7 +65,8 @@ fn redirect_shell(shell: &mut Shell, io: &mut StdIo) -> Result<i32, ShellError> 
 }
 
 /// `exec command args...` replaces the shell with `command`; `exec` with
-/// only redirections applies them to the shell itself.
+/// only redirections applies them to the shell itself. In a `$(...)` the
+/// shell stays: the command runs as a child and ends the substitution.
 pub fn exec(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     // `exec -a name cmd`: the program sees `name` as its `argv[0]`; `-c`
     // starts it with an empty environment.
@@ -95,9 +102,11 @@ pub fn exec(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     let Some(name) = rest.first() else {
         return redirect_shell(shell, io);
     };
+    let in_substitution = shell.in_process().is_some();
+    // A script that cannot `exec` stops there; a terminal stays open.
+    let stops = in_substitution || shell.job_control.is_none();
     let Some(path) = shell.find_executable(name) else {
-        // A script that cannot `exec` stops there; a terminal stays open.
-        if shell.job_control.is_none() {
+        if stops {
             shell.exit_requested = Some(STATUS_NOT_FOUND);
         }
         return Err(ShellError::new(
@@ -136,9 +145,22 @@ pub fn exec(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             Ok(())
         })
     };
-    // Only returns when the program could not be started.
-    let error = process.exec();
-    if shell.job_control.is_none() {
+    let error = match in_substitution {
+        true => match process.status() {
+            Ok(status) => {
+                if let Some(running) = shell.in_process() {
+                    running.execed = true;
+                }
+                let code = crate::exec::exit_code(status);
+                shell.exit_requested = Some(code);
+                return Ok(code);
+            }
+            Err(error) => error,
+        },
+        // Only returns when the program could not be started.
+        false => process.exec(),
+    };
+    if stops {
         shell.exit_requested = Some(STATUS_NOT_EXECUTABLE);
     }
     Err(ShellError::new(
