@@ -13,3 +13,4 @@ workspace = true
 [dependencies]
 hzksh-api = { path = "../../hzksh-api" }
 hzksh-lang-common = { path = "../lang-common" }
+toml = "1"

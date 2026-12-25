@@ -43,6 +43,7 @@ pub fn decode(text: &str) -> String {
     while i < bytes.len() {
         let hex = bytes
             .get(i + 1..i + 3)
+            .filter(|pair| pair.iter().all(u8::is_ascii_hexdigit))
             .and_then(|pair| std::str::from_utf8(pair).ok())
             .and_then(|pair| u8::from_str_radix(pair, 16).ok());
         match (bytes[i], hex) {
@@ -69,8 +70,12 @@ fn input(args: &[String], io: &mut Io<'_>) -> Result<String, PluginError> {
     if args.len() > 1 {
         return Ok(args[1..].join(" "));
     }
-    let mut text = String::new();
-    io.stdin.read_to_string(&mut text)?;
+    let mut bytes = Vec::new();
+    io.stdin.read_to_end(&mut bytes)?;
+    let Ok(text) = String::from_utf8(bytes) else {
+        let message = hzksh_api::ui::tr(&format!("{}: the input is not UTF-8 text", args[0]));
+        return Err(PluginError::new("URL_INPUT", message));
+    };
     Ok(text.strip_suffix('\n').unwrap_or(&text).to_owned())
 }
 
@@ -96,5 +101,26 @@ mod tests {
         assert_eq!(decode("a%20b+c%3D%C3%A7"), "a b c=ç");
         assert_eq!(decode("100%"), "100%");
         assert_eq!(decode("%zz"), "%zz");
+    }
+
+    fn run_on(tool: Tool, input: &[u8]) -> (Result<i32, PluginError>, Vec<u8>) {
+        let mut stdin = input;
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let mut io = Io {
+            stdin: &mut stdin,
+            stdout: &mut out,
+            stderr: &mut err,
+            color: false,
+        };
+        let mut shell = hzksh_api::testing::FakeShell::new(std::path::Path::new("/"), &[]);
+        let status = tool.run(&["urldecode".to_owned()], &mut io, &mut shell);
+        (status, out)
+    }
+
+    #[test]
+    fn binary_input_and_signed_escapes() {
+        let error = run_on(Tool::Decode, b"\xff").0.unwrap_err();
+        assert_eq!(error.code, "URL_INPUT");
+        assert_eq!(decode("%+f"), "% f");
     }
 }

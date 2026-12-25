@@ -10,47 +10,54 @@ use hzksh_api::PromptCtx;
 use hzksh_lang_common::{binary, first_version, run_version_with};
 
 /// The toolchain that applies in `cwd`, as rustup picks it:
-/// `RUSTUP_TOOLCHAIN`, the nearest `rust-toolchain(.toml)` in it or a
-/// parent, then rustup's default.
+/// `RUSTUP_TOOLCHAIN`; then, from `cwd` up, the first folder with a
+/// `rustup override` or a `rust-toolchain(.toml)` (the override first);
+/// then rustup's default.
 pub fn wanted_toolchain(
     rustup_home: &Path,
     cwd: Option<&Path>,
     env_toolchain: Option<String>,
 ) -> Option<String> {
-    let from_file = cwd.and_then(|cwd| {
-        let text = cwd.ancestors().find_map(|dir| {
+    if env_toolchain.is_some() {
+        return env_toolchain;
+    }
+    let settings: toml::Table = std::fs::read_to_string(rustup_home.join("settings.toml"))
+        .ok()
+        .and_then(|text| text.parse().ok())
+        .unwrap_or_default();
+    let overrides = settings.get("overrides").and_then(toml::Value::as_table);
+    let local = cwd.and_then(|cwd| {
+        cwd.ancestors().find_map(|dir| {
+            let set = overrides
+                .and_then(|table| table.get(dir.to_str()?))
+                .and_then(toml::Value::as_str);
+            if let Some(toolchain) = set {
+                return Some(Some(toolchain.to_owned()));
+            }
             std::fs::read_to_string(dir.join("rust-toolchain.toml"))
                 .or_else(|_| std::fs::read_to_string(dir.join("rust-toolchain")))
                 .ok()
-        })?;
-        toolchain_channel(&text)
+                .map(|text| toolchain_channel(&text))
+        })?
     });
-    let from_settings = || {
-        let text = std::fs::read_to_string(rustup_home.join("settings.toml")).ok()?;
-        text.lines()
-            .find_map(|line| line.strip_prefix("default_toolchain"))
-            .map(|rest| {
-                rest.trim_start_matches([' ', '='])
-                    .trim()
-                    .trim_matches('"')
-                    .to_owned()
-            })
-    };
-    env_toolchain.or(from_file).or_else(from_settings)
+    local.or_else(|| {
+        let default = settings.get("default_toolchain")?.as_str()?;
+        Some(default.to_owned())
+    })
 }
 
-/// The `rustc` of the installed toolchain `wanted`. The proxy in
+/// The `rustc` of the installed toolchain `wanted`: the one of that exact
+/// name, else the last by name of those for it (`wanted-...`). The proxy in
 /// `~/.cargo/bin` never changes, so the real binary is the cache key.
 pub fn toolchain_rustc(rustup_home: &Path, wanted: &str) -> Option<PathBuf> {
     let toolchains = std::fs::read_dir(rustup_home.join("toolchains")).ok()?;
-    let dir = toolchains.flatten().map(|e| e.path()).find(|path| {
-        let name = path
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        name == wanted || name.starts_with(&format!("{wanted}-"))
-    })?;
-    Some(dir.join("bin/rustc"))
+    let prefix = format!("{wanted}-");
+    let name = toolchains
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| name == wanted || name.starts_with(&prefix))
+        .max_by_key(|name| (name == wanted, name.clone()))?;
+    Some(rustup_home.join("toolchains").join(name).join("bin/rustc"))
 }
 
 /// Channel of a `rust-toolchain` file, plain or TOML (`channel = "1.80"`).
@@ -169,5 +176,42 @@ mod tests {
         assert!(!applies_with(&plugin(), &["notes.txt"]));
         assert!(applies_with(&plugin(), &["main.rs"]));
         assert!(applies_with(&plugin(), &["Cargo.toml"]));
+    }
+
+    #[test]
+    fn rustup_overrides_and_toolchain_names() {
+        let rustup = temp("rustup-override");
+        for name in [
+            "nightly-2026-01-01-x86_64-unknown-linux-gnu",
+            "nightly-2026-02-01-x86_64-unknown-linux-gnu",
+            "1.80.0",
+            "1.80.0-x86_64-unknown-linux-gnu",
+        ] {
+            std::fs::create_dir_all(rustup.join("toolchains").join(name).join("bin")).unwrap();
+        }
+        let project = temp("rust-override");
+        let member = project.join("crates/member");
+        std::fs::create_dir_all(&member).unwrap();
+        std::fs::write(
+            rustup.join("settings.toml"),
+            format!(
+                "default_toolchain = \"stable\"\n\n[overrides]\n\"{}\" = \"1.80.0\"\n",
+                project.display()
+            ),
+        )
+        .unwrap();
+        std::fs::write(project.join("rust-toolchain"), "1.70\n").unwrap();
+        let wanted = wanted_toolchain(&rustup, Some(&member), None);
+        assert_eq!(wanted.as_deref(), Some("1.80.0"));
+        // A file closer than the override wins, as in rustup.
+        std::fs::write(member.join("rust-toolchain"), "1.90\n").unwrap();
+        let wanted = wanted_toolchain(&rustup, Some(&member), None);
+        assert_eq!(wanted.as_deref(), Some("1.90"));
+        let exact = toolchain_rustc(&rustup, "1.80.0").unwrap();
+        assert!(exact.ends_with("1.80.0/bin/rustc"));
+        let newest = toolchain_rustc(&rustup, "nightly").unwrap();
+        assert!(newest.to_string_lossy().contains("2026-02-01"));
+        std::fs::remove_dir_all(rustup).unwrap();
+        std::fs::remove_dir_all(project).unwrap();
     }
 }

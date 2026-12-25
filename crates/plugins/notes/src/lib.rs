@@ -10,6 +10,8 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -116,7 +118,36 @@ fn write(file: &Path, notes: &[Note]) -> Result<(), PluginError> {
         let _ = std::fs::remove_file(file);
         return Ok(());
     }
-    std::fs::write(file, render(notes)).map_err(PluginError::from)
+    // Whole or not at all, and only the owner reads it.
+    let staged = file.with_extension(format!("tmp-{}", std::process::id()));
+    let _ = std::fs::remove_file(&staged);
+    let written = std::fs::File::options()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&staged)
+        .and_then(|mut open| open.write_all(render(notes).as_bytes()))
+        .and_then(|()| std::fs::rename(&staged, file));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&staged);
+    }
+    written.map_err(PluginError::from)
+}
+
+/// Held while `file` is read, changed and written back, so two shells do
+/// not drop each other's notes. Released when dropped.
+fn lock(file: &Path) -> Result<std::fs::File, PluginError> {
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder).map_err(PluginError::from)?;
+    }
+    let lock = std::fs::File::options()
+        .append(true)
+        .create(true)
+        .mode(0o600)
+        .open(file.with_extension("lock"))
+        .map_err(PluginError::from)?;
+    lock.lock().map_err(PluginError::from)?;
+    Ok(lock)
 }
 
 fn now() -> u64 {
@@ -151,6 +182,11 @@ impl Command for NoteCommand {
         };
         let project = project_of(shell.cwd());
         let file = notes_file(&data, &project);
+        // Listing changes nothing and creates nothing.
+        let _lock = match args.get(1).map(String::as_str) {
+            None | Some("all") => None,
+            Some(_) => Some(lock(&file)?),
+        };
         let mut notes = read(&file);
         let colors = hzksh_api::ui::Colors::new(shell, io.color);
         let muted = |text: &str| colors.paint(hzksh_api::ui::Role::Muted, text);
@@ -369,5 +405,41 @@ mod tests {
         );
         assert_ne!(one, notes_file(data, Path::new("/elsewhere/repo")));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn notes_written_at_once_are_all_kept_and_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("hzksh-notes-race-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("project/.git")).unwrap();
+        let (cwd, data) = (dir.join("project"), dir.join("data"));
+        std::thread::scope(|scope| {
+            for n in 0..16 {
+                let (cwd, data) = (&cwd, &data);
+                scope.spawn(move || {
+                    let mut shell = hzksh_api::testing::FakeShell::new(
+                        cwd,
+                        &[("XDG_DATA_HOME", data.to_str().unwrap())],
+                    );
+                    for k in 0..10 {
+                        let args = ["note".to_owned(), format!("{n}-{k}")];
+                        let (mut out, mut err) = (Vec::new(), Vec::new());
+                        let mut io = Io {
+                            stdin: &mut std::io::empty(),
+                            stdout: &mut out,
+                            stderr: &mut err,
+                            color: false,
+                        };
+                        NoteCommand.run(&args, &mut io, &mut shell).unwrap();
+                    }
+                });
+            }
+        });
+        let file = notes_file(&data, &cwd);
+        assert_eq!(read(&file).len(), 160);
+        let mode = std::fs::metadata(&file).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

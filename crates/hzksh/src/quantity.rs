@@ -174,20 +174,31 @@ fn convert(
     target: &str,
     arith: &dyn Fn(&str) -> Result<String, ShellError>,
 ) -> Result<String, ShellError> {
-    let whole = |text: &str| -> Result<i64, ShellError> {
-        let value: f64 = arith(&bases(text))?
-            .parse()
-            .map_err(|_| error(format!("{text} is not a number")))?;
-        match value.fract() == 0.0 {
-            true => Ok(value as i64),
-            false => Err(error(format!("{text} is not a whole number"))),
-        }
+    let whole = |text: &str| -> Result<(&'static str, u128), ShellError> {
+        let shown = arith(&bases(text))?;
+        let value = match shown.parse::<i128>() {
+            Ok(value) => value,
+            Err(_) => {
+                let value: f64 = shown
+                    .parse()
+                    .map_err(|_| error(format!("{text} is not a number")))?;
+                if value.fract() != 0.0 {
+                    return Err(error(format!("{text} is not a whole number")));
+                }
+                // Beyond 2^53 a decimal no longer holds every whole number.
+                if value.abs() > 9_007_199_254_740_992.0 {
+                    return Err(error(format!("{text} is too large")));
+                }
+                value as i128
+            }
+        };
+        Ok((if value < 0 { "-" } else { "" }, value.unsigned_abs()))
     };
     match target.to_lowercase().as_str() {
-        "hex" => return Ok(format!("0x{:x}", whole(left)?)),
-        "bin" => return Ok(format!("0b{:b}", whole(left)?)),
-        "oct" => return Ok(format!("0o{:o}", whole(left)?)),
-        "dec" => return Ok(whole(left)?.to_string()),
+        "hex" => return whole(left).map(|(sign, n)| format!("{sign}0x{n:x}")),
+        "bin" => return whole(left).map(|(sign, n)| format!("{sign}0b{n:b}")),
+        "oct" => return whole(left).map(|(sign, n)| format!("{sign}0o{n:o}")),
+        "dec" => return whole(left).map(|(sign, n)| format!("{sign}{n}")),
         _ => {}
     }
     let target_word = canonical(target);
@@ -378,10 +389,10 @@ fn show_span(seconds: i64) -> String {
 }
 
 /// `now + 90d`, `2027-03-01 - today`, `today`.
-fn dates(text: &str, now: i64) -> Option<String> {
+fn dates(text: &str, now: i64) -> Option<Result<String, ShellError>> {
     let text = text.trim();
     if let Some(alone) = moment(text, now) {
-        return Some(show_moment(alone));
+        return Some(Ok(show_moment(alone)));
     }
     // The operator is the last `+` or ` - ` (a date has dashes of its own).
     let (left, operator, right) = match (text.rfind('+'), text.rfind(" - ")) {
@@ -395,17 +406,22 @@ fn dates(text: &str, now: i64) -> Option<String> {
     if operator == '-'
         && let Some(other) = moment(right, now)
     {
-        return Some(show_span(start.at - other.at));
+        return Some(Ok(show_span(start.at - other.at)));
     }
+    // `as` saturates; anything that far is out of range below.
     let span = duration(right)? as i64;
     let at = match operator {
-        '+' => start.at + span,
-        _ => start.at - span,
+        '+' => start.at.checked_add(span),
+        _ => start.at.checked_sub(span),
     };
-    Some(show_moment(Moment {
+    // The years 0 to 9999.
+    let Some(at) = at.filter(|at| (-62_167_219_200..253_402_300_800).contains(at)) else {
+        return Some(Err(error(format!("{text} is out of range"))));
+    };
+    Some(Ok(show_moment(Moment {
         at,
         day: start.day && span % 86_400 == 0,
-    }))
+    })))
 }
 
 /// The value of a units, date or base expression; `None` when it is none
@@ -419,7 +435,7 @@ pub fn evaluate(
         return Some(convert(left, target.trim(), arith));
     }
     if let Some(shown) = dates(text, now) {
-        return Some(Ok(shown));
+        return Some(shown);
     }
     let based = bases(text);
     (based != text).then(|| arith(&based))
@@ -469,10 +485,29 @@ mod tests {
         assert_eq!(show_span(90 * 86_400), "90 days");
         assert_eq!(show_span(3 * 86_400 + 4 * 3600 + 5 * 60), "3d 4h 5m");
         // Whole days between two dates, whatever the time zone.
-        let between = dates("2027-03-01 - 2026-12-01", 0).unwrap();
+        let between = dates("2027-03-01 - 2026-12-01", 0).unwrap().unwrap();
         assert_eq!(between, "90 days");
-        let later = dates("2027-03-01 + 2w", 0).unwrap();
+        let later = dates("2027-03-01 + 2w", 0).unwrap().unwrap();
         assert!(later.starts_with("2027-03-15, "), "{later}");
         assert!(dates("1 - 2", 0).is_none());
+    }
+
+    #[test]
+    fn huge_values_are_shown_or_refused() {
+        assert_eq!(calc("2^64 in hex").unwrap(), "0x10000000000000000");
+        assert_eq!(calc("-1 in hex").unwrap(), "-0x1");
+        assert_eq!(calc("-5 in bin").unwrap(), "-0b101");
+        assert!(calc("2^200 in hex").is_err());
+        let arith = |text: &str| crate::calc::evaluate_plain(text);
+        for text in [
+            "now + 99999999999999999999d",
+            "today - 99999999999999999999d",
+            "2027-01-01 + 9999999999999w",
+        ] {
+            assert!(
+                evaluate(text, 1_700_000_000, &arith).unwrap().is_err(),
+                "{text}"
+            );
+        }
     }
 }

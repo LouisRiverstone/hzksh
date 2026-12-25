@@ -116,7 +116,17 @@ pub fn hint_for(line: &str, status: i32, output: Option<&str>, root: &Path) -> O
     let denied = lower.contains("permission denied")
         || lower.contains("operation not permitted")
         || lower.contains("are you root");
-    if denied && command != "sudo" {
+    // ssh refusing a key or a password: root has no other ones to offer.
+    let login = [
+        "permission denied (publickey",
+        "permission denied (password",
+        "permission denied (keyboard-interactive",
+        "permission denied (gssapi",
+        "permission denied, please try again",
+    ]
+    .iter()
+    .any(|text| lower.contains(text));
+    if denied && !login && command != "sudo" {
         return Some(Hint {
             id: "sudo".to_owned(),
             text: crate::i18n::tr("permission denied: Esc Esc puts `sudo` in front of the line")
@@ -211,6 +221,20 @@ pub fn after(shell: &Shell, line: &str, status: i32) {
     let _ = std::fs::write(&file, lines.join("\n") + "\n");
     let colors = crate::theme::current_theme().colors(crate::error::stderr_color());
     eprintln!("{}", colors.paint(hzksh_api::ui::Role::Muted, &hint.text));
+}
+
+#[cfg(test)]
+mod sudo_tests {
+    use super::*;
+
+    #[test]
+    fn ssh_authentication_failures_get_no_sudo_hint() {
+        let hint = |output: &str| hint_for("git pull", 128, Some(output), Path::new("/nowhere"));
+        assert_eq!(hint("git@host: Permission denied (publickey)."), None);
+        assert_eq!(hint("me@host: Permission denied (password)."), None);
+        assert_eq!(hint("Permission denied, please try again."), None);
+        assert!(hint("mkdir: /opt/x: Permission denied").is_some());
+    }
 }
 
 #[cfg(test)]

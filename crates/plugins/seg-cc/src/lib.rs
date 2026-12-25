@@ -17,6 +17,14 @@ pub fn compiler(text: &str) -> Option<String> {
     Some(format!("{name} {}", first_version(first)?))
 }
 
+/// The compiler in `CC="ccache gcc -m32"`: past wrappers and flags.
+fn program(set: &str) -> Option<&str> {
+    set.split_whitespace().find(|word| {
+        let name = word.rsplit('/').next().unwrap_or(word);
+        !word.starts_with('-') && !matches!(name, "ccache" | "sccache" | "distcc")
+    })
+}
+
 fn compiler_version(ctx: &PromptCtx<'_>) -> Option<String> {
     let cpp = ["cpp", "cc", "cxx", "hpp"]
         .iter()
@@ -25,8 +33,8 @@ fn compiler_version(ctx: &PromptCtx<'_>) -> Option<String> {
         true => ("CXX", "c++"),
         false => ("CC", "cc"),
     };
-    let name = env(ctx, var).unwrap_or_else(|| default.to_owned());
-    let path = binary(ctx, &name)?;
+    let set = env(ctx, var).unwrap_or_else(|| default.to_owned());
+    let path = binary(ctx, program(&set)?)?;
     ctx.versions.get_or_compute("cc", &path, &|| {
         compiler(&run_version(&path, &["--version"])?)
     })
@@ -55,5 +63,29 @@ mod tests {
         assert_eq!(compiler(clang).as_deref(), Some("clang 18.1.3"));
         assert!(applies_with(&plugin(), &["main.c"]));
         assert!(!applies_with(&plugin(), &["main.rs"]));
+    }
+
+    #[test]
+    fn a_wrapper_is_not_the_compiler() {
+        use hzksh_lang_common::testing::{dir_ctx, fake_binary, segment_text, temp};
+        let dir = temp("cc-wrapper");
+        fake_binary(&dir.join("ccache"));
+        std::fs::write(
+            dir.join("ccache"),
+            "#!/bin/sh\necho 'ccache version 9.9.9'\n",
+        )
+        .unwrap();
+        fake_binary(&dir.join("gcc"));
+        std::fs::write(dir.join("gcc"), "#!/bin/sh\necho 'gcc (GCC) 13.2.0'\n").unwrap();
+        let ctx = dir_ctx(&[(&dir, &["main.c"])]);
+        for cc in ["ccache gcc", "gcc -m32", "distcc -j4 gcc"] {
+            let env = [("PATH", dir.to_str().unwrap()), ("CC", cc)];
+            assert_eq!(
+                segment_text(&plugin(), &ctx, &env).as_deref(),
+                Some("gcc 13.2.0"),
+                "{cc}"
+            );
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

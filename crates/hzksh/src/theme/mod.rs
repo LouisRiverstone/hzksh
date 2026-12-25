@@ -28,7 +28,7 @@ impl Paint {
             return u8::try_from(number).ok().map(Paint::Fixed);
         }
         let hex = value.as_str()?.strip_prefix('#')?;
-        if hex.len() != 6 || !hex.is_ascii() {
+        if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
             return None;
         }
         let channel = |at: usize| u8::from_str_radix(&hex[at..at + 2], 16).ok();
@@ -617,6 +617,16 @@ impl SegmentColors {
 impl Default for Theme {
     fn default() -> Self {
         Theme::DARK
+    }
+}
+
+#[cfg(test)]
+mod hex_tests {
+    #[test]
+    fn a_sign_is_not_a_hex_digit() {
+        let paint = |text: &str| super::Paint::parse(&toml::Value::String(text.to_owned()));
+        assert_eq!(paint("#+f+f+f"), None);
+        assert!(paint("#0f0f0f").is_some());
     }
 }
 

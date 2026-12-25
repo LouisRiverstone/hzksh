@@ -6,6 +6,8 @@
 //! the text of an issue for the user to paste.
 
 use std::cell::Cell;
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -100,7 +102,10 @@ pub fn report(message: &str, place: &str, command: &str, backtrace: &str) -> Str
 /// [`KEEP`]. Returns the file.
 pub fn save(dir: &Path, text: &str) -> Option<PathBuf> {
     std::fs::create_dir_all(dir).ok()?;
-    let stamp = jiff::Zoned::now().strftime("%Y-%m-%dT%H-%M-%S").to_string();
+    // UTC: local names go back in time when daylight saving ends.
+    let stamp = jiff::Timestamp::now()
+        .strftime("%Y-%m-%dT%H-%M-%SZ")
+        .to_string();
     // A counter after the date keeps the names in the order of time, even
     // for several errors in the same second: one past the highest so far
     // (a pruned name is not taken again).
@@ -116,8 +121,21 @@ pub fn save(dir: &Path, text: &str) -> Option<PathBuf> {
         })
         .max()
         .map_or(0, |highest| highest + 1);
-    let file = dir.join(format!("{stamp}-{next:02}.txt"));
-    std::fs::write(&file, text).ok()?;
+    // Another shell may take the name first: then the one after it.
+    let (file, mut open) = (next..next.saturating_add(100)).find_map(|n| {
+        let file = dir.join(format!("{stamp}-{n:02}.txt"));
+        let open = std::fs::File::options()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&file);
+        match open {
+            Ok(open) => Some(Some((file, open))),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => None,
+            Err(_) => Some(None),
+        }
+    })??;
+    open.write_all(text.as_bytes()).ok()?;
     let old = recent(dir);
     for (stale, _) in old.iter().skip(KEEP) {
         let _ = std::fs::remove_file(stale);
@@ -130,15 +148,18 @@ pub fn recent(dir: &Path) -> Vec<(PathBuf, String)> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
-    let mut files: Vec<PathBuf> = entries
+    let mut files: Vec<(std::time::SystemTime, PathBuf)> = entries
         .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "txt"))
+        .filter_map(|entry| {
+            let written = entry.metadata().and_then(|m| m.modified()).ok()?;
+            Some((written, entry.path()))
+        })
+        .filter(|(_, path)| path.extension().is_some_and(|ext| ext == "txt"))
         .collect();
-    // The names start with the date, so the order of names is the order of time.
+    // By when they were written; the names settle a tie.
     files.sort_by(|a, b| b.cmp(a));
+    let files = files.into_iter().map(|(_, file)| file);
     files
-        .into_iter()
         .map(|file| {
             let first = std::fs::read_to_string(&file)
                 .ok()
@@ -224,5 +245,32 @@ mod tests {
             "hzksh {} internal error",
             env!("CARGO_PKG_VERSION")
         )));
+    }
+
+    #[test]
+    fn reports_are_private_named_in_utc_and_pruned_by_age() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("hzksh-crash-old-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // A name that sorts last, written long ago.
+        let old = dir.join("9999-01-01T00-00-00-00.txt");
+        std::fs::write(&old, "message:  old\n").unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&old)
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH)
+            .unwrap();
+        let mut last = PathBuf::new();
+        for _ in 0..KEEP {
+            last = save(&dir, "message:  new\n").unwrap();
+        }
+        assert!(!old.exists(), "the oldest goes first, whatever its name");
+        let mode = std::fs::metadata(&last).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        let name = last.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(name.contains("Z-"), "{name}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

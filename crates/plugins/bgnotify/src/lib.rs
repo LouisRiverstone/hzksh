@@ -122,9 +122,20 @@ pub fn message(line: &str, status: i32, duration: Duration) -> (String, String) 
 }
 
 /// A PowerShell script showing a Windows toast; text goes in single
-/// quotes, where only `'` needs escaping (doubled).
+/// quotes, which PowerShell also ends at the typographic ones: every one of
+/// them is doubled, which reads as itself.
 pub fn windows_script(title: &str, body: &str) -> String {
-    let quote = |text: &str| format!("'{}'", text.replace('\'', "''"));
+    let quote = |text: &str| {
+        let mut out = String::from("'");
+        for c in text.chars() {
+            if matches!(c, '\'' | '\u{2018}'..='\u{201b}') {
+                out.push(c);
+            }
+            out.push(c);
+        }
+        out.push('\'');
+        out
+    };
     format!(
         "$m = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]; \
          $x = $m::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02); \
@@ -183,13 +194,22 @@ pub fn notify(configured: &str, title: &str, body: &str, shell: &dyn Shell) {
     send(method, title, body, shell);
 }
 
+/// `--` first after the options: a body such as `-rf` is not one.
+fn notify_send(title: &str, body: &str) -> Command {
+    let mut command = Command::new("notify-send");
+    command.args(["--app-name=hzksh", "--", title, body]);
+    command
+}
+
+/// The OSC 777 escape; control characters in the text would end it early.
+fn terminal_notice(title: &str, body: &str) -> String {
+    let clean = |text: &str| text.replace(|c: char| c.is_control() || c == ';', " ");
+    format!("\x1b]777;notify;{};{}\x1b\\", clean(title), clean(body))
+}
+
 fn send(method: Method, title: &str, body: &str, shell: &dyn Shell) {
     match method {
-        Method::NotifySend => {
-            let mut command = Command::new("notify-send");
-            command.args(["--app-name=hzksh", title, body]);
-            spawn(command);
-        }
+        Method::NotifySend => spawn(notify_send(title, body)),
         Method::Windows => {
             let program = shell
                 .var("PATH")
@@ -202,13 +222,7 @@ fn send(method: Method, title: &str, body: &str, shell: &dyn Shell) {
         Method::Terminal => {
             let mut stderr = std::io::stderr();
             if stderr.is_terminal() {
-                let clean = |text: &str| text.replace(['\x1b', '\x07', ';'], " ");
-                let _ = write!(
-                    stderr,
-                    "\x1b]777;notify;{};{}\x1b\\",
-                    clean(title),
-                    clean(body)
-                );
+                let _ = write!(stderr, "{}", terminal_notice(title, body));
             }
         }
     }
@@ -317,5 +331,22 @@ mod tests {
         // "hi" in UTF-16LE is 68 00 69 00.
         assert_eq!(encode_powershell("hi"), "aABpAA==");
         assert_eq!(encode_powershell("a"), "YQA=");
+    }
+
+    #[test]
+    fn text_stays_text() {
+        for quote in ['\u{2018}', '\u{2019}', '\u{201a}', '\u{201b}'] {
+            let script = windows_script("t", &format!("it{quote}; calc #"));
+            assert!(script.contains(&format!("'it{quote}{quote}; calc #'")));
+        }
+        let args: Vec<_> = notify_send("t", "-u")
+            .get_args()
+            .map(ToOwned::to_owned)
+            .collect();
+        assert_eq!(args, ["--app-name=hzksh", "--", "t", "-u"]);
+        assert_eq!(
+            terminal_notice("a\u{9c}b", "c\nd;e"),
+            "\x1b]777;notify;a b;c d e\x1b\\"
+        );
     }
 }

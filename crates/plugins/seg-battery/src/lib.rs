@@ -22,7 +22,8 @@ fn read(dir: &Path, name: &str) -> Option<String> {
         .map(|text| text.trim().to_owned())
 }
 
-/// The first `type = Battery` supply under `root`.
+/// The first `type = Battery` supply under `root` that powers the machine
+/// (`scope = Device` is a mouse or a headset).
 pub fn charge(root: &Path) -> Option<Charge> {
     let mut supplies: Vec<_> = std::fs::read_dir(root)
         .ok()?
@@ -31,7 +32,9 @@ pub fn charge(root: &Path) -> Option<Charge> {
         .collect();
     supplies.sort();
     supplies.iter().find_map(|dir| {
-        if read(dir, "type").as_deref() != Some("Battery") {
+        if read(dir, "type").as_deref() != Some("Battery")
+            || read(dir, "scope").as_deref() == Some("Device")
+        {
             return None;
         }
         let percent = read(dir, "capacity")?.parse().ok()?;
@@ -105,6 +108,15 @@ mod tests {
             .1,
             70
         );
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_peripheral_is_not_the_machine_battery() {
+        let root = temp("battery-device");
+        supply(&root, "hidpp_battery_0", "Battery", "5", "Discharging");
+        std::fs::write(root.join("hidpp_battery_0/scope"), "Device\n").unwrap();
+        assert_eq!(charge(&root), None);
         std::fs::remove_dir_all(root).unwrap();
     }
 }

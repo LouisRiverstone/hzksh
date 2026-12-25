@@ -103,14 +103,23 @@ fn open(shell: &dyn Shell, url: &str) -> bool {
             return false;
         };
         // `explorer.exe` exits 1 even when it opened the page.
-        command
-            .arg(url)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .is_ok()
+        launch(command.arg(url))
     })
+}
+
+/// Starts `command` with no streams and reaps it from a thread, so it does
+/// not stay a zombie. `false` when it cannot start.
+fn launch(command: &mut std::process::Command) -> bool {
+    let started = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+    let Ok(mut child) = started else {
+        return false;
+    };
+    std::thread::spawn(move || child.wait());
+    true
 }
 
 /// `open`: files and directories in their program, URLs in the browser.
@@ -119,19 +128,11 @@ struct Open;
 /// Opens `path` (absolute): under WSL with `wslview`, else `explorer.exe`
 /// given its Windows path; elsewhere with `xdg-open`.
 fn open_path(shell: &dyn Shell, path: &std::path::Path) -> bool {
-    let quiet = |command: &mut std::process::Command| {
-        command
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .is_ok()
-    };
     if shell.var("WSL_DISTRO_NAME").is_none() {
-        return hzksh_api::process(shell, "xdg-open").is_some_and(|mut c| quiet(c.arg(path)));
+        return hzksh_api::process(shell, "xdg-open").is_some_and(|mut c| launch(c.arg(path)));
     }
     if let Some(mut wslview) = hzksh_api::process(shell, "wslview") {
-        return quiet(wslview.arg(path));
+        return launch(wslview.arg(path));
     }
     let windows = hzksh_api::process(shell, "wslpath")
         .and_then(|mut wslpath| {
@@ -146,7 +147,7 @@ fn open_path(shell: &dyn Shell, path: &std::path::Path) -> bool {
         .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned());
     match (windows, hzksh_api::process(shell, "explorer.exe")) {
         // `explorer.exe` exits 1 even when it opened the file.
-        (Some(windows), Some(mut explorer)) => quiet(explorer.arg(windows)),
+        (Some(windows), Some(mut explorer)) => launch(explorer.arg(windows)),
         _ => false,
     }
 }
@@ -250,5 +251,32 @@ mod tests {
             Some("https://github.com/search?q=hzksh+shell")
         );
         assert!(url("nope", "x").is_none());
+    }
+
+    #[test]
+    fn the_browser_is_reaped() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("hzksh-reap-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let fake = dir.join("browser");
+        let pid_file = dir.join("pid");
+        std::fs::write(
+            &fake,
+            format!("#!/bin/sh\necho $$ > {}\n", pid_file.display()),
+        )
+        .unwrap();
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let shell =
+            hzksh_api::testing::FakeShell::new(&dir, &[("BROWSER", fake.to_str().unwrap())]);
+        assert!(open(&shell, "https://example.invalid/"));
+        let gone = (0..500).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            std::fs::read_to_string(&pid_file)
+                .ok()
+                .and_then(|text| text.trim().parse::<u32>().ok())
+                .is_some_and(|pid| !std::path::Path::new(&format!("/proc/{pid}")).exists())
+        });
+        assert!(gone, "left as a zombie");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

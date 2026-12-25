@@ -4,9 +4,15 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
-use std::process::Stdio;
+use std::io::Write;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use hzksh_api::{Hook, HookEvent, Plugin, PluginConfig, PluginError, Registry, Shell};
+use hzksh_seg_common::output_within;
+
+/// How long `direnv export` may hold the prompt.
+const LIMIT: Duration = Duration::from_secs(5);
 
 pub struct DirenvLoad;
 
@@ -15,7 +21,7 @@ impl Plugin for DirenvLoad {
         "direnv-load"
     }
     fn init(&self, registry: &mut Registry, _: &PluginConfig) -> Result<(), PluginError> {
-        registry.hook(Apply);
+        registry.hook(Apply::default());
         Ok(())
     }
 }
@@ -40,7 +46,11 @@ fn mentions_direnv(line: &str) -> bool {
         .any(|word| word == "direnv")
 }
 
-struct Apply;
+#[derive(Default)]
+struct Apply {
+    /// The timeout was already said.
+    told: AtomicBool,
+}
 
 impl Hook for Apply {
     fn call(&self, event: &HookEvent<'_>, shell: &mut dyn Shell) -> Result<(), PluginError> {
@@ -55,15 +65,17 @@ impl Hook for Apply {
         let Some(mut command) = hzksh_api::process(shell, "direnv") else {
             return Ok(());
         };
-        // direnv prints "direnv: loading ..." on stderr: let it through.
-        let Ok(output) = command
-            .args(["export", "json"])
-            .stdin(Stdio::null())
-            .stderr(Stdio::inherit())
-            .output()
-        else {
+        let Some(output) = output_within(command.args(["export", "json"]), LIMIT) else {
+            if !self.told.swap(true, Ordering::Relaxed) {
+                let line = hzksh_api::ui::tr(
+                    "direnv took too long and was stopped; `direnv export json` shows why",
+                );
+                eprintln!("{line}");
+            }
             return Ok(());
         };
+        // direnv prints "direnv: loading ..." on stderr: pass it on.
+        let _ = std::io::stderr().write_all(&output.stderr);
         for (name, value) in changes(&String::from_utf8_lossy(&output.stdout)) {
             match value {
                 Some(value) => shell.set_var(&name, &value, true),
@@ -97,5 +109,24 @@ mod tests {
         assert!(mentions_direnv("direnv allow"));
         assert!(mentions_direnv("cd x && direnv reload"));
         assert!(!mentions_direnv("echo direnvx"));
+    }
+
+    #[test]
+    fn a_hung_direnv_is_given_up_on() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("hzksh-direnv-hung-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let fake = dir.join("direnv");
+        std::fs::write(&fake, "#!/bin/sh\n/bin/sleep 8\necho '{\"A\":\"1\"}'\n").unwrap();
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut shell =
+            hzksh_api::testing::FakeShell::new(&dir, &[("PATH", dir.to_str().unwrap())]);
+        let started = std::time::Instant::now();
+        Apply::default()
+            .call(&HookEvent::Ready, &mut shell)
+            .unwrap();
+        assert!(started.elapsed() < std::time::Duration::from_secs(7));
+        assert_eq!(shell.var("A"), None);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

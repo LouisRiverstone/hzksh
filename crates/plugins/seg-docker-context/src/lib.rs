@@ -36,7 +36,12 @@ fn host_name(host: &str) -> String {
         return rest.to_owned();
     }
     let rest = rest.rsplit_once('@').map_or(rest, |(_, rest)| rest);
-    rest.split(':').next().unwrap_or(rest).to_owned()
+    // `[::1]:2376`: the colons inside the brackets are the address.
+    let end = match rest.starts_with('[') {
+        true => rest.find(']').map(|at| at + 1),
+        false => rest.find(':'),
+    };
+    rest[..end.unwrap_or(rest.len())].to_owned()
 }
 
 impl Segment for DockerContext {
@@ -85,5 +90,11 @@ mod tests {
         .unwrap();
         let dir = dir.to_string_lossy().into_owned();
         assert_eq!(shown(&[("DOCKER_CONFIG", &dir)]).as_deref(), Some("colima"));
+    }
+
+    #[test]
+    fn ipv6_hosts_are_whole() {
+        assert_eq!(host_name("tcp://[::1]:2376"), "[::1]");
+        assert_eq!(host_name("ssh://me@[fe80::2]"), "[fe80::2]");
     }
 }

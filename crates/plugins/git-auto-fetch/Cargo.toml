@@ -12,3 +12,5 @@ workspace = true
 
 [dependencies]
 hzksh-api = { path = "../../hzksh-api" }
+hzksh-seg-common = { path = "../seg-common" }
+nix = { version = "0.32.0", features = ["user"] }

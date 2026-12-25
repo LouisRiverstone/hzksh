@@ -82,24 +82,27 @@ pub fn decode(text: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// The arguments joined by spaces, or standard input without its last
-/// newline when there are none.
-fn input(args: &[String], io: &mut Io<'_>) -> Result<String, PluginError> {
+/// The arguments joined by spaces, or standard input when there are none:
+/// text loses its last newline, binary input stays whole.
+fn input(args: &[String], io: &mut Io<'_>) -> Result<Vec<u8>, PluginError> {
     if args.len() > 1 {
-        return Ok(args[1..].join(" "));
+        return Ok(args[1..].join(" ").into_bytes());
     }
-    let mut text = String::new();
-    io.stdin.read_to_string(&mut text)?;
-    Ok(text.strip_suffix('\n').unwrap_or(&text).to_owned())
+    let mut bytes = Vec::new();
+    io.stdin.read_to_end(&mut bytes)?;
+    if bytes.ends_with(b"\n") && std::str::from_utf8(&bytes).is_ok() {
+        bytes.pop();
+    }
+    Ok(bytes)
 }
 
 impl Command for Tool {
     fn run(&self, args: &[String], io: &mut Io<'_>, _: &mut dyn Shell) -> Result<i32, PluginError> {
         let text = input(args, io)?;
         match self {
-            Tool::Encode => writeln!(io.stdout, "{}", encode(text.as_bytes()))?,
+            Tool::Encode => writeln!(io.stdout, "{}", encode(&text))?,
             Tool::Decode => {
-                let Some(bytes) = decode(&text) else {
+                let Some(bytes) = std::str::from_utf8(&text).ok().and_then(decode) else {
                     writeln!(io.stderr, "decode64: not base64")?;
                     return Ok(1);
                 };
@@ -130,5 +133,26 @@ mod tests {
         assert_eq!(decode("-_8=").unwrap(), [0xfb, 0xff]);
         assert_eq!(decode("Zm9v\n"), Some(b"foo".to_vec()));
         assert_eq!(decode("not base64!"), None);
+    }
+
+    fn run_on(tool: Tool, input: &[u8]) -> (Result<i32, PluginError>, Vec<u8>) {
+        let mut stdin = input;
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let mut io = Io {
+            stdin: &mut stdin,
+            stdout: &mut out,
+            stderr: &mut err,
+            color: false,
+        };
+        let mut shell = hzksh_api::testing::FakeShell::new(std::path::Path::new("/"), &[]);
+        let status = tool.run(&["encode64".to_owned()], &mut io, &mut shell);
+        (status, out)
+    }
+
+    #[test]
+    fn binary_input_is_encoded_as_it_is() {
+        let (status, out) = run_on(Tool::Encode, b"\xff\x00\n");
+        assert_eq!(status.unwrap(), 0);
+        assert_eq!(out, b"/wAK\n");
     }
 }

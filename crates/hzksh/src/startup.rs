@@ -596,7 +596,7 @@ fn run_shell(raw: &[String], plugins: &'static [Box<dyn Plugin>]) -> ExitCode {
     }
     shell.login = args.login;
     // Started as `sh` or `bash` (a link to hzksh): their rules.
-    let started_as = std::env::args().next().unwrap_or_default();
+    let started_as = raw.first().cloned().unwrap_or_default();
     let started_as = started_as
         .rsplit('/')
         .next()
