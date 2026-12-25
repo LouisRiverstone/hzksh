@@ -66,16 +66,12 @@ pub fn snip(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             }
             let template = args[3..].join(" ");
             let path = file(shell)?;
-            let mut saved = snippets::load(&path)?;
-            saved.retain(|(own, _)| own != name);
-            saved.push((name.clone(), template));
-            saved.sort_unstable();
-            snippets::save(&path, &saved)?;
+            snippets::put(&path, name, Some(&template))?;
             Ok(0)
         }
         Some("rm") if args.len() > 2 => {
             let path = file(shell)?;
-            let mut saved = snippets::load(&path)?;
+            let saved = snippets::load(&path)?;
             let missing: Vec<&String> = args[2..]
                 .iter()
                 .filter(|name| !saved.iter().any(|(own, _)| own == *name))
@@ -86,8 +82,9 @@ pub fn snip(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
                     format!("snip: `{name}`: no such snippet"),
                 ));
             }
-            saved.retain(|(own, _)| !args[2..].contains(own));
-            snippets::save(&path, &saved)?;
+            for name in &args[2..] {
+                snippets::put(&path, name, None)?;
+            }
             Ok(0)
         }
         Some(_) => Err(usage()),

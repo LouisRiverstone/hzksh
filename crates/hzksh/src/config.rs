@@ -169,11 +169,22 @@ impl Config {
         Ok(config)
     }
 
-    /// Reads `path`. A missing file gives the defaults; an invalid one gives
-    /// the defaults plus the error to show.
+    /// Reads `path`. A missing file gives the defaults; an unreadable or
+    /// invalid one gives the defaults plus the error to show.
     pub fn load(path: &Path) -> (Self, Option<ShellError>) {
-        let Ok(text) = std::fs::read_to_string(path) else {
-            return (Config::default(), None);
+        let shown = || {
+            let home = std::env::var_os("HOME").map(PathBuf::from);
+            crate::config_check::tilde(path, home.as_deref())
+        };
+        let text = match std::fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return (Config::default(), None);
+            }
+            Err(error) => {
+                let error = ShellError::new(CONFIG_INVALID, format!("{}: {error}", shown()));
+                return (Config::default(), Some(error));
+            }
         };
         match Config::parse(&text) {
             Ok(mut config) => {
@@ -182,15 +193,13 @@ impl Config {
                 (config, error)
             }
             Err(error) => {
-                let home = std::env::var_os("HOME").map(PathBuf::from);
-                let shown = crate::config_check::tilde(path, home.as_deref());
                 let detail = match text.parse::<toml::Table>() {
                     Err(syntax) => crate::config_check::explain_syntax(&text, &syntax),
                     Ok(_) => format!(": {}", error.message),
                 };
                 (
                     Config::default(),
-                    Some(ShellError::new(error.code, format!("{shown}{detail}"))),
+                    Some(ShellError::new(error.code, format!("{}{detail}", shown()))),
                 )
             }
         }
@@ -574,6 +583,21 @@ mod tests {
                 "config.toml:2: text needs quotes: theme = \"tokyo-night\"\n  \
                  the file was not loaded: the defaults are in use until it is fixed"
             ),
+            "{message}"
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn only_a_missing_file_is_silent() {
+        let dir = std::env::temp_dir().join(format!("hzksh-cfg-read-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("config.toml");
+        assert_eq!(Config::load(&file).1, None);
+        std::fs::write(&file, b"[ui]\n# caf\xe9\n").unwrap();
+        let message = Config::load(&file).1.unwrap().message;
+        assert!(
+            message.contains("config.toml: ") && message.contains("UTF-8"),
             "{message}"
         );
         std::fs::remove_dir_all(dir).unwrap();

@@ -232,8 +232,18 @@ pub fn unclosed(line: &str) -> Vec<usize> {
                     .map_or(bytes.len(), |offset| at + offset);
                 continue;
             }
-            (_, b'<') if bytes.get(at + 1) == Some(&b'<') && bytes.get(at + 2) != Some(&b'<') => {
-                break;
+            (_, b'<') if bytes.get(at + 1) == Some(&b'<') => {
+                // `<<<` is a here-string and `((1<<2))` a shift.
+                if bytes.get(at + 2) == Some(&b'<') {
+                    at += 2;
+                } else if open.iter().any(|&(at, close)| {
+                    let rest = &bytes[at..];
+                    close == b')' && (rest.starts_with(b"((") || rest.starts_with(b"$(("))
+                }) {
+                    at += 1;
+                } else {
+                    break;
+                }
             }
             _ => {}
         }
@@ -304,8 +314,10 @@ impl ShellHighlighter {
                 continue;
             }
             if c == '#' {
-                painter.push(Role::Comment, &line[pos..]);
-                break;
+                let end = line[pos..].find('\n').map_or(line.len(), |at| pos + at);
+                painter.push(Role::Comment, &line[pos..end]);
+                pos = end;
+                continue;
             }
             if is_operator(c) {
                 let len = line[pos..].chars().take_while(|c| is_operator(*c)).count();
@@ -599,6 +611,9 @@ mod tests {
         assert_eq!(unclosed("f() { echo"), [4]);
         assert_eq!(unclosed("echo `date"), [5]);
         assert_eq!(unclosed("case x in a) ;; esac"), Vec::<usize>::new());
+        assert_eq!(unclosed("cat <<< x; echo 'a"), [16]);
+        assert_eq!(unclosed("echo $((1<<2)) 'a"), [15]);
+        assert_eq!(unclosed("((x<<=1)); echo 'a"), [16]);
     }
 
     #[test]
@@ -672,6 +687,18 @@ mod tests {
     }
 
     /// Font ligatures need both characters inside one color run.
+    #[test]
+    fn a_comment_ends_with_its_line() {
+        let painted = roles("ls # one\necho two");
+        let comments: Vec<_> = painted
+            .iter()
+            .filter(|(role, _)| *role == Role::Comment)
+            .map(|(_, text)| text.as_str())
+            .collect();
+        assert_eq!(comments, ["# one"]);
+        assert!(painted.contains(&(Role::Command, "echo".to_owned())));
+    }
+
     #[test]
     fn ligatures_stay_in_one_run() {
         let lines = [

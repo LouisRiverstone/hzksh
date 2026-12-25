@@ -75,7 +75,9 @@ fn event(rest: &[char], history: &[String]) -> Result<(String, usize), String> {
         // `!$`, `!^`, `!*`: words of the previous command.
         Some(designator @ ('$' | '^' | '*')) => {
             let words = split_words(&previous()?);
-            return Ok((pick(&words, &designator.to_string()).unwrap_or_default(), 1));
+            let word = pick(&words, &designator.to_string())
+                .ok_or_else(|| format!(":{designator}: bad word specifier"))?;
+            return Ok((word, 1));
         }
         Some('?') => {
             let end = rest[1..]
@@ -243,5 +245,11 @@ mod tests {
             Err("!99: event not found".into())
         );
         assert!(expand("!!:9", &history()).is_err());
+        let bare = ["ls".to_owned()];
+        assert_eq!(
+            expand("echo !^", &bare),
+            Err(":^: bad word specifier".into())
+        );
+        assert_eq!(expand("echo !$", &bare), Ok(Some("echo ls".into())));
     }
 }

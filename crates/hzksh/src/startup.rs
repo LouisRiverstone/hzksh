@@ -262,6 +262,8 @@ fn load_plugins_with(
     let mut loaded = PluginHost::load(plugins, config.plugin_configs(), |name| {
         config.is_enabled(name)
     });
+    // hzksh completes itself, whatever a plugin asked for.
+    loaded.host.registry.completers.remove("hzksh");
     loaded.host.registry.set_owner("hzksh");
     loaded
         .host

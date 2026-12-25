@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-use hzksh_api::{DirCtx, Owned, PromptCtx, Segment, SegmentOut, VersionCache};
+use hzksh_api::{DirCtx, Owned, PromptCtx, Segment, SegmentOut};
 use reedline::{Prompt, PromptEditMode, PromptHistorySearch, PromptViMode, RepaintSignal};
 
 use crate::plugin_host::PluginHost;
@@ -26,7 +26,7 @@ use crate::theme::{IconMode, Icons, Paint, SegmentColors, Theme};
 pub use style::Design;
 use style::{Part, Side};
 use unicode_width::UnicodeWidthStr;
-use versions::DiskVersionCache;
+use versions::{DiskVersionCache, Selected};
 
 /// How long the prompt waits for slow segments before drawing.
 const BUDGET: Duration = Duration::from_millis(20);
@@ -547,13 +547,18 @@ struct Job {
 impl Job {
     fn with_ctx<T>(&self, run: impl FnOnce(&PromptCtx<'_>) -> T) -> T {
         let env = |name: &str| self.env.get(name).cloned();
+        let versions = Selected {
+            cache: &self.versions,
+            dir: &self.dir,
+            env: &self.env,
+        };
         let ctx = PromptCtx {
             dir: &self.dir,
             env: &env,
             last_status: self.status,
             last_duration: self.duration,
             jobs: self.jobs,
-            versions: self.versions.as_ref() as &dyn VersionCache,
+            versions: &versions,
         };
         run(&ctx)
     }

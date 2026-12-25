@@ -39,6 +39,8 @@ fn parse_kubeconfig(text: &str) -> (Option<String>, Vec<KubeContext>) {
     let mut current = None;
     let mut contexts: Vec<KubeContext> = Vec::new();
     let mut in_contexts = false;
+    // Indents of the list's `- `, of an item's keys and of `context:`'s.
+    let (mut list, mut fields, mut inner) = (None, 0, None);
     for line in text.lines() {
         let trimmed = line.trim_start();
         if trimmed.is_empty() || trimmed.starts_with('#') {
@@ -55,19 +57,30 @@ fn parse_kubeconfig(text: &str) -> (Option<String>, Vec<KubeContext>) {
         if !in_contexts {
             continue;
         }
+        let indent = line.len() - trimmed.len();
         let entry = match trimmed.strip_prefix("- ") {
-            Some(rest) => {
+            // A deeper list (minikube's `extensions:`) is not a context.
+            Some(rest) if indent <= *list.get_or_insert(indent) => {
                 contexts.push(KubeContext::default());
-                rest.trim_start()
+                let rest = rest.trim_start();
+                (fields, inner) = (indent + trimmed.len() - rest.len(), None);
+                rest
             }
+            Some(_) => continue,
             None => trimmed,
         };
+        let depth = line.len() - entry.len();
         let (Some(context), Some((key, value))) = (contexts.last_mut(), entry.split_once(':'))
         else {
             continue;
         };
         let value = scalar(value);
-        match key.trim() {
+        let key = key.trim();
+        let in_context = depth > fields && *inner.get_or_insert(depth) == depth;
+        if key == "name" && depth != fields || key != "name" && !in_context {
+            continue;
+        }
+        match key {
             "name" => context.name = value,
             "cluster" if !value.is_empty() => context.cluster = Some(value),
             "namespace" if !value.is_empty() => context.namespace = Some(value),
@@ -274,6 +287,28 @@ users:
         let context = kube_context(&[only_current, KUBECONFIG.to_owned()]).unwrap();
         assert_eq!(context.name, "dev");
         assert!(kube_context(&["apiVersion: v1\n".to_owned()]).is_none());
+    }
+
+    #[test]
+    fn lists_inside_a_context_are_not_contexts() {
+        let config = "contexts:
+- context:
+    cluster: minikube
+    extensions:
+    - extension:
+        namespace: not-this
+        name: context_info
+      name: cluster_info
+    namespace: apps
+    user: minikube
+  name: minikube
+current-context: minikube
+";
+        let (_, contexts) = parse_kubeconfig(config);
+        assert_eq!(contexts.len(), 1);
+        assert_eq!(contexts[0].name, "minikube");
+        assert_eq!(contexts[0].cluster.as_deref(), Some("minikube"));
+        assert_eq!(contexts[0].namespace.as_deref(), Some("apps"));
     }
 
     #[test]

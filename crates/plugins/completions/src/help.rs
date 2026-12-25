@@ -80,7 +80,8 @@ pub fn option_values(spec: &str, description: &str) -> Vec<String> {
             let after = spec.split_once('=')?.1;
             listed(after.split_whitespace().next()?.split('|'))
         });
-    let lower = description.to_lowercase();
+    // ASCII only: its offsets must stay those of `description`.
+    let lower = description.to_ascii_lowercase();
     // `--color[=WHEN]` ... `WHEN is never, always, or auto`.
     let placeholder = spec
         .split(['=', '<', ' '])
@@ -554,6 +555,12 @@ fn now() -> u64 {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn values_after_letters_that_grow_when_lowercased() {
+        let description = "İİİİİİİİİ. Possible values: yes, no";
+        assert_eq!(option_values("--x", description), ["yes", "no"]);
+    }
 
     #[test]
     fn values_listed_under_the_option_are_found() {

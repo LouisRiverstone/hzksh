@@ -27,6 +27,35 @@ use hzksh_api::{Hook, HookEvent, Plugin, PluginConfig, PluginError, Registry, Sh
 const ADDED_PATH: &str = "HZKSH_AUTO_ENV_PATH";
 /// Variables this plugin set, `:`-separated (not exported).
 const ADDED_VARS: &str = "HZKSH_AUTO_ENV_VARS";
+/// Plus a variable's name: what it was before this plugin set it (not
+/// exported), `x` or `s` (exported or not) followed by the value.
+const SAVED: &str = "HZKSH_AUTO_ENV_SAVED_";
+
+/// Gives back what `name` was before this plugin set it.
+fn restore(shell: &mut dyn Shell, name: &str) {
+    let saved = format!("{SAVED}{name}");
+    let previous = shell.var(&saved);
+    shell.unset_var(&saved);
+    shell.unset_var(name);
+    let Some(previous) = previous else {
+        return;
+    };
+    if let Some(value) = previous.strip_prefix('x') {
+        shell.set_var(name, value, true);
+    } else if let Some(value) = previous.strip_prefix('s') {
+        shell.set_var(name, value, false);
+    }
+}
+
+/// Remembers `name`'s value, if it has one, before it is overridden.
+fn save(shell: &mut dyn Shell, name: &str) {
+    let Some(value) = shell.var(name) else {
+        return;
+    };
+    let exported = shell.env().iter().any(|(own, _)| own == name);
+    let flag = if exported { 'x' } else { 's' };
+    shell.set_var(&format!("{SAVED}{name}"), &format!("{flag}{value}"), false);
+}
 
 pub struct AutoEnv;
 
@@ -222,10 +251,13 @@ impl Hook for Activate {
         let env = self.wanted(shell, &dir, &base_path, &ours);
         for name in &ours {
             if !env.vars.contains_key(name) {
-                shell.unset_var(name);
+                restore(shell, name);
             }
         }
         for (name, value) in &env.vars {
+            if !ours.contains(name) {
+                save(shell, name);
+            }
             shell.set_var(name, value, true);
         }
         let path = match env.path.is_empty() {
@@ -256,6 +288,82 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("hzksh-autoenv-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// Variables as `(value, exported)`.
+    struct FakeShell(PathBuf, std::collections::HashMap<String, (String, bool)>);
+
+    impl Shell for FakeShell {
+        fn cwd(&self) -> &Path {
+            &self.0
+        }
+        fn chdir(&mut self, path: &Path) -> Result<(), PluginError> {
+            self.0 = path.to_path_buf();
+            Ok(())
+        }
+        fn var(&self, name: &str) -> Option<String> {
+            self.1.get(name).map(|(value, _)| value.clone())
+        }
+        fn set_var(&mut self, name: &str, value: &str, export: bool) {
+            let export = export || self.1.get(name).is_some_and(|(_, e)| *e);
+            self.1.insert(name.to_owned(), (value.to_owned(), export));
+        }
+        fn unset_var(&mut self, name: &str) {
+            self.1.remove(name);
+        }
+        fn last_status(&self) -> i32 {
+            0
+        }
+        fn history(&self, _: usize) -> Vec<String> {
+            Vec::new()
+        }
+        fn env(&self) -> Vec<(String, String)> {
+            self.1
+                .iter()
+                .filter(|(_, (_, exported))| *exported)
+                .map(|(name, (value, _))| (name.clone(), value.clone()))
+                .collect()
+        }
+    }
+
+    #[test]
+    fn leaving_restores_what_was_there() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = temp("restore");
+        let (bin, app) = (root.join("bin"), root.join("app"));
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::write(app.join("mise.toml"), "").unwrap();
+        let mise = bin.join("mise");
+        std::fs::write(
+            &mise,
+            "#!/bin/sh\necho '{\"JAVA_HOME\":\"/project/jdk\",\"NEW\":\"1\"}'\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&mise, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut shell = FakeShell(root.clone(), Default::default());
+        shell.set_var("PATH", &bin.to_string_lossy(), true);
+        shell.set_var("JAVA_HOME", "/rc/jdk", true);
+        let hook = Activate {
+            venv: false,
+            mise: true,
+            asdf: false,
+        };
+        for (dir, java, new) in [
+            (&app, "/project/jdk", Some("1")),
+            (&app, "/project/jdk", Some("1")),
+            (&root, "/rc/jdk", None),
+        ] {
+            let event = HookEvent::Chpwd {
+                old: &root,
+                new: dir,
+            };
+            hook.call(&event, &mut shell).unwrap();
+            assert_eq!(shell.var("JAVA_HOME").as_deref(), Some(java));
+            assert_eq!(shell.var("NEW").as_deref(), new);
+        }
+        assert!(shell.env().iter().any(|(name, _)| name == "JAVA_HOME"));
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

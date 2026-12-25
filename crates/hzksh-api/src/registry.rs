@@ -69,6 +69,19 @@ pub struct Owned<T> {
     pub item: T,
 }
 
+/// A command or completer name two plugins asked for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Conflict {
+    /// `command` or `completer`.
+    pub kind: &'static str,
+    /// The name asked for twice.
+    pub name: String,
+    /// The plugin that registered it first, and keeps it.
+    pub holder: &'static str,
+    /// The plugin that was refused.
+    pub refused: &'static str,
+}
+
 /// Name for [`Registry::completer`] of the completer used for commands
 /// without one of their own.
 pub const ANY_COMMAND: &str = "*";
@@ -94,6 +107,7 @@ pub struct Registry {
     /// `(open, close)` characters the editor types in pairs, see
     /// [`Registry::pair`].
     pub pairs: Vec<Owned<(char, char)>>,
+    conflicts: Vec<Conflict>,
 }
 
 impl Registry {
@@ -125,7 +139,13 @@ impl Registry {
     /// A command run inside the shell like a builtin, no process spawned.
     pub fn command(&mut self, name: &str, command: impl Command + 'static) {
         let item = self.own(Arc::new(command) as Arc<dyn Command>);
-        self.commands.insert(name.to_owned(), item);
+        let holder = self.commands.get(name).map(|held| held.owner);
+        match holder.filter(|holder| *holder != self.owner) {
+            Some(holder) => self.refuse("command", name, holder),
+            None => {
+                self.commands.insert(name.to_owned(), item);
+            }
+        }
     }
 
     /// Binds `key` to `action`. Bindings from the user's `.hzkshrc` win.
@@ -146,7 +166,13 @@ impl Registry {
     /// completer of their own.
     pub fn completer(&mut self, command: &str, completer: impl Completer + 'static) {
         let item = self.own(Arc::new(completer) as Arc<dyn Completer>);
-        self.completers.insert(command.to_owned(), item);
+        let holder = self.completers.get(command).map(|held| held.owner);
+        match holder.filter(|holder| *holder != self.owner) {
+            Some(holder) => self.refuse("completer", command, holder),
+            None => {
+                self.completers.insert(command.to_owned(), item);
+            }
+        }
     }
 
     /// Runs on every [`crate::HookEvent`].
@@ -163,6 +189,20 @@ impl Registry {
         self.pairs.push(item);
     }
 
+    fn refuse(&mut self, kind: &'static str, name: &str, holder: &'static str) {
+        self.conflicts.push(Conflict {
+            kind,
+            name: name.to_owned(),
+            holder,
+            refused: self.owner,
+        });
+    }
+
+    /// The names refused since the last call, for the host to report.
+    pub fn take_conflicts(&mut self) -> Vec<Conflict> {
+        std::mem::take(&mut self.conflicts)
+    }
+
     /// Drops everything registered by `owner` (used when its `init` fails).
     pub fn remove_owner(&mut self, owner: &str) {
         self.aliases.retain(|o| o.owner != owner);
@@ -173,5 +213,6 @@ impl Registry {
         self.completers.retain(|_, o| o.owner != owner);
         self.hooks.retain(|o| o.owner != owner);
         self.pairs.retain(|o| o.owner != owner);
+        self.conflicts.retain(|c| c.refused != owner);
     }
 }

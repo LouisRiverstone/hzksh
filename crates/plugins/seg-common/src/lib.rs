@@ -86,6 +86,26 @@ pub fn ini_value(text: &str, section: &str, key: &str) -> Option<String> {
     None
 }
 
+/// The text of a TOML basic (`"..."`) or literal (`'...'`) string, a
+/// comment after it left out.
+pub fn toml_string(value: &str) -> Option<String> {
+    let mut chars = value.trim().chars();
+    let quote = chars.next().filter(|c| matches!(c, '"' | '\''))?;
+    let mut text = String::new();
+    while let Some(c) = chars.next() {
+        match c {
+            c if c == quote => return Some(text),
+            '\\' if quote == '"' => text.push(match chars.next()? {
+                'n' => '\n',
+                't' => '\t',
+                other => other,
+            }),
+            c => text.push(c),
+        }
+    }
+    None
+}
+
 /// IPv4 addresses of the interfaces that are up, by interface name, in
 /// the order the kernel lists them. Loopback is left out.
 pub fn ipv4_interfaces() -> Vec<(String, std::net::Ipv4Addr)> {

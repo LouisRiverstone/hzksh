@@ -18,19 +18,29 @@ pub fn project_name(text: &str) -> Option<String> {
     })
 }
 
-/// The stack in the newest `<project>-<hash>-workspace.json` under
-/// `workspaces`: Pulumi keeps one per checkout of the project.
-pub fn selected_stack(workspaces: &Path, project: &str) -> Option<String> {
-    let prefix = format!("{project}-");
-    let newest = std::fs::read_dir(workspaces)
-        .ok()?
-        .flatten()
-        .filter(|entry| {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            name.starts_with(&prefix) && name.ends_with("-workspace.json")
-        })
-        .max_by_key(|entry| entry.metadata().and_then(|meta| meta.modified()).ok())?;
-    json_string(&std::fs::read_to_string(newest.path()).ok()?, "stack")
+/// Pulumi's name for the settings of the checkout whose `Pulumi.yaml` is
+/// `file`: `<project>-<sha1 of that path>-workspace.json`.
+fn workspace_name(project: &str, file: &Path) -> Option<String> {
+    let mut hasher = sha1dc::Hasher::new();
+    hasher.update(file.as_os_str().as_encoded_bytes());
+    Some(format!(
+        "{project}-{}-workspace.json",
+        hasher.finalize().ok()?
+    ))
+}
+
+/// The stack selected for the checkout with this `Pulumi.yaml`: by its path
+/// with links resolved, else as written (what older versions of Pulumi did).
+pub fn selected_stack(workspaces: &Path, project: &str, file: &Path) -> Option<String> {
+    let resolved = std::fs::canonicalize(file).ok();
+    let text = resolved
+        .iter()
+        .map(PathBuf::as_path)
+        .chain([file])
+        .find_map(|path| {
+            std::fs::read_to_string(workspaces.join(workspace_name(project, path)?)).ok()
+        })?;
+    json_string(&text, "stack")
 }
 
 fn pulumi_home(ctx: &PromptCtx<'_>) -> Option<PathBuf> {
@@ -52,8 +62,9 @@ impl Segment for Pulumi {
     fn render(&self, ctx: &PromptCtx<'_>) -> Result<Option<SegmentOut>, PluginError> {
         let stack = (|| {
             let dir = ctx.dir.find_up("Pulumi.yaml")?;
-            let project = project_name(&std::fs::read_to_string(dir.join("Pulumi.yaml")).ok()?)?;
-            selected_stack(&pulumi_home(ctx)?.join("workspaces"), &project)
+            let file = dir.join("Pulumi.yaml");
+            let project = project_name(&std::fs::read_to_string(&file).ok()?)?;
+            selected_stack(&pulumi_home(ctx)?.join("workspaces"), &project, &file)
         })();
         Ok(stack.map(|stack| SegmentOut::new(stack, 135).icon("\u{f0c2}")))
     }
@@ -74,17 +85,20 @@ mod tests {
             Some("infra")
         );
         let dir = temp("pulumi");
-        std::fs::write(
-            dir.join("infra-ab12-workspace.json"),
-            "{\n  \"stack\": \"dev\"\n}",
-        )
-        .unwrap();
-        std::fs::write(
-            dir.join("other-cd34-workspace.json"),
-            "{\"stack\": \"prod\"}",
-        )
-        .unwrap();
-        assert_eq!(selected_stack(&dir, "infra").as_deref(), Some("dev"));
-        assert_eq!(selected_stack(&dir, "missing"), None);
+        // sha1 of "/w/a/Pulumi.yaml" and of another checkout's.
+        let ours = Path::new("/w/a/Pulumi.yaml");
+        assert_eq!(
+            workspace_name("infra", ours).unwrap(),
+            "infra-2241cef55d97fe3f166c49c596f2ed6c42806fa5-workspace.json"
+        );
+        let write = |name: String, stack: &str| {
+            std::fs::write(dir.join(name), format!("{{\"stack\": \"{stack}\"}}")).unwrap();
+        };
+        write(workspace_name("infra", ours).unwrap(), "dev");
+        let other = Path::new("/w/b/Pulumi.yaml");
+        write(workspace_name("infra", other).unwrap(), "prod");
+        assert_eq!(selected_stack(&dir, "infra", ours).as_deref(), Some("dev"));
+        let never = Path::new("/w/c/Pulumi.yaml");
+        assert_eq!(selected_stack(&dir, "infra", never), None);
     }
 }
