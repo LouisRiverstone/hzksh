@@ -63,6 +63,9 @@ name = "español"
 "(missing)" = "(ya no existe)"
 "new here?" = "¿primera vez?"
 "is a five-minute lesson" = "es una lección de cinco minutos"
+"invalid timeout specification" = "especificación de tiempo de espera no válida"
+"Numerical result out of range" = "Resultado numérico fuera de rango"
+"is the current directory or holds it, kept" = "es el directorio actual o lo contiene, se conserva"
 
 [messages]
 "missing `{word}` to close the `{block}`" = "falta `{word}` para cerrar el `{block}`"

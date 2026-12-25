@@ -111,7 +111,10 @@ fn same_file(left: &Path, right: &Path) -> bool {
 }
 
 pub fn modified(path: &str) -> Result<Option<std::time::SystemTime>, ShellError> {
-    Ok(Path::new(path).metadata().and_then(|m| m.modified()).ok())
+    Ok(crate::bytes::path(path)
+        .metadata()
+        .and_then(|m| m.modified())
+        .ok())
 }
 
 /// `-v name`: asks the shell whether a variable is set.

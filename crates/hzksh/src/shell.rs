@@ -128,6 +128,8 @@ impl Var {
 #[derive(Debug, Clone, Default)]
 pub struct Vars {
     map: HashMap<String, Var>,
+    /// `OPTIND` was written since `getopts` last ran, which starts it over.
+    pub optind_assigned: bool,
 }
 
 impl Vars {
@@ -145,7 +147,10 @@ impl Vars {
                 )
             })
             .collect();
-        Self { map }
+        Self {
+            map,
+            optind_assigned: false,
+        }
     }
 
     /// The variable `name` stands for: itself, or what a `declare -n`
@@ -173,6 +178,7 @@ impl Vars {
     /// readonly variable keeps its value (see `exec::assign` for the error).
     pub fn set(&mut self, name: &str, value: &str) {
         let name = self.target(name).into_owned();
+        self.note_assigned(&name);
         let entry = self.map.entry(name).or_default();
         if entry.readonly {
             return;
@@ -200,7 +206,14 @@ impl Vars {
         name.starts_with("BASH_FUNC_") && name.ends_with("%%")
     }
 
+    fn note_assigned(&mut self, name: &str) {
+        if name == "OPTIND" {
+            self.optind_assigned = true;
+        }
+    }
+
     pub fn export(&mut self, name: &str, value: Option<&str>) {
+        self.note_assigned(name);
         let entry = self.map.entry(name.to_owned()).or_default();
         entry.exported = true;
         if let Some(value) = value.filter(|_| !entry.readonly) {
@@ -332,6 +345,7 @@ impl Vars {
     }
 
     pub fn unset(&mut self, name: &str) -> Option<Var> {
+        self.note_assigned(name);
         self.map.remove(name)
     }
 

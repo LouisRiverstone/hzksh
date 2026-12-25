@@ -145,12 +145,16 @@ fn float(arg: &str, errors: &mut Vec<String>) -> f64 {
 
 /// `1.5e2` as `1.500000e+02`: sign and at least two exponent digits.
 fn exponent(value: f64, precision: usize, upper: bool) -> String {
-    let text = format!("{value:.precision$e}");
+    let text = format!("{value:.0$e}", precision.min(EXACT_DIGITS));
     let (mantissa, power) = text.split_once('e').unwrap_or((&text, "0"));
+    let zeros = match value.is_finite() {
+        true => "0".repeat(precision.saturating_sub(EXACT_DIGITS)),
+        false => String::new(),
+    };
     let power: i32 = power.parse().unwrap_or(0);
     let sign = if power < 0 { '-' } else { '+' };
     let letter = if upper { 'E' } else { 'e' };
-    format!("{mantissa}{letter}{sign}{:02}", power.abs())
+    format!("{mantissa}{zeros}{letter}{sign}{:02}", power.abs())
 }
 
 /// `%g`: the shorter of `%e` and `%f`, without trailing zeros.
@@ -160,11 +164,11 @@ fn general(value: f64, precision: usize, alternate: bool, upper: bool) -> String
         return "0".to_owned();
     }
     let power = value.abs().log10().floor() as i32;
-    let text = if power < -4 || power >= precision as i32 {
+    let text = if power < -4 || i64::from(power) >= precision as i64 {
         exponent(value, precision - 1, upper)
     } else {
-        let decimals = (precision as i32 - 1 - power).max(0) as usize;
-        format!("{value:.decimals$}")
+        let decimals = (precision as i64 - 1 - i64::from(power)).max(0) as usize;
+        fixed(value, decimals)
     };
     if alternate {
         return text;
@@ -232,7 +236,7 @@ fn convert(
             let value = integer(arg, errors);
             let mut digits = value.unsigned_abs().to_string();
             if let Some(precision) = spec.precision {
-                digits = format!("{digits:0>precision$}");
+                digits = zero_extend(&digits, precision);
             }
             let zero_ok = spec.precision.is_none();
             let spec_zero = Spec {
@@ -250,7 +254,7 @@ fn convert(
                 _ => value.to_string(),
             };
             if let Some(precision) = spec.precision {
-                digits = format!("{digits:0>precision$}");
+                digits = zero_extend(&digits, precision);
             }
             let prefix = match (spec.alternate && value != 0, letter) {
                 (true, 'x') => "0x",
@@ -265,7 +269,7 @@ fn convert(
             let precision = spec.precision.unwrap_or(6);
             let magnitude = value.abs();
             let body = match letter {
-                'f' | 'F' => format!("{magnitude:.precision$}"),
+                'f' | 'F' => fixed(magnitude, precision),
                 'e' | 'E' => exponent(magnitude, precision, letter == 'E'),
                 _ => general(magnitude, precision, spec.alternate, letter == 'G'),
             };
@@ -282,27 +286,55 @@ fn convert(
 }
 
 /// Reads a number (or `*`, taken from the arguments) at `chars[*index]`.
+/// A width or precision past `i32::MAX` is an error, as C's `printf` has it.
 fn number_at(
     chars: &[char],
     index: &mut usize,
     args: &[String],
     next: &mut usize,
-) -> Option<usize> {
+) -> Result<Option<usize>, ShellError> {
+    let too_large = || ShellError::new(PRINTF_USAGE, "printf: Numerical result out of range");
     if chars.get(*index) == Some(&'*') {
+        use std::num::IntErrorKind::{NegOverflow, PosOverflow};
         *index += 1;
-        let value = args
-            .get(*next)
-            .and_then(|a| a.trim().parse::<i64>().ok())
-            .unwrap_or(0);
+        let value = match args.get(*next).map(|a| a.trim().parse::<i32>()) {
+            Some(Ok(value)) => value.max(0),
+            Some(Err(error)) if matches!(error.kind(), PosOverflow | NegOverflow) => {
+                return Err(too_large());
+            }
+            _ => 0,
+        };
         *next += 1;
-        return Some(value.max(0) as usize);
+        return Ok(Some(value.unsigned_abs() as usize));
     }
     let start = *index;
     while chars.get(*index).is_some_and(char::is_ascii_digit) {
         *index += 1;
     }
     let digits: String = chars[start..*index].iter().collect();
-    digits.parse().ok()
+    if digits.is_empty() {
+        return Ok(None);
+    }
+    let value = digits.parse::<i32>().map_err(|_| too_large())?;
+    Ok(Some(value.unsigned_abs() as usize))
+}
+
+/// Digits past which every `f64` is zeros; Rust's `format!` also refuses a
+/// precision above `u16::MAX`, so the rest is appended by hand.
+const EXACT_DIGITS: usize = 1100;
+
+/// `value` with `precision` decimals.
+fn fixed(value: f64, precision: usize) -> String {
+    let mut text = format!("{value:.0$}", precision.min(EXACT_DIGITS));
+    if value.is_finite() {
+        text.push_str(&"0".repeat(precision.saturating_sub(EXACT_DIGITS)));
+    }
+    text
+}
+
+/// `digits` with zeros in front up to `precision`.
+fn zero_extend(digits: &str, precision: usize) -> String {
+    "0".repeat(precision.saturating_sub(digits.len())) + digits
 }
 
 /// `strftime` of `seconds` since 1970, in the zone named by `$TZ` (the
@@ -391,10 +423,10 @@ fn render(
             }
             index += 1;
         }
-        spec.width = number_at(format, &mut index, args, next);
+        spec.width = number_at(format, &mut index, args, next)?;
         if format.get(index) == Some(&'.') {
             index += 1;
-            spec.precision = Some(number_at(format, &mut index, args, next).unwrap_or(0));
+            spec.precision = Some(number_at(format, &mut index, args, next)?.unwrap_or(0));
         }
         if format.get(index) == Some(&'(') {
             let Some(close) = format[index..].iter().position(|c| *c == ')') else {

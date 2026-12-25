@@ -11,10 +11,12 @@ const GETOPTS_USAGE: &str = "GETOPTS_USAGE";
 
 /// Where `getopts` stopped: `OPTIND` as it set it, and the position of the
 /// next option letter inside that argument (0: start of a new argument).
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Default, Clone)]
 pub struct Cursor {
     optind: usize,
     letter: usize,
+    /// The argument `letter` counts into: another one starts over.
+    arg: String,
 }
 
 /// What one call found.
@@ -49,6 +51,7 @@ fn next(spec: &str, params: &[String], cursor: &mut Cursor) -> Found {
     cursor.letter += 1;
     let rest: String = letters[cursor.letter..].iter().collect();
     let at_end = rest.is_empty();
+    cursor.arg.clone_from(arg);
     let advance = |cursor: &mut Cursor, by: usize| {
         cursor.optind += by;
         cursor.letter = 0;
@@ -108,10 +111,18 @@ pub fn getopts(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
         .and_then(|value| value.parse::<usize>().ok())
         .unwrap_or(1)
         .max(1);
-    // A script that set OPTIND itself (`OPTIND=1`) starts over.
-    let mut cursor = match shell.getopts.optind == optind {
-        true => shell.getopts,
-        false => Cursor { optind, letter: 0 },
+    // A script that set OPTIND itself (`OPTIND=1`), or a cursor left inside
+    // another argument, starts over.
+    let assigned = std::mem::take(&mut shell.vars.optind_assigned);
+    let same = !assigned
+        && shell.getopts.optind == optind
+        && params.get(optind - 1) == Some(&shell.getopts.arg);
+    let mut cursor = match same {
+        true => shell.getopts.clone(),
+        false => Cursor {
+            optind,
+            ..Cursor::default()
+        },
     };
     let found = next(spec, &params, &mut cursor);
     let mut status = 0;
@@ -152,6 +163,7 @@ pub fn getopts(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
         }
     }
     shell.vars.set("OPTIND", &cursor.optind.to_string());
+    shell.vars.optind_assigned = false;
     shell.getopts = cursor;
     Ok(status)
 }

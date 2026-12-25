@@ -114,11 +114,15 @@ pub fn exec(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     crate::exec::redirect::pass_fds(&mut process, child_fds);
     let environment: Vec<_> = match clean_env {
         true => Vec::new(),
-        false => shell.vars.exported().collect(),
+        false => shell
+            .vars
+            .exported()
+            .map(|(name, value)| (crate::bytes::os(name), crate::bytes::os(value)))
+            .collect(),
     };
     process
-        .arg0(argv0.unwrap_or(name))
-        .args(&rest[1..])
+        .arg0(crate::bytes::os(argv0.unwrap_or(name)))
+        .args(rest[1..].iter().map(|arg| crate::bytes::os(arg)))
         .env_clear()
         .envs(environment)
         .current_dir(&shell.cwd)

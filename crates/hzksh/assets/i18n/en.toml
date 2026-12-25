@@ -63,6 +63,9 @@ phrases = [
   "(missing)",
   "new here?",
   "is a five-minute lesson",
+  "invalid timeout specification",
+  "Numerical result out of range",
+  "is the current directory or holds it, kept",
 ]
 
 messages = [

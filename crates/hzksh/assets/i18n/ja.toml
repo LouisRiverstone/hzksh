@@ -63,6 +63,9 @@ name = "日本語"
 "(missing)" = "(もう存在しない)"
 "new here?" = "初めて?"
 "is a five-minute lesson" = "は 5 分のレッスン"
+"invalid timeout specification" = "タイムアウトの指定が無効です"
+"Numerical result out of range" = "数値の結果が範囲外です"
+"is the current directory or holds it, kept" = "は現在のディレクトリか、その親ディレクトリのため残しました"
 
 [messages]
 "missing `{word}` to close the `{block}`" = "`{block}` を閉じる `{word}` がありません"

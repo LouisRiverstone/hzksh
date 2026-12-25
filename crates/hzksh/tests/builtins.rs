@@ -1,0 +1,195 @@
+//! Builtins that used to panic or answer unlike bash, run through the
+//! `hzksh` binary in a scratch directory.
+#![allow(clippy::unwrap_used)]
+
+use std::os::unix::ffi::OsStrExt;
+use std::path::PathBuf;
+use std::process::{Command, Output};
+
+/// An empty directory, also the `HOME` of the shells run in it.
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("hzksh-builtins-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir.canonicalize().unwrap()
+}
+
+fn run(dir: &std::path::Path, source: &str) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc", "-c", source])
+        .current_dir(dir)
+        .env("HOME", dir)
+        .env("LC_ALL", "C")
+        .env_remove("XDG_DATA_HOME")
+        .output()
+        .unwrap()
+}
+
+/// Stdout and status; a panic fails the test.
+fn hzksh(source: &str) -> (String, i32) {
+    let output = run(&std::env::temp_dir(), source);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains("panicked"), "{source}: {stderr}");
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    (stdout, output.status.code().unwrap_or(-1))
+}
+
+fn out(source: &str) -> String {
+    hzksh(source).0
+}
+
+#[test]
+fn getopts_starts_over_on_another_argument_or_a_new_optind() {
+    assert_eq!(
+        out("getopts ab o -ab; getopts ab o -x 2>&-; echo $o"),
+        "?\n"
+    );
+    assert_eq!(out("getopts ab o -ab; getopts ab o -b; echo $o"), "b\n");
+    let function = "f(){ OPTIND=1; getopts ab o \"$@\"; echo $o; }; f -ab; f -ab; f -x 2>&-";
+    assert_eq!(out(function), "a\na\n?\n");
+    let cluster = "while getopts ab o -ab; do echo $o; done; echo $OPTIND";
+    assert_eq!(out(cluster), "a\nb\n2\n");
+}
+
+#[test]
+fn absurd_times_are_errors_not_panics() {
+    for source in [
+        "read -t 1e20 x </dev/null",
+        "read -t 1e19 x </dev/null",
+        "retry -d 99999999999999999999 true",
+        "every -n 2 10000000000000000000 true",
+        "later 18446744073709551615 true",
+        "later 999999999999999999d true",
+        "remind 18446744073709551615 x",
+    ] {
+        assert_eq!(hzksh(source), (String::new(), 1), "{source}");
+    }
+}
+
+#[test]
+fn a_huge_stack_index_is_out_of_range() {
+    let source = "pushd /tmp >/dev/null; popd -18446744073709551615";
+    assert_eq!(hzksh(source).1, 1);
+}
+
+#[test]
+fn statuses_are_one_byte() {
+    assert_eq!(out("f(){ return 256; }; f; echo $?"), "0\n");
+    assert_eq!(out("f(){ return -1; }; f; echo $?"), "255\n");
+    assert_eq!(out("x=$(exit 300); echo $?"), "44\n");
+    assert_eq!(out("(exit 257); echo $?"), "1\n");
+}
+
+#[test]
+fn read_keeps_escaped_characters_and_joins_lines() {
+    assert_eq!(
+        out(r#"read a b <<< 'x\ y z'; echo "[$a][$b]""#),
+        "[x y][z]\n"
+    );
+    assert_eq!(
+        out(r#"read -r a b <<< 'x\ y z'; echo "[$a][$b]""#),
+        "[x\\][y z]\n"
+    );
+    assert_eq!(
+        out(r#"IFS=: read a b <<< 'x\:y:z'; echo "[$a][$b]""#),
+        "[x:y][z]\n"
+    );
+    assert_eq!(out(r#"printf 'a\\\nb\n' | { read x; echo $x; }"#), "ab\n");
+    assert_eq!(
+        out(r#"printf 'a\\\nb\n' | { read -r x; echo "$x"; }"#),
+        "a\\\n"
+    );
+    assert_eq!(out(r#"read -n 2 x <<< 'a\bc'; echo $x"#), "ab\n");
+}
+
+#[test]
+fn read_fails_on_a_line_without_its_end() {
+    assert_eq!(out("printf abc | { read x; echo $? $x; }"), "1 abc\n");
+    let lines = r"printf 'a\nb' | while read l; do echo $l; done";
+    assert_eq!(out(lines), "a\n");
+}
+
+#[test]
+fn local_without_a_value_is_unset() {
+    assert_eq!(out("f(){ local x; [ -v x ] && echo set; }; f"), "");
+    let kept = "x=g; f(){ local x; echo ${x-unset}; x=1; local x; echo $x; }; f; echo $x";
+    assert_eq!(out(kept), "unset\n1\ng\n");
+}
+
+#[test]
+fn printf_rejects_what_does_not_fit_an_int() {
+    for source in [
+        "printf '%*d\\n' 99999999999 1",
+        "printf '%.*f\\n' 99999999999 1",
+        "printf '%99999999999d\\n' 1",
+        "printf '%.99999999999f\\n' 1",
+    ] {
+        assert_eq!(hzksh(source), (String::new(), 1), "{source}");
+    }
+    // Past what Rust's `format!` takes: still printed.
+    for (format, length) in [
+        ("%.70000f", 70002),
+        ("%.70000e", 70006),
+        ("%.70000d", 70000),
+    ] {
+        assert_eq!(
+            out(&format!("printf '{format}' 1")).len(),
+            length,
+            "{format}"
+        );
+    }
+    assert_eq!(out("printf '%#.70000g' 1").len(), 70001);
+}
+
+#[test]
+fn trash_keeps_names_that_are_not_utf8() {
+    let dir = scratch("bytes");
+    let name = std::ffi::OsStr::from_bytes(b"caf\xe9");
+    std::fs::write(dir.join(name), "x").unwrap();
+    assert!(run(&dir, "trash $'caf\\xe9'").status.success());
+    assert!(dir.join(".local/share/Trash/files").join(name).exists());
+    let record = std::ffi::OsStr::from_bytes(b"caf\xe9.trashinfo");
+    let info = dir.join(".local/share/Trash/info").join(record);
+    assert!(std::fs::read_to_string(info).unwrap().contains("/caf%E9\n"));
+    assert!(run(&dir, "trash restore $'caf\\xe9'").status.success());
+    assert!(dir.join(name).exists());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn builtins_take_names_that_are_not_utf8() {
+    let dir = scratch("names");
+    let source = "d=$'d\\xe9'; mkdir $d; pushd $d >/dev/null && echo in; popd >/dev/null; \
+                  : > $'o\\xe9'; touch -d 2000-01-01 $'o\\xe9'; : > new; \
+                  [ new -nt $'o\\xe9' ] && [ $'o\\xe9' -ot new ] && echo newer; \
+                  export V=$'\\xe9'; exec /bin/sh -c 'printf %s%s \"$1\" \"$V\"' sh $'\\xe9'";
+    let output = run(&dir, source);
+    assert_eq!(output.stdout, b"in\nnewer\n\xe9\xe9");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn trash_refuses_the_current_directory_and_what_holds_it() {
+    let dir = scratch("dots");
+    let here = dir.join("a/b");
+    std::fs::create_dir_all(&here).unwrap();
+    std::os::unix::fs::symlink(&here, dir.join("link")).unwrap();
+    let full = format!("trash '{}'", dir.join("a").display());
+    for source in [
+        "trash .",
+        "trash ..",
+        "trash ./",
+        "trash ../b",
+        "trash ../../link/..",
+        full.as_str(),
+    ] {
+        assert_eq!(run(&here, source).status.code(), Some(1), "{source}");
+        assert!(here.is_dir(), "{source}");
+    }
+    // `link/../x` is the `x` beside what the link points to.
+    std::fs::write(dir.join("x"), "beside the link").unwrap();
+    std::fs::write(dir.join("a/x"), "beside the target").unwrap();
+    assert!(run(&dir, "trash link/../x").status.success());
+    assert!(dir.join("x").exists() && !dir.join("a/x").exists());
+    let _ = std::fs::remove_dir_all(dir);
+}

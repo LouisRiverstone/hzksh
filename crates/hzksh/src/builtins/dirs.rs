@@ -20,7 +20,7 @@ fn full_stack(shell: &Shell) -> Vec<PathBuf> {
 
 /// A path with the home directory shown as `~`.
 fn shown(path: &Path, home: Option<&str>) -> String {
-    let text = path.display().to_string();
+    let text = crate::bytes::from_os(path.as_os_str());
     let Some(home) = home.filter(|home| !home.is_empty()) else {
         return text;
     };
@@ -80,7 +80,7 @@ fn position(operand: &str, len: usize) -> Option<Result<usize, ShellError>> {
     };
     let index = match from_left {
         true => Some(n).filter(|n| *n < len),
-        false => len.checked_sub(n + 1),
+        false => n.checked_add(1).and_then(|n| len.checked_sub(n)),
     };
     Some(index.ok_or_else(bad))
 }
@@ -125,7 +125,7 @@ pub fn pushd(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
                 enter(shell, stack)?;
             }
             None => {
-                shell.set_cwd(Path::new(operand))?;
+                shell.set_cwd(&crate::bytes::path(operand))?;
                 shell.dir_stack.insert(0, stack.remove(0));
             }
         },
