@@ -331,8 +331,10 @@ what `doctor` says, your config with private values masked and the latest
 internal error) for you to read and paste; nothing is sent.
 
 When the disk fills up, `hzksh clean` lists what builds up (build folders of
-projects, tool caches, Docker, package caches and, under WSL, the virtual
-disks that never shrink), biggest first, each with the command that frees it.
+projects, tool caches, Docker and Podman (native on Linux too), package
+caches and system leftovers on Ubuntu, Mint, Debian, Fedora, Arch, openSUSE,
+Alpine and others, and, under WSL, the virtual disks that never shrink),
+biggest first, each with the command that frees it or the steps to take.
 In a terminal, Tab marks what to free and it asks before running anything;
 build folders of projects go to the shell's trash.
 

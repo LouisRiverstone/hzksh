@@ -52,15 +52,26 @@ only lists.</p>
   days comes first, and the project you are in says so.</li>
   <li><strong>Tool caches</strong>: cargo, rustup toolchains that are neither
   the default nor an override, npm, pnpm, bun, yarn, pip, uv, go, gradle,
-  maven, Playwright, and the nvm versions that neither the default nor an
+  maven, Playwright, thumbnails, and the nvm versions that neither the default nor an
   <code>.nvmrc</code> of your projects asks for. When the tool is installed its
   own command is used (<code>pnpm store prune</code>, <code>go clean
   -modcache</code>). Folders in <code>~/.cache</code> of programs no longer
   installed and untouched for 90 days are one line.</li>
-  <li><strong>Docker</strong>: images, stopped containers, volumes and build
-  cache that no container uses, from <code>docker system df</code>.</li>
-  <li><strong>System</strong>: the journal, the apt, dnf, pacman or apk
-  package cache, old snap revisions and the shell's trash.</li>
+  <li><strong>Docker</strong> (native on Linux or Docker Desktop): images,
+  stopped containers, volumes and build cache that no container uses, from
+  <code>docker system df</code>, each with its own prune command. When your
+  user may not reach the daemon it says so, and estimates
+  <code>/var/lib/docker</code> or the rootless
+  <code>~/.local/share/docker</code> only if readable. Big container logs are
+  advice to set up log rotation; they are never truncated.</li>
+  <li><strong>Podman</strong>: the same from <code>podman system df</code>, or
+  the size of <code>~/.local/share/containers/storage</code> when it does not
+  answer.</li>
+  <li><strong>System</strong>: the journal (where there is one), the apt, dnf,
+  pacman, apk, zypper or xbps package cache, old snap revisions, systemd
+  coredumps, rotated <code>*.gz</code> and <code>*.1</code> files in
+  <code>/var/log</code>, and the trash. Flatpak runtimes and packages
+  <code>apt-get autoremove</code> would take are only pointed out.</li>
   <li><strong>Under WSL</strong>: Windows' <code>%TEMP%</code>, and the virtual
   disks of the distribution and of Docker Desktop. An <code>ext4.vhdx</code>
   does not shrink when files inside are deleted, so it shows how much Windows

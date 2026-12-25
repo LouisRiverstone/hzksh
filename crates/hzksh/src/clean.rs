@@ -3,6 +3,8 @@
 //! caches and, under WSL or on macOS, the virtual disks that never shrink.
 //! `hzksh clean` shows it; nothing here removes anything.
 
+mod containers;
+
 use std::collections::HashSet;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -89,8 +91,8 @@ impl Item {
                     count => format!("rm -rf {first} … ({count})"),
                 }
             }
-            Action::Run(words) => words.join(" "),
-            Action::Root(words) => format!("sudo {}", words.join(" ")),
+            Action::Run(words) => typed(words),
+            Action::Root(words) => format!("sudo {}", typed(words)),
             Action::Advice(text) => text.clone(),
         }
     }
@@ -130,6 +132,23 @@ fn quote(text: &str) -> String {
     }
 }
 
+/// A command's words as a shell takes them: patterns and parentheses
+/// quoted.
+fn typed(words: &[String]) -> String {
+    words
+        .iter()
+        .map(|word| match word.contains(['*', '(', ')']) {
+            true => quote(word),
+            false => word.clone(),
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn words(words: &[&str]) -> Vec<String> {
+    words.iter().map(|word| (*word).to_owned()).collect()
+}
+
 /// Windows, seen from WSL.
 #[derive(Debug, Clone, Default)]
 pub struct Windows {
@@ -157,6 +176,8 @@ pub struct Scan<'a> {
     /// `[clean] keep`: nothing under these is listed.
     pub keep: Vec<PathBuf>,
     pub cwd: PathBuf,
+    /// Where the system's folders are read from: `/`.
+    pub root: PathBuf,
     pub now: SystemTime,
     pub var: &'a dyn Fn(&str) -> Option<String>,
     /// A program is on PATH.
@@ -173,6 +194,8 @@ pub struct Scan<'a> {
 pub struct Found {
     pub items: Vec<Item>,
     pub kept: usize,
+    /// What could not be measured, a line each.
+    pub hints: Vec<String>,
 }
 
 impl Scan<'_> {
@@ -182,8 +205,10 @@ impl Scan<'_> {
         let builds = self.build_folders(&mut nvmrc);
         items.extend(builds);
         items.extend(self.caches(&nvmrc));
-        items.extend(self.docker());
+        let mut hints = Vec::new();
+        items.extend(self.containers(&mut hints));
         items.extend(self.system());
+        hints.extend(self.autoremove());
         items.extend(self.disks());
         let before = items.len();
         items.retain(|item| {
@@ -195,11 +220,107 @@ impl Scan<'_> {
         let kept = before - items.len();
         items.retain(|item| item.bytes >= MIN_BYTES);
         sort(&mut items);
-        Found { items, kept }
+        Found { items, kept, hints }
     }
 
     fn home(&self, relative: &str) -> PathBuf {
         self.home.join(relative)
+    }
+
+    fn data_home(&self) -> PathBuf {
+        (self.var)("XDG_DATA_HOME")
+            .filter(|value| !value.is_empty())
+            .map_or_else(|| self.home(".local/share"), PathBuf::from)
+    }
+
+    /// `doas` where there is no `sudo`, as on Alpine.
+    fn elevator_word(&self) -> &'static str {
+        match !(self.has)("sudo") && (self.has)("doas") {
+            true => "doas",
+            false => "sudo",
+        }
+    }
+
+    /// The packages `apt-get autoremove` would take; how big is not said.
+    fn autoremove(&self) -> Option<String> {
+        if !(self.has)("apt-get") {
+            return None;
+        }
+        let count = (self.output)(&["apt-get", "-s", "autoremove"])?
+            .lines()
+            .filter(|line| line.starts_with("Remv "))
+            .count();
+        let sudo = self.elevator_word();
+        (count > 0).then(|| {
+            format!("{count} packages no longer needed: `{sudo} apt-get autoremove` removes them")
+        })
+    }
+
+    /// Flatpak's runtimes: which are unused only its own command tells,
+    /// and it asks first, so this one is only said.
+    fn flatpak(&self) -> Option<Item> {
+        if !(self.has)("flatpak") {
+            return None;
+        }
+        let bytes = (self.output)(&["flatpak", "list", "--runtime", "--columns=size"])?
+            .lines()
+            .filter_map(|line| docker_size(&line.replace(char::is_whitespace, "")))
+            .sum();
+        Some(Item {
+            group: Group::System,
+            what: "Flatpak runtimes".to_owned(),
+            bytes,
+            idle_days: None,
+            action: Action::Advice(
+                "`flatpak uninstall --unused` removes the ones no app needs and asks first"
+                    .to_owned(),
+            ),
+            note: Some("the size is of all of them".to_owned()),
+            current: false,
+        })
+    }
+
+    /// Old `*.gz` and `*.1` files under `/var/log`.
+    fn rotated_logs(&self) -> Option<Item> {
+        let dir = self.root.join("var/log");
+        let device = dir.metadata().ok()?.dev();
+        let mut bytes = 0;
+        let mut stack = vec![dir.clone()];
+        while let Some(folder) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&folder) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let Ok(meta) = entry.metadata() else {
+                    continue;
+                };
+                if meta.dev() != device {
+                    continue;
+                }
+                if meta.is_dir() {
+                    stack.push(entry.path());
+                    continue;
+                }
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                if meta.is_file() && (name.ends_with(".gz") || name.ends_with(".1")) {
+                    bytes += meta.blocks() * 512;
+                }
+            }
+        }
+        let dir = dir.to_string_lossy();
+        Some(Item {
+            group: Group::System,
+            what: "rotated logs in /var/log".to_owned(),
+            bytes,
+            idle_days: None,
+            action: Action::Root(words(&[
+                "find", &dir, "-xdev", "-type", "f", "(", "-name", "*.gz", "-o", "-name", "*.1",
+                ")", "-delete",
+            ])),
+            note: Some("old *.gz and *.1 files".to_owned()),
+            current: false,
+        })
     }
 
     fn idle_days(&self, time: Option<SystemTime>) -> Option<u64> {
@@ -358,6 +479,12 @@ impl Scan<'_> {
                 "maven repository",
                 self.home(".m2/repository"),
                 Some(Action::Empty(self.home(".m2/repository"))),
+                None,
+            ),
+            (
+                "thumbnail cache",
+                cache.join("thumbnails"),
+                Some(Action::Empty(cache.join("thumbnails"))),
                 None,
             ),
             (
@@ -579,7 +706,15 @@ impl Scan<'_> {
     /// Folders in `~/.cache` of programs that are not installed and left
     /// them alone for 90 days.
     fn orphan_caches(&self, cache: &Path) -> Vec<Item> {
-        const HANDLED: &[&str] = &["yarn", "pip", "uv", "go-build", "ms-playwright", "hzksh"];
+        const HANDLED: &[&str] = &[
+            "yarn",
+            "pip",
+            "uv",
+            "go-build",
+            "ms-playwright",
+            "thumbnails",
+            "hzksh",
+        ];
         let Ok(entries) = std::fs::read_dir(cache) else {
             return Vec::new();
         };
@@ -624,82 +759,25 @@ impl Scan<'_> {
         }])
     }
 
-    /// `docker system df`: what no container uses.
-    fn docker(&self) -> Vec<Item> {
-        if !(self.has)("docker") {
-            return Vec::new();
-        }
-        let Some(text) = (self.output)(&["docker", "system", "df", "--format", "{{json .}}"])
-        else {
-            return Vec::new();
-        };
-        let mut items = Vec::new();
-        for line in text.lines() {
-            let (Some(kind), Some(reclaimable)) =
-                (json_field(line, "Type"), json_field(line, "Reclaimable"))
-            else {
-                continue;
-            };
-            let Some(bytes) = docker_size(&reclaimable) else {
-                continue;
-            };
-            let (what, words, note): (&str, &[&str], Option<&str>) = match kind.as_str() {
-                "Images" => (
-                    "images no container uses",
-                    &["docker", "image", "prune", "-a", "-f"],
-                    None,
-                ),
-                "Containers" => (
-                    "stopped containers",
-                    &["docker", "container", "prune", "-f"],
-                    None,
-                ),
-                "Local Volumes" => (
-                    "volumes no container uses",
-                    &["docker", "volume", "prune", "-a", "-f"],
-                    Some("their data goes with them"),
-                ),
-                "Build Cache" => ("build cache", &["docker", "builder", "prune", "-f"], None),
-                _ => continue,
-            };
-            items.push(Item {
-                group: Group::Docker,
-                what: what.to_owned(),
-                bytes,
-                idle_days: None,
-                action: Action::Run(words.iter().map(|word| (*word).to_owned()).collect()),
-                note: note.map(str::to_owned),
-                current: false,
-            });
-        }
-        items
-    }
-
     fn system(&self) -> Vec<Item> {
         let mut list: Vec<Measured> = Vec::new();
-        let words = |words: &[&str]| {
-            words
-                .iter()
-                .map(|word| (*word).to_owned())
-                .collect::<Vec<_>>()
-        };
-        let caches: [(&str, &str, &str, Vec<String>); 4] = [
+        let caches: [(&str, &str, &str, Vec<String>); 6] = [
             (
                 "apt",
                 "apt package cache",
-                "/var/cache/apt/archives",
+                "var/cache/apt/archives",
                 words(&["apt-get", "clean"]),
             ),
             (
                 "dnf",
                 "dnf package cache",
-                "/var/cache/dnf",
+                "var/cache/dnf",
                 words(&["dnf", "clean", "all"]),
             ),
             (
                 "pacman",
                 "pacman package cache",
-                "/var/cache/pacman/pkg",
+                "var/cache/pacman/pkg",
                 match (self.has)("paccache") {
                     true => words(&["paccache", "-rk1"]),
                     false => words(&["pacman", "-Sc", "--noconfirm"]),
@@ -708,24 +786,49 @@ impl Scan<'_> {
             (
                 "apk",
                 "apk package cache",
-                "/var/cache/apk",
+                // `setup-apkcache` points this link wherever the cache is.
+                match self.root.join("etc/apk/cache").is_dir() {
+                    true => "etc/apk/cache",
+                    false => "var/cache/apk",
+                },
                 words(&["apk", "cache", "clean"]),
+            ),
+            (
+                "zypper",
+                "zypper package cache",
+                "var/cache/zypp/packages",
+                words(&["zypper", "clean", "--all"]),
+            ),
+            (
+                "xbps-remove",
+                "xbps package cache",
+                "var/cache/xbps",
+                words(&["xbps-remove", "-O"]),
             ),
         ];
         for (program, name, folder, command) in caches {
-            if (self.has)(program) && Path::new(folder).is_dir() {
+            let folder = self.root.join(folder);
+            if (self.has)(program) && folder.is_dir() {
                 list.push((
                     name.to_owned(),
-                    PathBuf::from(folder),
+                    // A link is measured where it points.
+                    std::fs::canonicalize(&folder).unwrap_or(folder),
                     Action::Root(command),
                     None,
                 ));
             }
         }
-        let data = (self.var)("XDG_DATA_HOME")
-            .filter(|value| !value.is_empty())
-            .map_or_else(|| self.home(".local/share"), PathBuf::from);
-        let trash = data.join("Trash");
+        let dumps = self.root.join("var/lib/systemd/coredump");
+        if dumps.is_dir() {
+            let dir = dumps.to_string_lossy().into_owned();
+            list.push((
+                "systemd coredumps".to_owned(),
+                dumps,
+                Action::Root(words(&["find", &dir, "-type", "f", "-delete"])),
+                Some("crash dumps kept for debugging".to_owned()),
+            ));
+        }
+        let trash = self.data_home().join("Trash");
         if trash.is_dir() {
             list.push((
                 "the shell's trash".to_owned(),
@@ -735,6 +838,8 @@ impl Scan<'_> {
             ));
         }
         let mut items = self.sized(Group::System, list);
+        items.extend(self.rotated_logs());
+        items.extend(self.flatpak());
         if (self.has)("journalctl")
             && let Some(text) = (self.output)(&["journalctl", "--disk-usage"])
             && let Some(bytes) = journal_size(&text)
@@ -1202,6 +1307,8 @@ mod tests {
             roots: vec![home.to_owned()],
             keep: Vec::new(),
             cwd: home.to_owned(),
+            // Never the machine's own system folders.
+            root: home.join("root"),
             now: SystemTime::now(),
             var,
             has,
@@ -1377,6 +1484,191 @@ mod tests {
                     "docker volume prune -a -f".to_owned()
                 ),
             ]
+        );
+    }
+
+    /// What a scan of `home` finds with these programs and answers.
+    fn found(home: &Path, programs: &[&str], answers: &[(&str, &str)]) -> Found {
+        let no = |_: &str| None;
+        let has = |program: &str| programs.contains(&program);
+        let output = |words: &[&str]| {
+            let line = words.join(" ");
+            answers
+                .iter()
+                .find(|(command, _)| line.starts_with(command))
+                .map(|(_, text)| (*text).to_owned())
+        };
+        let ignored = |_: &Path| true;
+        scan(home, &no, &has, &output, &ignored).run()
+    }
+
+    fn commands(found: &Found, home: &Path) -> Vec<(String, String)> {
+        found
+            .items
+            .iter()
+            .map(|item| (item.what.clone(), item.command(home)))
+            .collect()
+    }
+
+    #[test]
+    fn docker_without_permission_says_so_and_estimates_what_it_can_read() {
+        let home = Home::new("denied");
+        home.file("root/var/lib/docker/overlay2/x", BIG);
+        home.file("root/var/lib/docker/containers/a/a-json.log", BIG);
+        home.file(".local/share/docker/x", BIG);
+        let denied = [(
+            "sh -c docker version",
+            "permission denied while trying to connect to the Docker daemon socket",
+        )];
+        let seen = found(&home.0, &["docker"], &denied);
+        assert_eq!(
+            seen.hints,
+            ["Docker needs sudo here: `sudo hzksh clean` or add yourself to the docker group"]
+        );
+        assert_eq!(seen.items.len(), 3, "{:?}", seen.items);
+        assert!(seen.items.iter().all(|item| !item.freeable()));
+        assert!(seen.items.iter().all(|item| item.group == Group::Docker));
+        let doas = found(&home.0, &["docker", "doas"], &denied);
+        assert!(doas.hints[0].starts_with("Docker needs doas here"));
+        // A daemon that is only stopped is not a matter of permission.
+        assert!(found(&home.0, &["docker"], &[]).hints.is_empty());
+    }
+
+    #[test]
+    fn big_container_logs_are_only_advised_about() {
+        let home = Home::new("logs");
+        home.file("root/var/lib/docker/containers/a/a-json.log", BIG);
+        home.file("root/var/lib/docker/containers/b/b-json.log", 1000);
+        let seen = found(&home.0, &["docker"], &[("docker system df", "")]);
+        assert_eq!(seen.items.len(), 1, "{:?}", seen.items);
+        assert_eq!(seen.items[0].what, "container logs");
+        assert!(
+            seen.items[0]
+                .command(&home.0)
+                .contains(r#""max-size": "10m""#)
+        );
+        assert!(!seen.items[0].freeable());
+    }
+
+    #[test]
+    fn podman_has_its_own_lines_and_answers_for_the_docker_shim() {
+        let home = Home::new("podman");
+        let answers = [
+            ("docker --version", "podman version 5.0.0"),
+            (
+                "docker system df",
+                r#"{"Reclaimable":"9GB","Type":"Images"}"#,
+            ),
+            (
+                "podman system df",
+                "Images\t2GB (90%)\nContainers\t20MB (100%)\nLocal Volumes\t1GB (100%)\n",
+            ),
+        ];
+        let seen = found(&home.0, &["docker", "podman"], &answers);
+        let lines: Vec<String> = seen
+            .items
+            .iter()
+            .map(|item| item.command(&home.0))
+            .collect();
+        assert_eq!(
+            lines,
+            [
+                "podman image prune -a -f",
+                "podman volume prune -f",
+                "podman container prune -f"
+            ]
+        );
+        home.file(".local/share/containers/storage/x", BIG);
+        let silent = found(&home.0, &["podman"], &[]);
+        assert_eq!(silent.items.len(), 1);
+        assert!(!silent.items[0].freeable());
+    }
+
+    #[test]
+    fn package_caches_coredumps_and_rotated_logs_are_root_lines() {
+        let home = Home::new("system");
+        home.file("root/var/cache/zypp/packages/a.rpm", BIG);
+        home.file("root/var/cache/xbps/a.xbps", BIG);
+        home.file("root/var/lib/systemd/coredump/core.zst", BIG);
+        home.file("root/var/log/nginx/access.log.2.gz", BIG);
+        home.file("root/var/log/syslog.1", BIG);
+        home.file("root/var/log/syslog", BIG * 4);
+        home.file(".cache/thumbnails/large/x.png", BIG);
+        let seen = found(&home.0, &["zypper", "xbps-remove"], &[]);
+        let root = home.0.join("root").display().to_string();
+        let lines = commands(&seen, &home.0);
+        let command = |what: &str| {
+            lines
+                .iter()
+                .find(|(name, _)| name == what)
+                .map(|(_, command)| command.as_str())
+                .unwrap_or_else(|| panic!("no {what}: {lines:?}"))
+        };
+        assert_eq!(command("zypper package cache"), "sudo zypper clean --all");
+        assert_eq!(command("xbps package cache"), "sudo xbps-remove -O");
+        assert_eq!(
+            command("systemd coredumps"),
+            format!("sudo find {root}/var/lib/systemd/coredump -type f -delete")
+        );
+        assert_eq!(
+            command("rotated logs in /var/log"),
+            format!(
+                "sudo find {root}/var/log -xdev -type f '(' -name '*.gz' -o -name '*.1' ')' -delete"
+            )
+        );
+        assert_eq!(command("thumbnail cache"), "rm -rf ~/.cache/thumbnails/*");
+        let logs = seen
+            .items
+            .iter()
+            .find(|item| item.what == "rotated logs in /var/log")
+            .unwrap();
+        assert!(logs.bytes < 3 * BIG as u64, "the live log is not counted");
+    }
+
+    #[test]
+    fn alpine_follows_the_apk_cache_link_and_asks_no_journal() {
+        let home = Home::new("alpine");
+        home.file("root/media/usb/cache/a.apk", BIG);
+        std::fs::create_dir_all(home.0.join("root/etc/apk")).unwrap();
+        std::os::unix::fs::symlink(
+            home.0.join("root/media/usb/cache"),
+            home.0.join("root/etc/apk/cache"),
+        )
+        .unwrap();
+        // journalctl is not there: its answer must not be asked for.
+        let journal = [(
+            "journalctl",
+            "Archived and active journals take up 1.5G in the file system.",
+        )];
+        let seen = found(&home.0, &["apk", "doas"], &journal);
+        assert_eq!(
+            commands(&seen, &home.0),
+            [(
+                "apk package cache".to_owned(),
+                "sudo apk cache clean".to_owned()
+            )]
+        );
+        assert!(seen.items[0].bytes >= BIG as u64);
+        assert!(seen.hints.is_empty());
+    }
+
+    #[test]
+    fn flatpak_and_autoremove_are_only_said() {
+        let home = Home::new("flatpak");
+        let answers = [
+            ("flatpak list", "1.2\u{a0}GB\n300.5\u{a0}MB\n"),
+            (
+                "apt-get -s autoremove",
+                "Reading package lists...\nRemv linux-image-1 [1.0]\nRemv libx [2]\n",
+            ),
+        ];
+        let seen = found(&home.0, &["flatpak", "apt-get"], &answers);
+        assert_eq!(seen.items.len(), 1, "{:?}", seen.items);
+        assert_eq!(seen.items[0].bytes, 1_500_500_000);
+        assert!(!seen.items[0].freeable());
+        assert_eq!(
+            seen.hints,
+            ["2 packages no longer needed: `sudo apt-get autoremove` removes them"]
         );
     }
 
