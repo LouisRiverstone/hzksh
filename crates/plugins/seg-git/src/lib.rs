@@ -94,8 +94,9 @@ fn ahead_behind(repo: &gix::Repository) -> Option<(usize, usize)> {
     })
 }
 
-fn stash_count(git_dir: &Path) -> usize {
-    std::fs::read_to_string(git_dir.join("logs/refs/stash"))
+/// Stashes are shared by every worktree: their log is in the common dir.
+fn stash_count(common_dir: &Path) -> usize {
+    std::fs::read_to_string(common_dir.join("logs/refs/stash"))
         .map(|log| log.lines().count())
         .unwrap_or(0)
 }
@@ -117,7 +118,7 @@ pub fn summarize(dir: &Path) -> Result<Summary, PluginError> {
     let repo = gix::discover(dir).map_err(failed)?;
     let mut summary = Summary {
         branch: branch_name(&repo)?,
-        stash: stash_count(repo.git_dir()),
+        stash: stash_count(repo.common_dir()),
         action: action(&repo),
         ..Summary::default()
     };
@@ -362,5 +363,32 @@ mod tests {
             (1, 1, 1)
         );
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_linked_worktree_counts_the_shared_stashes() {
+        let base = std::env::temp_dir().join(format!("hzksh-git-stash-{}", std::process::id()));
+        let repo = base.join("repo");
+        std::fs::create_dir_all(&repo).unwrap();
+        let git = |args: &[&str]| {
+            let status = std::process::Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+                .args(args)
+                .current_dir(&repo)
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .output()
+                .unwrap()
+                .status;
+            assert!(status.success(), "git {args:?}");
+        };
+        git(&["init", "-q"]);
+        std::fs::write(repo.join("f"), "1").unwrap();
+        git(&["add", "f"]);
+        git(&["commit", "-qm", "one"]);
+        std::fs::write(repo.join("f"), "2").unwrap();
+        git(&["stash", "-q"]);
+        git(&["worktree", "add", "-q", "../linked"]);
+        assert_eq!(summarize(&base.join("linked")).unwrap().stash, 1);
+        std::fs::remove_dir_all(base).unwrap();
     }
 }

@@ -5,6 +5,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::{Arc, RwLock};
+use std::time::SystemTime;
 
 use crate::exec::path_hash::is_executable;
 use crate::shell::Shell;
@@ -19,6 +20,18 @@ struct Index {
     /// come after the others and hide behind a Linux command of their name.
     windows: HashSet<String>,
     path_var: String,
+    /// When each folder of `path_var` last changed, as of the last scan.
+    stamps: Vec<Option<SystemTime>>,
+}
+
+/// Modification times of the `$PATH` folders: a program installed or removed
+/// changes one. Windows folders are left out, a stat there is slow.
+fn stamps(path_var: &str) -> Vec<Option<SystemTime>> {
+    path_var
+        .split(':')
+        .filter(|dir| !dir.is_empty() && !crate::wsl_path::is_windows_dir(dir))
+        .map(|dir| std::fs::metadata(dir).and_then(|m| m.modified()).ok())
+        .collect()
 }
 
 /// Shared between the REPL (writer) and the highlighter (reader).
@@ -107,7 +120,7 @@ pub(crate) fn scan(path_var: &str) -> HashSet<String> {
 
 impl CommandIndex {
     /// Refreshes names owned by the shell and rescans `$PATH` in the
-    /// background when it changed.
+    /// background when it, or one of its folders, changed.
     pub fn refresh(&self, shell: &mut Shell) {
         let mut names: HashSet<String> = shell.builtins.keys().map(|k| (*k).to_owned()).collect();
         names.extend(shell.autoload.names().iter().cloned());
@@ -119,10 +132,21 @@ impl CommandIndex {
             return;
         };
         index.shell = names;
-        if index.path_var == path_var {
+        drop(index);
+        self.scan_changed(path_var);
+    }
+
+    fn scan_changed(&self, path_var: String) {
+        let stamps = stamps(&path_var);
+        let Ok(mut index) = self.inner.write() else {
+            return;
+        };
+        if index.path_var == path_var && index.stamps == stamps {
             return;
         }
         index.path_var.clone_from(&path_var);
+        index.stamps = stamps;
+        drop(index);
         let inner = Arc::clone(&self.inner);
         std::thread::spawn(move || {
             let store = |(linux, windows): (HashSet<String>, HashSet<String>)| {
@@ -221,6 +245,7 @@ impl CommandIndex {
             path: Some(HashSet::new()),
             windows: HashSet::new(),
             path_var: String::new(),
+            stamps: Vec::new(),
         };
         Self {
             inner: Arc::new(RwLock::new(index)),
@@ -270,5 +295,32 @@ mod tests {
         // `notepad` runs `notepad.exe`.
         assert_eq!(index.knows("notepad", Path::new("/")), Known::Yes);
         assert_eq!(index.knows("nothing", Path::new("/")), Known::No);
+    }
+
+    #[test]
+    fn a_program_installed_later_is_found_without_a_new_path() {
+        use std::time::{Duration, Instant};
+        let dir = std::env::temp_dir().join(format!("hzksh-installed-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // An old stamp, so the new file surely changes it.
+        std::fs::File::open(&dir)
+            .unwrap()
+            .set_modified(SystemTime::UNIX_EPOCH)
+            .unwrap();
+        let path = dir.to_string_lossy().into_owned();
+        let index = CommandIndex::default();
+        let wait = |name: &str, wanted: Known| {
+            let end = Instant::now() + Duration::from_secs(5);
+            while index.knows(name, Path::new("/")) != wanted {
+                assert!(Instant::now() < end, "{name} is not {wanted:?}");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        index.scan_changed(path.clone());
+        wait("zz-installed", Known::No);
+        std::fs::write(dir.join("zz-installed"), "").unwrap();
+        index.scan_changed(path);
+        wait("zz-installed", Known::Yes);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -52,7 +52,7 @@ pub struct Capture {
     pub kept: VecDeque<Vec<u8>>,
 }
 
-fn window_size(fd: RawFd) -> Option<nix::libc::winsize> {
+pub(crate) fn window_size(fd: RawFd) -> Option<nix::libc::winsize> {
     let mut size: nix::libc::winsize = unsafe { std::mem::zeroed() };
     // SAFETY: TIOCGWINSZ writes one winsize into the pointer given.
     let done = unsafe { nix::libc::ioctl(fd, nix::libc::TIOCGWINSZ, &mut size) };

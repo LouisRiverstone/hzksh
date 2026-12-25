@@ -802,6 +802,7 @@ impl PromptEngine {
             deferred: Arc::clone(&self.deferred),
             spawner: self.spawner(),
             width,
+            columns: columns(),
         }
     }
 
@@ -1017,6 +1018,24 @@ pub struct LeanPrompt {
     spawner: Spawner,
     /// Terminal columns, for `fill`.
     width: usize,
+    /// What the terminal said when this prompt was made: another answer on
+    /// a repaint means it was resized.
+    columns: Option<usize>,
+}
+
+// One ioctl: `crossterm::terminal::size` runs `tput` without a terminal.
+fn columns() -> Option<usize> {
+    crate::capture::window_size(nix::libc::STDOUT_FILENO)
+        .map(|size| usize::from(size.ws_col))
+        .filter(|columns| *columns > 0)
+}
+
+/// The width to fill now: the one asked for, until the terminal is resized.
+fn width_now(asked: usize, then: Option<usize>, now: Option<usize>) -> usize {
+    match now {
+        Some(now) if then != Some(now) => now,
+        _ => asked,
+    }
 }
 
 impl LeanPrompt {
@@ -1090,7 +1109,7 @@ impl Prompt for LeanPrompt {
             self.config.muted,
             &self.line(false),
             &right,
-            self.width,
+            width_now(self.width, self.columns, columns()),
         );
         let full = match self.config.plain {
             true => strip_sgr(&full),

@@ -55,9 +55,20 @@ impl DirIndex {
 /// Lean `dir` segment text: `~` for home, parents dimmed and shortened to
 /// one letter when the path is too long, last component bold.
 pub fn render_dir(cwd: &Path, home: Option<&Path>, max_width: usize, colors: &DirColors) -> String {
-    // Bytes that are not UTF-8 show as `\xHH`, not as a replacement mark.
-    let shown =
-        |path: &Path| crate::bytes::visible(&crate::bytes::from_os(path.as_os_str())).into_owned();
+    // Bytes that are not UTF-8 show as `\xHH`, not as a replacement mark,
+    // and control characters as escapes: a name must not drive the terminal.
+    let shown = |path: &Path| {
+        let mut out = String::new();
+        for c in crate::bytes::visible(&crate::bytes::from_os(path.as_os_str())).chars() {
+            match c.is_control() {
+                true => out.extend(c.escape_default()),
+                false => out.push(c),
+            }
+        }
+        out
+    };
+    // An empty HOME or `/` is no home: nothing is `~` under it.
+    let home = home.filter(|h| !h.as_os_str().is_empty() && *h != Path::new("/"));
     let (prefix, rest) = match home.and_then(|h| cwd.strip_prefix(h).ok()) {
         Some(rest) => ("~".to_owned(), shown(rest)),
         None => (String::new(), shown(cwd).trim_start_matches('/').to_owned()),
@@ -196,5 +207,27 @@ mod tests {
         let ctx = index.build(&inner, Some(&base));
         assert!(ctx.has_ext_in_cwd("rs"));
         std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn control_characters_are_shown_not_sent() {
+        let cwd = Path::new("/tmp/x\x1b]0;pwned\x07\n\u{9b}/y");
+        let shown = plain(&render_dir(cwd, None, 200, &COLORS));
+        assert_eq!(shown, r"/tmp/x\u{1b}]0;pwned\u{7}\n\u{9b}/y");
+    }
+
+    #[test]
+    fn an_empty_or_root_home_is_no_home() {
+        for home in ["", "/"] {
+            assert_eq!(
+                plain(&render_dir(
+                    Path::new("/etc/ssh"),
+                    Some(Path::new(home)),
+                    80,
+                    &COLORS
+                )),
+                "/etc/ssh"
+            );
+        }
     }
 }

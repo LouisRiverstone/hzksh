@@ -1286,3 +1286,50 @@ fn clean_reminds_once_and_measures_again_after_the_period() {
     term.send("exit\r");
     term.settle();
 }
+
+#[test]
+fn alt_e_edits_the_line_under_a_tmpdir_with_spaces() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = Term::home_for("altedit");
+    let tmp = home.join("my tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let editor = home.join("editor.sh");
+    std::fs::write(&editor, "#!/bin/sh\nsed -i s/before/after/ \"$1\"\n").unwrap();
+    std::fs::set_permissions(&editor, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut term = Term::start_with(
+        "altedit",
+        &[
+            ("TMPDIR", &tmp.to_string_lossy()),
+            ("EDITOR", &editor.to_string_lossy()),
+        ],
+    );
+    term.wait_for("❯");
+    term.settle();
+    term.send("echo before$((1+1))");
+    term.settle();
+    term.send("\x1be");
+    term.settle();
+    term.send("\r");
+    term.wait_for("after2");
+    assert_eq!(std::fs::read_dir(&tmp).unwrap().count(), 0);
+}
+
+#[test]
+fn a_resize_at_the_prompt_refills_the_first_line() {
+    let mut term = Term::start_sized("refill", &[], sized(100, 30));
+    std::fs::write(
+        term.home.join(".config/hzksh/config.toml"),
+        "[update]\ncheck = false\n[prompt]\nadd_newline = false\ntransient = false\nstyle = \"frame\"\n",
+    )
+    .unwrap();
+    term.wait_for("❯");
+    term.settle();
+    term.run("cd; echo ok$((1+1))", "ok2");
+    term.wait_for(&"─".repeat(60));
+    term.settle();
+    term.seen.clear();
+    term.resize(40);
+    term.read(Duration::from_millis(800));
+    assert!(term.seen.contains('─'), "no repaint: {:?}", term.seen);
+    assert!(!term.seen.contains(&"─".repeat(40)), "{:?}", term.seen);
+}

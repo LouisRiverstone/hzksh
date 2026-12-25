@@ -691,13 +691,14 @@ fn write_row(
     };
     frame.push_str(&paint(colors, Some(Role::Accent), true, selected, pointer));
     frame.push_str(&paint(colors, Some(Role::Accent), true, selected, mark));
-    let detail = &entry.item.detail;
-    let detail_width = detail
-        .chars()
-        .map(|c| c.width().unwrap_or(0))
-        .sum::<usize>();
-    let room = width.saturating_sub(2 + detail_width + 2 * usize::from(!detail.is_empty()));
     let shown = entry.item.value.replace('\n', " ↵ ");
+    // The detail takes what the value leaves, and at least half the row.
+    let value_width = fit(&shown, width / 2).1;
+    let (detail, detail_width) = fit(
+        &entry.item.detail.replace('\n', " ↵ "),
+        width.saturating_sub(4 + value_width),
+    );
+    let room = width.saturating_sub(2 + detail_width + 2 * usize::from(!detail.is_empty()));
     let (text, text_width) = fit(&shown, room);
     // Highlight matched characters; a multi-line value shifts after its
     // first line, which keeps the rest plain.
@@ -718,7 +719,7 @@ fn write_row(
     if !detail.is_empty() {
         let gap = width.saturating_sub(used + detail_width);
         frame.push_str(&paint(colors, None, false, selected, &" ".repeat(gap)));
-        frame.push_str(&paint(colors, Some(Role::Muted), false, selected, detail));
+        frame.push_str(&paint(colors, Some(Role::Muted), false, selected, &detail));
         used += gap + detail_width;
     } else if selected {
         let gap = width.saturating_sub(used);
@@ -865,5 +866,22 @@ mod tests {
         assert_eq!(fit("abcdef", 10), ("abcdef".to_owned(), 6));
         assert_eq!(fit("abcdef", 4), ("abc…".to_owned(), 4));
         assert_eq!(fit("ação", 4), ("ação".to_owned(), 4));
+    }
+
+    #[test]
+    fn a_long_multi_line_detail_stays_on_its_row() {
+        let mut picker = State::new(Pick {
+            items: vec![PickItem {
+                detail: "for f in *; do\n\techo $f\x1b[2J\ndone ".repeat(5),
+                ..PickItem::new("loop")
+            }],
+            ..Pick::default()
+        });
+        let frame = draw(&mut picker, &Colors::default(), Path::new("/"), 40, 5, None);
+        assert!(!frame.contains("\x1b[2J"), "{frame:?}");
+        let row = frame.split("\r\n").nth(1).unwrap().replace("\x1b[K", "");
+        assert!(row.contains("loop") && row.ends_with('…'), "{row:?}");
+        assert!(!row.contains(['\n', '\t']), "{row:?}");
+        assert!(row.chars().count() <= 40, "{row:?}");
     }
 }
