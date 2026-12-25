@@ -85,6 +85,9 @@ name = "日本語"
 "is the current directory or holds it, kept" = "は現在のディレクトリか、その親ディレクトリのため残しました"
 
 [messages]
+"{path} is a link to a missing file; left as it is" = "{path} は存在しないファイルへのリンクです。そのままにします"
+"the history was corrupt; it is now {path} and a new one started" = "履歴が壊れていました。{path} に移動し、新しい履歴を開始しました"
+"could not read the edited line: {error}" = "編集した行を読み込めませんでした: {error}"
 "Docker needs {sudo} here: `{sudo} hzksh clean` or add yourself to the docker group" = "ここでは Docker に {sudo} が必要です: `{sudo} hzksh clean` を使うか、docker グループに入ってください"
 "{count} packages no longer needed: `{sudo} apt-get autoremove` removes them" = "不要になったパッケージが {count} 個あります: `{sudo} apt-get autoremove` で削除できます"
 "plugin {refused}: plugin {holder} already has the command `{name}`, and keeps it" = "プラグイン {refused}: コマンド `{name}` はプラグイン {holder} が登録済みのため、そちらを使います"

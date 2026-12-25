@@ -18,8 +18,8 @@ use std::io::{self, Write};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
 
-/// The character standing for byte `b` is `RAW_BASE + b` (`b` >= 0x80).
-const RAW_BASE: u32 = 0x10_FF00;
+use hzksh_api::paths::RAW_BASE;
+pub use hzksh_api::paths::raw_byte;
 
 /// The character that stands for the byte `byte` (0x80..=0xff); other
 /// bytes are plain ASCII and stand for themselves.
@@ -28,14 +28,6 @@ pub fn raw_char(byte: u8) -> char {
         0..=0x7f => char::from(byte),
         _ => char::from_u32(RAW_BASE + u32::from(byte)).unwrap_or(char::REPLACEMENT_CHARACTER),
     }
-}
-
-/// The byte `c` stands for, when it is one of the raw characters.
-pub fn raw_byte(c: char) -> Option<u8> {
-    let code = u32::from(c);
-    (RAW_BASE + 0x80..=RAW_BASE + 0xff)
-        .contains(&code)
-        .then(|| (code - RAW_BASE) as u8)
 }
 
 /// `bytes` as shell text: valid UTF-8 as is, other bytes as raw characters.

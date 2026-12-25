@@ -86,6 +86,9 @@ phrases = [
 ]
 
 messages = [
+  "{path} is a link to a missing file; left as it is",
+  "the history was corrupt; it is now {path} and a new one started",
+  "could not read the edited line: {error}",
   "Docker needs {sudo} here: `{sudo} hzksh clean` or add yourself to the docker group",
   "{count} packages no longer needed: `{sudo} apt-get autoremove` removes them",
   "plugin {refused}: plugin {holder} already has the command `{name}`, and keeps it",

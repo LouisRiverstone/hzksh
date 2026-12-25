@@ -215,33 +215,35 @@ fn windows_paths(shell: &Shell, line: String) -> String {
     converted
 }
 
-/// config.toml and when it was last read: an edit applies at the next
+/// config.toml and how it was when last read: an edit applies at the next
 /// prompt, without `reload`.
 struct ConfigWatch {
     file: PathBuf,
-    modified: Option<SystemTime>,
+    seen: Option<(SystemTime, u64)>,
 }
 
 impl ConfigWatch {
     fn new(shell: &Shell) -> Option<Self> {
         let file = crate::config::config_dir(&|name| shell.var(name))?.join("config.toml");
-        let modified = modified(&file);
-        Some(Self { file, modified })
+        let seen = stamp(&file);
+        Some(Self { file, seen })
     }
 
     /// Whether the file changed since the last look.
     fn changed(&mut self) -> bool {
-        let now = modified(&self.file);
-        if now == self.modified {
+        let now = stamp(&self.file);
+        if now == self.seen {
             return false;
         }
-        self.modified = now;
+        self.seen = now;
         true
     }
 }
 
-fn modified(file: &Path) -> Option<SystemTime> {
-    file.metadata().and_then(|meta| meta.modified()).ok()
+/// The size too: a file finished within the clock's tick still differs.
+fn stamp(file: &Path) -> Option<(SystemTime, u64)> {
+    let meta = file.metadata().ok()?;
+    Some((meta.modified().ok()?, meta.len()))
 }
 
 /// Sections whose changes need `reload`: plugins and key bindings are set
@@ -698,8 +700,16 @@ fn edit_buffer(shell: &mut Shell, editor: &mut Reedline, command: &str) {
     };
     let quoted = editor::complete::escape(&crate::bytes::from_os(path.as_os_str()));
     run_line(shell, &format!("{command} {quoted}"));
-    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let read = std::fs::read(&path);
     let _ = std::fs::remove_file(&path);
+    let text = match read {
+        Ok(bytes) => crate::bytes::decode_vec(bytes),
+        Err(error) => {
+            let message = format!("could not read the edited line: {error}");
+            ShellError::new("EDIT_FAILED", message).print();
+            return;
+        }
+    };
     let text = text.trim_end_matches('\n').to_owned();
     let cursor = text.len();
     set_buffer(editor, &LineBuffer { text, cursor });
@@ -1196,6 +1206,7 @@ fn interactive(shell: &mut Shell) -> i32 {
         typed: Arc::default(),
         theme: Arc::new(RwLock::new(Theme::from_config(&shell.config))),
         snippet: Arc::default(),
+        secrets: Arc::default(),
     };
     let home = shell.var("HOME");
     let history = editor::history_path(home.as_deref());
@@ -1327,6 +1338,9 @@ fn interactive(shell: &mut Shell) -> i32 {
         let Some((_, _, prompt)) = &last_prompt else {
             return shell.last_status;
         };
+        if let Ok(mut secrets) = shared.secrets.write() {
+            secrets.clone_from(&shell.secrets);
+        }
         let read = editor.read_line(prompt);
         if !matches!(read, Ok(Signal::HostCommand(_)))
             && let Ok(mut slot) = shared.snippet.lock()
@@ -1445,5 +1459,53 @@ mod tests {
         let mode = std::fs::metadata(&path).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn an_edit_that_is_not_utf8_keeps_its_bytes() {
+        let mut shell = Shell::new(crate::shell::Vars::from_env(), std::env::temp_dir());
+        crate::builtins::install(&mut shell);
+        crate::exec::run_line(&mut shell, "edit_latin1() { printf 'caf\\351' > \"$1\"; }");
+        let mut editor = Reedline::create();
+        set_buffer(
+            &mut editor,
+            &LineBuffer {
+                text: "old".into(),
+                cursor: 3,
+            },
+        );
+        edit_buffer(&mut shell, &mut editor, "edit_latin1");
+        assert_eq!(
+            editor.current_buffer_contents(),
+            crate::bytes::decode(b"caf\xe9")
+        );
+        // Nothing to read back: the line stays.
+        edit_buffer(&mut shell, &mut editor, "rm");
+        assert_eq!(
+            editor.current_buffer_contents(),
+            crate::bytes::decode(b"caf\xe9")
+        );
+    }
+
+    #[test]
+    fn a_config_finished_within_the_same_tick_is_still_seen() {
+        let file = std::env::temp_dir().join(format!("hzksh-watch-{}.toml", std::process::id()));
+        std::fs::write(&file, "[prompt").unwrap();
+        let mut watch = ConfigWatch {
+            file: file.clone(),
+            seen: None,
+        };
+        assert!(watch.changed());
+        let stamp = file.metadata().unwrap().modified().unwrap();
+        std::fs::write(&file, "[prompt]\nlines = 1\n").unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_modified(stamp)
+            .unwrap();
+        assert!(watch.changed());
+        assert!(!watch.changed());
+        std::fs::remove_file(file).unwrap();
     }
 }

@@ -19,13 +19,19 @@ pub const INDENT_MENU: &str = "hzksh_indent";
 const INDENT: &str = "  ";
 
 /// How many `if`, `case`, `do` and `{` blocks are still open in `text`.
-/// Quotes, escapes and comments are skipped; a word counts only where a
-/// command starts (`echo if` opens nothing).
+/// Quotes, escapes, comments and heredoc bodies are skipped; a word counts
+/// only where a command starts (`echo if` opens nothing). `None` when
+/// `text` ends inside a quote or a heredoc body, where spaces are content.
 ///
-/// shortcut: words, not the parser; heredoc bodies count as code. Upgrade
-/// to the parser's own nesting if it ever misleads.
-pub fn block_depth(text: &str) -> usize {
+/// shortcut: words, not the parser. Upgrade to the parser's own nesting if
+/// it ever misleads.
+pub fn block_depth(text: &str) -> Option<usize> {
     let mut depth: usize = 0;
+    // Open `((`, where `<<` is a shift, not a heredoc.
+    let mut arithmetic: usize = 0;
+    // Delimiters of the heredocs whose bodies start at the next line, each
+    // with whether leading tabs are stripped (`<<-`).
+    let mut heredocs: Vec<(String, bool)> = Vec::new();
     let mut at_command = true;
     let mut word = String::new();
     let mut chars = text.chars().peekable();
@@ -54,10 +60,13 @@ pub fn block_depth(text: &str) -> usize {
                 chars.next();
             }
             '\'' | '"' | '`' => {
+                // `$'it\'s'` has escapes, a plain `'...'` has none.
+                let escapes = c != '\'' || word.ends_with('$');
                 word.push(c);
                 let mut escaped = false;
-                for inner in chars.by_ref() {
-                    if c != '\'' && !escaped && inner == '\\' {
+                loop {
+                    let inner = chars.next()?;
+                    if escapes && !escaped && inner == '\\' {
                         escaped = true;
                         continue;
                     }
@@ -67,25 +76,81 @@ pub fn block_depth(text: &str) -> usize {
                     escaped = false;
                 }
             }
-            '#' if word.is_empty() => {
-                for inner in chars.by_ref() {
-                    if inner == '\n' {
-                        break;
-                    }
+            '<' if arithmetic == 0 && chars.peek() == Some(&'<') => {
+                chars.next();
+                finish(&mut word, &mut at_command);
+                if chars.next_if_eq(&'<').is_none() {
+                    let strip = chars.next_if_eq(&'-').is_some();
+                    heredocs.extend(delimiter(&mut chars).map(|word| (word, strip)));
                 }
+            }
+            '(' if chars.next_if_eq(&'(').is_some() => {
+                arithmetic += 1;
                 finish(&mut word, &mut at_command);
                 at_command = true;
             }
+            ')' if arithmetic > 0 && chars.next_if_eq(&')').is_some() => {
+                arithmetic -= 1;
+                finish(&mut word, &mut at_command);
+                at_command = true;
+            }
+            '#' if word.is_empty() => while chars.next_if(|&inner| inner != '\n').is_some() {},
             ' ' | '\t' => finish(&mut word, &mut at_command),
             '\n' | ';' | '&' | '|' | '(' | ')' => {
                 finish(&mut word, &mut at_command);
                 at_command = true;
+                if c == '\n' {
+                    for (end, strip) in heredocs.drain(..) {
+                        skip_body(&mut chars, &end, strip)?;
+                    }
+                }
             }
             _ => word.push(c),
         }
     }
     finish(&mut word, &mut at_command);
-    depth
+    heredocs.is_empty().then_some(depth)
+}
+
+type Chars<'a> = std::iter::Peekable<std::str::Chars<'a>>;
+
+/// The word after `<<`, without its quotes and escapes.
+fn delimiter(chars: &mut Chars<'_>) -> Option<String> {
+    while chars.next_if(|&c| c == ' ' || c == '\t').is_some() {}
+    let mut word = String::new();
+    while let Some(c) = chars.next_if(|&c| !" \t\n;&|<>()".contains(c)) {
+        match c {
+            '\'' | '"' => {}
+            '\\' => word.extend(chars.next()),
+            _ => word.push(c),
+        }
+    }
+    (!word.is_empty()).then_some(word)
+}
+
+/// Moves past a heredoc body and its terminator line; `None` when the text
+/// ends first.
+fn skip_body(chars: &mut Chars<'_>, end: &str, strip: bool) -> Option<()> {
+    loop {
+        let mut line = String::new();
+        let ended = loop {
+            match chars.next() {
+                Some('\n') => break true,
+                Some(c) => line.push(c),
+                None => break false,
+            }
+        };
+        let found = match strip {
+            true => line.trim_start_matches('\t'),
+            false => &line,
+        };
+        if found == end {
+            return Some(());
+        }
+        if !ended {
+            return None;
+        }
+    }
 }
 
 /// Words that close a block, or start its next part, and so sit one
@@ -111,7 +176,7 @@ pub fn dedent_line(text: &str, cursor: usize) -> Fixed {
     if !closes(body) {
         return None;
     }
-    let outer = INDENT.repeat(block_depth(&text[..start]).saturating_sub(1));
+    let outer = INDENT.repeat(block_depth(&text[..start])?.saturating_sub(1));
     let old = line.len() - body.len();
     if old == outer.len() {
         return None;
@@ -130,7 +195,7 @@ pub fn indent_new_line(text: &str, cursor: usize) -> Fixed {
     if !before.ends_with('\n') {
         return None;
     }
-    let indent = INDENT.repeat(block_depth(before));
+    let indent = INDENT.repeat(block_depth(before)?);
     if indent.is_empty() {
         return None;
     }
@@ -261,7 +326,7 @@ mod tests {
             ("{ echo; }", 0),
         ];
         for (text, depth) in cases {
-            assert_eq!(block_depth(text), depth, "{text:?}");
+            assert_eq!(block_depth(text), Some(depth), "{text:?}");
         }
     }
 
@@ -313,5 +378,36 @@ mod tests {
         // The cursor keeps its place in the moved line.
         let (moved, at) = dedent_line("if a; then\n    fi x", 17).unwrap();
         assert_eq!((moved.as_str(), &moved[at..]), ("if a; then\nfi x", " x"));
+    }
+
+    #[test]
+    fn heredoc_bodies_and_open_quotes_are_left_as_typed() {
+        for text in [
+            "for f in *; do cat > \"$f\" <<EOF",
+            "if x; then cat <<-'END'\n\tdone",
+            "f() {\n  cat <<A <<B\nA",
+            "for x in y; do\n  git commit -m \"subject",
+            "if a; then\n  echo 'one",
+        ] {
+            assert_eq!(enter(text), format!("{text}\n"));
+        }
+        // A closing word inside a string or a body is not moved.
+        assert_eq!(dedent_line("if a; then\n  echo '\n  done", 24), None);
+        assert_eq!(dedent_line("if a; then\n  cat <<E\n  fi", 25), None);
+        // After the body and the terminator the block counts again.
+        assert_eq!(
+            enter("for x in y; do\n  cat <<E\nbody\nE"),
+            "for x in y; do\n  cat <<E\nbody\nE\n  "
+        );
+        // `<<<` and an arithmetic shift open no body.
+        assert_eq!(
+            enter("for x in y; do cat <<<$x"),
+            "for x in y; do cat <<<$x\n  "
+        );
+        assert_eq!(enter("if ((1 << 2)); then"), "if ((1 << 2)); then\n  ");
+        assert_eq!(
+            enter("if a; then echo $'it\\'s'"),
+            "if a; then echo $'it\\'s'\n  "
+        );
     }
 }

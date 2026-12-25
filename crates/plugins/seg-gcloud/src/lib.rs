@@ -8,9 +8,10 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use hzksh_seg_common::hzksh_api::{PluginError, PromptCtx, Segment, SegmentOut, Side};
 use hzksh_seg_common::{env, home, ini_value};
@@ -31,9 +32,12 @@ pub fn gcloud_project(dir: &Path, active: Option<String>) -> Option<String> {
 /// `gcloud`: the project of the active gcloud configuration.
 #[derive(Default)]
 pub struct Gcloud {
-    /// Project ids whose name was already asked for in this session.
-    asked: Arc<Mutex<HashSet<String>>>,
+    /// When each project's name was last asked for in this session.
+    asked: Arc<Mutex<HashMap<String, Instant>>>,
 }
+
+/// A lookup that failed (offline, not signed in) is tried again after this.
+const RETRY: Duration = Duration::from_secs(60);
 
 fn names_file(ctx: &PromptCtx<'_>) -> Option<PathBuf> {
     let base = env(ctx, "XDG_CACHE_HOME")
@@ -59,7 +63,7 @@ pub fn label(id: &str, name: Option<&str>) -> String {
 }
 
 /// Asks gcloud for the name of `id` in a thread and appends it to `file`
-/// (an empty name when gcloud fails, so it is not asked again).
+/// (nothing when gcloud fails).
 fn fetch_name(gcloud: PathBuf, id: String, file: PathBuf) {
     std::thread::spawn(move || {
         let output = std::process::Command::new(gcloud)
@@ -67,15 +71,12 @@ fn fetch_name(gcloud: PathBuf, id: String, file: PathBuf) {
             .stdin(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .output();
-        let name = output
-            .ok()
-            .filter(|out| out.status.success())
-            .map(|out| {
-                String::from_utf8_lossy(&out.stdout)
-                    .trim()
-                    .replace(['\t', '\n'], " ")
-            })
-            .unwrap_or_default();
+        let Some(out) = output.ok().filter(|out| out.status.success()) else {
+            return;
+        };
+        let name = String::from_utf8_lossy(&out.stdout)
+            .trim()
+            .replace(['\t', '\n'], " ");
         if let Some(dir) = file.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
@@ -89,17 +90,24 @@ fn fetch_name(gcloud: PathBuf, id: String, file: PathBuf) {
 }
 
 impl Gcloud {
-    /// The project's name if cached; otherwise starts fetching it (once).
+    /// The project's name if cached; otherwise starts fetching it.
     fn name(&self, ctx: &PromptCtx<'_>, id: &str) -> Option<String> {
         let file = names_file(ctx)?;
         let text = std::fs::read_to_string(&file).unwrap_or_default();
         if let Some(name) = cached_name(&text, id) {
             return Some(name);
         }
-        let first_time = self.asked.lock().ok()?.insert(id.to_owned());
+        let due = {
+            let mut asked = self.asked.lock().ok()?;
+            let due = asked.get(id).is_none_or(|at| at.elapsed() >= RETRY);
+            if due {
+                asked.insert(id.to_owned(), Instant::now());
+            }
+            due
+        };
         let gcloud = env(ctx, "PATH")
             .and_then(|path| hzksh_seg_common::hzksh_api::find_program(&path, "gcloud"));
-        if let (true, Some(gcloud)) = (first_time, gcloud) {
+        if let (true, Some(gcloud)) = (due, gcloud) {
             fetch_name(gcloud, id.to_owned(), file);
         }
         None
@@ -226,5 +234,16 @@ mod tests {
             .as_deref(),
             Some("env-proj (My App)")
         );
+    }
+
+    #[test]
+    fn a_failed_lookup_is_not_cached() {
+        let home = temp("gcloud-fail");
+        std::fs::create_dir_all(&home).unwrap();
+        let file = home.join("names");
+        fetch_name(PathBuf::from("/bin/false"), "p-1".to_owned(), file.clone());
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        assert!(!file.exists());
+        std::fs::remove_dir_all(home).unwrap();
     }
 }
