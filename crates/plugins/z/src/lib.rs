@@ -5,7 +5,8 @@
 //! (case-insensitive; the last term must match the last component). Score
 //! is visits weighted by recency. `z -l [terms]` lists, `z -e terms`
 //! prints the best match without going there, `z -x` forgets the current
-//! directory.
+//! directory. `z -` goes back to the previous directory, `z -c terms` only
+//! looks below the current one, and a path that exists is just `cd`'d to.
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
@@ -137,11 +138,21 @@ impl Store {
             .unwrap_or_default()
     }
 
-    /// Atomic: a crash or a concurrent shell never sees half a file.
-    fn save(&self, entries: &[Entry]) -> std::io::Result<()> {
+    /// Loads, changes and saves under a lock: the visits other shells
+    /// record meanwhile are kept, not overwritten.
+    fn update(&self, change: impl FnOnce(&mut Vec<Entry>)) -> std::io::Result<()> {
         if let Some(dir) = self.file.parent() {
             std::fs::create_dir_all(dir)?;
         }
+        let lock = std::fs::File::create(self.file.with_extension("lock"))?;
+        lock.lock()?;
+        let mut entries = self.load();
+        change(&mut entries);
+        self.save(&entries)
+    }
+
+    /// Atomic: a crash or a concurrent shell never sees half a file.
+    fn save(&self, entries: &[Entry]) -> std::io::Result<()> {
         let tmp = self
             .file
             .with_extension(format!("tmp{}", std::process::id()));
@@ -191,15 +202,15 @@ impl Hook for Record {
         let Some(store) = Store::from_shell(shell) else {
             return Ok(());
         };
-        let mut entries = store.load();
-        visit(&mut entries, new, now());
-        store.save(&entries).map_err(PluginError::from)
+        store
+            .update(|entries| visit(entries, new, now()))
+            .map_err(PluginError::from)
     }
 }
 
 struct Jump;
 
-const USAGE: &str = "usage: z [-l] [-e] [-x] [terms...]";
+const USAGE: &str = "usage: z [-l] [-e] [-c] [-x] [terms...] | z - | z DIR";
 
 impl Command for Jump {
     fn run(
@@ -213,20 +224,24 @@ impl Command for Jump {
         };
         let mut list = false;
         let mut echo = false;
+        let mut below = false;
+        let mut back = false;
         let mut terms = Vec::new();
         for arg in args.iter().skip(1) {
             match arg.as_str() {
                 "-l" => list = true,
                 "-e" => echo = true,
+                "-c" => below = true,
+                "-" => back = true,
                 "-h" | "--help" => {
                     writeln!(io.stdout, "{USAGE}").map_err(PluginError::from)?;
                     return Ok(0);
                 }
                 "-x" => {
                     let cwd = shell.cwd().to_owned();
-                    let mut entries = store.load();
-                    entries.retain(|e| e.path != cwd);
-                    store.save(&entries).map_err(PluginError::from)?;
+                    store
+                        .update(|entries| entries.retain(|e| e.path != cwd))
+                        .map_err(PluginError::from)?;
                     return Ok(0);
                 }
                 flag if flag.starts_with('-') && flag.len() > 1 => {
@@ -237,10 +252,32 @@ impl Command for Jump {
                 term => terms.push(term.to_owned()),
             }
         }
+        // `z -` and `z some/dir` need no history.
+        let direct = match terms.as_slice() {
+            _ if back => match shell.var("OLDPWD") {
+                Some(previous) => Some(PathBuf::from(previous)),
+                None => {
+                    writeln!(
+                        io.stderr,
+                        "{}",
+                        hzksh_api::ui::tr("z: no previous directory")
+                    )
+                    .map_err(PluginError::from)?;
+                    return Ok(1);
+                }
+            },
+            [term] if !list && !below => Some(shell.cwd().join(term)).filter(|p| p.is_dir()),
+            _ => None,
+        };
+        if let Some(target) = direct {
+            return go(&target, echo, io, shell);
+        }
+        let cwd = shell.cwd().to_owned();
         let entries = store.load();
         // Dead directories are skipped, not deleted: a disk may be unmounted.
         let found: Vec<&Entry> = ranked(&entries, &terms, now())
             .into_iter()
+            .filter(|e| !below || (e.path != cwd && e.path.starts_with(&cwd)))
             .filter(|e| e.path.is_dir())
             .collect();
         if list || terms.is_empty() {
@@ -269,14 +306,23 @@ impl Command for Jump {
                 .map_err(PluginError::from)?;
             return Ok(1);
         };
-        let target = best.path.clone();
-        if echo {
-            writeln!(io.stdout, "{}", target.display()).map_err(PluginError::from)?;
-            return Ok(0);
-        }
-        shell.chdir(&target)?;
-        Ok(0)
+        go(&best.path, echo, io, shell)
     }
+}
+
+/// Changes to `target`, or only prints it (`-e`).
+fn go(
+    target: &Path,
+    echo: bool,
+    io: &mut Io<'_>,
+    shell: &mut dyn Shell,
+) -> Result<i32, PluginError> {
+    if echo {
+        writeln!(io.stdout, "{}", target.display()).map_err(PluginError::from)?;
+        return Ok(0);
+    }
+    shell.chdir(target)?;
+    Ok(0)
 }
 
 #[cfg(test)]
@@ -296,6 +342,27 @@ mod tests {
         }];
         assert_eq!(parse(&format(&entries)), entries);
         assert!(parse("garbage\n").is_empty());
+    }
+
+    #[test]
+    fn concurrent_visits_are_all_kept() {
+        let dir = std::env::temp_dir().join(format!("hzksh-z-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let file = dir.join("dirs");
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    let store = Store { file: file.clone() };
+                    for _ in 0..10 {
+                        store
+                            .update(|entries| visit(entries, Path::new("/a"), 1))
+                            .unwrap();
+                    }
+                });
+            }
+        });
+        assert_eq!(Store { file }.load()[0].visits, 80.0);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -5,6 +5,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 use hzksh_seg_common::hzksh_api::{PluginError, PromptCtx, Segment, SegmentOut, Side};
+use hzksh_seg_common::{SEGMENT_LIMIT, output_within};
 
 pub struct Media;
 
@@ -34,12 +35,9 @@ impl Segment for Media {
         true
     }
     fn render(&self, _: &PromptCtx<'_>) -> Result<Option<SegmentOut>, PluginError> {
-        let out = std::process::Command::new("playerctl")
-            .args(["metadata", "--format", "{{status}}|{{artist}} - {{title}}"])
-            .stdin(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .output()
-            .ok();
+        let mut command = std::process::Command::new("playerctl");
+        command.args(["metadata", "--format", "{{status}}|{{artist}} - {{title}}"]);
+        let out = output_within(&mut command, SEGMENT_LIMIT);
         let line = out.map(|out| String::from_utf8_lossy(&out.stdout).into_owned());
         Ok(line
             .as_deref()

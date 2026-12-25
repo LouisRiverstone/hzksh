@@ -240,6 +240,9 @@ name = "français"
 "{count} entries could not be removed" = "{count} entrées n'ont pas pu être supprimées"
 "the disk with your home folder is {percent}% full ({free} free)" = "le disque de votre dossier personnel est plein à {percent}% ({free} libres)"
 "{size} can be freed: `hzksh clean` lists it" = "{size} peuvent être libérés : `hzksh clean` les liste"
+"the locale is UTF-8 ({locale})" = "les paramètres régionaux sont en UTF-8 ({locale})"
+"the locale is not UTF-8 ({locale}): accents and icons may show wrong" = "les paramètres régionaux ne sont pas en UTF-8 ({locale}) : accents et icônes peuvent mal s'afficher"
+"startup takes {ms} ms" = "le démarrage prend {ms} ms"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Change de dossier : le dossier personnel sans argument, le précédent avec -, CDPATH pour les noms simples. -L garde les liens symboliques dans le chemin."
@@ -633,6 +636,9 @@ name = "français"
 "this includes the project you are in" = "cela inclut le projet où vous êtes"
 "the lines with sudo ask for your password" = "les lignes avec sudo demandent votre mot de passe"
 "there is no trash folder" = "il n'y a pas de dossier corbeille"
+"add `export LANG=C.UTF-8` to ~/.profile, and unset LC_ALL and LC_CTYPE if they differ" = "ajoutez `export LANG=C.UTF-8` à ~/.profile et retirez LC_ALL et LC_CTYPE s'ils diffèrent"
+"`hzksh profile` shows where the time goes" = "`hzksh profile` montre où passe le temps"
+"z: no previous directory" = "z : aucun répertoire précédent"
 
 
 

@@ -502,6 +502,7 @@ pub struct PromptEngine {
     /// Segments shown only for some commands, not computed until one of
     /// their commands is typed.
     deferred: DeferredJobs,
+    running: Running,
     /// The session's first prompt is drawn: the intro ran.
     started: bool,
     /// A command ran since the last prompt (not a key action): its status
@@ -526,10 +527,24 @@ type DeferredJobs = Arc<Mutex<Vec<Deferred>>>;
 /// prompt state.
 #[derive(Clone)]
 struct Spawner {
+    running: Running,
     shared: Shared,
     last_values: Arc<Mutex<LastValues>>,
     repaint: Option<RepaintSignal>,
     fades: bool,
+}
+
+/// The segments being rendered, each with what newer prompts asked of it
+/// meanwhile: a segment never renders twice at once.
+type Running = Arc<Mutex<HashMap<&'static str, Vec<Request>>>>;
+
+/// One segment of one prompt to render.
+struct Request {
+    generation: u64,
+    is_left: bool,
+    index: usize,
+    job: Job,
+    cwd: PathBuf,
 }
 
 /// Everything a segment thread needs, owned.
@@ -624,6 +639,7 @@ impl PromptEngine {
             repaint: None,
             typed: TypedCommands::default(),
             deferred: DeferredJobs::default(),
+            running: Running::default(),
             started: false,
             command_ran: false,
         }
@@ -836,6 +852,7 @@ impl PromptEngine {
 
     fn spawner(&self) -> Spawner {
         Spawner {
+            running: Arc::clone(&self.running),
             shared: Arc::clone(&self.shared),
             last_values: Arc::clone(&self.last_values),
             repaint: self.repaint.clone(),
@@ -877,68 +894,111 @@ impl PromptEngine {
 }
 
 impl Spawner {
+    /// Renders on a thread of its own; while the segment is still busy with
+    /// an earlier prompt, the newest request waits for it (the prompt shows
+    /// the last value until then).
     fn spawn(&self, generation: u64, is_left: bool, index: usize, job: Job, cwd: PathBuf) {
+        let name = job.segment.item.name();
+        let request = Request {
+            generation,
+            is_left,
+            index,
+            job,
+            cwd,
+        };
+        let Ok(mut running) = self.running.lock() else {
+            return;
+        };
+        if let Some(waiting) = running.get_mut(name) {
+            waiting.retain(|other| other.generation >= generation);
+            waiting.push(request);
+            return;
+        }
+        running.insert(name, Vec::new());
+        drop(running);
+        let spawner = self.clone();
+        std::thread::spawn(move || {
+            let mut next = Some(request);
+            while let Some(request) = next {
+                spawner.run(request);
+                let Ok(mut running) = spawner.running.lock() else {
+                    return;
+                };
+                next = running.get_mut(name).and_then(Vec::pop);
+                if next.is_none() {
+                    running.remove(name);
+                }
+            }
+        });
+    }
+
+    fn run(&self, request: Request) {
+        let Request {
+            generation,
+            is_left,
+            index,
+            job,
+            cwd,
+        } = request;
         let shared = Arc::clone(&self.shared);
         let last_values = Arc::clone(&self.last_values);
         let repaint = self.repaint.clone();
         let fades = self.fades;
-        std::thread::spawn(move || {
-            let deferred = !job.segment.item.show_on_command().is_empty();
-            let out = match deferred && !job.applies() {
-                true => None,
-                false => job.render(),
+        let deferred = !job.segment.item.show_on_command().is_empty();
+        let out = match deferred && !job.applies() {
+            true => None,
+            false => job.render(),
+        };
+        let name = job.segment.item.name().to_owned();
+        if let (Some(out), Ok(mut values)) = (&out, last_values.lock()) {
+            values.insert(name, cwd, out.clone());
+        }
+        let (lock, ready) = &*shared;
+        let Ok(mut state) = lock.lock() else {
+            return;
+        };
+        if state.generation != generation {
+            return;
+        }
+        // Drawn muted already: it fades to its color.
+        let fade = fades && state.drawn;
+        let slots = if is_left {
+            &mut state.left
+        } else {
+            &mut state.right
+        };
+        if let Some(Slot::Segment {
+            out: value,
+            stale,
+            placeholder,
+            fade: steps,
+            ..
+        }) = slots.get_mut(index)
+        {
+            *steps = match fade && value.is_some() && out.is_some() {
+                true => effects::FADE_STEPS,
+                false => 0,
             };
-            let name = job.segment.item.name().to_owned();
-            if let (Some(out), Ok(mut values)) = (&out, last_values.lock()) {
-                values.insert(name, cwd, out.clone());
-            }
-            let (lock, ready) = &*shared;
-            let Ok(mut state) = lock.lock() else {
-                return;
-            };
-            if state.generation != generation {
-                return;
-            }
-            // Drawn muted already: it fades to its color.
-            let fade = fades && state.drawn;
-            let slots = if is_left {
-                &mut state.left
-            } else {
-                &mut state.right
-            };
-            if let Some(Slot::Segment {
-                out: value,
-                stale,
-                placeholder,
-                fade: steps,
-                ..
-            }) = slots.get_mut(index)
-            {
-                *steps = match fade && value.is_some() && out.is_some() {
-                    true => effects::FADE_STEPS,
-                    false => 0,
-                };
-                *value = out;
-                *stale = false;
-                *placeholder = false;
-            }
-            state.pending = state.pending.saturating_sub(1);
-            if state.drawn
-                && let Some(signal) = &repaint
-            {
-                signal.request_repaint();
-            }
-            ready.notify_all();
-            drop(state);
-            if fade {
-                animate(
-                    &shared,
-                    repaint,
-                    generation,
-                    effects::fade_frames(is_left, index),
-                );
-            }
-        });
+            *value = out;
+            *stale = false;
+            *placeholder = false;
+        }
+        state.pending = state.pending.saturating_sub(1);
+        if state.drawn
+            && let Some(signal) = &repaint
+        {
+            signal.request_repaint();
+        }
+        ready.notify_all();
+        drop(state);
+        if fade {
+            animate(
+                &shared,
+                repaint,
+                generation,
+                effects::fade_frames(is_left, index),
+            );
+        }
     }
 }
 
@@ -1304,6 +1364,71 @@ mod tests {
         assert_eq!(values.lookup("git", &last), (Some(out.clone()), false));
         // Another directory still gets a placeholder of the right width.
         assert_eq!(values.lookup("git", Path::new("/new")), (Some(out), true));
+    }
+
+    mod busy {
+        use std::sync::atomic::AtomicUsize;
+
+        use hzksh_api::{
+            Plugin, PluginConfig, PluginError, PromptCtx, Registry, Segment, SegmentOut, Side,
+        };
+
+        use super::*;
+
+        static NOW: AtomicUsize = AtomicUsize::new(0);
+        static MOST: AtomicUsize = AtomicUsize::new(0);
+        static RENDERS: AtomicUsize = AtomicUsize::new(0);
+
+        struct Slow;
+        impl Segment for Slow {
+            fn name(&self) -> &'static str {
+                "slow"
+            }
+            fn side(&self) -> Side {
+                Side::Right
+            }
+            fn applies(&self, _: &PromptCtx<'_>) -> bool {
+                true
+            }
+            fn render(&self, _: &PromptCtx<'_>) -> Result<Option<SegmentOut>, PluginError> {
+                MOST.fetch_max(NOW.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+                std::thread::sleep(Duration::from_millis(600));
+                NOW.fetch_sub(1, Ordering::SeqCst);
+                RENDERS.fetch_add(1, Ordering::SeqCst);
+                Ok(Some(SegmentOut::new("done", 32)))
+            }
+        }
+
+        struct SlowPlugin;
+        impl Plugin for SlowPlugin {
+            fn name(&self) -> &'static str {
+                "slow"
+            }
+            fn init(&self, registry: &mut Registry, _: &PluginConfig) -> Result<(), PluginError> {
+                registry.segment(Slow);
+                Ok(())
+            }
+        }
+
+        #[test]
+        fn a_busy_segment_is_not_started_again() {
+            let mut shell = Shell::new(crate::shell::Vars::default(), "/".into());
+            let plugins: Vec<Box<dyn Plugin>> = vec![Box::new(SlowPlugin)];
+            let loaded = PluginHost::load(&plugins, &HashMap::new(), |_| true);
+            shell.plugins = Arc::new(loaded.host);
+            let config = crate::config::Config::parse("[prompt]\nright = [\"slow\"]\n").unwrap();
+            let mut engine = PromptEngine::new(PromptConfig::from_config(&config), None);
+            for _ in 0..20 {
+                engine.render(&shell, 80);
+            }
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while !engine.running.lock().unwrap().is_empty() && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            assert_eq!(MOST.load(Ordering::SeqCst), 1);
+            // The first, then the newest of the rest.
+            assert_eq!(RENDERS.load(Ordering::SeqCst), 2);
+        }
     }
 
     mod deferred {

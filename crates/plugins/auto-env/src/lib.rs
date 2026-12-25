@@ -19,9 +19,11 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+
+use std::time::Duration;
 
 use hzksh_api::{Hook, HookEvent, Plugin, PluginConfig, PluginError, Registry, Shell};
+use hzksh_seg_common::output_within;
 
 /// `PATH` entries this plugin added, `:`-separated (not exported).
 const ADDED_PATH: &str = "HZKSH_AUTO_ENV_PATH";
@@ -178,6 +180,8 @@ pub fn remove_entries(path: &str, added: &[&str]) -> String {
         .join(":")
 }
 
+const MISE_LIMIT: Duration = Duration::from_millis(1500);
+
 struct Activate {
     venv: bool,
     mise: bool,
@@ -203,13 +207,9 @@ impl Activate {
             false => None,
         };
         if let Some(mut command) = mise {
-            let output = command
-                .args(["env", "--json"])
-                .env("PATH", base_path)
-                .stdin(Stdio::null())
-                .stderr(Stdio::null())
-                .output();
-            if let Ok(output) = output {
+            command.args(["env", "--json"]).env("PATH", base_path);
+            // A `cd` waits for this answer.
+            if let Some(output) = output_within(&mut command, MISE_LIMIT) {
                 let found = mise_env(&String::from_utf8_lossy(&output.stdout), base_path);
                 env.path.extend(found.path);
                 env.vars.extend(found.vars);

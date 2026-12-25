@@ -696,6 +696,13 @@ fn random_seed() -> u64 {
     seed | 1
 }
 
+/// `$SRANDOM`: 32 bits from the system, which no seed repeats.
+fn system_random() -> Option<u32> {
+    let mut bytes = [0; 4];
+    std::io::Read::read_exact(&mut std::fs::File::open("/dev/urandom").ok()?, &mut bytes).ok()?;
+    Some(u32::from_le_bytes(bytes))
+}
+
 impl Shell {
     pub fn new(vars: Vars, cwd: PathBuf) -> Self {
         Self {
@@ -829,7 +836,7 @@ impl Shell {
             "$" => Some(self.pid.to_string()),
             // The process running this command, which differs from `$$`
             // in a subshell.
-            "HZKSH_PID" => Some(std::process::id().to_string()),
+            "HZKSH_PID" | "BASHPID" => Some(std::process::id().to_string()),
             "0" => Some(self.arg0.clone()),
             "#" => Some(self.positional.len().to_string()),
             "@" => Some(self.positional.join(" ")),
@@ -853,6 +860,7 @@ impl Shell {
             }
             "PWD" => Some(self.cwd.to_string_lossy().into_owned()),
             "RANDOM" => Some(self.next_random().to_string()),
+            "SRANDOM" => system_random().map(|number| number.to_string()),
             "SECONDS" => Some(self.started.elapsed().as_secs().to_string()),
             // The number the next command gets in the history.
             "HISTCMD" if self.vars.get(name).is_none() => {

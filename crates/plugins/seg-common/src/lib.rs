@@ -6,7 +6,15 @@
 
 pub mod testing;
 
+use std::io::Read;
+use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
+use std::process::{Command, Output, Stdio};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use nix::sys::signal::{Signal, killpg};
+use nix::unistd::Pid;
 
 pub use hzksh_api;
 use hzksh_api::PromptCtx;
@@ -38,6 +46,62 @@ macro_rules! segment_plugin {
             SegmentPlugin
         }
     };
+}
+
+/// How long a program asked while the prompt is drawn may take.
+pub const SEGMENT_LIMIT: Duration = Duration::from_millis(300);
+
+/// Runs `command` in a process group of its own, with no stdin and both
+/// outputs captured. `None` when it cannot start or is not done within
+/// `limit`; the whole group is then killed.
+pub fn output_within(command: &mut Command, limit: Duration) -> Option<Output> {
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .process_group(0)
+        .spawn()
+        .ok()?;
+    let group = Pid::from_raw(i32::try_from(child.id()).ok()?);
+    let stdout = drain(child.stdout.take()?);
+    let stderr = drain(child.stderr.take()?);
+    let deadline = Instant::now() + limit;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(2)),
+            _ => {
+                let _ = killpg(group, Signal::SIGKILL);
+                let _ = child.wait();
+                return None;
+            }
+        }
+    };
+    // Something the program left behind may still hold a pipe.
+    let read = |pipe: &mpsc::Receiver<Vec<u8>>| {
+        let left = deadline.saturating_duration_since(Instant::now());
+        pipe.recv_timeout(left.max(Duration::from_millis(50)))
+            .or_else(|_| {
+                let _ = killpg(group, Signal::SIGKILL);
+                pipe.recv_timeout(Duration::from_millis(50))
+            })
+            .ok()
+    };
+    Some(Output {
+        status,
+        stdout: read(&stdout)?,
+        stderr: read(&stderr)?,
+    })
+}
+
+fn drain(mut pipe: impl Read + Send + 'static) -> mpsc::Receiver<Vec<u8>> {
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = pipe.read_to_end(&mut bytes);
+        let _ = sender.send(bytes);
+    });
+    receiver
 }
 
 /// A non-empty environment variable.
@@ -144,6 +208,25 @@ pub fn human_bytes(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_slow_program_is_given_up_on_with_its_children() {
+        let sh = |script: &str, limit| {
+            let mut command = Command::new("/bin/sh");
+            command.args(["-c", script]);
+            output_within(&mut command, limit)
+        };
+        let out = sh("echo out; echo err >&2", Duration::from_secs(5)).unwrap();
+        assert_eq!(
+            (&out.stdout[..], &out.stderr[..]),
+            (&b"out\n"[..], &b"err\n"[..])
+        );
+        let started = Instant::now();
+        assert!(sh("sleep 20 & wait", Duration::from_millis(200)).is_none());
+        let left = sh("sleep 20 & echo hi", Duration::from_millis(200)).unwrap();
+        assert_eq!(left.stdout, b"hi\n");
+        assert!(started.elapsed() < Duration::from_secs(5));
+    }
 
     #[test]
     fn human_sizes() {

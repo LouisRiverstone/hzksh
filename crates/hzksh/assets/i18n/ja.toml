@@ -240,6 +240,9 @@ name = "日本語"
 "{count} entries could not be removed" = "{count} 個は削除できませんでした"
 "the disk with your home folder is {percent}% full ({free} free)" = "ホームフォルダーのディスクが {percent}% 使用中です（空き {free}）"
 "{size} can be freed: `hzksh clean` lists it" = "{size} を解放できます。`hzksh clean` で一覧を表示"
+"the locale is UTF-8 ({locale})" = "ロケールは UTF-8 です ({locale})"
+"the locale is not UTF-8 ({locale}): accents and icons may show wrong" = "ロケールが UTF-8 ではありません ({locale}): アクセント記号やアイコンが崩れる可能性があります"
+"startup takes {ms} ms" = "起動に {ms} ms かかります"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -633,6 +636,9 @@ name = "日本語"
 "this includes the project you are in" = "今いるプロジェクトも含まれます"
 "the lines with sudo ask for your password" = "sudo の行ではパスワードを聞かれます"
 "there is no trash folder" = "ごみ箱フォルダーがありません"
+"add `export LANG=C.UTF-8` to ~/.profile, and unset LC_ALL and LC_CTYPE if they differ" = "~/.profile に `export LANG=C.UTF-8` を追加し、LC_ALL と LC_CTYPE が異なる場合は unset してください"
+"`hzksh profile` shows where the time goes" = "`hzksh profile` で時間のかかる箇所がわかります"
+"z: no previous directory" = "z: 前のディレクトリがありません"
 
 
 

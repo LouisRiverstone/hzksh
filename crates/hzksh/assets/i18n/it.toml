@@ -240,6 +240,9 @@ name = "italiano"
 "{count} entries could not be removed" = "{count} voci non sono state rimosse"
 "the disk with your home folder is {percent}% full ({free} free)" = "il disco della tua cartella home è pieno al {percent}% ({free} liberi)"
 "{size} can be freed: `hzksh clean` lists it" = "si possono liberare {size}: `hzksh clean` li elenca"
+"the locale is UTF-8 ({locale})" = "le impostazioni locali sono UTF-8 ({locale})"
+"the locale is not UTF-8 ({locale}): accents and icons may show wrong" = "le impostazioni locali non sono UTF-8 ({locale}): accenti e icone potrebbero apparire errati"
+"startup takes {ms} ms" = "l'avvio richiede {ms} ms"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia directory: la home senza argomenti, la precedente con -, CDPATH per i nomi semplici. -L mantiene i link simbolici nel percorso."
@@ -633,6 +636,9 @@ name = "italiano"
 "this includes the project you are in" = "questo include il progetto in cui sei"
 "the lines with sudo ask for your password" = "le righe con sudo chiedono la tua password"
 "there is no trash folder" = "non c'è una cartella del cestino"
+"add `export LANG=C.UTF-8` to ~/.profile, and unset LC_ALL and LC_CTYPE if they differ" = "aggiungi `export LANG=C.UTF-8` a ~/.profile e rimuovi LC_ALL e LC_CTYPE se sono diversi"
+"`hzksh profile` shows where the time goes" = "`hzksh profile` mostra dove va il tempo"
+"z: no previous directory" = "z: nessuna cartella precedente"
 
 
 

@@ -240,6 +240,9 @@ name = "简体中文"
 "{count} entries could not be removed" = "有 {count} 项无法删除"
 "the disk with your home folder is {percent}% full ({free} free)" = "主文件夹所在磁盘已用 {percent}%（剩余 {free}）"
 "{size} can be freed: `hzksh clean` lists it" = "可释放 {size}：`hzksh clean` 会列出"
+"the locale is UTF-8 ({locale})" = "区域设置为 UTF-8（{locale}）"
+"the locale is not UTF-8 ({locale}): accents and icons may show wrong" = "区域设置不是 UTF-8（{locale}）：重音字符和图标可能显示错误"
+"startup takes {ms} ms" = "启动耗时 {ms} ms"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -633,6 +636,9 @@ name = "简体中文"
 "this includes the project you are in" = "其中包括你所在的项目"
 "the lines with sudo ask for your password" = "带 sudo 的行会要求输入密码"
 "there is no trash folder" = "没有回收站文件夹"
+"add `export LANG=C.UTF-8` to ~/.profile, and unset LC_ALL and LC_CTYPE if they differ" = "在 ~/.profile 中加入 `export LANG=C.UTF-8`，若 LC_ALL 和 LC_CTYPE 与之不同则取消设置"
+"`hzksh profile` shows where the time goes" = "`hzksh profile` 显示时间花在哪里"
+"z: no previous directory" = "z: 没有上一个目录"
 
 
 

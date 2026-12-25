@@ -1,4 +1,5 @@
-//! `hzksh history import [FILE...]`: brings the history of another shell
+//! `hzksh history export [--format plain|json] [FILE]` writes the history,
+//! and `hzksh history import [FILE...]` brings the history of another shell
 //! into hzksh's, so moving over does not start from an empty Up arrow.
 //!
 //! Understands plain files (one command per line, `#<time>` lines before a
@@ -7,6 +8,8 @@
 //! `- cmd: command` / `  when: <time>` entries.
 
 use std::collections::HashSet;
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
 use reedline::{
@@ -175,12 +178,103 @@ fn default_files(home: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// `hzksh history import [FILE...]`
+const USAGE: &str = "usage: hzksh history import [FILE...] | export [--format plain|json] [FILE]";
+
+/// One command per line; a newline inside one is written `<\n>`, as line
+/// editors do in their history files.
+fn plain(items: &[HistoryItem]) -> String {
+    items
+        .iter()
+        .map(|item| item.command_line.replace('\n', "<\\n>") + "\n")
+        .collect()
+}
+
+/// An array of `{cmd, time, cwd, status, duration}`: time in seconds since
+/// the epoch, duration in seconds; what is not known is left out.
+fn json(items: &[HistoryItem]) -> String {
+    let entries: Vec<serde_json::Value> = items
+        .iter()
+        .map(|item| {
+            let mut entry = serde_json::Map::new();
+            entry.insert("cmd".into(), item.command_line.clone().into());
+            if let Some(time) = item.start_timestamp {
+                entry.insert("time".into(), (time.to_millis() / 1000).into());
+            }
+            if let Some(cwd) = &item.cwd {
+                entry.insert("cwd".into(), cwd.clone().into());
+            }
+            if let Some(status) = item.exit_status {
+                entry.insert("status".into(), status.into());
+            }
+            if let Some(duration) = item.duration {
+                entry.insert("duration".into(), duration.as_secs_f64().into());
+            }
+            entry.into()
+        })
+        .collect();
+    format!("{:#}\n", serde_json::Value::Array(entries))
+}
+
+fn export(args: &[String]) -> Result<(), ShellError> {
+    let usage = || ShellError::new("USAGE", USAGE);
+    let mut format: fn(&[HistoryItem]) -> String = plain;
+    let mut file = None;
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--format" => {
+                format = match args.next().map(String::as_str) {
+                    Some("plain") => plain,
+                    Some("json") => json,
+                    _ => return Err(usage()),
+                }
+            }
+            flag if flag.starts_with('-') => return Err(usage()),
+            _ if file.is_none() => file = Some(PathBuf::from(arg)),
+            _ => return Err(usage()),
+        }
+    }
+    let failed = |error: String| ShellError::new("HISTORY_UNAVAILABLE", error);
+    let home = std::env::var("HOME").ok().filter(|home| !home.is_empty());
+    let source = crate::editor::history_path(home.as_deref())
+        .filter(|path| path.exists())
+        .ok_or_else(|| failed("no history yet".to_owned()))?;
+    let items = SqliteBackedHistory::with_file(source, None, None)
+        .and_then(|history| history.search(SearchQuery::everything(SearchDirection::Forward, None)))
+        .map_err(|error| failed(error.to_string()))?;
+    let text = format(&items);
+    let written = match &file {
+        // It holds every command typed: a new file is for its owner alone.
+        Some(path) => std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(path)
+            .and_then(|mut out| out.write_all(text.as_bytes())),
+        None => match std::io::stdout().write_all(text.as_bytes()) {
+            Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+            other => other,
+        },
+    };
+    written.map_err(|error| {
+        let shown = file.as_deref().unwrap_or(Path::new("stdout"));
+        ShellError::new(
+            "HISTORY_EXPORT_FAILED",
+            format!("{}: {error}", shown.display()),
+        )
+    })
+}
+
+/// `hzksh history import [FILE...]` and `hzksh history export`.
 pub fn run(args: &[String]) -> Result<(), ShellError> {
-    let usage = || ShellError::new("USAGE", "usage: hzksh history import [FILE...]");
+    let usage = || ShellError::new("USAGE", USAGE);
     let Some((command, files)) = args.split_first() else {
         return Err(usage());
     };
+    if command == "export" {
+        return export(files);
+    }
     if command != "import" {
         return Err(usage());
     }
@@ -258,6 +352,23 @@ mod tests {
             .into_iter()
             .map(|entry| (entry.command, entry.time))
             .collect()
+    }
+
+    #[test]
+    fn exports_one_line_per_command_and_the_known_fields() {
+        let mut item = HistoryItem::from_command_line("echo a\necho b");
+        item.exit_status = Some(1);
+        item.cwd = Some("/tmp".to_owned());
+        let items = [item, HistoryItem::from_command_line("ls")];
+        assert_eq!(plain(&items), "echo a<\\n>echo b\nls\n");
+        let value: serde_json::Value = serde_json::from_str(&json(&items)).unwrap();
+        assert_eq!(
+            value,
+            serde_json::json!([
+                {"cmd": "echo a\necho b", "cwd": "/tmp", "status": 1},
+                {"cmd": "ls"},
+            ])
+        );
     }
 
     #[test]

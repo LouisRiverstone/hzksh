@@ -589,6 +589,55 @@ fn font_check(icons: IconMode) -> Check {
     }
 }
 
+/// Accents and icons need a UTF-8 locale; the first of these set decides.
+fn locale_check(vars: &dyn Fn(&str) -> Option<String>) -> Check {
+    let locale = ["LC_ALL", "LC_CTYPE", "LANG"]
+        .into_iter()
+        .find_map(|name| vars(name).filter(|value| !value.is_empty()))
+        .unwrap_or_else(|| "C".to_owned());
+    let lower = locale.to_ascii_lowercase();
+    if lower.contains("utf-8") || lower.contains("utf8") {
+        return Check::new(Level::Ok, format!("the locale is UTF-8 ({locale})"), "");
+    }
+    Check::new(
+        Level::Warn,
+        format!("the locale is not UTF-8 ({locale}): accents and icons may show wrong"),
+        "add `export LANG=C.UTF-8` to ~/.profile, and unset LC_ALL and LC_CTYPE if they differ",
+    )
+}
+
+/// A start slower than this is reported.
+const SLOW_START: Duration = Duration::from_millis(100);
+
+/// The median of three runs of `hzksh -i -c exit`.
+fn startup_check(binary: &Path) -> Option<Check> {
+    let mut times = [Duration::ZERO; 3];
+    for time in &mut times {
+        let mut command = Command::new(binary);
+        command
+            .args(["-i", "-c", "exit"])
+            .stdin(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        let started = std::time::Instant::now();
+        crate::procs::output_in_group(command, Duration::from_secs(5))?;
+        *time = started.elapsed();
+    }
+    times.sort();
+    Some(startup_verdict(times[1]))
+}
+
+fn startup_verdict(median: Duration) -> Check {
+    let title = format!("startup takes {} ms", median.as_millis());
+    match median > SLOW_START {
+        true => Check::new(
+            Level::Warn,
+            title,
+            "`hzksh profile` shows where the time goes",
+        ),
+        false => Check::new(Level::Ok, title, ""),
+    }
+}
+
 fn color_check(vars: &dyn Fn(&str) -> Option<String>) -> Check {
     let colorterm = vars("COLORTERM").unwrap_or_default();
     let term = vars("TERM").unwrap_or_default();
@@ -726,8 +775,10 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
     checks.extend(space_check(&vars));
     checks.push(font_check(IconMode::from_config(&config)));
     checks.push(color_check(&vars));
+    checks.push(locale_check(&vars));
     let binary = crate::builtins::current_binary().ok();
     checks.extend(shell_checks(binary.as_deref(), &vars));
+    checks.extend(binary.as_deref().and_then(startup_check));
     if let Some(file) = &file {
         let plugins = crate::startup::load_plugins(&mut shell, compiled, file);
         let segments: Vec<&str> = shell
@@ -798,6 +849,32 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_a_utf8_locale_passes_and_the_first_set_decides() {
+        let level = |pairs: &[(&str, &str)]| {
+            super::locale_check(&|name| {
+                pairs
+                    .iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| (*value).to_owned())
+            })
+            .level
+                == super::Level::Ok
+        };
+        assert!(level(&[("LANG", "pt_BR.UTF-8")]));
+        assert!(level(&[("LANG", "C"), ("LC_CTYPE", "C.utf8")]));
+        assert!(!level(&[("LANG", "en_US.UTF-8"), ("LC_ALL", "C")]));
+        assert!(!level(&[]));
+    }
+
+    #[test]
+    fn a_slow_start_is_reported() {
+        use std::time::Duration;
+        let level = |ms| super::startup_verdict(Duration::from_millis(ms)).level;
+        assert!(level(100) == super::Level::Ok);
+        assert!(level(101) == super::Level::Warn);
+    }
+
     use super::*;
 
     #[test]

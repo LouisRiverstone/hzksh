@@ -362,7 +362,13 @@ fn set_standard_vars(shell: &mut Shell) {
     let host = nix::unistd::gethostname()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
-    for (name, value) in [("OSTYPE", os), ("MACHTYPE", machine), ("HOSTNAME", host)] {
+    let arch = std::env::consts::ARCH.to_owned();
+    for (name, value) in [
+        ("OSTYPE", os),
+        ("MACHTYPE", machine),
+        ("HOSTTYPE", arch),
+        ("HOSTNAME", host),
+    ] {
         if shell.vars.get(name).is_none() {
             shell.vars.set(name, &value);
         }

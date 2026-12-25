@@ -83,7 +83,7 @@ impl Completer for Hzksh {
             (2, "update", _) => plain(&["--check"]),
             (2, "theme" | "design", _) => plain(&["list", "show"]),
             (2, "profile", _) => plain(&["--all"]),
-            (2, "history", _) => plain(&["import"]),
+            (2, "history", _) => plain(&["import", "export"]),
             (2, "config", _) => plain(&["get", "set", "unset", "edit", "path", "reset"]),
             (2, "stats", _) => plain(&["--here", "--days", "--top"]),
             (2, "uninstall", _) => plain(&["--yes", "--purge"]),
@@ -146,7 +146,7 @@ mod tests {
     #[test]
     fn arguments_of_each_command() {
         assert_eq!(complete(&["hzksh", "theme", ""]), ["list", "show"]);
-        assert_eq!(complete(&["hzksh", "history", ""]), ["import"]);
+        assert_eq!(complete(&["hzksh", "history", ""]), ["import", "export"]);
         assert_eq!(complete(&["hzksh", "uninstall", ""]), ["--yes", "--purge"]);
         assert!(complete(&["hzksh", "design", "show", ""]).contains(&"powerline".to_owned()));
         assert!(complete(&["hzksh", "theme", "show", ""]).contains(&"dracula".to_owned()));
