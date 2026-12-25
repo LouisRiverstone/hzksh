@@ -2,7 +2,8 @@
 //! move only hzksh's own (`hzksh ssh` keeps them in a cache folder on the
 //! host), so the XDG folders other programs read stay where they are.
 
-use std::path::PathBuf;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+use std::path::{Path, PathBuf};
 
 fn set(var: &dyn Fn(&str) -> Option<String>, name: &str) -> Option<PathBuf> {
     var(name).filter(|dir| !dir.is_empty()).map(PathBuf::from)
@@ -14,6 +15,34 @@ pub fn data_home(var: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
     set(var, "HZKSH_DATA_HOME")
         .or_else(|| set(var, "XDG_DATA_HOME"))
         .or_else(|| set(var, "HOME").map(|home| home.join(".local/share")))
+}
+
+/// Creates `dir` readable by you alone, its parents as usual. A folder that
+/// is already there keeps its mode.
+pub fn create_private_dir(dir: &Path) -> std::io::Result<()> {
+    if let Some(parent) = dir.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    match std::fs::DirBuilder::new().mode(0o700).create(dir) {
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+        other => other,
+    }
+}
+
+/// Opens one of hzksh's own files to write, 0600, emptied unless `append`.
+pub fn open_private(path: &Path, append: bool) -> std::io::Result<std::fs::File> {
+    if let Some(dir) = path.parent() {
+        create_private_dir(dir)?;
+    }
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .append(append)
+        .truncate(!append)
+        .mode(0o600)
+        .open(path)?;
+    file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+    Ok(file)
 }
 
 /// The folder holding `hzksh/config.toml`: `HZKSH_CONFIG_HOME`, else

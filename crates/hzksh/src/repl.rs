@@ -276,6 +276,7 @@ fn apply_config(shell: &mut Shell, file: &Path, engine: &mut PromptEngine) {
     if history_shared(&config) != history_shared(&shell.config) {
         pending.push("[history] share".to_owned());
     }
+    forget_changed_secrets(shell, &config);
     crate::secrets::Secrets::apply(shell, &config);
     crate::theme::set_current_icons(&config);
     let transient = engine.config.transient;
@@ -294,6 +295,13 @@ fn apply_config(shell: &mut Shell, file: &Path, engine: &mut PromptEngine) {
             pending.join(", ")
         );
         ShellError::new("CONFIG_NEEDS_RELOAD", message).print();
+    }
+}
+
+/// A kept secret value may come from a command `[secrets]` no longer has.
+fn forget_changed_secrets(shell: &mut Shell, config: &Config) {
+    if config.table.get("secrets") != shell.config.table.get("secrets") {
+        shell.vault.clear();
     }
 }
 
@@ -616,7 +624,9 @@ fn after_cd(shell: &mut Shell) {
     if cd_option(shell, "restore", toml::Value::as_bool).unwrap_or(false)
         && let Some(file) = last_dir_file(shell)
     {
-        let _ = std::fs::write(file, shell.cwd.to_string_lossy().as_bytes());
+        let _ = hzksh_api::paths::open_private(&file, false).and_then(|mut file| {
+            std::io::Write::write_all(&mut file, shell.cwd.to_string_lossy().as_bytes())
+        });
     }
     if !cd_option(shell, "list", toml::Value::as_bool).unwrap_or(false) {
         return;
@@ -1405,6 +1415,18 @@ mod help_key_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_changed_secrets_section_forgets_the_values() {
+        let parsed = |text| Config::parse(text).unwrap();
+        let mut shell = Shell::new(crate::shell::Vars::from_env(), "/".into());
+        shell.config = parsed("[secrets]\nA = \"echo one\"\n");
+        assert_eq!(crate::vault::value(&mut shell, "A").unwrap(), "one");
+        let new = parsed("[secrets]\nA = \"echo two\"\n");
+        forget_changed_secrets(&mut shell, &new);
+        shell.config = new;
+        assert_eq!(crate::vault::value(&mut shell, "A").unwrap(), "two");
+    }
 
     #[test]
     fn a_plugin_cursor_is_moved_to_a_character_start() {

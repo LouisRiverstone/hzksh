@@ -20,6 +20,8 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+use std::fs::File;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
@@ -87,10 +89,38 @@ fn has_keys(home: &Path) -> bool {
     })
 }
 
+/// Held while one shell checks for an agent and starts it, so two shells
+/// opening together share one. Dropping the file lets go.
+fn lock(path: &Path) -> Option<File> {
+    let file = hzksh_api::paths::open_private(path, true).ok()?;
+    file.lock().ok()?;
+    Some(file)
+}
+
+/// The agent saved in `state` while it runs, else the one `start` starts
+/// when `wanted`; true says it is new.
+fn reuse_or_start(
+    state: Option<&Path>,
+    wanted: bool,
+    start: impl FnOnce() -> Option<(String, String)>,
+) -> Option<((String, String), bool)> {
+    let _lock = state.and_then(|state| lock(&state.with_extension("lock")));
+    let saved = state
+        .and_then(|state| std::fs::read_to_string(state).ok())
+        .and_then(|text| usable(&text));
+    match saved {
+        Some(agent) => Some((agent, false)),
+        None if wanted => start().map(|agent| (agent, true)),
+        None => None,
+    }
+}
+
 /// `name` under `~/.ssh` unless it is a path already.
 pub fn identity_path(home: &Path, name: &str) -> PathBuf {
     match name.contains('/') {
-        true => PathBuf::from(name.replacen('~', &home.to_string_lossy(), 1)),
+        true => name
+            .strip_prefix("~/")
+            .map_or_else(|| PathBuf::from(name), |rest| home.join(rest)),
         false => home.join(".ssh").join(name),
     }
 }
@@ -100,6 +130,10 @@ struct Start {
     lifetime: String,
     windows: bool,
     pipe: String,
+}
+
+fn write_state(state: &Path, text: &str) -> std::io::Result<()> {
+    hzksh_api::paths::open_private(state, false)?.write_all(text.as_bytes())
 }
 
 /// `socket` and `pid` of a running bridge, from its state file.
@@ -114,6 +148,7 @@ impl Start {
     fn windows_bridge(&self, shell: &dyn Shell) -> Option<String> {
         let data = hzksh_api::paths::data_home(&|name| shell.var(name))?.join("hzksh");
         let state = data.join("ssh-agent-windows");
+        let _lock = lock(&data.join("ssh-agent-windows.lock"));
         if let Some(socket) = std::fs::read_to_string(&state)
             .ok()
             .as_deref()
@@ -137,7 +172,7 @@ impl Start {
             return None;
         }
         let socket = data.join("windows-agent.sock");
-        let _ = std::fs::create_dir_all(&data);
+        let _ = hzksh_api::paths::create_private_dir(&data);
         let _ = std::fs::remove_file(&socket);
         let mut command = hzksh_api::process(shell, "socat")?;
         let child = {
@@ -161,7 +196,7 @@ impl Start {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         let socket = socket.to_string_lossy().into_owned();
-        let _ = std::fs::write(&state, format!("{socket}\n{}\n", child.id()));
+        let _ = write_state(&state, &format!("{socket}\n{}\n", child.id()));
         Some(socket)
     }
 }
@@ -186,10 +221,7 @@ impl Start {
         let text = String::from_utf8_lossy(&output.stdout).into_owned();
         let agent = parse_agent(&text)?;
         if let Some(state) = state {
-            if let Some(parent) = state.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
-            let _ = std::fs::write(state, &text);
+            let _ = write_state(state, &text);
         }
         Some(agent)
     }
@@ -240,17 +272,11 @@ impl Hook for Start {
             return Ok(());
         }
         let state = Self::state_file(shell);
-        let saved = state
-            .as_ref()
-            .and_then(|state| std::fs::read_to_string(state).ok())
-            .and_then(|text| usable(&text));
-        let fresh = saved.is_none();
         let home = shell.var("HOME").map(PathBuf::from);
         let wanted = !self.identities.is_empty() || home.as_deref().is_some_and(has_keys);
-        if fresh && !wanted {
-            return Ok(());
-        }
-        let Some((sock, pid)) = saved.or_else(|| self.start(shell, state.as_deref())) else {
+        let Some(((sock, pid), fresh)) = reuse_or_start(state.as_deref(), wanted, || {
+            self.start(shell, state.as_deref())
+        }) else {
             return Ok(());
         };
         shell.set_var("SSH_AUTH_SOCK", &sock, true);
@@ -285,6 +311,36 @@ mod tests {
     }
 
     #[test]
+    fn shells_starting_together_share_one_agent() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let dir = std::env::temp_dir().join(format!("hzksh-agent-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let state = dir.join("ssh-agent");
+        let started = AtomicUsize::new(0);
+        // A "running agent": a socket path that exists and this process.
+        let text = format!(
+            "SSH_AUTH_SOCK={}; SSH_AGENT_PID={};",
+            dir.display(),
+            std::process::id()
+        );
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    reuse_or_start(Some(&state), true, || {
+                        started.fetch_add(1, Ordering::SeqCst);
+                        std::thread::sleep(std::time::Duration::from_millis(20));
+                        write_state(&state, &text).unwrap();
+                        parse_agent(&text)
+                    })
+                });
+            }
+        });
+        assert_eq!(started.load(Ordering::SeqCst), 1);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn identities_live_under_dot_ssh() {
         let home = Path::new("/home/u");
         assert_eq!(
@@ -295,5 +351,6 @@ mod tests {
             identity_path(home, "~/keys/work"),
             Path::new("/home/u/keys/work")
         );
+        assert_eq!(identity_path(home, "/keys/a~b"), Path::new("/keys/a~b"));
     }
 }

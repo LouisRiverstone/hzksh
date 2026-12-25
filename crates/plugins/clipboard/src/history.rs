@@ -71,21 +71,44 @@ fn write(shell: &dyn Shell, texts: &[String]) -> std::io::Result<()> {
     let Some(path) = file(shell) else {
         return Ok(());
     };
-    if let Some(folder) = path.parent() {
-        std::fs::create_dir_all(folder)?;
-    }
     let body: String = texts.iter().map(|text| escape(text) + "\n").collect();
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    use std::os::unix::fs::OpenOptionsExt;
-    options.mode(0o600);
     use std::io::Write;
-    options.open(&path)?.write_all(body.as_bytes())
+    hzksh_api::paths::open_private(&path, false)?.write_all(body.as_bytes())
+}
+
+/// A private key in PEM or PGP form.
+fn private_key(text: &str) -> bool {
+    text.find("-----BEGIN").is_some_and(|at| {
+        let rest = &text[at..];
+        rest.contains("PRIVATE KEY-----") || rest.contains("PRIVATE KEY BLOCK-----")
+    })
+}
+
+/// A bare password or token: one word of 20 or more with small and capital
+/// letters and digits, that is not a path or a URL.
+fn random_token(text: &str) -> bool {
+    let word = text.trim_end_matches(['\n', '\r']);
+    let path = word.starts_with(['/', '~', '.'])
+        || word.contains("://")
+        || word
+            .rsplit_once('/')
+            .is_some_and(|(_, name)| name.contains('.'));
+    word.len() >= 20
+        && !path
+        && !word.chars().any(char::is_whitespace)
+        && word.chars().any(|c| c.is_ascii_lowercase())
+        && word.chars().any(|c| c.is_ascii_uppercase())
+        && word.chars().any(|c| c.is_ascii_digit())
 }
 
 /// Keeps `text`, unless it is blank, very long or looks like a secret.
 pub fn record(shell: &dyn Shell, text: &str) {
-    if text.trim().is_empty() || text.len() > MOST || shell.looks_secret(text) {
+    if text.trim().is_empty()
+        || text.len() > MOST
+        || private_key(text)
+        || random_token(text)
+        || shell.looks_secret(text)
+    {
         return;
     }
     let _ = write(shell, &with_new(read(shell), text));
@@ -226,6 +249,26 @@ impl KeyAction for PasteFromHistory {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keys_and_bare_passwords_are_told_from_ordinary_text() {
+        let key = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3Blbn\n-----END OPENSSH PRIVATE KEY-----";
+        assert!(private_key(key));
+        assert!(!private_key("-----BEGIN CERTIFICATE-----"));
+        for secret in ["Xk9#mP2$vL8qR4!nT6wZ", "aB3dE6gH9jK2mN5pQ8sT\n"] {
+            assert!(random_token(secret), "{secret}");
+        }
+        for plain in [
+            "https://example.com/A1/page",
+            "/home/me/Projects2/AppConfig",
+            "src/Components/Button2.tsx",
+            "A sentence with 20 Characters in it",
+            "3f2c9a1b7d4e5f60718293a4b5c6d7e8f9012345",
+            "Short1a",
+        ] {
+            assert!(!random_token(plain), "{plain}");
+        }
+    }
 
     #[test]
     fn texts_survive_the_file_and_stay_unique_and_few() {

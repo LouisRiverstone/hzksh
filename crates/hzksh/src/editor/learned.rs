@@ -73,9 +73,7 @@ pub fn record(line: &str) {
         return;
     };
     load(&mut counts);
-    for argument in arguments {
-        *counts.uses.entry((command.clone(), argument)).or_default() += 1;
-    }
+    count(&mut counts.uses, &command, arguments);
     if counts.uses.len() > KEPT {
         let mut all: Vec<_> = counts.uses.drain().collect();
         all.sort_by_key(|a| std::cmp::Reverse(a.1));
@@ -90,16 +88,15 @@ pub fn record(line: &str) {
         .iter()
         .map(|((command, argument), count)| format!("{command}\t{argument}\t{count}\n"))
         .collect();
-    // Yours alone, like the history it comes from.
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-    let written = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(file);
-    let _ = written.and_then(|mut file| file.write_all(text.as_bytes()));
+    // Whole or not at all, and yours alone, like the history it comes from.
+    let _ = crate::fsx::write_atomic(&file, text.as_bytes());
+}
+
+fn count(uses: &mut HashMap<(String, String), u32>, command: &str, arguments: Vec<String>) {
+    for argument in arguments {
+        let count = uses.entry((command.to_owned(), argument)).or_default();
+        *count = count.saturating_add(1);
+    }
 }
 
 /// `values` of `command`'s completion, most used first; the others keep
@@ -122,6 +119,13 @@ pub fn order<T>(command: &str, items: &mut [T], value: impl Fn(&T) -> &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_full_counter_stays_full() {
+        let mut uses = parse("git\tpush\t4294967295\n");
+        count(&mut uses, "git", vec!["push".to_owned()]);
+        assert_eq!(uses.values().copied().max(), Some(u32::MAX));
+    }
 
     #[test]
     fn only_plain_commands_count() {

@@ -12,6 +12,7 @@ use super::Env;
 use super::design::sample;
 use crate::ShellError;
 use crate::config::{Config, DEFAULT_CONFIG};
+use crate::config_check::{depths, statement_end};
 use crate::prompt::style::{DESIGNS, Design};
 use crate::theme::{BASES, BUILTIN};
 
@@ -21,30 +22,6 @@ const CONFIGURE_ABORTED: &str = "CONFIGURE_ABORTED";
 fn assigns(line: &str, key: &str) -> bool {
     line.split_once('=')
         .is_some_and(|(name, _)| name.trim() == key && !name.trim_start().starts_with('#'))
-}
-
-/// For each line, the depth of open `[` brackets at its start: lines
-/// inside a multi-line array have a depth above 0. Brackets inside strings
-/// and comments do not count.
-fn depths(lines: &[String]) -> Vec<usize> {
-    let mut depth = 0usize;
-    let mut out = Vec::with_capacity(lines.len());
-    for line in lines {
-        out.push(depth);
-        let mut quote: Option<char> = None;
-        for c in line.chars() {
-            match (quote, c) {
-                (Some(q), c) if c == q => quote = None,
-                (Some(_), _) => {}
-                (None, '"' | '\'') => quote = Some(c),
-                (None, '#') => break,
-                (None, '[') => depth += 1,
-                (None, ']') => depth = depth.saturating_sub(1),
-                _ => {}
-            }
-        }
-    }
-    out
 }
 
 /// `[section]` of `text` (`""`: the top) as a range of line indexes after
@@ -69,12 +46,6 @@ fn section_range(lines: &[String], depth: &[usize], section: &str) -> Option<(us
 /// Index of the line `key = ...` of the range starts on, at depth 0.
 fn find_key(lines: &[String], depth: &[usize], range: (usize, usize), key: &str) -> Option<usize> {
     (range.0..range.1).find(|&i| depth[i] == 0 && assigns(&lines[i], key))
-}
-
-/// The lines a statement starting at `i` spans: up to where the brackets
-/// it opens close again.
-fn statement_end(depth: &[usize], i: usize, end: usize) -> usize {
-    (i + 1..end).find(|&j| depth[j] == 0).unwrap_or(end)
 }
 
 /// `text` without the `key = ...` statement of `[section]`.

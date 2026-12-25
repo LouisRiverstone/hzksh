@@ -60,23 +60,65 @@ pub fn fields(template: &str) -> Vec<String> {
     found
 }
 
-/// The pattern of a template: its text, with `(.+?)` for each field. It
-/// may sit inside a longer line (after a `file:line:` or before a reason);
-/// a field at the very end runs to the end of the line.
+/// Fields that are always a number: `{open} open` must not take any line
+/// that ends in "open".
+const NUMERIC: [&str; 7] = ["closed", "code", "count", "days", "done", "failed", "open"];
+
+/// The pattern of a template, as group 1: its text, with a group for each
+/// field. It is the whole line, or what follows a `file: ` or comes before
+/// a reason (`, ...`, `: ...`, ` (...)`).
 fn pattern(template: &str) -> Option<Regex> {
-    let mut regex = String::new();
+    let mut body = String::new();
     let mut rest = template;
+    let mut names = Vec::new();
     while let Some(open) = rest.find('{') {
         let close = open + rest[open..].find('}')?;
-        regex.push_str(&regex::escape(&rest[..open]));
-        regex.push_str("(.+?)");
+        body.push_str(&regex::escape(&rest[..open]));
+        let name = &rest[open + 1..close];
+        names.push(name);
+        body.push_str(match NUMERIC.contains(&name) {
+            true => r"(\d+)",
+            false => "(.+?)",
+        });
         rest = &rest[close + 1..];
     }
-    regex.push_str(&regex::escape(rest));
-    if rest.is_empty() {
-        regex.push('$');
+    body.push_str(&regex::escape(rest));
+    // A leading text field takes whatever comes before it anyway.
+    let start = match template.starts_with('{') && !NUMERIC.contains(names.first()?) {
+        true => "^",
+        false => r"(?:^\s*|: )",
+    };
+    let end = match rest.is_empty() {
+        true => "$",
+        false => r"(?:$|[,;:] | \()",
+    };
+    Regex::new(&format!("{start}({body}){end}")).ok()
+}
+
+/// `own` with each `{name}` replaced, in one pass: a value that has braces
+/// of its own stays as it is.
+fn fill(own: &str, values: &HashMap<&str, &str>) -> String {
+    let mut out = String::new();
+    let mut rest = own;
+    while let Some(open) = rest.find('{') {
+        out.push_str(&rest[..open]);
+        rest = &rest[open..];
+        let field = rest
+            .find('}')
+            .and_then(|close| Some((values.get(&rest[1..close])?, close)));
+        match field {
+            Some((value, close)) => {
+                out.push_str(value);
+                rest = &rest[close + 1..];
+            }
+            None => {
+                out.push('{');
+                rest = &rest[1..];
+            }
+        }
     }
-    Regex::new(&regex).ok()
+    out.push_str(rest);
+    out
 }
 
 impl Catalog {
@@ -122,17 +164,13 @@ impl Catalog {
             let Some(found) = pattern.captures(&out) else {
                 continue;
             };
-            let whole = found.get(0).map_or(0..0, |whole| whole.range());
+            let body = found.get(1).map_or(0..0, |body| body.range());
             let values: HashMap<&str, &str> = names
                 .iter()
-                .zip(found.iter().skip(1))
+                .zip(found.iter().skip(2))
                 .filter_map(|(name, value)| Some((name.as_str(), value?.as_str())))
                 .collect();
-            let mut translated = own.clone();
-            for (name, value) in values {
-                translated = translated.replace(&format!("{{{name}}}"), value);
-            }
-            out.replace_range(whole, &translated);
+            out.replace_range(body, &fill(own, &values));
             break;
         }
         for (english, own) in &self.phrases {
@@ -288,6 +326,25 @@ mod tests {
         assert_eq!(
             catalog.translate("162.9 GB can be freed; nothing was removed (measured in 22.3 s)"),
             "162.9 GB podem ser liberados; nada foi removido (medido em 22.3 s)"
+        );
+    }
+
+    #[test]
+    fn a_template_only_takes_its_whole_message() {
+        let pt = super::Catalog::parse("pt_BR", super::LANGUAGES[0].1).unwrap();
+        for line in [
+            "secret A: `false` failed (exit status: 1)",
+            "the port is open",
+            "keep it for 3 days",
+            "the exit code is wrong",
+        ] {
+            assert!(!pt.translate(line).contains("falharam"), "{line}");
+            assert_eq!(pt.translate(line), line);
+        }
+        assert_ne!(pt.translate("2 failed"), "2 failed");
+        assert_eq!(
+            super::fill("{a} e {b}", &[("a", "{b}"), ("b", "x")].into()),
+            "{b} e x"
         );
     }
 

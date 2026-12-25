@@ -158,3 +158,58 @@ fn single_compressed_file_and_bad_input() {
     );
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+fn mode(path: &Path) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path).unwrap().permissions().mode() & 0o7777
+}
+
+#[test]
+fn set_id_and_world_writable_modes_are_not_kept() {
+    let dir = workdir("modes");
+    let out = File::create(dir.join("m.tar")).unwrap();
+    let mut tar = tar::Builder::new(out);
+    let mut header = tar::Header::new_gnu();
+    header.set_size(0);
+    header.set_mode(0o6777);
+    header.set_cksum();
+    tar.append_data(&mut header, "tool", std::io::empty())
+        .unwrap();
+    tar.into_inner().unwrap();
+    let target = extract(&dir.join("m.tar"), &dir, &NoShell(dir.clone())).unwrap();
+    // A new file gets 0666 less the umask.
+    let probe = dir.join("probe");
+    File::create(&probe).unwrap();
+    assert_eq!(mode(&target) & 0o7000, 0);
+    assert_eq!(mode(&target) & 0o666, mode(&probe));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn planted_links_are_never_written_through() {
+    use std::os::unix::fs::symlink;
+    let dir = workdir("links");
+    let victim = dir.join("victim");
+    std::fs::create_dir(&victim).unwrap();
+    let out = File::create(dir.join("notes.txt.gz")).unwrap();
+    let mut gz = flate2::write::GzEncoder::new(out, flate2::Compression::fast());
+    gz.write_all(b"hello").unwrap();
+    gz.finish().unwrap();
+    symlink(victim.join("file"), dir.join("notes.txt")).unwrap();
+    let target = extract(&dir.join("notes.txt.gz"), &dir, &NoShell(dir.clone())).unwrap();
+    assert_eq!(target, dir.join("notes.txt-1"));
+    assert!(!victim.join("file").exists());
+
+    tar_gz(&dir.join("app.tar.gz"), &[("a", "1"), ("b", "2")]);
+    let planted = dir.join(format!(".app.extracting-{}", std::process::id()));
+    symlink(&victim, &planted).unwrap();
+    let target = extract(&dir.join("app.tar.gz"), &dir, &NoShell(dir.clone())).unwrap();
+    assert_eq!(target, dir.join("app"));
+    assert_eq!(std::fs::read_dir(&victim).unwrap().count(), 0);
+    assert_ne!(
+        mode(&target),
+        0o700,
+        "an ordinary folder, unless the umask says so"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
