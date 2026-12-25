@@ -259,11 +259,11 @@ pub fn source(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
     status
 }
 
-/// The file `source name` runs: `name` from the current directory, or, for
-/// a name without `/` that is not there, the first match in `$PATH`.
+/// The file `source name` runs: for a name without `/` the first match in
+/// `$PATH`, else `name` from the current directory.
 fn find_sourced(shell: &Shell, file: &str) -> std::path::PathBuf {
     let here = shell.cwd.join(file);
-    if file.contains('/') || here.is_file() {
+    if file.contains('/') {
         return here;
     }
     let path = shell.var("PATH").unwrap_or_default();

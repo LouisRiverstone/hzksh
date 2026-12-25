@@ -372,17 +372,16 @@ pub fn export(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
     }
     let mut status = 0;
     for arg in names {
-        let (name, value) = match arg.split_once('=') {
-            Some((name, value)) => (name, Some(value)),
-            None => (arg.as_str(), None),
-        };
+        let (name, value, append) = crate::exec::split_declaration(arg);
         if !crate::parse::is_valid_name(name) {
             let line = crate::error::line(&format!("export: {}", invalid_name(name)), false);
             io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
             status = 1;
             continue;
         }
-        let assigned = value.map_or(Ok(()), |value| crate::exec::assign(shell, name, value));
+        let assigned = value.map_or(Ok(()), |value| {
+            crate::exec::assign_declaration(shell, name, value, append)
+        });
         if let Err(error) = assigned {
             let line = crate::error::line(&format!("export: {}", error.message), false);
             io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
@@ -418,6 +417,21 @@ pub fn unset(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
             continue;
         }
         let (base, index) = crate::parse::expand::split_subscript(name);
+        // `unset name` with no such variable removes the function.
+        let explicit = args.get(1).is_some_and(|flag| flag == "-v" || flag == "-n");
+        let local = shell
+            .local_frames
+            .last()
+            .is_some_and(|frame| frame.iter().any(|(saved, _)| saved == name));
+        let target = shell.vars.target(name).into_owned();
+        if !explicit
+            && !local
+            && shell.vars.get_own(&target).is_none()
+            && shell.functions.remove(name).is_some()
+        {
+            shell.vars.unset(&crate::shell::Vars::function_var(name));
+            continue;
+        }
         if !crate::parse::is_valid_name(base) {
             let line = crate::error::line(&format!("unset: {}", invalid_name(base)), false);
             io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
@@ -584,7 +598,7 @@ pub fn type_of(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
                     paint(None, name.clone()),
                     paint(Some(Role::Error), "not found".into())
                 );
-                writeln!(io.stdout, "{line}").map_err(io_error)?;
+                writeln!(io.stderr, "{line}").map_err(io_error)?;
             }
             continue;
         }

@@ -57,7 +57,7 @@ fn alias_and_abbr() {
     let mut shell = shell();
     run_line(&mut shell, "alias hi='echo hello'; abbr gco git checkout");
     assert_eq!(out(&mut shell, "hi you"), "hello you\n");
-    assert_eq!(out(&mut shell, "alias hi"), "hi='echo hello'\n");
+    assert_eq!(out(&mut shell, "alias hi"), "alias hi='echo hello'\n");
     assert_eq!(shell.abbreviations["gco"], "git checkout");
     run_line(&mut shell, "abbr -g L='| less'; abbr gcm=git commit -m");
     assert!(shell.global_abbreviations.contains("L"));

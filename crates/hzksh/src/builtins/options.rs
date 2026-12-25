@@ -45,6 +45,11 @@ pub fn set_option(options: &mut Options, name: &str, on: bool) -> bool {
     true
 }
 
+/// `[[ -o name ]]`: whether the `set -o` option of that long name is on.
+pub fn is_on(options: &mut Options, name: &str) -> bool {
+    NAMED.contains(&name) && option(options, name).is_some_and(|flag| *flag)
+}
+
 const SHOPT_BAD_OPTION: &str = "SHOPT_BAD_OPTION";
 
 /// Names `shopt` knows. `extglob` and `globstar` are always on: they are

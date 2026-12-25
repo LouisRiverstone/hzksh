@@ -84,26 +84,28 @@ pub fn local(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
     if flagged {
         return super::declare::declare(shell, args, io);
     }
-    let Some(frame) = shell.local_frames.last_mut() else {
-        return Err(usage("local: not in a function"));
-    };
     for arg in &args[1..] {
-        let (name, value) = match arg.split_once('=') {
-            Some((name, value)) => (name, Some(value)),
-            None => (arg.as_str(), None),
-        };
+        let (name, value, append) = crate::exec::split_declaration(arg);
         if shell.vars.is_readonly(name) {
             return Err(usage(format!("local: {name}: readonly variable")));
         }
         // `local x` is local but unset; again, it keeps what it holds.
+        let Some(frame) = shell.local_frames.last_mut() else {
+            break;
+        };
         let declared = frame.iter().any(|(saved, _)| saved == name);
         if !declared {
             let previous = shell.vars.unset(name);
             frame.push((name.to_owned(), previous));
         }
         if let Some(value) = value {
+            let mut text = match append {
+                true => shell.var(name).unwrap_or_default(),
+                false => String::new(),
+            };
+            text.push_str(value);
             shell.vars.unset(name);
-            shell.vars.set(name, value);
+            shell.vars.set(name, &text);
         }
     }
     Ok(0)
@@ -123,12 +125,17 @@ pub fn shift(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, S
 /// the stream for the next command (`while read line`). `None` at end of
 /// input with nothing read.
 pub fn read_line(input: &mut dyn Read, delimiter: u8) -> std::io::Result<Option<Vec<u8>>> {
+    Ok(read_record(input, delimiter)?.map(|(line, _)| line))
+}
+
+/// [`read_line`], and whether the delimiter ended it (not the input).
+fn read_record(input: &mut dyn Read, delimiter: u8) -> std::io::Result<Option<(Vec<u8>, bool)>> {
     let mut line = Vec::new();
     let mut byte = [0u8];
     loop {
         match input.read(&mut byte) {
-            Ok(0) => return Ok((!line.is_empty()).then_some(line)),
-            Ok(_) if byte[0] == delimiter => return Ok(Some(line)),
+            Ok(0) => return Ok((!line.is_empty()).then_some((line, false))),
+            Ok(_) if byte[0] == delimiter => return Ok(Some((line, true))),
             Ok(_) => line.push(byte[0]),
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
             Err(error) => return Err(error),
@@ -326,30 +333,48 @@ pub fn mapfile(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
     let mut every = 5000usize;
     let mut rest = args[1..].iter();
     while let Some(arg) = rest.next() {
-        let mut value = || {
-            rest.next()
-                .cloned()
-                .ok_or_else(|| usage(format!("{}: {arg}: missing value", args[0])))
+        let Some(flags) = arg.strip_prefix('-').filter(|flags| !flags.is_empty()) else {
+            name = arg;
+            continue;
         };
-        let number = |text: String| {
+        let number = |text: &str| {
             text.parse::<usize>()
                 .map_err(|_| usage(format!("{}: {text}: invalid number", args[0])))
         };
-        match arg.as_str() {
-            "-t" => trim = true,
-            // `-d ''` splits on NUL bytes (`find -print0`).
-            "-d" => delimiter = value()?.bytes().next().unwrap_or(0),
-            "-s" => skip = number(value()?)?,
-            "-n" => max = number(value()?)?,
-            "-O" => origin = Some(number(value()?)?),
-            "-u" => input_fd = Some(value()?),
-            "-C" => callback = Some(value()?),
-            "-c" => every = number(value()?)?.max(1),
-            flag if flag.starts_with('-') => {
-                return Err(usage(format!("{}: {flag}: unsupported option", args[0])));
+        // Letters may be bundled (`-tn5`); one that takes a value takes
+        // the rest of the word, or the next one.
+        for (at, flag) in flags.char_indices() {
+            if flag == 't' {
+                trim = true;
+                continue;
             }
-            other => name = other,
+            if !"dsnOuCc".contains(flag) {
+                let message = format!("{}: -{flag}: unsupported option", args[0]);
+                return Err(usage(message));
+            }
+            let value = match &flags[at + 1..] {
+                "" => rest
+                    .next()
+                    .map(String::as_str)
+                    .ok_or_else(|| usage(format!("{}: -{flag}: missing value", args[0])))?,
+                attached => attached,
+            };
+            match flag {
+                // `-d ''` splits on NUL bytes (`find -print0`).
+                'd' => delimiter = value.bytes().next().unwrap_or(0),
+                's' => skip = number(value)?,
+                'n' => max = number(value)?,
+                'O' => origin = Some(number(value)?),
+                'u' => input_fd = Some(value.to_owned()),
+                'C' => callback = Some(value.to_owned()),
+                _ => every = number(value)?.max(1),
+            }
+            break;
         }
+    }
+    if shell.vars.is_readonly(name) {
+        let message = format!("{}: {name}: readonly variable", args[0]);
+        return Err(ShellError::new(crate::exec::VAR_READONLY, message));
     }
     let mut from_fd = input_fd
         .map(|text| input_from_fd(shell, io, &text, args[0].as_str()))
@@ -365,7 +390,7 @@ pub fn mapfile(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
     let mut stored = 0usize;
     let mut seen = 0usize;
     while max == 0 || stored < max {
-        let Some(line) = read_line(input, delimiter).map_err(super::io_error)? else {
+        let Some((line, ended)) = read_record(input, delimiter).map_err(super::io_error)? else {
             break;
         };
         seen += 1;
@@ -373,7 +398,7 @@ pub fn mapfile(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
             continue;
         }
         let mut line = crate::bytes::decode_vec(line);
-        if !trim {
+        if !trim && ended {
             line.push(char::from(delimiter));
         }
         let index = start + stored;

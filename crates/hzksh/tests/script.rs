@@ -1220,7 +1220,7 @@ fn command_substitution_keeps_its_state_to_itself() {
     );
     let aliases =
         "alias k=true; x=$(unalias k; alias q=true); alias k; alias q 2>/dev/null; echo $?";
-    assert_eq!(hzksh(aliases).0, "k=true\n1\n");
+    assert_eq!(hzksh(aliases).0, "alias k='true'\n1\n");
     assert_eq!(hzksh("umask 022; x=$(umask 077); umask").0, "0022\n");
     assert_eq!(hzksh("x=$(pushd /); dirs -p | wc -l").0.trim(), "1");
 }
@@ -1288,4 +1288,107 @@ fn disowned_jobs_are_reaped() {
         !out.lines().any(|line| line.trim_start().starts_with('Z')),
         "{out}"
     );
+}
+
+/// Scripts written for bash that used to panic, fail to parse or do
+/// something else.
+#[test]
+fn bash_scripts_behave_the_same() {
+    let cases: &[(&str, &str, i32)] = &[
+        ("caller 18446744073709551615", "", 1),
+        ("x=$(cat <<EOF\nit's (\nEOF\n)\necho \"$x\"", "it's (\n", 0),
+        (
+            "x=$(cat <<-'END'\n\tdon't\n\tEND\n); echo \"$x\"",
+            "don't\n",
+            0,
+        ),
+        ("echo $(echo $((1<<2))\ncat <<<hi)", "4 hi\n", 0),
+        ("readonly R=1; f(){ declare R=2; echo $R; }; f", "1\n", 0),
+        ("readonly R=1; f(){ local -i R=5; }; f", "", 1),
+        ("readonly R=1; declare -i R", "", 1),
+        ("readonly R=1; declare -a R", "", 1),
+        (
+            "readonly R=1; declare -x R; declare -r R; echo $R",
+            "1\n",
+            0,
+        ),
+        ("readonly a=(1); declare a=(2); echo ${a[0]}", "1\n", 0),
+        (
+            "export p=a; export p+=b; declare x=a; declare x+=b; f(){ local y=a; local y+=b; echo $y; }; f; readonly x+=c; echo $p $x",
+            "ab\nab abc\n",
+            0,
+        ),
+        (
+            "git-root() { echo hi; }; git-root; a.b(){ echo ab; }; a.b; x:y(){ echo xy; }; x:y",
+            "hi\nab\nxy\n",
+            0,
+        ),
+        ("git-root() { :; }; unset git-root; type -t git-root", "", 1),
+        ("time ( echo a ); time [[ -e / ]]; echo b", "a\nb\n", 0),
+        (
+            "printf 'a\\0b\\0' | { readarray -td '' v; echo ${v[@]}; }",
+            "a b\n",
+            0,
+        ),
+        (
+            "printf '1\\n2\\n3\\n' | { mapfile -tn2 v; echo ${v[@]}; }",
+            "1 2\n",
+            0,
+        ),
+        (
+            "printf 'a\\nb' | { mapfile v; printf '[%s]' \"${v[@]}\"; }",
+            "[a\n][b]",
+            0,
+        ),
+        ("readonly v; echo x | mapfile v", "", 1),
+        (
+            "HZ=ok; echo `echo \\$HZ` \"`echo \\\"\\$HZ\\\"`\"",
+            "ok ok\n",
+            0,
+        ),
+        ("f(){ :; }; unset f; type -t f", "", 1),
+        ("g(){ :; }; g=1; unset g; type -t g", "function\n", 0),
+        (
+            "alias q=\"echo 'x'\"; alias -p; alias =x",
+            "alias q='echo '\\''x'\\'''\n",
+            1,
+        ),
+        (
+            "complete -o default -o nospace -F _k k && complete -C p y && complete -A file x",
+            "",
+            0,
+        ),
+        (
+            "[[ -o errexit ]] || echo off; set -e; [[ -o errexit && -a / && -O . ]] && echo on",
+            "off\non\n",
+            0,
+        ),
+        ("type nosuch_hz", "", 1),
+        ("command -- echo a; command -p -- echo b", "a\nb\n", 0),
+    ];
+    for (source, stdout, status) in cases {
+        assert_eq!(hzksh(source), ((*stdout).to_owned(), *status), "{source}");
+    }
+}
+
+#[test]
+fn path_order_is_the_one_of_bash() {
+    let dir = std::env::temp_dir().join(format!("hzksh-path-order-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("bin")).unwrap();
+    std::fs::write(dir.join("s.sh"), "echo from-cwd\n").unwrap();
+    std::fs::write(dir.join("bin/s.sh"), "echo from-path\n").unwrap();
+    let program = dir.join("cwdprog_hz");
+    std::fs::write(&program, "#!/bin/sh\necho cwdprog\n").unwrap();
+    std::fs::set_permissions(
+        &program,
+        std::os::unix::fs::PermissionsExt::from_mode(0o755),
+    )
+    .unwrap();
+    let source = format!(
+        "cd {}; PATH=$PWD/bin:$PATH; source s.sh; PATH=:/bin; cwdprog_hz",
+        dir.display()
+    );
+    let result = hzksh(&source);
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(result, ("from-path\ncwdprog\n".to_owned(), 0));
 }

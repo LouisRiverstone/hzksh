@@ -489,7 +489,7 @@ pub fn caller(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
         None => None,
     };
     let frames = shell.calls.len();
-    let Some(frame) = frames.checked_sub(1 + depth.unwrap_or(0)) else {
+    let Some(frame) = frames.checked_sub(depth.unwrap_or(0).saturating_add(1)) else {
         return Ok(1);
     };
     let line = shell.calls[frame].1;

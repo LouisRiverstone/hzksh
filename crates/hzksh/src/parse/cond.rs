@@ -7,9 +7,9 @@ use super::lexer::{CondToken, PARSE_UNEXPECTED_TOKEN};
 use crate::ShellError;
 
 /// Operators that take one operand: file tests, `-z`, `-n`, `-v`, `-t`.
-const UNARY: [&str; 19] = [
+const UNARY: [&str; 25] = [
     "-e", "-f", "-d", "-L", "-h", "-s", "-p", "-S", "-r", "-w", "-x", "-u", "-g", "-b", "-c", "-z",
-    "-n", "-v", "-t",
+    "-n", "-v", "-t", "-a", "-o", "-k", "-O", "-G", "-N",
 ];
 
 /// Operators between two operands.
