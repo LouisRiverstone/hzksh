@@ -19,7 +19,11 @@ NAME=x env | grep NAME          # variables for one command</code></pre>
 <h3>Typos and <code>fix</code></h3>
 <p>A mistyped command asks before running the right one:
 <code>gti status</code> → <em>run git status? [Y/n]</em>. Enter runs it.
-<code>[plugins.command-not-found] correct = false</code> only suggests.</p>
+<code>[plugins.command-not-found] correct = false</code> only suggests.
+With no close name, it says which package to install: through the
+Debian/Ubuntu helper, else (at the prompt) <code>dnf</code>,
+<code>pkgfile</code>, <code>apk</code>, openSUSE's <code>cnf</code> or
+<code>nix-locate</code>, when installed, reading only their local indexes.</p>
 <p><code>fix</code> runs the last failed command again, corrected: a mistyped
 command, a missing <code>sudo</code> for package managers and
 <code>systemctl</code>, <code>git push</code> on a branch without upstream,
@@ -129,7 +133,10 @@ status and how long it took: <code>[1]  done  make  ~/proj  exit 0 after
   builtin, alias, function, plugin command, variable, git branch, tag or
   remote, host, process, <code>package.json</code> script, make target, and
   the file type for paths. It completes commands, paths, <code>$VARS</code>, and the arguments of
-  git, docker, npm/bun/pnpm/yarn (with the <code>package.json</code> scripts),
+  git, docker/podman/nerdctl, npm/bun/pnpm/yarn (with the
+  <code>package.json</code> scripts), npx/bunx/pnpx/<code>pnpm dlx</code>
+  (the programs in <code>node_modules/.bin</code>), <code>journalctl</code>
+  (units, priorities, times),
   cargo (crates after <code>-p</code>, targets after <code>--bin</code> and
   <code>--example</code>), make targets, ssh/scp/rsync hosts from
   <code>~/.ssh/config</code> and <code>known_hosts</code>, <code>kill</code>
@@ -156,6 +163,15 @@ status and how long it took: <code>[1]  done  make  ~/proj  exit 0 after
   <li>The menu learns: the arguments of commands that worked are counted,
   and the ones you use most come first (kept in
   <code>~/.local/share/hzksh/completion-use</code>).</li>
+  <li>A command run through <code>sudo</code>, <code>doas</code>,
+  <code>env</code>, <code>nohup</code>, <code>time</code>, <code>nice</code>,
+  <code>ionice</code>, <code>timeout</code>, <code>watch</code>,
+  <code>xargs</code>, <code>command</code>, <code>exec</code>,
+  <code>stdbuf</code>, <code>chrt</code>, <code>taskset</code>,
+  <code>strace</code> or <code>with NAME --</code> completes as usual:
+  <code>timeout 5 cargo b</code><kbd>Tab</kbd> offers cargo's subcommands.
+  Lists asked to a program (containers, units, resources) are reused for
+  10 seconds.</li>
   <li><code>complete</code> gives any command simple completions without a
   plugin: <code>complete -W 'start stop status' svc</code> offers those words
   after <code>svc</code>, <code>complete -d goto</code> directories and

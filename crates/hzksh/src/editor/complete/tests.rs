@@ -452,3 +452,49 @@ fn values_put_inside_open_quotes_are_escaped() {
     assert_eq!(inserted("cat \"a"), r#""a\$b\`c.txt""#);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn wrappers_give_way_to_the_command_they_run() {
+    let cases: [(&str, &[&str]); 16] = [
+        ("sudo -E apt i", &["apt", "i"]),
+        ("sudo -u bob -H -- git ch", &["git", "ch"]),
+        ("sudo -ubob git ch", &["git", "ch"]),
+        ("doas -u root git ch", &["git", "ch"]),
+        ("env -i -u BAR FOO=1 git ch", &["git", "ch"]),
+        ("nohup nice -n 5 ionice -c 2 -n 7 git ch", &["git", "ch"]),
+        ("timeout -s KILL -k 2 5 cargo b", &["cargo", "b"]),
+        ("time watch -d -n 2 git st", &["git", "st"]),
+        ("xargs -0 -n 1 -I X git ch", &["git", "ch"]),
+        ("exec command stdbuf -o L git ch", &["git", "ch"]),
+        (
+            "chrt -r 10 taskset -c 0-3 strace -f -o f git ch",
+            &["git", "ch"],
+        ),
+        ("with A B -- git ch", &["git", "ch"]),
+        ("sudo gi", &["gi"]),
+        // The cursor is still on the wrapper's own words.
+        ("sudo -u ", &["sudo", "-u", ""]),
+        ("timeout ", &["timeout", ""]),
+        ("with A ", &["with", "A", ""]),
+    ];
+    for (line, expected) in cases {
+        let mut words = split(line).words;
+        skip_wrappers(&mut words);
+        assert_eq!(words, expected, "{line}");
+    }
+}
+
+#[test]
+fn completes_the_command_behind_a_wrapper() {
+    let dir = tree("t-wrap");
+    let completer = completer(dir.clone());
+    for line in [
+        "sudo -E git checkout ma",
+        "env FOO=1 git checkout ma",
+        "timeout 5 git checkout ma",
+    ] {
+        assert_eq!(values(&completer, line), ["main"], "{line}");
+    }
+    assert_eq!(values(&completer, "sudo -E gi"), ["git"]);
+    std::fs::remove_dir_all(dir).unwrap();
+}

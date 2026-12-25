@@ -1,6 +1,7 @@
 //! `command-not-found`: for an unknown command, suggests the closest names
 //! the shell knows (`gti` → `git`), and when there is none, the package that
-//! provides it through the distribution's helper (Debian/Ubuntu). At the
+//! provides it through the distribution's helper (Debian/Ubuntu), else
+//! through dnf, pkgfile, apk, openSUSE's cnf or nix-locate. At the
 //! prompt, a clear typo asks to run the right command instead:
 //!
 //! ```toml
@@ -9,6 +10,8 @@
 //! ```
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
+
+mod distros;
 
 use std::io::{BufRead, IsTerminal};
 use std::path::Path;
@@ -188,6 +191,11 @@ impl Command for Suggest {
                 .output()
                 .ok()
                 .and_then(|out| install_line(&String::from_utf8_lossy(&out.stderr))),
+            // Not for scripts: these take a moment.
+            (true, None) if interactive => {
+                let path = shell.var("PATH").unwrap_or_default();
+                distros::install_line(name, &path, distros::TIMEOUT)
+            }
             _ => None,
         };
         let text = message(name, &suggestions, install, &Colors::new(shell, io.color));

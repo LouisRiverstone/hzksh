@@ -1,6 +1,6 @@
-//! docker: subcommands, container names for commands that act on running
+//! docker, podman and nerdctl: subcommands, container names for commands that act on running
 //! containers, image names for those that take an image. Lists come from
-//! `docker` itself, only when Tab is pressed.
+//! the program itself, only when Tab is pressed.
 
 use hzksh_api::{Candidate, Completer, CompletionCtx, PluginError};
 
@@ -46,14 +46,29 @@ const COMPOSE: &[(&str, &str)] = &[
     ("up", "Create and start containers"),
 ];
 
-pub struct Docker;
+pub const PROGRAMS: [&str; 3] = ["docker", "podman", "nerdctl"];
 
-fn containers(ctx: &CompletionCtx<'_>, all: bool) -> Vec<Candidate> {
+pub struct Docker {
+    program: &'static str,
+    /// podman and nerdctl had their scripts' or man page's flags: kept.
+    others: Option<crate::Installed>,
+}
+
+impl Docker {
+    pub fn new(program: &'static str) -> Self {
+        Docker {
+            program,
+            others: (program != "docker").then(crate::Installed::default),
+        }
+    }
+}
+
+fn containers(program: &str, ctx: &CompletionCtx<'_>, all: bool) -> Vec<Candidate> {
     let mut args = vec!["ps", "--format", "{{.Names}}\t{{.Image}}"];
     if all {
         args.push("-a");
     }
-    super::lines_of("docker", &args, ctx.cwd)
+    super::lines_of(program, &args, ctx.cwd)
         .into_iter()
         .map(|line| match line.split_once('\t') {
             Some((name, image)) => Candidate::described(name, image),
@@ -62,9 +77,9 @@ fn containers(ctx: &CompletionCtx<'_>, all: bool) -> Vec<Candidate> {
         .collect()
 }
 
-fn images(ctx: &CompletionCtx<'_>) -> Vec<Candidate> {
+fn images(program: &str, ctx: &CompletionCtx<'_>) -> Vec<Candidate> {
     super::lines_of(
-        "docker",
+        program,
         &["images", "--format", "{{.Repository}}:{{.Tag}}"],
         ctx.cwd,
     )
@@ -80,17 +95,39 @@ impl Completer for Docker {
             return Ok(super::described(SUBCOMMANDS));
         }
         if ctx.current_word().starts_with('-') {
-            return Ok(Vec::new());
+            return match &self.others {
+                Some(others) => others.complete(ctx),
+                None => Ok(Vec::new()),
+            };
         }
         let found = match ctx.words[1].as_str() {
             "compose" if ctx.current == 2 => super::described(COMPOSE),
             "exec" | "attach" | "logs" | "stop" | "kill" | "restart" | "stats" => {
-                containers(ctx, false)
+                containers(self.program, ctx, false)
             }
-            "start" | "rm" | "inspect" => containers(ctx, true),
-            "run" | "rmi" | "push" | "tag" | "pull" => images(ctx),
+            "start" | "rm" | "inspect" => containers(self.program, ctx, true),
+            "run" | "rmi" | "push" | "tag" | "pull" => images(self.program, ctx),
             _ => Vec::new(),
         };
         Ok(found)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn podman_and_nerdctl_complete_like_docker() {
+        for program in PROGRAMS {
+            let words: Vec<String> = [program, ""].map(String::from).to_vec();
+            let ctx = CompletionCtx {
+                words: &words,
+                current: 1,
+                cwd: std::path::Path::new("/"),
+            };
+            let found = Docker::new(program).complete(&ctx).unwrap();
+            assert!(found.iter().any(|c| c.value == "logs"), "{program}");
+        }
     }
 }
