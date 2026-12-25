@@ -93,9 +93,13 @@ pub fn env(ctx: &PromptCtx<'_>, name: &str) -> Option<String> {
     (ctx.env)(name).filter(|value| !value.is_empty())
 }
 
-/// `name` on the prompt's `$PATH`.
+/// `name` on the prompt's `$PATH`. Relative entries (`node_modules/.bin`)
+/// are skipped: drawing the prompt must not run a program that came with
+/// the folder just entered.
 pub fn binary(ctx: &PromptCtx<'_>, name: &str) -> Option<PathBuf> {
-    hzksh_api::find_program(&(ctx.env)("PATH")?, name)
+    let path = (ctx.env)("PATH")?;
+    let absolute: Vec<&str> = path.split(':').filter(|d| d.starts_with('/')).collect();
+    hzksh_api::find_program(&absolute.join(":"), name)
 }
 
 /// Version of the `name` on `$PATH`: the one its version manager pins when
@@ -178,5 +182,23 @@ mod tests {
             Some("3.12.1")
         );
         assert_eq!(tool_versions_entry(text, "golang"), None);
+    }
+
+    #[test]
+    fn a_relative_path_entry_is_not_searched() {
+        let dir = testing::temp("relative-path");
+        testing::fake_binary(&dir.join("node"));
+        let here = std::env::current_dir().unwrap();
+        let up = "../".repeat(here.components().count() - 1);
+        let relative = format!("{up}{}", dir.to_str().unwrap().trim_start_matches('/'));
+        assert!(Path::new(&relative).join("node").is_file());
+        let found = |path: &str| {
+            testing::with_ctx(&testing::dir_ctx(&[]), &[("PATH", path)], |ctx| {
+                binary(ctx, "node")
+            })
+        };
+        assert_eq!(found(&relative), None);
+        assert_eq!(found(dir.to_str().unwrap()), Some(dir.join("node")));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

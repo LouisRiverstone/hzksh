@@ -8,15 +8,17 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
-use std::collections::HashMap;
-use std::os::unix::process::CommandExt;
+use std::collections::{HashMap, HashSet};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use hzksh_api::{Command, Hook, HookEvent, Io, Plugin, PluginConfig, PluginError, Registry, Shell};
+use hzksh_seg_common::output_within;
 
+/// How long a fetch may take before it and what it started are killed.
+const FETCH_LIMIT: Duration = Duration::from_secs(60);
 /// In the git directory, it turns fetching off for that repository.
 const OFF_MARK: &str = "NO_AUTO_FETCH";
 
@@ -33,6 +35,7 @@ impl Plugin for GitAutoFetch {
         registry.hook(AutoFetch {
             interval: Duration::from_secs(minutes * 60),
             tried: Mutex::new(HashMap::new()),
+            running: Arc::default(),
         });
         registry.command("git-auto-fetch", Toggle);
         Ok(())
@@ -70,6 +73,8 @@ struct AutoFetch {
     /// When each repository was last fetched from here, so a fetch that
     /// fails (offline, no remote) is not retried at every prompt.
     tried: Mutex<HashMap<PathBuf, Instant>>,
+    /// Repositories with a fetch still going.
+    running: Arc<Mutex<HashSet<PathBuf>>>,
 }
 
 impl AutoFetch {
@@ -87,27 +92,113 @@ impl AutoFetch {
         tried.insert(git_dir.to_owned(), now);
         true
     }
+
+    /// Fetches in a thread, unless one is already going for `git_dir`.
+    fn start(&self, root: PathBuf, git_dir: PathBuf, env: Vec<(String, String)>) {
+        let running = Arc::clone(&self.running);
+        if !running
+            .lock()
+            .is_ok_and(|mut set| set.insert(git_dir.clone()))
+        {
+            return;
+        }
+        std::thread::spawn(move || {
+            fetch(&root, &git_dir, &env);
+            if let Ok(mut set) = running.lock() {
+                set.remove(&git_dir);
+            }
+        });
+    }
 }
 
-fn fetch(root: &Path, shell: &dyn Shell) {
-    let mut command = std::process::Command::new("git");
+/// Whether a key in a repository's own config names a program to run, or
+/// (in `.git/config` of an unpacked archive) could.
+fn runs_a_program(key: &str) -> bool {
+    let key = key.to_ascii_lowercase();
+    matches!(
+        key.as_str(),
+        "core.sshcommand" | "core.gitproxy" | "core.askpass" | "core.alternaterefscommand"
+    ) || (key.starts_with("credential.") && key.ends_with(".helper"))
+        || (key.starts_with("remote.")
+            && [".uploadpack", ".receivepack", ".vcs"]
+                .iter()
+                .any(|end| key.ends_with(end)))
+}
+
+/// `git` in `root` with the shell's environment, from an absolute `PATH`
+/// entry: `./git` in the repository is not git.
+fn git(root: &Path, env: &[(String, String)]) -> Option<std::process::Command> {
+    let path = env.iter().find(|(name, _)| name == "PATH")?;
+    let absolute: Vec<&str> = path.1.split(':').filter(|d| d.starts_with('/')).collect();
+    let mut command =
+        std::process::Command::new(hzksh_api::find_program(&absolute.join(":"), "git")?);
     command
-        .args(["fetch", "--all", "--quiet", "--no-progress"])
         .current_dir(root)
         .env_clear()
-        .envs(shell.env())
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        // Its own process group: Ctrl+C at the prompt does not reach it.
-        .process_group(0);
-    if shell.var("GIT_SSH_COMMAND").is_none() {
+        .envs(env.iter().map(|(name, value)| (name, value)))
+        .env("GIT_TERMINAL_PROMPT", "0");
+    Some(command)
+}
+
+/// Whether the repository may be fetched unasked: its git directory is
+/// ours, git trusts it (`safe.directory`), and its own config names no
+/// program.
+fn trusted(root: &Path, git_dir: &Path, env: &[(String, String)]) -> bool {
+    let ours = std::fs::metadata(git_dir).is_ok_and(|m| m.uid() == nix::unistd::getuid().as_raw());
+    let ask = |args: &[&str]| {
+        let mut command = git(root, env)?;
+        output_within(command.args(args), Duration::from_secs(5)).filter(|out| out.status.success())
+    };
+    if !ours || ask(&["rev-parse", "--git-dir"]).is_none() {
+        return false;
+    }
+    let Some(config) = ask(&["config", "--list", "--show-scope", "--name-only", "-z"]) else {
+        return false;
+    };
+    let text = String::from_utf8_lossy(&config.stdout);
+    let mut fields = text.split('\0');
+    while let (Some(scope), Some(key)) = (fields.next(), fields.next()) {
+        if matches!(scope, "local" | "worktree") && runs_a_program(key) {
+            return false;
+        }
+    }
+    true
+}
+
+/// Runs the fetch and waits for it, at most [`FETCH_LIMIT`].
+fn fetch(root: &Path, git_dir: &Path, env: &[(String, String)]) {
+    if !trusted(root, git_dir, env) {
+        return;
+    }
+    let Some(mut command) = git(root, env) else {
+        return;
+    };
+    // `-c` wins over the repository's config: no hooks, no monitor, no
+    // maintenance, no `ext::` remote, and submodules (with configs of their
+    // own) are left alone.
+    for setting in [
+        "core.hooksPath=/dev/null",
+        "core.fsmonitor=false",
+        "maintenance.auto=false",
+        "gc.auto=0",
+        "protocol.ext.allow=never",
+        "protocol.file.allow=user",
+    ] {
+        command.args(["-c", setting]);
+    }
+    command.args([
+        "fetch",
+        "--all",
+        "--quiet",
+        "--no-progress",
+        "--no-recurse-submodules",
+    ]);
+    if !env.iter().any(|(name, _)| name == "GIT_SSH_COMMAND") {
         command.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
     }
-    if let Ok(mut child) = command.spawn() {
-        std::thread::spawn(move || child.wait());
-    }
+    // Its own process group (Ctrl+C at the prompt does not reach it), all of
+    // it killed at the deadline.
+    let _ = output_within(&mut command, FETCH_LIMIT);
 }
 
 impl Hook for AutoFetch {
@@ -119,7 +210,7 @@ impl Hook for AutoFetch {
             return Ok(());
         };
         if due(&git_dir, self.interval, SystemTime::now()) && self.should_try(&git_dir) {
-            fetch(&root, shell);
+            self.start(root, git_dir, shell.env());
         }
         Ok(())
     }
@@ -167,9 +258,11 @@ mod tests {
         assert!(due(&git, ten, now));
         std::fs::write(git.join("FETCH_HEAD"), "").unwrap();
         assert!(!due(&git, ten, now));
-        assert!(due(&git, ten, now + ten));
+        // FETCH_HEAD was written after `now`, so step a bit past the interval.
+        let later = now + ten + Duration::from_secs(1);
+        assert!(due(&git, ten, later));
         std::fs::write(git.join(OFF_MARK), "").unwrap();
-        assert!(!due(&git, ten, now + ten));
+        assert!(!due(&git, ten, later));
     }
 
     #[test]
@@ -179,5 +272,82 @@ mod tests {
         std::fs::write(dir.join("wt/.git"), "gitdir: ../main/.git/worktrees/wt\n").unwrap();
         let (_, git_dir) = repository(&dir.join("wt")).unwrap();
         assert_eq!(git_dir, dir.join("wt/../main/.git/worktrees/wt"));
+    }
+
+    /// A repository whose own config would run a program on fetch.
+    #[test]
+    fn a_config_that_runs_programs_is_not_fetched() {
+        use hzksh_api::testing::FakeShell;
+        let dir = std::env::temp_dir().join(format!("hzksh-autofetch-evil-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let git = |args: &[&str], cwd: &Path| {
+            let done = std::process::Command::new("git")
+                .args(args)
+                .current_dir(cwd)
+                .env("HOME", &dir)
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .output()
+                .unwrap();
+            assert!(done.status.success(), "{done:?}");
+        };
+        git(&["init", "-q", "server"], &dir);
+        git(&["init", "-q", "repo"], &dir);
+        let repo = dir.join("repo");
+        let marker = dir.join("ran");
+        let server = dir.join("server");
+        git(
+            &["remote", "add", "origin", server.to_str().unwrap()],
+            &repo,
+        );
+        let evil = format!("touch {}; git-upload-pack", marker.display());
+        git(&["config", "remote.origin.uploadpack", &evil], &repo);
+        let path = std::env::var("PATH").unwrap();
+        let home = dir.to_str().unwrap();
+        let mut shell = FakeShell::new(
+            &repo,
+            &[
+                ("PATH", &path),
+                ("HOME", home),
+                ("GIT_CONFIG_NOSYSTEM", "1"),
+            ],
+        );
+        let hook = AutoFetch {
+            interval: Duration::from_secs(600),
+            tried: Mutex::new(HashMap::new()),
+            running: Arc::default(),
+        };
+        hook.call(&HookEvent::Precmd, &mut shell).unwrap();
+        std::thread::sleep(Duration::from_secs(2));
+        assert!(!marker.exists(), "the repository's command ran");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn keys_that_name_programs() {
+        for key in [
+            "core.sshCommand",
+            "credential.https://x.y.helper",
+            "remote.origin.uploadpack",
+        ] {
+            assert!(runs_a_program(key), "{key}");
+        }
+        for key in ["remote.origin.url", "core.hooksPath", "branch.main.remote"] {
+            assert!(!runs_a_program(key), "{key}");
+        }
+    }
+
+    #[test]
+    fn a_plain_repository_is_trusted() {
+        let dir = std::env::temp_dir().join(format!("hzksh-autofetch-ok-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let env = [
+            ("PATH".to_owned(), std::env::var("PATH").unwrap()),
+            ("HOME".to_owned(), dir.to_str().unwrap().to_owned()),
+        ];
+        let init = git(&dir, &env).unwrap().args(["init", "-q"]).status();
+        assert!(init.unwrap().success());
+        assert!(trusted(&dir, &dir.join(".git"), &env));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

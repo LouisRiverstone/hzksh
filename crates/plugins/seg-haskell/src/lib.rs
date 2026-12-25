@@ -13,6 +13,7 @@ fn haskell_version(ctx: &PromptCtx<'_>) -> Option<String> {
             let value = line
                 .strip_prefix("resolver:")
                 .or_else(|| line.strip_prefix("snapshot:"))?;
+            let value = value.split(" #").next().unwrap_or(value);
             Some(value.trim().trim_matches(['"', '\'']).to_owned())
         })
     });
@@ -54,5 +55,17 @@ mod tests {
     fn applies_only_in_haskell_projects() {
         assert!(!applies_with(&plugin(), &["README"]));
         assert!(applies_with(&plugin(), &["Main.hs"]));
+    }
+
+    #[test]
+    fn a_comment_is_not_part_of_the_resolver() {
+        let root = temp("haskell-comment");
+        std::fs::write(root.join("stack.yaml"), "resolver: lts-22.7 # pinned\n").unwrap();
+        let dir = dir_ctx(&[(&root, &["stack.yaml"])]);
+        assert_eq!(
+            segment_text(&plugin(), &dir, &[]).as_deref(),
+            Some("lts-22.7")
+        );
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

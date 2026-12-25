@@ -1755,6 +1755,7 @@ name = "hzksh-plugin-direnv-load"
 version = "0.9.1"
 dependencies = [
  "hzksh-api",
+ "hzksh-seg-common",
  "serde_json",
 ]
 
@@ -1814,6 +1815,8 @@ name = "hzksh-plugin-git-auto-fetch"
 version = "0.9.1"
 dependencies = [
  "hzksh-api",
+ "hzksh-seg-common",
+ "nix",
 ]
 
 [[package]]
@@ -2480,6 +2483,7 @@ version = "0.9.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
+ "toml",
 ]
 
 [[package]]

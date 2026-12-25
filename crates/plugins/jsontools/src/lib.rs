@@ -119,6 +119,7 @@ pub fn url_decode(text: &str) -> String {
     while i < bytes.len() {
         let hex = bytes
             .get(i + 1..i + 3)
+            .filter(|pair| pair.iter().all(u8::is_ascii_hexdigit))
             .and_then(|pair| std::str::from_utf8(pair).ok())
             .and_then(|pair| u8::from_str_radix(pair, 16).ok());
         match (bytes[i], hex) {
@@ -146,8 +147,14 @@ impl Command for Tool {
         io: &mut Io<'_>,
         shell: &mut dyn Shell,
     ) -> Result<i32, PluginError> {
-        let mut input = String::new();
-        io.stdin.read_to_string(&mut input)?;
+        let mut bytes = Vec::new();
+        io.stdin.read_to_end(&mut bytes)?;
+        let input = match (self, String::from_utf8(bytes)) {
+            (_, Ok(input)) => input,
+            // Bytes that are not text are not JSON either.
+            (Tool::Check, Err(_)) => String::new(),
+            (_, Err(_)) => return Err(not_text("jsontools")),
+        };
         let (text, status) = match self {
             Tool::Pretty => (pretty(&input, &Colors::new(shell, io.color))?, 0),
             Tool::Check => match serde_json::from_str::<Value>(&input) {
@@ -162,6 +169,11 @@ impl Command for Tool {
     }
 }
 
+fn not_text(name: &str) -> PluginError {
+    let message = hzksh_api::ui::tr(&format!("{name}: the input is not UTF-8 text"));
+    PluginError::new("JSON_INPUT", message)
+}
+
 fn usage(code: &'static str, text: &str) -> PluginError {
     PluginError::new(code, text.to_owned())
 }
@@ -174,9 +186,9 @@ fn input(
     name: &str,
 ) -> Result<String, PluginError> {
     let Some(file) = file else {
-        let mut text = String::new();
-        io.stdin.read_to_string(&mut text)?;
-        return Ok(text);
+        let mut bytes = Vec::new();
+        io.stdin.read_to_end(&mut bytes)?;
+        return String::from_utf8(bytes).map_err(|_| not_text(name));
     };
     let path = shell.cwd().join(file);
     std::fs::read_to_string(&path)
@@ -335,5 +347,26 @@ mod tests {
         assert_eq!(encoded, "%7B%22q%22%3A%22a%20b%26c%3Dd%2F%C3%A9%22%7D");
         assert_eq!(url_decode(&encoded), json);
         assert_eq!(url_decode("a+b%2"), "a b%2");
+    }
+
+    fn run_on(tool: Tool, input: &[u8]) -> (Result<i32, PluginError>, Vec<u8>) {
+        let mut stdin = input;
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let mut io = Io {
+            stdin: &mut stdin,
+            stdout: &mut out,
+            stderr: &mut err,
+            color: false,
+        };
+        let mut shell = hzksh_api::testing::FakeShell::new(std::path::Path::new("/"), &[]);
+        let status = tool.run(&["pp_json".to_owned()], &mut io, &mut shell);
+        (status, out)
+    }
+
+    #[test]
+    fn binary_input_and_signed_escapes() {
+        let error = run_on(Tool::Pretty, b"\xff").0.unwrap_err();
+        assert_eq!(error.code, "JSON_INPUT");
+        assert_eq!(url_decode("%+f"), "% f");
     }
 }

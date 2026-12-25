@@ -37,6 +37,7 @@ mod pick;
 mod registry;
 mod segment;
 mod shell;
+pub mod testing;
 pub mod ui;
 
 pub use complete::{Candidate, Completer, CompletionCtx};
