@@ -50,7 +50,14 @@ cargo clippy -q --workspace --all-targets -- -D warnings || failed+=(clippy)
 
 step "tests"
 log="$(mktemp)"
-if cargo test -q --workspace >"$log" 2>&1; then
+# Tests run under a memory cap, compiled first without it: a test that
+# makes the shell allocate without bound then fails alone instead of taking
+# the whole machine (or the WSL VM) down with it. HZKSH_TEST_MEMORY in KiB.
+# The cap is on written memory (-d), not address space (-v): glibc reserves
+# 64 MB of address space per thread, so -v makes thread creation fail.
+cap="${HZKSH_TEST_MEMORY:-4194304}"
+if cargo test -q --workspace --no-run >"$log" 2>&1 &&
+    (ulimit -d "$cap" && cargo test -q --workspace) >"$log" 2>&1; then
     grep -oE "[0-9]+ passed" "$log" | awk '{n += $1} END {print n " passed"}'
 else
     grep -E "^(---- |thread |failures:|test result: FAILED|error)" -A4 "$log" | head -80
