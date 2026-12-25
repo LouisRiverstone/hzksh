@@ -5,9 +5,11 @@
 //!
 //! `qr TEXT`: the QR code of any text, drawn in the terminal.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use super::io_error;
@@ -21,6 +23,12 @@ const QR_USAGE: &str = "usage: qr TEXT";
 /// The port tried first; when it is taken, the next ones.
 const FIRST_PORT: u16 = 8000;
 const TRIES: u16 = 20;
+/// Caps on what one request may send, and on requests answered at once:
+/// whoever reaches the port cannot make the shell grow without bound.
+const LINE_LIMIT: usize = 8 * 1024;
+const HEAD_LIMIT: usize = 64 * 1024;
+const HEADERS_LIMIT: usize = 100;
+const CONNECTIONS: usize = 32;
 
 /// The QR code of `text` as lines of half blocks, two modules per
 /// character row, with the quiet zone around it: dark modules print as
@@ -226,18 +234,71 @@ fn respond(stream: &mut TcpStream, status: &str, kind: &str, body: &[u8], head: 
     }
 }
 
+/// One line of at most `limit` bytes; `None` when it is longer.
+fn line_within(reader: &mut impl BufRead, limit: usize) -> std::io::Result<Option<Vec<u8>>> {
+    let mut line = Vec::new();
+    reader.take(limit as u64 + 1).read_until(b'\n', &mut line)?;
+    Ok((line.len() <= limit).then_some(line))
+}
+
+/// Turns a request down, then reads a little of what is left of it: a
+/// close with unread data would reset the connection before the answer
+/// arrives.
+fn refuse(mut stream: TcpStream, status: &str) -> Option<String> {
+    respond(&mut stream, status, "text/plain", b"refused\n", false, "");
+    let _ = stream.shutdown(std::net::Shutdown::Write);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(1)));
+    let _ = std::io::copy(&mut stream.take(1024 * 1024), &mut std::io::sink());
+    Some(format!("- {}", status.split(' ').next().unwrap_or(status)))
+}
+
+/// Answers on a thread, unless as many as allowed are being answered.
+fn accept(
+    mut stream: TcpStream,
+    root: &Path,
+    open: &Arc<AtomicUsize>,
+    sender: &std::sync::mpsc::Sender<String>,
+) {
+    let _ = stream.set_nonblocking(false);
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(30)));
+    if open.fetch_add(1, Ordering::Relaxed) >= CONNECTIONS {
+        open.fetch_sub(1, Ordering::Relaxed);
+        // Short enough for the socket's buffer: it does not block.
+        let status = "503 Service Unavailable";
+        respond(&mut stream, status, "text/plain", b"busy\n", false, "");
+        return;
+    }
+    let root = root.to_path_buf();
+    let open = open.clone();
+    let sender = sender.clone();
+    std::thread::spawn(move || {
+        if let Some(line) = handle(stream, &root) {
+            let _ = sender.send(line);
+        }
+        open.fetch_sub(1, Ordering::Relaxed);
+    });
+}
+
 /// Answers one request; returns the log line (`GET /x 200`).
 fn handle(mut stream: TcpStream, root: &Path) -> Option<String> {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
     let mut reader = BufReader::new(stream.try_clone().ok()?);
-    let mut request = String::new();
-    reader.read_line(&mut request).ok()?;
+    let Some(request) = line_within(&mut reader, LINE_LIMIT).ok()? else {
+        return refuse(stream, "400 Bad Request");
+    };
+    let request = String::from_utf8(request).ok()?;
     // The rest of the head: read and ignored.
+    let (mut headers, mut size) = (0, 0);
     loop {
-        let mut line = String::new();
-        if reader.read_line(&mut line).ok()? == 0 || line == "\r\n" || line == "\n" {
+        let line = line_within(&mut reader, HEAD_LIMIT - size).ok()?;
+        let Some(line) = line.filter(|_| headers <= HEADERS_LIMIT) else {
+            return refuse(stream, "431 Request Header Fields Too Large");
+        };
+        if line.is_empty() || line == b"\r\n" || line == b"\n" {
             break;
         }
+        headers += 1;
+        size += line.len();
     }
     let mut words = request.split_whitespace();
     let (method, target) = (words.next()?, words.next()?);
@@ -442,6 +503,7 @@ pub fn serve(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
     io.stdout.flush().map_err(io_error)?;
     let (sender, receiver) = std::sync::mpsc::channel::<String>();
     jobs::clear_interrupt();
+    let open = Arc::new(AtomicUsize::new(0));
     let status = jobs::catching_interrupts(|| -> Result<i32, ShellError> {
         loop {
             while let Ok(line) = receiver.try_recv() {
@@ -452,16 +514,7 @@ pub fn serve(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
                 return Ok(0);
             }
             match listener.accept() {
-                Ok((stream, _)) => {
-                    let _ = stream.set_nonblocking(false);
-                    let root = root.clone();
-                    let sender = sender.clone();
-                    std::thread::spawn(move || {
-                        if let Some(line) = handle(stream, &root) {
-                            let _ = sender.send(line);
-                        }
-                    });
-                }
+                Ok((stream, _)) => accept(stream, &root, &open, &sender),
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                     std::thread::sleep(Duration::from_millis(25));
                 }
@@ -497,6 +550,41 @@ mod tests {
             "text/html; charset=utf-8"
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A connected pair: what the client gets back after sending `request`
+    /// to a server with `open` requests already being answered.
+    fn answer(request: &[u8], open: usize) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (server, _) = listener.accept().unwrap();
+        let (sender, _receiver) = std::sync::mpsc::channel();
+        accept(
+            server,
+            Path::new("/nonexistent"),
+            &Arc::new(AtomicUsize::new(open)),
+            &sender,
+        );
+        let _ = client.write_all(request);
+        let _ = client.shutdown(std::net::Shutdown::Write);
+        client
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let mut reply = Vec::new();
+        let _ = client.read_to_end(&mut reply);
+        String::from_utf8_lossy(&reply).into_owned()
+    }
+
+    #[test]
+    fn oversized_and_surplus_requests_are_refused() {
+        let long = format!("GET /{} HTTP/1.1\r\n\r\n", "a".repeat(LINE_LIMIT));
+        assert!(answer(long.as_bytes(), 0).starts_with("HTTP/1.1 400"));
+        let many = format!("GET / HTTP/1.1\r\n{}\r\n", "a: b\r\n".repeat(200));
+        assert!(answer(many.as_bytes(), 0).starts_with("HTTP/1.1 431"));
+        let big = format!("GET / HTTP/1.1\r\na: {}\r\n\r\n", "b".repeat(HEAD_LIMIT));
+        assert!(answer(big.as_bytes(), 0).starts_with("HTTP/1.1 431"));
+        assert!(answer(b"GET / HTTP/1.1\r\n\r\n", CONNECTIONS).starts_with("HTTP/1.1 503"));
+        assert!(answer(b"POST / HTTP/1.1\r\n\r\n", 0).starts_with("HTTP/1.1 405"));
     }
 
     #[test]

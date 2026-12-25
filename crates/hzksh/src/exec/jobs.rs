@@ -4,9 +4,11 @@ use std::io;
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd, RawFd};
 
 use nix::errno::Errno;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, killpg, sigaction, signal};
+use nix::sys::signal::{
+    SaFlags, SigAction, SigHandler, SigSet, SigmaskHow, Signal, killpg, sigaction, signal,
+};
 use nix::sys::termios::{SetArg, Termios, tcgetattr, tcsetattr};
 use nix::sys::wait::{WaitPidFlag, WaitStatus, waitpid};
 use nix::unistd::{Pid, getpgrp, getpid, setpgid, tcsetpgrp};
@@ -164,12 +166,116 @@ pub fn child_setup(pgid: Option<Pid>, terminal: Option<RawFd>) -> io::Result<()>
     Ok(())
 }
 
-/// Restores default dispositions for the job-control signals.
+/// Signals the user ignores with `trap ''`, one bit per signal number.
+static IGNORED: AtomicU64 = AtomicU64::new(0);
+
+/// Records whether `trap ''` ignores `sig`; returns what was recorded.
+pub fn set_ignored(sig: Signal, ignored: bool) -> bool {
+    let bit = 1u64 << (sig as u32);
+    let before = match ignored {
+        true => IGNORED.fetch_or(bit, Ordering::Relaxed),
+        false => IGNORED.fetch_and(!bit, Ordering::Relaxed),
+    };
+    before & bit != 0
+}
+
+/// Restores default dispositions for the job-control signals. One the
+/// user ignores with `trap ''` stays ignored in the child, as POSIX says.
 pub fn reset_signals() {
+    let ignored = IGNORED.load(Ordering::Relaxed);
     for sig in JOB_SIGNALS.into_iter().chain([Signal::SIGHUP]) {
-        // SAFETY: restoring SIG_DFL runs no handler code.
-        let _ = unsafe { signal(sig, SigHandler::SigDfl) };
+        let handler = match ignored & (1 << (sig as u32)) {
+            0 => SigHandler::SigDfl,
+            _ => SigHandler::SigIgn,
+        };
+        // SAFETY: SIG_DFL and SIG_IGN run no handler code.
+        let _ = unsafe { signal(sig, handler) };
     }
+}
+
+/// Takes the terminal back for the shell's own group, with or without job
+/// control. `SIGTTOU` is held off: a script does not ignore it.
+pub fn take_terminal_back(control: Option<&JobControl>) {
+    if let Some(control) = control {
+        control.reclaim_terminal();
+        return;
+    }
+    let mut block = SigSet::empty();
+    block.add(Signal::SIGTTOU);
+    let before = block.thread_swap_mask(SigmaskHow::SIG_BLOCK).ok();
+    let _ = tcsetpgrp(io::stdin().as_fd(), getpgrp());
+    if let Some(before) = before {
+        let _ = before.thread_set_mask();
+    }
+}
+
+/// Reaps the processes of a job the table forgets (`disown`, a failed
+/// `fg`), each on a small thread waiting for it: a script that never
+/// looks at the table again would otherwise keep them as zombies.
+pub fn reap_later(job: &Job) {
+    for (pid, state) in &job.procs {
+        if matches!(state, ProcState::Exited(_)) {
+            continue;
+        }
+        let pid = *pid;
+        let _ = std::thread::Builder::new()
+            .name("reap".to_owned())
+            .stack_size(64 * 1024)
+            .spawn(move || while waitpid(pid, None) == Err(Errno::EINTR) {});
+    }
+}
+
+/// Runs a program as a foreground job: in its own process group, with the
+/// terminal, so Ctrl+Z leaves it in the job table. `None` when it stopped,
+/// else its status. Without job control it is only waited for.
+pub fn run_foreground(
+    shell: &mut crate::shell::Shell,
+    mut command: std::process::Command,
+    text: &str,
+) -> io::Result<Option<i32>> {
+    use std::os::unix::process::{CommandExt, ExitStatusExt};
+    let Some(control) = &shell.job_control else {
+        // SAFETY: reset_signals only changes signal dispositions.
+        unsafe {
+            command.pre_exec(|| {
+                reset_signals();
+                Ok(())
+            })
+        };
+        let status = command.status()?;
+        return Ok(Some(
+            status
+                .code()
+                .unwrap_or_else(|| 128 + status.signal().unwrap_or(0)),
+        ));
+    };
+    let terminal = Some(control.terminal_fd());
+    // SAFETY: child_setup only makes async-signal-safe calls.
+    unsafe { command.pre_exec(move || child_setup(None, terminal)) };
+    let child = command
+        .spawn()
+        .inspect_err(|_| control.reclaim_terminal())?;
+    let pid = Pid::from_raw(i32::try_from(child.id()).map_err(io::Error::other)?);
+    let _ = setpgid(pid, pid);
+    control.give_terminal(pid);
+    let mut job = Job {
+        id: 0,
+        pgid: pid,
+        procs: vec![(pid, ProcState::Running)],
+        text: text.to_owned(),
+        nohup: false,
+        dir: shell.cwd.clone(),
+        started: std::time::Instant::now(),
+        finished: None,
+    };
+    wait_job(&mut job);
+    control.reclaim_terminal();
+    if !job.is_stopped() {
+        return Ok(Some(job.status()));
+    }
+    shell.jobs.suspend(job);
+    hint_once(shell);
+    Ok(None)
 }
 
 /// Process groups to hang up when the terminal goes away: the jobs not
@@ -332,15 +438,40 @@ impl JobTable {
         }
     }
 
+    /// Takes the job at `index` out of the table.
+    pub fn remove(&mut self, index: usize) -> Job {
+        let job = self.jobs.remove(index);
+        publish(self);
+        job
+    }
+
+    /// Adds a foreground job that Ctrl+Z stopped and says so.
+    pub fn suspend(&mut self, job: Job) {
+        let id = self.add(job.pgid, Vec::new(), job.text.clone());
+        if let Some(added) = self.jobs.last_mut() {
+            added.procs = job.procs;
+            added.started = job.started;
+        }
+        publish(self);
+        eprintln!("\n[{id}]  suspended  {}", job.text);
+    }
+
     /// Collects state changes of this table's jobs without blocking. Waits
     /// per process group, so children owned by others are never reaped.
     pub fn poll(&mut self) {
         let flags = WaitPidFlag::WNOHANG | WaitPidFlag::WUNTRACED | WaitPidFlag::WCONTINUED;
+        let mut ended = false;
         for job in &mut self.jobs {
             let group = Pid::from_raw(-job.pgid.as_raw());
             while !job.is_done() {
-                let Ok(status) = waitpid(group, Some(flags)) else {
-                    break;
+                let status = match waitpid(group, Some(flags)) {
+                    Ok(status) => status,
+                    Err(Errno::ECHILD) => {
+                        // A member that left the group (`setpgid`).
+                        wait_each(job, flags);
+                        break;
+                    }
+                    Err(_) => break,
                 };
                 let Some((pid, state)) = wait_state(status) else {
                     break;
@@ -349,7 +480,12 @@ impl JobTable {
             }
             if job.is_done() && job.finished.is_none() {
                 job.finished = Some(std::time::Instant::now());
+                ended = true;
             }
+        }
+        // Its group may be reused from now on.
+        if ended {
+            publish(self);
         }
     }
 
@@ -359,6 +495,7 @@ impl JobTable {
             .into_iter()
             .partition(Job::is_done);
         self.jobs = alive;
+        publish(self);
         let color = crate::error::stderr_color();
         done.iter()
             .map(|job| with_detail(format_job(job, color), job, color))
@@ -481,7 +618,10 @@ pub fn wait_job(job: &mut Job) {
             Some(WaitPidFlag::WUNTRACED),
         );
         let Ok(status) = status else {
-            // ECHILD: someone else reaped them; nothing left to wait for.
+            // ECHILD: nothing left in the group, but a member may have
+            // moved to a group of its own.
+            wait_each(job, WaitPidFlag::WUNTRACED);
+            // Still running: someone else reaped it.
             for (_, state) in &mut job.procs {
                 if *state == ProcState::Running {
                     *state = ProcState::Exited(0);
@@ -495,6 +635,25 @@ pub fn wait_job(job: &mut Job) {
         }
         if let Some((pid, state)) = wait_state(status) {
             job.update(pid, state);
+        }
+    }
+}
+
+/// Waits for each running process of `job` by its own pid. One that is
+/// not a child of this process (a subshell's copy of the table) stays.
+fn wait_each(job: &mut Job, flags: WaitPidFlag) {
+    for (pid, state) in &mut job.procs {
+        if *state != ProcState::Running {
+            continue;
+        }
+        let Ok(status) = waitpid(*pid, Some(flags)) else {
+            continue;
+        };
+        if matches!(status, WaitStatus::Signaled(_, Signal::SIGINT, _)) {
+            note_interrupt();
+        }
+        if let Some((_, new)) = wait_state(status) {
+            *state = new;
         }
     }
 }
@@ -559,6 +718,45 @@ mod tests {
         assert_eq!(elapsed(Duration::from_secs(7)), "7s");
         assert_eq!(elapsed(Duration::from_secs(190)), "3m10s");
         assert_eq!(elapsed(Duration::from_secs(7500)), "2h05m");
+    }
+
+    // Reaped by `wait_job`, which the test is about.
+    #[allow(clippy::zombie_processes)]
+    fn spawn_grouped(words: &[&str], group: i32) -> Pid {
+        use std::os::unix::process::CommandExt;
+        let child = std::process::Command::new(words[0])
+            .args(&words[1..])
+            .process_group(group)
+            .spawn()
+            .unwrap();
+        pid(i32::try_from(child.id()).unwrap())
+    }
+
+    #[test]
+    fn a_member_that_left_the_group_keeps_its_status() {
+        let leader = spawn_grouped(&["true"], 0);
+        let escaped = spawn_grouped(&["sh", "-c", "sleep 0.2; exit 7"], 0);
+        let mut table = JobTable::default();
+        table.add(leader, vec![leader, escaped], "true | escaped".into());
+        wait_job(&mut table.jobs[0]);
+        assert_eq!(table.jobs[0].status(), 7);
+    }
+
+    #[test]
+    fn removed_and_finished_jobs_are_not_hung_up() {
+        let published = |group: i32| {
+            HANGUP_GROUPS
+                .iter()
+                .any(|slot| slot.load(Ordering::Relaxed) == group)
+        };
+        let mut table = JobTable::default();
+        table.add(pid(987_001), vec![pid(987_001)], "one".into());
+        table.add(pid(987_002), vec![pid(987_002)], "two".into());
+        table.remove(0);
+        assert!(!published(987_001));
+        table.jobs[0].procs[0].1 = ProcState::Exited(0);
+        table.take_finished();
+        assert!(!published(987_002));
     }
 
     #[test]

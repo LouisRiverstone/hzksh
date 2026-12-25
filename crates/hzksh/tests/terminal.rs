@@ -1333,3 +1333,75 @@ fn a_resize_at_the_prompt_refills_the_first_line() {
     assert!(term.seen.contains('─'), "no repaint: {:?}", term.seen);
     assert!(!term.seen.contains(&"─".repeat(40)), "{:?}", term.seen);
 }
+
+/// An editor that only sleeps, for `fc`.
+fn sleeping_editor(term: &Term) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let editor = term.home.join("editor");
+    std::fs::write(&editor, "#!/bin/sh\nsleep 30\n").unwrap();
+    std::fs::set_permissions(&editor, std::fs::Permissions::from_mode(0o755)).unwrap();
+    editor
+}
+
+#[test]
+fn ctrl_z_in_the_fc_editor_returns_to_the_prompt() {
+    let mut term = Term::start("fcstop");
+    let editor = sleeping_editor(&term);
+    term.run("echo one$((1+1))", "one2");
+    term.settle();
+    term.send(&format!("fc -e {}\r", editor.display()));
+    term.read(Duration::from_millis(800));
+    term.send("\x1a");
+    term.wait_for("suspended");
+    term.settle();
+    term.send("jobs; echo back$((1+1))\r");
+    term.wait_for("back2");
+    term.send("kill %1\r");
+    term.settle();
+}
+
+#[test]
+fn fc_does_not_write_through_a_planted_link() {
+    let tmp = Term::home_for("fclink").display().to_string();
+    let mut term = Term::start_with("fclink", &[("TMPDIR", &tmp)]);
+    term.wait_for("❯");
+    term.settle();
+    let home = term.home.display().to_string();
+    std::fs::write(term.home.join("victim"), "kept").unwrap();
+    term.run("echo one$((1+1))", "one2");
+    term.settle();
+    term.run(
+        &format!("ln -s {home}/victim {home}/hzksh-fc-$$.sh; echo linked$((1+1))"),
+        "linked2",
+    );
+    term.settle();
+    term.run("fc -e true echo; echo done$((1+1))", "done2");
+    let victim = std::fs::read_to_string(term.home.join("victim")).unwrap();
+    assert_eq!(victim, "kept");
+}
+
+#[test]
+fn an_ignored_signal_stays_ignored_in_commands() {
+    let mut term = Term::start("trapint");
+    term.run("trap '' INT; echo set$((1+1))", "set2");
+    term.settle();
+    term.run("sh -c 'kill -INT $$; echo alive$((2+2))'", "alive4");
+}
+
+#[test]
+fn onchange_commands_can_read_from_the_terminal() {
+    let mut term = Term::start("onchangetty");
+    let project = term.home.join("watched");
+    std::fs::create_dir_all(&project).unwrap();
+    term.send(&format!("cd {}\r", project.display()));
+    term.settle();
+    term.send("onchange --no-clear -- 'read x; echo got-$x-$((1+1))'\r");
+    term.read(Duration::from_millis(800));
+    term.send("hello\r");
+    term.wait_for("got-hello-2");
+    term.wait_for("waiting for changes");
+    term.send("\x03");
+    term.settle();
+    term.send("echo stopped$((1+1))\r");
+    term.wait_for("stopped2");
+}

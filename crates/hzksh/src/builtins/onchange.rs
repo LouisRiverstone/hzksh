@@ -8,13 +8,14 @@
 //! `.git`, `node_modules` and `target`, is never watched.
 
 use std::collections::{HashMap, HashSet};
-use std::io::Write;
+use std::io::{IsTerminal, Write};
+use std::os::fd::AsFd;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use nix::sys::signal::{Signal, killpg};
 use nix::sys::wait::{WaitPidFlag, WaitStatus, waitpid};
-use nix::unistd::{ForkResult, Pid};
+use nix::unistd::{ForkResult, Pid, getpgrp, tcgetpgrp, tcsetpgrp};
 
 use super::io_error;
 use crate::ShellError;
@@ -237,19 +238,61 @@ fn watch_and_run(
         };
         let _ = writeln!(io.stderr, "{}", muted(&format!("onchange: {line}{why}")));
         let started = Instant::now();
+        // The run stays in the background, so Ctrl+C reaches the shell,
+        // until it reads the terminal (or sets its modes) and stops: then
+        // it gets the terminal, or it would stay stopped for good.
+        let stdin = std::io::stdin();
+        let at_terminal = stdin.is_terminal() && tcgetpgrp(stdin.as_fd()) == Ok(getpgrp());
         let child = start(shell, program, io)?;
+        let flags = match at_terminal {
+            true => WaitPidFlag::WNOHANG | WaitPidFlag::WUNTRACED,
+            false => WaitPidFlag::WNOHANG,
+        };
+        let mut holds_terminal = false;
+        let take_back = |shell: &Shell, held: bool| {
+            if held {
+                jobs::take_terminal_back(shell.job_control.as_ref());
+            }
+        };
         // Waits for the run while it still watches: a change cuts it short.
         let mut restarted = false;
         let mut queued: Option<Vec<PathBuf>> = None;
         let status = loop {
-            match waitpid(child, Some(WaitPidFlag::WNOHANG)) {
+            match waitpid(child, Some(flags)) {
                 Ok(WaitStatus::Exited(_, code)) => break Some(code),
+                Ok(WaitStatus::Signaled(_, Signal::SIGINT, _)) if holds_terminal => {
+                    jobs::note_interrupt();
+                }
                 Ok(WaitStatus::Signaled(_, signal, _)) => break Some(128 + signal as i32),
+                Ok(WaitStatus::Stopped(_, Signal::SIGTTIN | Signal::SIGTTOU)) => {
+                    holds_terminal = tcsetpgrp(stdin.as_fd(), child).is_ok();
+                    let _ = killpg(child, Signal::SIGCONT);
+                }
+                // Ctrl+Z: the run becomes a suspended job.
+                Ok(WaitStatus::Stopped(..)) if shell.job_control.is_some() => {
+                    take_back(shell, holds_terminal);
+                    shell.jobs.suspend(jobs::Job {
+                        id: 0,
+                        pgid: child,
+                        procs: vec![(child, jobs::ProcState::Stopped)],
+                        text: line.to_owned(),
+                        nohup: false,
+                        dir: shell.cwd.clone(),
+                        started,
+                        finished: None,
+                    });
+                    return Ok(jobs::STATUS_STOPPED);
+                }
+                // A script has no job to suspend it as.
+                Ok(WaitStatus::Stopped(..)) => {
+                    let _ = killpg(child, Signal::SIGCONT);
+                }
                 Ok(_) => {}
                 Err(_) => break Some(1),
             }
             if jobs::interrupted() {
                 stop(child);
+                take_back(shell, holds_terminal);
                 let _ = writeln!(io.stderr);
                 return Ok(jobs::STATUS_INTERRUPTED);
             }
@@ -276,6 +319,7 @@ fn watch_and_run(
                 break None;
             }
         };
+        take_back(shell, holds_terminal);
         let took = crate::exec::jobs::elapsed(started.elapsed());
         let result = match status {
             _ if restarted => muted(&crate::i18n::tr("✗ cut short: files changed")),
@@ -364,8 +408,7 @@ fn start(
         }
         ForkResult::Child => {
             shell.subshell += 1;
-            let _ = nix::unistd::setpgid(Pid::from_raw(0), Pid::from_raw(0));
-            jobs::reset_signals();
+            let _ = jobs::child_setup(None, None);
             shell.job_control = None;
             let status = crate::exec::run_program(shell, program, &io.streams);
             std::process::exit(status);
@@ -376,6 +419,8 @@ fn start(
 /// Ends a run and everything it started: TERM, then KILL if it lingers.
 fn stop(child: Pid) {
     let _ = killpg(child, Signal::SIGTERM);
+    // A stopped run acts on it only once it goes on.
+    let _ = killpg(child, Signal::SIGCONT);
     let deadline = Instant::now() + Duration::from_secs(2);
     while Instant::now() < deadline {
         match waitpid(child, Some(WaitPidFlag::WNOHANG)) {

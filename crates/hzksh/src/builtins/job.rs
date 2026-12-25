@@ -119,6 +119,7 @@ pub fn fg(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, She
             "fg: no job control in this shell",
         ));
     };
+    // Still published while in the foreground: the hangup reaches it.
     let mut job = shell.jobs.jobs.remove(index);
     writeln!(io.stderr, "[{}]  continued  {}", job.id, job.text).map_err(io_error)?;
     control.give_terminal(job.pgid);
@@ -127,10 +128,15 @@ pub fn fg(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, She
         jobs::wait_job(&mut job);
     }
     control.reclaim_terminal();
+    if resumed.is_err() {
+        jobs::reap_later(&job);
+    }
+    jobs::publish(&shell.jobs);
     resumed?;
     if job.is_stopped() {
         writeln!(io.stderr, "\n[{}]  suspended  {}", job.id, job.text).map_err(io_error)?;
         shell.jobs.jobs.push(job);
+        jobs::publish(&shell.jobs);
         return Ok(STATUS_STOPPED);
     }
     Ok(job.status())
@@ -187,7 +193,7 @@ fn wait_for(shell: &mut Shell, index: usize) -> i32 {
         };
         let job = &shell.jobs.jobs[position];
         if job.is_done() {
-            return shell.jobs.jobs.remove(position).status();
+            return shell.jobs.remove(position).status();
         }
         if job.is_stopped() {
             return STATUS_STOPPED;
@@ -221,7 +227,7 @@ fn wait_any(shell: &mut Shell, operands: &[String]) -> (i32, Option<i32>) {
             };
             alive = true;
             if shell.jobs.jobs[position].is_done() {
-                let job = shell.jobs.jobs.remove(position);
+                let job = shell.jobs.remove(position);
                 let pid = job.procs.last().map(|(pid, _)| pid.as_raw());
                 return (job.status(), pid);
             }
@@ -451,9 +457,7 @@ pub fn disown(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, 
     for index in picked.into_iter().rev() {
         match keep {
             true => shell.jobs.jobs[index].nohup = true,
-            false => {
-                shell.jobs.jobs.remove(index);
-            }
+            false => jobs::reap_later(&shell.jobs.remove(index)),
         }
     }
     jobs::publish(&shell.jobs);

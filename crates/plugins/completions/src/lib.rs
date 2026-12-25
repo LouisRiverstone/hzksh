@@ -25,7 +25,11 @@ use std::io::Read;
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
+
+use nix::sys::signal::{Signal, killpg};
+use nix::unistd::Pid;
 
 use hzksh_api::{ANY_COMMAND, Candidate, Plugin, PluginConfig, PluginError, Registry};
 
@@ -134,6 +138,9 @@ fn lines_of(program: &str, args: &[&str], cwd: &Path) -> Vec<String> {
     lines_within(program, args, cwd, SLOW_TOOL)
 }
 
+/// How long the pipes may stay open once the program ended.
+const STRAGGLERS: Duration = Duration::from_millis(200);
+
 /// Runs `program` in its own process group, killed after `timeout`.
 /// Returns whether it succeeded, its stdout and its stderr.
 fn run_within(
@@ -153,15 +160,20 @@ fn run_within(
     let Ok(mut child) = child else {
         return (false, String::new(), String::new());
     };
+    let Ok(group) = i32::try_from(child.id()).map(Pid::from_raw) else {
+        return (false, String::new(), String::new());
+    };
     // Read on threads: a full pipe would otherwise stall the program.
     let drain = |pipe: Option<Box<dyn Read + Send>>| {
+        let (sender, receiver) = mpsc::channel();
         std::thread::spawn(move || {
             let mut bytes = Vec::new();
             if let Some(mut pipe) = pipe {
                 let _ = pipe.read_to_end(&mut bytes);
             }
-            String::from_utf8_lossy(&bytes).into_owned()
-        })
+            let _ = sender.send(String::from_utf8_lossy(&bytes).into_owned());
+        });
+        receiver
     };
     let stdout = drain(
         child
@@ -181,14 +193,24 @@ fn run_within(
             Ok(Some(status)) => break Some(status),
             Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(5)),
             _ => {
-                let _ = child.kill();
+                // The whole group: a grandchild would keep the pipes open.
+                let _ = killpg(group, Signal::SIGKILL);
                 let _ = child.wait();
                 break None;
             }
         }
     };
-    let out = stdout.join().unwrap_or_default();
-    let err = stderr.join().unwrap_or_default();
+    // Once it ended, whatever still holds a pipe is killed too.
+    let read = |pipe: mpsc::Receiver<String>| {
+        pipe.recv_timeout(STRAGGLERS)
+            .or_else(|_| {
+                let _ = killpg(group, Signal::SIGKILL);
+                pipe.recv_timeout(STRAGGLERS)
+            })
+            .unwrap_or_default()
+    };
+    let out = read(stdout);
+    let err = read(stderr);
     (status.is_some_and(|s| s.success()), out, err)
 }
 
@@ -227,5 +249,17 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(2));
         let lines = lines_within("printf", &["a\\n\\nb\\n"], Path::new("/"), SLOW_TOOL);
         assert_eq!(lines, ["a", "b"]);
+        // A grandchild holding the pipes does not hang either path.
+        let started = Instant::now();
+        let script = ["-c", "sleep 20 & wait"];
+        assert!(lines_within("sh", &script, Path::new("/"), Duration::from_millis(200)).is_empty());
+        let lines = lines_within(
+            "sh",
+            &["-c", "sleep 20 & echo a"],
+            Path::new("/"),
+            SLOW_TOOL,
+        );
+        assert_eq!(lines, ["a"]);
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 }

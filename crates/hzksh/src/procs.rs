@@ -2,7 +2,15 @@
 //! `port` and for Tab after `kill`. Only the user's own processes show
 //! their details; the kernel hides the others' open files.
 
+use std::io::Read;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
+use std::process::{Command, ExitStatus, Stdio};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use nix::sys::signal::{Signal, killpg};
+use nix::unistd::Pid;
 
 /// One process of the user.
 #[derive(Debug, Clone, PartialEq)]
@@ -21,6 +29,48 @@ pub struct Process {
 
 fn proc_root() -> &'static Path {
     Path::new("/proc")
+}
+
+/// How long the output may stay open once the program ended.
+const STRAGGLERS: Duration = Duration::from_millis(200);
+
+/// Runs `command` in a process group of its own and returns its status and
+/// stdout, read while it runs; `None` past `limit`. Whatever still holds
+/// the pipe then (a grandchild too) is killed with the group, so reading
+/// never outlasts the limit.
+pub fn output_in_group(mut command: Command, limit: Duration) -> Option<(ExitStatus, Vec<u8>)> {
+    let mut child = command
+        .stdout(Stdio::piped())
+        .process_group(0)
+        .spawn()
+        .ok()?;
+    let group = Pid::from_raw(i32::try_from(child.id()).ok()?);
+    let mut stdout = child.stdout.take()?;
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = stdout.read_to_end(&mut bytes);
+        let _ = sender.send(bytes);
+    });
+    let deadline = Instant::now() + limit;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            _ => {
+                let _ = killpg(group, Signal::SIGKILL);
+                let _ = child.wait();
+                return None;
+            }
+        }
+    };
+    let bytes = receiver.recv_timeout(STRAGGLERS).or_else(|_| {
+        let _ = killpg(group, Signal::SIGKILL);
+        receiver.recv_timeout(STRAGGLERS)
+    });
+    Some((status, bytes.ok()?))
 }
 
 /// Seconds since boot.

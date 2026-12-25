@@ -1,4 +1,6 @@
-//! `port N [--kill]`: who listens on a port, and an offer to stop it.
+//! `port N [--kill] [--udp]`: who listens on a port, and an offer to stop
+//! it. A Windows program that holds it over UDP only is stopped with
+//! `--udp` alone: that is rarely what blocks a server.
 
 use std::io::{IsTerminal, Write};
 
@@ -11,8 +13,9 @@ use crate::shell::Shell;
 const PORT_USAGE: &str = "PORT_USAGE";
 
 pub fn port(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
-    let usage = || ShellError::new(PORT_USAGE, "usage: port NUMBER [--kill]");
+    let usage = || ShellError::new(PORT_USAGE, "usage: port NUMBER [--kill] [--udp]");
     let kill = args.iter().any(|arg| arg == "--kill" || arg == "-k");
+    let udp_too = args.iter().any(|arg| arg == "--udp");
     let numbers: Vec<&String> = args[1..]
         .iter()
         .filter(|arg| !arg.starts_with('-'))
@@ -51,13 +54,24 @@ pub fn port(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         )
         .map_err(io_error)?;
     }
-    for (pid, name) in &windows {
+    for (pid, name, udp) in &windows {
+        let udp = if *udp { "  UDP" } else { "" };
         writeln!(
             io.stdout,
-            ":{port}  {name}  {}",
+            ":{port}  {name}  {}{udp}",
             tr(&format!("Windows pid {pid}"))
         )
         .map_err(io_error)?;
+    }
+    let (windows, spared): (Vec<_>, Vec<_>) =
+        windows.into_iter().partition(|(_, _, udp)| udp_too || !udp);
+    for (pid, name, _) in &spared {
+        let message =
+            format!("port: {name} ({pid}) holds it over UDP; `port {port} --kill --udp` stops it");
+        writeln!(io.stderr, "{}", tr(&message)).map_err(io_error)?;
+    }
+    if owners.is_empty() && windows.is_empty() {
+        return Ok(i32::from(kill));
     }
     let asks = !kill && shell.job_control.is_some() && std::io::stdin().is_terminal();
     if !kill && !asks {
@@ -79,7 +93,7 @@ pub fn port(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             status = 1;
         }
     }
-    for (pid, name) in &windows {
+    for (pid, name, _) in &windows {
         if !crate::wsl::stop_windows(*pid) {
             writeln!(
                 io.stderr,

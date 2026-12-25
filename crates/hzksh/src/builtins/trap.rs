@@ -12,6 +12,7 @@ use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction
 use super::io_error;
 use crate::ShellError;
 use crate::builtins::core::quote;
+use crate::exec::jobs;
 use crate::exec::redirect::{StdIo, Streams};
 use crate::shell::Shell;
 
@@ -49,7 +50,7 @@ pub struct Traps {
     /// Condition name (`EXIT`, `ERR`, `INT`...) → command. Empty ignores.
     actions: BTreeMap<String, String>,
     /// How each trapped signal was handled before, to restore on reset.
-    saved: HashMap<Signal, SigAction>,
+    saved: HashMap<Signal, (SigAction, bool)>,
     /// A trap is running: failures inside it do not fire `ERR` again.
     running: bool,
 }
@@ -58,9 +59,10 @@ impl Traps {
     /// Puts back every signal disposition these traps changed, for a
     /// subshell's traps once it ends.
     pub fn undo(mut self) {
-        for (signal, previous) in self.saved.drain() {
+        for (signal, (previous, ignored)) in self.saved.drain() {
             // SAFETY: restores a disposition the shell itself had.
             let _ = unsafe { sigaction(signal, &previous) };
+            jobs::set_ignored(signal, ignored);
         }
     }
 }
@@ -90,7 +92,8 @@ fn install(traps: &mut Traps, signal: Signal, handler: SigHandler) -> Result<(),
     // SAFETY: the handler only stores to an atomic; SIG_IGN runs no code.
     let previous = unsafe { sigaction(signal, &action) }
         .map_err(|errno| ShellError::new(TRAP_INSTALL_FAILED, errno.desc()))?;
-    traps.saved.entry(signal).or_insert(previous);
+    let ignored = jobs::set_ignored(signal, matches!(handler, SigHandler::SigIgn));
+    traps.saved.entry(signal).or_insert((previous, ignored));
     Ok(())
 }
 
@@ -99,9 +102,10 @@ fn reset(traps: &mut Traps, name: &str, signal: Option<Signal>) {
     let Some(signal) = signal else {
         return;
     };
-    if let Some(previous) = traps.saved.remove(&signal) {
+    if let Some((previous, ignored)) = traps.saved.remove(&signal) {
         // SAFETY: puts back a disposition the shell itself had installed.
         let _ = unsafe { sigaction(signal, &previous) };
+        jobs::set_ignored(signal, ignored);
     }
 }
 
@@ -216,7 +220,7 @@ pub fn run_pending(shell: &mut Shell, base: &Streams) {
             continue;
         }
         if signal == Signal::SIGINT {
-            crate::exec::jobs::clear_interrupt();
+            jobs::clear_interrupt();
         }
         run_action(shell, name, base);
     }
