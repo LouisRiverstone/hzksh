@@ -2,6 +2,23 @@
 # `phrases` are replaced wherever they appear; `messages` are whole lines with {fields}.
 
 phrases = [
+  "Docker's data in /var/lib/docker",
+  "rootless Docker's data in ~/.local/share/docker",
+  "with the daemon running, `docker system df` says what can go; never delete this folder by hand",
+  "container logs",
+  "rotate them: add {\"log-opts\": {\"max-size\": \"10m\"}} to /etc/docker/daemon.json and restart Docker; containers made after that use it",
+  "Podman's storage in ~/.local/share/containers/storage",
+  "`podman system df` did not answer; `podman system prune` removes what no container uses",
+  "zypper package cache",
+  "xbps package cache",
+  "systemd coredumps",
+  "crash dumps kept for debugging",
+  "rotated logs in /var/log",
+  "old *.gz and *.1 files",
+  "Flatpak runtimes",
+  "`flatpak uninstall --unused` removes the ones no app needs and asks first",
+  "the size is of all of them",
+  "thumbnail cache",
   "No such file or directory",
   "Permission denied",
   "Not a directory",
@@ -69,6 +86,8 @@ phrases = [
 ]
 
 messages = [
+  "Docker needs {sudo} here: `{sudo} hzksh clean` or add yourself to the docker group",
+  "{count} packages no longer needed: `{sudo} apt-get autoremove` removes them",
   "missing `{word}` to close the `{block}`",
   "missing `{word}` to close the loop",
   "{file}: {n} problems, the rest of the file is in use",

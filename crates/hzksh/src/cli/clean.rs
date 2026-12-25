@@ -112,6 +112,7 @@ pub fn run(args: &[String]) -> Result<(), ShellError> {
         output: &output,
         ignored: &ignored,
         windows: windows(),
+        root: PathBuf::from("/"),
         home: home.clone(),
         roots,
     };
@@ -437,6 +438,9 @@ pub fn report(found: &Found, home: &Path, took: Duration) -> String {
         };
         let _ = writeln!(out, "{:>10}  {}", "", command);
     }
+    for hint in &found.hints {
+        let _ = writeln!(out, "\n{}", tr(hint));
+    }
     let freeable: u64 = found
         .items
         .iter()
@@ -599,6 +603,7 @@ mod tests {
                 ),
             ],
             kept: 2,
+            hints: vec!["a hint".to_owned()],
         };
         let text = report(&found, home, Duration::from_millis(1500));
         assert!(text.contains("build folders of projects  3.0 GB"), "{text}");
@@ -614,5 +619,6 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("2 left out by [clean] keep"), "{text}");
+        assert!(text.contains("\na hint\n"), "{text}");
     }
 }
