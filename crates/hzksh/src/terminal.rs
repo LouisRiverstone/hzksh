@@ -112,7 +112,12 @@ pub fn before_prompt(cwd: &Path, host: &str, env: &dyn Fn(&str) -> Option<String
     if env("WT_SESSION").is_some()
         && let Some(distro) = env("WSL_DISTRO_NAME")
     {
-        out.push_str(&format!("\x1b]9;9;{}\x1b\\", windows_path(cwd, &distro)));
+        // OSC 9;9 takes the path as is: one with control characters would
+        // end the sequence and start others, so it is not sent.
+        let path = windows_path(cwd, &distro);
+        if !path.chars().any(char::is_control) {
+            out.push_str(&format!("\x1b]9;9;{path}\x1b\\"));
+        }
     }
     out
 }
@@ -315,5 +320,17 @@ mod tests {
         let separated = Config::parse("[terminal]\nseparator = true\n").unwrap();
         assert!(Integration::detect(&separated, Some("xterm"), &|_| None).separator);
         assert!(!Integration::detect(&config, Some("xterm"), &|_| None).separator);
+    }
+
+    #[test]
+    fn a_directory_with_control_characters_sends_no_windows_path() {
+        let env = |name: &str| match name {
+            "WT_SESSION" => Some("1".to_owned()),
+            "WSL_DISTRO_NAME" => Some("Ubuntu".to_owned()),
+            _ => None,
+        };
+        let out = before_prompt(Path::new("/tmp/x\x1b]0;pwned\x07"), "box", &env);
+        assert!(!out.contains("]9;9;"), "{out:?}");
+        assert!(!out.contains("\x1b]0;") && !out.contains('\x07'), "{out:?}");
     }
 }

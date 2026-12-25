@@ -86,6 +86,26 @@ impl Search {
     }
 }
 
+/// The cursor one line up or down, in the same column or at the end of a
+/// shorter line; `None` when there is no such line.
+fn line_step(text: &str, cursor: usize, up: bool) -> Option<usize> {
+    let (before, after) = text.split_at_checked(cursor)?;
+    let line_start = before.rfind('\n').map_or(0, |at| at + 1);
+    let column = before[line_start..].chars().count();
+    let target = match up {
+        true => text[..line_start.checked_sub(1)?]
+            .rfind('\n')
+            .map_or(0, |at| at + 1),
+        false => cursor + after.find('\n')? + 1,
+    };
+    let line = text[target..].split('\n').next().unwrap_or_default();
+    let offset = line
+        .char_indices()
+        .nth(column)
+        .map_or(line.len(), |(at, _)| at);
+    Some(target + offset)
+}
+
 struct Step {
     search: std::sync::Arc<Mutex<Search>>,
     older: bool,
@@ -97,6 +117,11 @@ impl KeyAction for Step {
         buffer: &mut LineBuffer,
         shell: &mut dyn Shell,
     ) -> Result<KeyOutcome, PluginError> {
+        // Inside a multi-line buffer the arrows move between its lines.
+        if let Some(cursor) = line_step(&buffer.text, buffer.cursor, self.older) {
+            buffer.cursor = cursor;
+            return Ok(KeyOutcome::Redraw);
+        }
         let Ok(mut search) = self.search.lock() else {
             return Ok(KeyOutcome::Redraw);
         };
@@ -155,5 +180,20 @@ mod tests {
         let mut search = Search::default();
         search.start("", history());
         assert_eq!(search.matches.len(), 4);
+    }
+
+    #[test]
+    fn arrows_move_between_the_lines_of_a_multi_line_buffer() {
+        let text = "for f in *\ndo é\ndone";
+        assert_eq!(line_step(text, text.len(), true), Some(16));
+        assert_eq!(line_step(text, 16, true), Some(4));
+        assert_eq!(line_step(text, 4, true), None, "first line: history");
+        assert_eq!(line_step(text, 4, false), Some(16));
+        assert_eq!(
+            line_step(text, text.len(), false),
+            None,
+            "last line: history"
+        );
+        assert_eq!(line_step("git", 3, true), None);
     }
 }

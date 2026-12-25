@@ -395,3 +395,60 @@ fn chmod_offers_modes_with_what_they_do() {
             .all(|item| item.value != "+x")
     );
 }
+
+#[test]
+fn an_alias_of_assignments_only_completes_the_command_after_it() {
+    let dir = tree("t-assign");
+    let completer = completer(dir.clone());
+    if let Ok(mut state) = completer.state.write() {
+        state
+            .aliases
+            .insert("dbg".to_owned(), "RUST_LOG=debug".to_owned());
+    }
+    assert_eq!(values(&completer, "dbg gi"), ["git"]);
+    // Used to panic: `chmod` is the command once the alias is gone.
+    assert!(values(&completer, "dbg chmod").is_empty());
+    assert!(values(&completer, "dbg chmod ").contains(&"+x".to_owned()));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn variables_in_the_directory_part_are_looked_into() {
+    let dir = tree("t-vars");
+    std::fs::write(dir.join("src/a b.rs"), "").unwrap();
+    let mut completer = completer(PathBuf::from("/"));
+    if let Ok(mut state) = completer.state.write() {
+        state
+            .values
+            .insert("TREE".to_owned(), dir.to_string_lossy().into_owned());
+    }
+    let mut inserted = |text: &str| -> Vec<String> {
+        completer
+            .complete(text, text.len())
+            .suggestions()
+            .iter()
+            .map(|s| s.value.clone())
+            .collect()
+    };
+    assert_eq!(inserted("cat $TREE/set"), ["$TREE/setup.sh"]);
+    assert_eq!(inserted("cat ${TREE}/src/a"), [r"${TREE}/src/a\ b.rs"]);
+    assert_eq!(inserted("cat \"$TREE/src/a"), ["\"$TREE/src/a b.rs\""]);
+    assert!(inserted("cat '$TREE/set").is_empty(), "plain text in '...'");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn values_put_inside_open_quotes_are_escaped() {
+    let dir = tree("t-quotes");
+    std::fs::write(dir.join("it's"), "").unwrap();
+    std::fs::write(dir.join("a$b`c.txt"), "").unwrap();
+    let mut completer = completer(dir.clone());
+    let mut inserted = |text: &str| -> String {
+        completer.complete(text, text.len()).suggestions()[0]
+            .value
+            .clone()
+    };
+    assert_eq!(inserted("cat 'it"), r"'it'\''s'");
+    assert_eq!(inserted("cat \"a"), r#""a\$b\`c.txt""#);
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -110,6 +110,11 @@ fn completion_state(shell: &Shell) -> CompletionState {
         aliases: shell.aliases.clone(),
         builtins: shell.builtins.keys().map(|k| (*k).to_owned()).collect(),
         vars,
+        values: shell
+            .vars
+            .iter()
+            .map(|(name, var)| (name.clone(), var.value.clone()))
+            .collect(),
         ls_colors: shell.var("LS_COLORS").filter(|colors| !colors.is_empty()),
         icons: crate::theme::IconMode::from_config(&shell.config),
         glyphs: crate::theme::Icons::from_config(&shell.config),
@@ -637,25 +642,52 @@ pub fn last_dir_file(shell: &Shell) -> Option<std::path::PathBuf> {
     Some(history.with_file_name("last-dir"))
 }
 
+/// The cursor a plugin asked for, moved back to the start of its character.
+fn char_start(text: &str, cursor: usize) -> usize {
+    let end = cursor.min(text.len());
+    (0..=end)
+        .rev()
+        .find(|at| text.is_char_boundary(*at))
+        .unwrap_or(0)
+}
+
 fn set_buffer(editor: &mut Reedline, buffer: &LineBuffer) {
     editor.run_edit_commands(&[
         EditCommand::Clear,
         EditCommand::InsertString(buffer.text.clone()),
         EditCommand::MoveToPosition {
-            position: buffer.cursor.min(buffer.text.len()),
+            position: char_start(&buffer.text, buffer.cursor),
             select: false,
         },
     ]);
 }
 
+/// A new file in `dir` holding `text`, readable by its owner only; never an
+/// existing one, so a link left there is not written through.
+fn edit_file(dir: &Path, text: &str) -> std::io::Result<PathBuf> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos());
+    let path = dir.join(format!("hzksh-edit-{}-{stamp}.sh", std::process::id()));
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&path)?;
+    file.write_all(text.as_bytes())?;
+    Ok(path)
+}
+
 /// `bind key --edit cmd`: opens the current buffer in `cmd` and loads the
 /// edited text back.
 fn edit_buffer(shell: &mut Shell, editor: &mut Reedline, command: &str) {
-    let path = std::env::temp_dir().join(format!("hzksh-edit-{}.sh", std::process::id()));
-    if std::fs::write(&path, editor.current_buffer_contents()).is_err() {
+    let Ok(path) = edit_file(&std::env::temp_dir(), editor.current_buffer_contents()) else {
         return;
-    }
-    run_line(shell, &format!("{command} {}", path.display()));
+    };
+    let quoted = editor::complete::escape(&crate::bytes::from_os(path.as_os_str()));
+    run_line(shell, &format!("{command} {quoted}"));
     let text = std::fs::read_to_string(&path).unwrap_or_default();
     let _ = std::fs::remove_file(&path);
     let text = text.trim_end_matches('\n').to_owned();
@@ -1367,5 +1399,29 @@ mod help_key_tests {
         assert_eq!(at("ls | grep foo", 12).as_deref(), Some("grep"));
         assert_eq!(at("cd /; tar xf a.tar", 18).as_deref(), Some("tar"));
         assert_eq!(at("   ", 2), None);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_plugin_cursor_is_moved_to_a_character_start() {
+        assert_eq!(char_start("aé", 2), 1);
+        assert_eq!(char_start("aé", 3), 3);
+        assert_eq!(char_start("aé", 99), 3);
+    }
+
+    #[test]
+    fn the_edit_file_is_new_and_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("hzksh-editfile-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = edit_file(&dir, "echo hi").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "echo hi");
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

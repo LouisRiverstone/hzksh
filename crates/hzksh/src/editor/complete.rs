@@ -21,6 +21,8 @@ pub struct CompletionState {
     pub aliases: HashMap<String, String>,
     pub builtins: Vec<String>,
     pub vars: Vec<String>,
+    /// Their values, to look inside `$HOME/...<Tab>`.
+    pub values: HashMap<String, String>,
     /// `LS_COLORS`, colors path candidates.
     pub ls_colors: Option<String>,
     pub icons: IconMode,
@@ -169,6 +171,113 @@ pub fn escape(text: &str) -> String {
         }
         if !tilde_home && " \t'\"\\$`!&|;()<>*?[]{}#".contains(c) {
             out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// `dir` with its `$VAR` and `${VAR}` replaced, to list it, and as it goes
+/// back on the line: the variables as typed, the rest escaped. `None` when
+/// it holds no known variable.
+fn expand_vars(
+    dir: &str,
+    values: &HashMap<String, String>,
+    quote: Option<char>,
+) -> Option<(String, String)> {
+    let literal = |text: &str| match quote {
+        Some(q) => quoted(text, q),
+        None => escape(text),
+    };
+    let (mut expanded, mut typed) = (String::new(), String::new());
+    let (mut rest, mut from) = (dir, 0);
+    while let Some(at) = rest[from..].find('$').map(|at| from + at) {
+        let after = &rest[at + 1..];
+        let (name, length) = match after.strip_prefix('{') {
+            Some(inner) => inner
+                .split_once('}')
+                .map_or(("", 0), |(name, _)| (name, name.len() + 2)),
+            None => {
+                let end = after
+                    .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                    .unwrap_or(after.len());
+                (&after[..end], end)
+            }
+        };
+        let Some(value) = values.get(name) else {
+            from = at + 1;
+            continue;
+        };
+        expanded.push_str(&rest[..at]);
+        expanded.push_str(value);
+        typed.push_str(&literal(&rest[..at]));
+        typed.push_str(&rest[at..=at + length]);
+        rest = &rest[at + 1 + length..];
+        from = 0;
+    }
+    if typed.is_empty() {
+        return None;
+    }
+    expanded.push_str(rest);
+    typed.push_str(&literal(rest));
+    Some((expanded, typed))
+}
+
+/// [`paths`] for the word of `line`, looking through variables in its
+/// directory part (not inside '...', where they are plain text).
+fn typed_paths(
+    word: &str,
+    quote: Option<char>,
+    dirs_only: bool,
+    state: &CompletionState,
+) -> Vec<Item> {
+    let look = PathLook::from_state(state);
+    let list = |word: &str| paths(word, &state.cwd, state.home.as_deref(), dirs_only, &look);
+    let (dir, name) = word.split_at(word.rfind('/').map_or(0, |at| at + 1));
+    // A directory really called `$x` is that directory.
+    let literal = quote == Some('\'') || state.cwd.join(dir).is_dir();
+    let Some((expanded, typed)) = (!literal)
+        .then(|| expand_vars(dir, &state.values, quote))
+        .flatten()
+    else {
+        return list(word);
+    };
+    list(&format!("{expanded}{name}"))
+        .into_iter()
+        .map(|mut item| {
+            let found = &item.value[expanded.len()..];
+            item.value = match quote {
+                Some(q) => {
+                    let close = if item.complete {
+                        q.to_string()
+                    } else {
+                        String::new()
+                    };
+                    format!("{q}{typed}{}{close}", quoted(found, q))
+                }
+                None => format!("{typed}{}", escape(found)),
+            };
+            item.verbatim = true;
+            item
+        })
+        .collect()
+}
+
+/// `text` as it goes inside the open quote `q`.
+fn quoted(text: &str, q: char) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            _ if crate::bytes::raw_byte(c).is_some() => {
+                // Only `$'...'` writes the byte: the quote closes around it.
+                out.push(q);
+                out.push_str(&escape(c.encode_utf8(&mut [0; 4])));
+                out.push(q);
+                continue;
+            }
+            '\'' if q == '\'' => out.push_str("'\\'"),
+            '"' | '$' | '`' | '\\' if q == '"' => out.push('\\'),
+            _ => {}
         }
         out.push(c);
     }
@@ -383,14 +492,21 @@ impl ShellCompleter {
         if words.first().is_some_and(|w| w == "sudo") && words.len() > 1 {
             words.remove(0);
         }
+        // `gco <Tab>` completes like `git checkout <Tab>`. An alias that is
+        // only assignments leaves the next word as the command.
+        if words.len() > 1
+            && let Some(value) = state.aliases.get(&words[0])
+        {
+            let expanded: Vec<String> = value.split_whitespace().map(str::to_owned).collect();
+            words.splice(0..1, expanded.into_iter().skip_while(|w| is_assignment(w)));
+        }
         if words.len() <= 1 {
             if word.contains('/') || word.starts_with('~') || word.starts_with('.') {
-                let look = PathLook::from_state(&state);
-                return paths(word, &state.cwd, state.home.as_deref(), false, &look);
+                return typed_paths(word, line.quote, false, &state);
             }
             return self.commands(word, &state);
         }
-        if let Some(name) = word.strip_prefix('$') {
+        if let Some(name) = word.strip_prefix('$').filter(|name| !name.contains('/')) {
             return best(state.vars.clone(), name, String::as_str)
                 .into_iter()
                 .map(|(v, positions)| {
@@ -408,13 +524,8 @@ impl ShellCompleter {
                 })
                 .collect();
         }
-        // `gco <Tab>` completes like `git checkout <Tab>`.
-        if let Some(value) = state.aliases.get(&words[0]) {
-            let expanded: Vec<String> = value.split_whitespace().map(str::to_owned).collect();
-            words.splice(0..1, expanded.into_iter().skip_while(|w| is_assignment(w)));
-        }
         if let Some(spec) = state.specs.get(&words[0]) {
-            return from_spec(spec, word, &state);
+            return from_spec(spec, word, line.quote, &state);
         }
         // `t <Tab>`: the project's tasks, each with the command it runs.
         if words[0] == "t" && words.len() == 2 && !word.starts_with('-') {
@@ -497,8 +608,7 @@ impl ShellCompleter {
                 })
                 .collect();
         }
-        let look = PathLook::from_state(&state);
-        paths(word, &state.cwd, state.home.as_deref(), dirs_only, &look)
+        typed_paths(word, line.quote, dirs_only, &state)
     }
 }
 
@@ -525,7 +635,12 @@ const CHMOD_MODES: [(&str, &str); 12] = [
 ];
 
 /// Candidates of a `complete` definition: its words, then paths.
-fn from_spec(spec: &crate::shell::CompleteSpec, word: &str, state: &CompletionState) -> Vec<Item> {
+fn from_spec(
+    spec: &crate::shell::CompleteSpec,
+    word: &str,
+    quote: Option<char>,
+    state: &CompletionState,
+) -> Vec<Item> {
     let mut items: Vec<Item> = best(spec.words.clone(), word, String::as_str)
         .into_iter()
         .map(|(value, positions)| Item {
@@ -539,15 +654,7 @@ fn from_spec(spec: &crate::shell::CompleteSpec, word: &str, state: &CompletionSt
         })
         .collect();
     if spec.dirs || spec.files {
-        let look = PathLook::from_state(state);
-        let dirs_only = !spec.files;
-        items.extend(paths(
-            word,
-            &state.cwd,
-            state.home.as_deref(),
-            dirs_only,
-            &look,
-        ));
+        items.extend(typed_paths(word, quote, !spec.files, state));
     }
     items
 }
@@ -555,8 +662,8 @@ fn from_spec(spec: &crate::shell::CompleteSpec, word: &str, state: &CompletionSt
 fn suggestion(item: Item, line: &Line, pos: usize) -> Suggestion {
     let value = match line.quote {
         _ if item.verbatim => item.value,
-        Some(q) if item.complete => format!("{q}{}{q}", item.value),
-        Some(q) => format!("{q}{}", item.value),
+        Some(q) if item.complete => format!("{q}{}{q}", quoted(&item.value, q)),
+        Some(q) => format!("{q}{}", quoted(&item.value, q)),
         None => escape(&item.value),
     };
     Suggestion {
