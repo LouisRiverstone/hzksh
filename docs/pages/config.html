@@ -184,6 +184,24 @@ icon = "*"</code></pre>
 its segment out. <code>histcmd</code> is a ready segment: the number the next
 command gets in the history.</p>
 
+<h3>Big repositories</h3>
+<pre><code>[plugins.git-status]
+untracked = false             # do not count untracked files
+max_index = 100000            # above this many tracked files, no counting</code></pre>
+<p>Above <code>max_index</code> the git segment shows the branch and a dim
+<code>?</code>. One repository can also skip untracked files with git's own
+<code>status.showUntrackedFiles=no</code>, or with
+<code>git config hzksh.untracked false</code>.</p>
+
+<h3>Pruning the history</h3>
+<pre><code>[history]
+max_entries = 100000          # keep the newest
+max_age = "365d"              # and nothing older: d, w, mo or y</code></pre>
+<p>Both are off unless set. Once a day, when a shell starts, what is over
+them is deleted for good. <code>hzksh history prune --dry-run</code> says how
+many entries that would be. Imported entries without a time only count
+towards <code>max_entries</code>.</p>
+
 <h2>Accessibility and languages</h2>
 <ul>
   <li><code>[ui] screen_reader = true</code> draws the prompt on one line, left

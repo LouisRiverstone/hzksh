@@ -142,9 +142,10 @@ pub const USAGES: [(&str, &str); 26] = [
     ),
     (
         "history",
-        "usage: hzksh history import [FILE...] | export [--format plain|json] [FILE]\n\
+        "usage: hzksh history import [FILE...] | export [--format plain|json] [FILE] | prune [--dry-run]\n\
                 import brings in another shell's history (default ~/.bash_history);\n\
-                export writes this one",
+                export writes this one;\n\
+                prune applies [history] max_entries and max_age now",
     ),
     (
         "icons",

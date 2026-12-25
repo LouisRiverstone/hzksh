@@ -302,7 +302,7 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
     ),
     (
         "complete",
-        "complete [-W words] [-d] [-f] name... / complete -r name... / complete -p",
+        "complete [-F func] [-W words] [-d] [-f] name... / complete -r name... / complete -p",
         "Sets what Tab offers after a command: a list of words, directories, files. -r removes it, -p lists the definitions.",
     ),
     (

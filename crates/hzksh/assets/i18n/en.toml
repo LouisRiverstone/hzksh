@@ -2,6 +2,7 @@
 # `phrases` are replaced wherever they appear; `messages` are whole lines with {fields}.
 
 phrases = [
+  "history pruning is off: set [history] max_entries or max_age",
   "Docker's data in /var/lib/docker",
   "rootless Docker's data in ~/.local/share/docker",
   "with the daemon running, `docker system df` says what can go; never delete this folder by hand",
@@ -86,9 +87,13 @@ phrases = [
 ]
 
 messages = [
+  "[history] max_entries: not a number above 0: {value}",
   "{path} is a link to a missing file; left as it is",
   "the history was corrupt; it is now {path} and a new one started",
   "could not read the edited line: {error}",
+  "history entries that would be removed: {count}",
+  "history entries removed: {count}",
+  "[history] max_age: not an age like \"365d\": {age}",
   "Docker needs {sudo} here: `{sudo} hzksh clean` or add yourself to the docker group",
   "{count} packages no longer needed: `{sudo} apt-get autoremove` removes them",
   "plugin {refused}: plugin {holder} already has the command `{name}`, and keeps it",

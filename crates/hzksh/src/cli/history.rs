@@ -178,7 +178,49 @@ fn default_files(home: &Path) -> Vec<PathBuf> {
     files
 }
 
-const USAGE: &str = "usage: hzksh history import [FILE...] | export [--format plain|json] [FILE]";
+const USAGE: &str = "usage: hzksh history import [FILE...] | export [--format plain|json] [FILE] | prune [--dry-run]";
+
+/// `hzksh history prune`: applies `[history] max_entries` and `max_age` now.
+fn prune(args: &[String]) -> Result<(), ShellError> {
+    let dry_run = match args {
+        [] => false,
+        [flag] if flag == "--dry-run" => true,
+        _ => return Err(ShellError::new("USAGE", USAGE)),
+    };
+    let var = |name: &str| {
+        std::env::var_os(name)
+            .map(|value| crate::bytes::from_os(&value))
+            .filter(|value| !value.is_empty())
+    };
+    let config = super::config_dir(&var)
+        .map(|dir| crate::config::Config::load(&dir.join("config.toml")).0)
+        .unwrap_or_default();
+    let (limits, mut errors) = crate::history_prune::Limits::from_config(&config);
+    if let Some(error) = errors.pop() {
+        errors.iter().for_each(ShellError::print);
+        return Err(error);
+    }
+    if limits.is_off() {
+        println!(
+            "{}",
+            crate::i18n::tr("history pruning is off: set [history] max_entries or max_age")
+        );
+        return Ok(());
+    }
+    let Some(file) = crate::editor::history_path(var("HOME").as_deref()) else {
+        return Err(ShellError::new(
+            "HISTORY_UNAVAILABLE",
+            "no history file: HOME is not set",
+        ));
+    };
+    let count = crate::history_prune::prune(&file, limits, dry_run)?;
+    let message = match dry_run {
+        true => format!("history entries that would be removed: {count}"),
+        false => format!("history entries removed: {count}"),
+    };
+    println!("{}", crate::i18n::tr(&message));
+    Ok(())
+}
 
 /// One command per line; a newline inside one is written `<\n>`, as line
 /// editors do in their history files.
@@ -266,12 +308,15 @@ fn export(args: &[String]) -> Result<(), ShellError> {
     })
 }
 
-/// `hzksh history import [FILE...]` and `hzksh history export`.
+/// `hzksh history import [FILE...]`, `export` and `prune`.
 pub fn run(args: &[String]) -> Result<(), ShellError> {
     let usage = || ShellError::new("USAGE", USAGE);
     let Some((command, files)) = args.split_first() else {
         return Err(usage());
     };
+    if command == "prune" {
+        return prune(files);
+    }
     if command == "export" {
         return export(files);
     }

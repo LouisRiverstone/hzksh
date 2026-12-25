@@ -1521,7 +1521,10 @@ pub fn run_commands(shell: &mut Shell, commands: &[Command], base: &Streams) -> 
         }
     };
     let mut running: Vec<Running> = Vec::with_capacity(streams.len());
-    let mut group = ForegroundGroup::default();
+    let mut group = ForegroundGroup {
+        keep_group: shell.keep_group,
+        ..ForegroundGroup::default()
+    };
     let mut later: std::collections::VecDeque<Streams> = streams.into();
     let several = commands.len() > 1;
     for command in commands {
@@ -1648,6 +1651,8 @@ fn pipeline_status(statuses: &[i32], pipefail: bool) -> i32 {
 /// Process group of the pipeline being started in the foreground.
 #[derive(Default)]
 struct ForegroundGroup {
+    /// See `Shell::keep_group`.
+    keep_group: bool,
     pgid: Option<Pid>,
     pids: Vec<Pid>,
     text: Vec<String>,
@@ -1673,7 +1678,9 @@ impl ForegroundGroup {
     fn join_pid(&mut self, pid: Pid) {
         self.started.get_or_insert_with(std::time::Instant::now);
         let pgid = *self.pgid.get_or_insert(pid);
-        let _ = setpgid(pid, pgid);
+        if !self.keep_group {
+            let _ = setpgid(pid, pgid);
+        }
         self.pids.push(pid);
     }
 }
@@ -1738,7 +1745,9 @@ fn run_background(shell: &mut Shell, and_or: &AndOr, base: &Streams) -> i32 {
         Ok(ForkResult::Parent { child }) => child,
         Ok(ForkResult::Child) => {
             shell.subshell += 1;
-            let _ = setpgid(Pid::from_raw(0), Pid::from_raw(0));
+            if !shell.keep_group {
+                let _ = setpgid(Pid::from_raw(0), Pid::from_raw(0));
+            }
             jobs::reset_signals();
             shell.job_control = None;
             let (status, _) = run_and_or(shell, and_or, base);
@@ -1754,7 +1763,9 @@ fn run_background(shell: &mut Shell, and_or: &AndOr, base: &Streams) -> i32 {
             return STATUS_FAILURE;
         }
     };
-    let _ = setpgid(child, child);
+    if !shell.keep_group {
+        let _ = setpgid(child, child);
+    }
     let id = shell.jobs.add(child, vec![child], describe(and_or));
     shell.last_background = Some(child.as_raw());
     if shell.job_control.is_some() {

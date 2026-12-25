@@ -1,6 +1,7 @@
 //! Line editor: reedline with hzksh's highlighter, hints, history and keys.
 
 pub mod commands;
+pub mod compfunc;
 pub mod complete;
 pub mod highlight;
 mod history;

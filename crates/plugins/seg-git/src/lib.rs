@@ -11,6 +11,8 @@ use hzksh_api::{
     Plugin, PluginConfig, PluginError, PromptCtx, Registry, Segment, SegmentOut, Side,
 };
 
+/// Gray, for a repository too big to look into.
+const UNKNOWN: u8 = 244;
 const GIT_STATUS_FAILED: &str = "GIT_STATUS_FAILED";
 
 pub struct GitStatus;
@@ -23,6 +25,10 @@ impl Plugin for GitStatus {
     fn init(&self, registry: &mut Registry, config: &PluginConfig) -> Result<(), PluginError> {
         let color = |key: &str, default: i64| u8::try_from(config.int(key, default)).unwrap_or(0);
         registry.segment(GitSegment {
+            options: Options {
+                untracked: config.bool("untracked", true),
+                max_index: usize::try_from(config.int("max_index", 0)).unwrap_or(0),
+            },
             clean: color("clean", 76),
             dirty: color("dirty", 178),
             conflict: color("conflict", 196),
@@ -31,7 +37,26 @@ impl Plugin for GitStatus {
     }
 }
 
+/// `[plugins.git-status]` settings that bound the work on big repositories.
+#[derive(Debug, Clone, Copy)]
+pub struct Options {
+    /// Count untracked files (`untracked = false` skips the walk).
+    pub untracked: bool,
+    /// Above this many index entries only the branch is shown; 0: no limit.
+    pub max_index: usize,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options {
+            untracked: true,
+            max_index: 0,
+        }
+    }
+}
+
 struct GitSegment {
+    options: Options,
     clean: u8,
     dirty: u8,
     conflict: u8,
@@ -51,6 +76,8 @@ pub struct Summary {
     pub action: Option<String>,
     /// The branch's page on the `origin` host, when it has a web page.
     pub web: Option<String>,
+    /// The index is over `max_index`: nothing was counted.
+    pub skipped: bool,
 }
 
 fn failed(error: impl std::fmt::Display) -> PluginError {
@@ -114,7 +141,31 @@ fn action(repo: &gix::Repository) -> Option<String> {
     Some(name.to_owned())
 }
 
-pub fn summarize(dir: &Path) -> Result<Summary, PluginError> {
+/// The entry count in the index header, without reading the entries.
+fn index_entries(index: &Path) -> Option<usize> {
+    use std::io::Read;
+    let mut header = [0; 12];
+    std::fs::File::open(index)
+        .ok()?
+        .read_exact(&mut header)
+        .ok()?;
+    let count = header.strip_prefix(b"DIRC")?.get(4..)?;
+    usize::try_from(u32::from_be_bytes(count.try_into().ok()?)).ok()
+}
+
+/// Whether the repository's config asks not to look for untracked files.
+fn hides_untracked(repo: &gix::Repository) -> bool {
+    let config = repo.config_snapshot();
+    config.boolean("hzksh.untracked") == Some(false)
+        || config
+            .string("status.showUntrackedFiles")
+            .is_some_and(|value| {
+                let value = value.to_string().to_ascii_lowercase();
+                matches!(value.as_str(), "no" | "false" | "off" | "0")
+            })
+}
+
+pub fn summarize(dir: &Path, options: Options) -> Result<Summary, PluginError> {
     let repo = gix::discover(dir).map_err(failed)?;
     let mut summary = Summary {
         branch: branch_name(&repo)?,
@@ -126,12 +177,20 @@ pub fn summarize(dir: &Path) -> Result<Summary, PluginError> {
         .config_snapshot()
         .string("remote.origin.url")
         .and_then(|url| web_page(&url.to_string(), &summary.branch));
+    if options.max_index > 0
+        && index_entries(&repo.index_path()).is_some_and(|count| count > options.max_index)
+    {
+        summary.stash = 0;
+        summary.skipped = true;
+        return Ok(summary);
+    }
+    let untracked = options.untracked && !hides_untracked(&repo);
     // Counting ahead/behind walks history (~3ms per side without a
     // commit-graph); it runs while the worktree is scanned.
     let walker = repo.clone();
     let counted = std::thread::scope(|scope| {
         let ahead_behind = scope.spawn(move || ahead_behind(&walker));
-        let scanned = count_changes(&repo, &mut summary);
+        let scanned = count_changes(&repo, &mut summary, untracked);
         (ahead_behind.join().ok().flatten(), scanned)
     });
     if let (Some((ahead, behind)), _) = counted {
@@ -182,7 +241,11 @@ pub fn web_page(remote: &str, branch: &str) -> Option<String> {
 }
 
 /// Staged, unstaged, untracked and conflicted entries.
-fn count_changes(repo: &gix::Repository, summary: &mut Summary) -> Result<(), PluginError> {
+fn count_changes(
+    repo: &gix::Repository,
+    summary: &mut Summary,
+    untracked: bool,
+) -> Result<(), PluginError> {
     let Some(_) = repo.workdir() else {
         return Ok(());
     };
@@ -201,7 +264,10 @@ fn count_changes(repo: &gix::Repository, summary: &mut Summary) -> Result<(), Pl
         .index(gix::worktree::IndexPersistedOrInMemory::Persisted(index))
         .index_worktree_rewrites(None)
         .index_worktree_options_mut(|options| options.thread_limit = threads)
-        .untracked_files(gix::status::UntrackedFiles::Files)
+        .untracked_files(match untracked {
+            true => gix::status::UntrackedFiles::Files,
+            false => gix::status::UntrackedFiles::None,
+        })
         .into_iter(None)
         .map_err(failed)?;
     for change in changes.flatten() {
@@ -264,18 +330,23 @@ impl Segment for GitSegment {
         let Some(cwd) = ctx.dir.cwd() else {
             return Ok(None);
         };
-        let summary = summarize(cwd)?;
+        let summary = summarize(cwd, self.options)?;
         let color = match (summary.conflicts, summary.staged + summary.unstaged) {
             (1.., _) => self.conflict,
             (0, 1..) => self.dirty,
             _ => self.clean,
         };
+        // Nothing was counted: not known to be clean.
+        let color = if summary.skipped { UNKNOWN } else { color };
         let color = if summary.action.is_some() {
             self.conflict
         } else {
             color
         };
-        let out = SegmentOut::new(describe(&summary), color).icon(hzksh_api::icons::GIT_BRANCH);
+        let mut out = SegmentOut::new(describe(&summary), color).icon(hzksh_api::icons::GIT_BRANCH);
+        if summary.skipped {
+            out = out.muted("?");
+        }
         Ok(Some(match summary.web {
             Some(url) => out.link(url),
             None => out,
@@ -356,7 +427,7 @@ mod tests {
         std::fs::write(dir.join("c"), "staged").unwrap();
         git(&["add", "c"]);
 
-        let summary = summarize(&dir).unwrap();
+        let summary = summarize(&dir, Options::default()).unwrap();
         assert_eq!(summary.branch, "trunk");
         assert_eq!(
             (summary.staged, summary.unstaged, summary.untracked),
@@ -388,7 +459,71 @@ mod tests {
         std::fs::write(repo.join("f"), "2").unwrap();
         git(&["stash", "-q"]);
         git(&["worktree", "add", "-q", "../linked"]);
-        assert_eq!(summarize(&base.join("linked")).unwrap().stash, 1);
+        assert_eq!(
+            summarize(&base.join("linked"), Options::default())
+                .unwrap()
+                .stash,
+            1
+        );
         std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn big_repos_and_the_settings_that_bound_the_work() {
+        let dir = std::env::temp_dir().join(format!("hzksh-git-big-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let git = |args: &[&str]| {
+            let status = std::process::Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+                .args(args)
+                .current_dir(&dir)
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .output()
+                .unwrap()
+                .status;
+            assert!(status.success(), "git {args:?}");
+        };
+        git(&["init", "-q", "-b", "fresh"]);
+        std::fs::write(dir.join("a"), "1").unwrap();
+        // Unborn HEAD: the branch HEAD points to, nothing fails.
+        let summary = summarize(&dir, Options::default()).unwrap();
+        assert_eq!((summary.branch.as_str(), summary.untracked), ("fresh", 1));
+
+        git(&["add", "a"]);
+        git(&["commit", "-qm", "one"]);
+        std::fs::write(dir.join("a"), "2").unwrap();
+        std::fs::write(dir.join("b"), "new").unwrap();
+        let count = |options| {
+            let summary = summarize(&dir, options).unwrap();
+            (summary.unstaged, summary.untracked, summary.skipped)
+        };
+        let no_untracked = Options {
+            untracked: false,
+            ..Options::default()
+        };
+        assert_eq!(count(no_untracked), (1, 0, false));
+        for (key, value) in [
+            ("status.showUntrackedFiles", "no"),
+            ("hzksh.untracked", "false"),
+        ] {
+            git(&["config", key, value]);
+            assert_eq!(count(Options::default()), (1, 0, false), "{key}");
+            git(&["config", "--unset", key]);
+        }
+        assert_eq!(count(Options::default()), (1, 1, false));
+        let limit = |max_index| Options {
+            max_index,
+            ..Options::default()
+        };
+        // One entry in the index: at the limit it counts, above it does not.
+        assert_eq!(count(limit(1)), (1, 1, false));
+        std::fs::write(dir.join("c"), "3").unwrap();
+        git(&["add", "c"]);
+        assert_eq!(count(limit(1)), (0, 0, true));
+
+        git(&["checkout", "-q", "--detach"]);
+        let branch = summarize(&dir, Options::default()).unwrap().branch;
+        assert!(branch.starts_with('@') && branch.len() >= 8, "{branch}");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }
