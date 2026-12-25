@@ -1,5 +1,6 @@
 //! npm, bun, pnpm, yarn: subcommands and the `scripts` of the nearest
 //! `package.json` after `run` (or directly, where the manager allows it).
+//! npx, bunx, pnpx and `pnpm dlx`: the programs in `node_modules/.bin`.
 
 use std::path::Path;
 
@@ -66,6 +67,41 @@ pub fn scripts(dir: &Path) -> Vec<Candidate> {
         .collect()
 }
 
+pub const RUNNERS: [&str; 3] = ["npx", "bunx", "pnpx"];
+
+/// Names in every `node_modules/.bin` from `dir` upwards.
+fn bins(dir: &Path) -> Vec<Candidate> {
+    let mut names: Vec<String> = dir
+        .ancestors()
+        .filter_map(|d| std::fs::read_dir(d.join("node_modules/.bin")).ok())
+        .flat_map(|entries| entries.flatten())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect();
+    names.sort();
+    names.dedup();
+    names.into_iter().map(Candidate::new).collect()
+}
+
+/// The program to run is the first word that is not an option.
+fn first_argument(ctx: &CompletionCtx<'_>, from: usize) -> bool {
+    !ctx.current_word().starts_with('-')
+        && ctx
+            .words
+            .get(from..ctx.current)
+            .is_some_and(|before| before.iter().all(|w| w.starts_with('-')))
+}
+
+pub struct Runner;
+
+impl Completer for Runner {
+    fn complete(&self, ctx: &CompletionCtx<'_>) -> Result<Vec<Candidate>, PluginError> {
+        Ok(match first_argument(ctx, 1) {
+            true => bins(ctx.cwd),
+            false => Vec::new(),
+        })
+    }
+}
+
 pub struct PackageManager(pub &'static str);
 
 impl Completer for PackageManager {
@@ -86,6 +122,9 @@ impl Completer for PackageManager {
             }
             return Ok(found);
         }
+        if self.0 == "pnpm" && ctx.words[1] == "dlx" && first_argument(ctx, 2) {
+            return Ok(bins(ctx.cwd));
+        }
         match ctx.words[1].as_str() {
             "run" | "run-script" if ctx.current == 2 => Ok(scripts(ctx.cwd)),
             _ => Ok(Vec::new()),
@@ -96,6 +135,37 @@ impl Completer for PackageManager {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn runners_offer_the_local_programs() {
+        let dir = std::env::temp_dir().join(format!("hzksh-npxcomp-{}", std::process::id()));
+        let inner = dir.join("src/deep");
+        std::fs::create_dir_all(&inner).unwrap();
+        for bin in ["node_modules/.bin/tsc", "src/node_modules/.bin/vite"] {
+            std::fs::create_dir_all(dir.join(bin).parent().unwrap()).unwrap();
+            std::fs::write(dir.join(bin), "").unwrap();
+        }
+        let complete = |completer: &dyn Completer, words: &[&str]| -> Vec<String> {
+            let words: Vec<String> = words.iter().map(|w| (*w).to_owned()).collect();
+            let ctx = CompletionCtx {
+                words: &words,
+                current: words.len() - 1,
+                cwd: &inner,
+            };
+            completer
+                .complete(&ctx)
+                .unwrap()
+                .into_iter()
+                .map(|c| c.value)
+                .collect()
+        };
+        assert_eq!(complete(&Runner, &["npx", ""]), ["tsc", "vite"]);
+        assert_eq!(complete(&Runner, &["bunx", "--bun", "t"]), ["tsc", "vite"]);
+        assert!(complete(&Runner, &["npx", "tsc", ""]).is_empty());
+        let pnpm = PackageManager("pnpm");
+        assert_eq!(complete(&pnpm, &["pnpm", "dlx", ""]), ["tsc", "vite"]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn scripts_from_the_nearest_package_json() {

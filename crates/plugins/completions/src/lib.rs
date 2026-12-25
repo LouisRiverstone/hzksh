@@ -12,6 +12,7 @@ mod cargo;
 mod docker;
 mod git;
 pub mod help;
+mod journalctl;
 mod kubectl;
 pub mod make;
 pub mod node;
@@ -23,9 +24,9 @@ mod tools;
 
 use std::io::Read;
 use std::os::unix::process::CommandExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::mpsc;
+use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use nix::sys::signal::{Signal, killpg};
@@ -44,7 +45,13 @@ impl Plugin for Completions {
     }
     fn init(&self, registry: &mut Registry, _: &PluginConfig) -> Result<(), PluginError> {
         registry.completer("git", git::Git);
-        registry.completer("docker", docker::Docker);
+        for program in docker::PROGRAMS {
+            registry.completer(program, docker::Docker::new(program));
+        }
+        for runner in node::RUNNERS {
+            registry.completer(runner, node::Runner);
+        }
+        registry.completer("journalctl", journalctl::Journalctl::default());
         for manager in node::MANAGERS {
             registry.completer(manager, node::PackageManager(manager));
         }
@@ -214,8 +221,48 @@ fn run_within(
     (status.is_some_and(|s| s.success()), out, err)
 }
 
-/// Trimmed, non-empty output lines of a successful run.
+/// How long a list asked to a program is reused: Tab again is instant.
+const FRESH: Duration = Duration::from_secs(10);
+/// Lists kept at once; the oldest goes first.
+const CACHED: usize = 64;
+
+type Key = (String, Vec<String>, PathBuf);
+
+static LISTS: Mutex<Vec<(Key, Instant, Vec<String>)>> = Mutex::new(Vec::new());
+
+/// Trimmed, non-empty output lines of a successful run, reused for [`FRESH`].
 fn lines_within(program: &str, args: &[&str], cwd: &Path, timeout: Duration) -> Vec<String> {
+    let key: Key = (
+        program.to_owned(),
+        args.iter().map(|arg| (*arg).to_owned()).collect(),
+        cwd.to_path_buf(),
+    );
+    if let Ok(lists) = LISTS.lock()
+        && let Some((_, _, lines)) = lists
+            .iter()
+            .find(|(k, at, _)| *k == key && at.elapsed() < FRESH)
+    {
+        return lines.clone();
+    }
+    let lines = lines_now(program, args, cwd, timeout);
+    // A failure is asked again: the daemon may have just started.
+    if !lines.is_empty()
+        && let Ok(mut lists) = LISTS.lock()
+    {
+        remember(&mut lists, key, lines.clone());
+    }
+    lines
+}
+
+fn remember(lists: &mut Vec<(Key, Instant, Vec<String>)>, key: Key, lines: Vec<String>) {
+    lists.retain(|(k, at, _)| *k != key && at.elapsed() < FRESH);
+    if lists.len() >= CACHED {
+        lists.remove(0);
+    }
+    lists.push((key, Instant::now(), lines));
+}
+
+fn lines_now(program: &str, args: &[&str], cwd: &Path, timeout: Duration) -> Vec<String> {
     let (ok, out, _) = run_within(program, args, cwd, timeout);
     if !ok {
         return Vec::new();
@@ -240,6 +287,26 @@ fn output_within(program: &str, args: &[&str], cwd: &Path, timeout: Duration) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lists_are_reused_for_a_while() {
+        let dir = std::env::temp_dir().join(format!("hzksh-lists-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // Counts its runs in `runs`, prints the count.
+        let script = ["-c", "echo x >> runs; wc -l < runs"];
+        let first = lines_within("sh", &script, &dir, SLOW_TOOL);
+        assert_eq!(lines_within("sh", &script, &dir, SLOW_TOOL), first);
+        assert_eq!(std::fs::read_to_string(dir.join("runs")).unwrap(), "x\n");
+
+        let mut lists = Vec::new();
+        for n in 0..CACHED + 5 {
+            let key = (n.to_string(), Vec::new(), PathBuf::new());
+            remember(&mut lists, key, vec!["a".to_owned()]);
+        }
+        assert_eq!(lists.len(), CACHED);
+        assert_eq!(lists[0].0.0, "5", "the oldest went first");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn slow_programs_are_cut_off() {

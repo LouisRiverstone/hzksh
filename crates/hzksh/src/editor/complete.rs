@@ -160,6 +160,152 @@ fn is_assignment(word: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+/// A command that runs another: what of its words comes before the command.
+struct Wrapper {
+    name: &'static str,
+    /// Short options that take a value (`-u USER`, or attached `-uUSER`).
+    short: &'static str,
+    /// Long options that take the next word as value (without `=`).
+    long: &'static [&'static str],
+    /// `NAME=value` words may come before the command.
+    assignments: bool,
+    /// Arguments of its own before the command (`timeout DURATION cmd`).
+    args: usize,
+}
+
+const fn wrapper(
+    name: &'static str,
+    short: &'static str,
+    long: &'static [&'static str],
+) -> Wrapper {
+    Wrapper {
+        name,
+        short,
+        long,
+        assignments: false,
+        args: 0,
+    }
+}
+
+const WRAPPERS: [Wrapper; 17] = [
+    Wrapper {
+        assignments: true,
+        ..wrapper(
+            "sudo",
+            "ugCDhpRrtTU",
+            &[
+                "--user",
+                "--group",
+                "--chdir",
+                "--host",
+                "--prompt",
+                "--role",
+                "--type",
+                "--close-from",
+                "--chroot",
+                "--command-timeout",
+                "--other-user",
+            ],
+        )
+    },
+    wrapper("doas", "uaC", &[]),
+    Wrapper {
+        assignments: true,
+        ..wrapper("env", "uCS", &["--unset", "--chdir", "--split-string"])
+    },
+    wrapper("nohup", "", &[]),
+    wrapper("time", "fo", &["--format", "--output"]),
+    wrapper("nice", "n", &["--adjustment"]),
+    wrapper("ionice", "cnpPu", &["--class", "--classdata"]),
+    Wrapper {
+        args: 1,
+        ..wrapper("timeout", "sk", &["--signal", "--kill-after"])
+    },
+    wrapper("watch", "nq", &["--interval", "--equexit"]),
+    wrapper(
+        "xargs",
+        "nILPdEsa",
+        &[
+            "--max-args",
+            "--max-procs",
+            "--delimiter",
+            "--arg-file",
+            "--max-lines",
+            "--max-chars",
+        ],
+    ),
+    wrapper("command", "", &[]),
+    wrapper("exec", "a", &[]),
+    wrapper("stdbuf", "ioe", &["--input", "--output", "--error"]),
+    Wrapper {
+        args: 1,
+        ..wrapper("chrt", "TPD", &[])
+    },
+    // The CPU mask, or the list after `-c`.
+    Wrapper {
+        args: 1,
+        ..wrapper("taskset", "", &[])
+    },
+    wrapper(
+        "strace",
+        "oepsabPSuEIXO",
+        &["--output", "--trace", "--attach", "--user", "--env"],
+    ),
+    // hzksh's `with NAME... -- command`.
+    wrapper("with", "", &[]),
+];
+
+/// Where the command run by the wrapper `words[0]` starts; `None` while the
+/// word under the cursor (the last) still belongs to the wrapper.
+fn wrapped_at(words: &[String]) -> Option<usize> {
+    let first = words.first()?;
+    let wrapper = WRAPPERS.iter().find(|w| w.name == first)?;
+    let last = words.len().checked_sub(1).filter(|last| *last > 0)?;
+    if wrapper.name == "with" {
+        let dashes = words[..last].iter().position(|w| w == "--")?;
+        return Some(dashes + 1);
+    }
+    let mut at = 1;
+    while at < last {
+        let word = words[at].as_str();
+        if word == "--" {
+            at += 1;
+            break;
+        }
+        if !word.starts_with('-') {
+            break;
+        }
+        let takes_next = match word.strip_prefix("--") {
+            Some(_) => wrapper.long.contains(&word),
+            None => word
+                .char_indices()
+                .skip(1)
+                .find(|(_, c)| wrapper.short.contains(*c))
+                .is_some_and(|(i, c)| i + c.len_utf8() == word.len()),
+        };
+        at += if takes_next { 2 } else { 1 };
+    }
+    // The cursor is on an option, or on the value one takes.
+    if at > last || (at == last && words[last].starts_with('-')) {
+        return None;
+    }
+    let mut args = wrapper.args;
+    while at < last && (args > 0 || (wrapper.assignments && is_assignment(&words[at]))) {
+        args -= usize::from(!(wrapper.assignments && is_assignment(&words[at])));
+        at += 1;
+    }
+    let own = args > 0 || (wrapper.assignments && is_assignment(&words[at]));
+    (!own).then_some(at)
+}
+
+/// Drops wrappers and their own words (`sudo -u bob timeout 5`), leaving
+/// the command they run.
+fn skip_wrappers(words: &mut Vec<String>) {
+    while let Some(at) = wrapped_at(words) {
+        words.drain(..at);
+    }
+}
+
 /// Backslash-escapes what the shell would otherwise interpret.
 pub fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -489,9 +635,7 @@ impl ShellCompleter {
             .skip_while(|w| is_assignment(w))
             .cloned()
             .collect();
-        if words.first().is_some_and(|w| w == "sudo") && words.len() > 1 {
-            words.remove(0);
-        }
+        skip_wrappers(&mut words);
         // `gco <Tab>` completes like `git checkout <Tab>`. An alias that is
         // only assignments leaves the next word as the command.
         if words.len() > 1
@@ -499,6 +643,8 @@ impl ShellCompleter {
         {
             let expanded: Vec<String> = value.split_whitespace().map(str::to_owned).collect();
             words.splice(0..1, expanded.into_iter().skip_while(|w| is_assignment(w)));
+            // `alias please=sudo`.
+            skip_wrappers(&mut words);
         }
         if words.len() <= 1 {
             if word.contains('/') || word.starts_with('~') || word.starts_with('.') {

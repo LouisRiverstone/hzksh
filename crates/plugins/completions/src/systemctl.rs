@@ -79,34 +79,22 @@ impl Completer for Systemctl {
         if !TAKE_UNITS.contains(&subcommand.as_str()) {
             return Ok(Vec::new());
         }
-        let scope = if user { "--user" } else { "--system" };
-        let mut lines = super::lines_within(
-            "systemctl",
-            &[
-                scope,
-                "list-unit-files",
-                "--no-legend",
-                "--no-pager",
-                "--plain",
-            ],
-            ctx.cwd,
-            super::SLOW_TOOL,
-        );
-        lines.extend(super::lines_within(
-            "systemctl",
-            &[
-                scope,
-                "list-units",
-                "--all",
-                "--no-legend",
-                "--no-pager",
-                "--plain",
-            ],
-            ctx.cwd,
-            super::SLOW_TOOL,
-        ));
-        Ok(units(&lines).into_iter().map(Candidate::new).collect())
+        Ok(unit_candidates(user, ctx.cwd))
     }
+}
+
+/// Every installed or loaded unit, of the system or the user's manager.
+pub fn unit_candidates(user: bool, cwd: &std::path::Path) -> Vec<Candidate> {
+    let scope = if user { "--user" } else { "--system" };
+    let list = |command: &[&str]| {
+        let mut args = vec![scope];
+        args.extend(command);
+        args.extend(["--no-legend", "--no-pager", "--plain"]);
+        super::lines_within("systemctl", &args, cwd, super::SLOW_TOOL)
+    };
+    let mut lines = list(&["list-unit-files"]);
+    lines.extend(list(&["list-units", "--all"]));
+    units(&lines).into_iter().map(Candidate::new).collect()
 }
 
 #[cfg(test)]
