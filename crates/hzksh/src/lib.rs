@@ -18,6 +18,7 @@ pub mod error;
 pub mod estimate;
 pub mod exec;
 pub mod fmt;
+mod fsx;
 pub mod guard;
 pub mod hints;
 pub mod i18n;

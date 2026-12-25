@@ -1585,7 +1585,7 @@ impl Memory {
 /// `30d`, `4w`, `12h` in seconds; `None` for anything else, `off` too.
 pub fn period(text: &str) -> Option<u64> {
     let text = text.trim();
-    let (number, unit) = text.split_at(text.len().checked_sub(1)?);
+    let (number, unit) = text.split_at(text.char_indices().next_back()?.0);
     let number: u64 = number.parse().ok().filter(|number| *number > 0)?;
     let scale = match unit {
         "h" => 3600,
@@ -1593,7 +1593,7 @@ pub fn period(text: &str) -> Option<u64> {
         "w" => 7 * DAY,
         _ => return None,
     };
-    Some(number * scale)
+    number.checked_mul(scale)
 }
 
 /// Where the measures in the background keep what they found.
@@ -1648,5 +1648,12 @@ mod remind_tests {
             Memory::read(Path::new("/nonexistent/clean")),
             Memory::default()
         );
+    }
+
+    #[test]
+    fn a_period_that_cannot_be_read_is_no_period() {
+        for bad in ["4週", "é", "999999999999999999w"] {
+            assert_eq!(period(bad), None, "{bad}");
+        }
     }
 }

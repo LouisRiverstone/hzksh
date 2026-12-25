@@ -28,8 +28,10 @@ pub enum Origin {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
-    /// Cargo package name.
+    /// Dependency name in the build project: the crate's name in Rust code.
     pub name: String,
+    /// Cargo package name, when `--name` gave the dependency another one.
+    pub package: Option<String>,
     pub origin: Origin,
 }
 
@@ -39,8 +41,13 @@ impl Entry {
         self.name.replace('-', "_")
     }
 
+    /// The name Cargo and Cargo.lock know the crate by.
+    pub fn package(&self) -> &str {
+        self.package.as_deref().unwrap_or(&self.name)
+    }
+
     pub fn dependency(&self) -> String {
-        match &self.origin {
+        let spec = match &self.origin {
             Origin::Path(path) => format!("{{ path = {path:?} }}"),
             Origin::Git {
                 url,
@@ -52,6 +59,10 @@ impl Entry {
             } => {
                 format!("{{ git = {url:?}, {kind} = {value:?} }}")
             }
+        };
+        match &self.package {
+            Some(package) => spec.replacen('{', &format!("{{ package = {package:?},"), 1),
+            None => spec,
         }
     }
 }
@@ -101,6 +112,7 @@ pub fn load(file: &Path) -> Result<Vec<Entry>, ShellError> {
         };
         entries.push(Entry {
             name: name.clone(),
+            package: field("package"),
             origin,
         });
     }
@@ -121,6 +133,9 @@ pub fn save(file: &Path, entries: &[Entry]) -> Result<(), ShellError> {
                     spec.insert(kind.clone(), value.clone().into());
                 }
             }
+        }
+        if let Some(package) = &entry.package {
+            spec.insert("package".into(), package.clone().into());
         }
         plugins.insert(entry.name.clone(), spec.into());
     }
@@ -149,10 +164,12 @@ mod tests {
         let entries = vec![
             Entry {
                 name: "hello".into(),
+                package: None,
                 origin: Origin::Path("/p/hello".into()),
             },
             Entry {
                 name: "hzk-weather".into(),
+                package: None,
                 origin: Origin::Git {
                     url: "https://x/w".into(),
                     reference: Some(("tag".into(), "v1".into())),

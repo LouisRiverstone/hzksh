@@ -282,10 +282,17 @@ pub fn check_in_background(state_path: PathBuf) {
     });
 }
 
-/// `install.sh` arguments for the binary at `binary`: a binary in `/usr`
-/// came from a distro package, anything else is replaced in place.
+/// Whether `binary` belongs to a distro package: `/usr/local` does not.
+pub(crate) fn packaged(binary: &Path) -> bool {
+    ["/usr/bin", "/usr/sbin", "/bin", "/sbin"]
+        .iter()
+        .any(|dir| binary.starts_with(dir))
+}
+
+/// `install.sh` arguments for the binary at `binary`: one from a distro
+/// package is left to it, anything else is replaced in place.
 pub fn install_mode(binary: &Path) -> (Vec<&'static str>, Option<PathBuf>) {
-    if binary.starts_with("/usr") {
+    if packaged(binary) {
         return (Vec::new(), None);
     }
     (vec!["--binary"], binary.parent().map(Path::to_path_buf))
@@ -372,8 +379,9 @@ pub fn install(version: &str) -> Result<(), ShellError> {
     let failed = |message: String| ShellError::new(UPDATE_INSTALL_FAILED, message);
     let binary = crate::builtins::current_binary().map_err(|e| failed(e.to_string()))?;
     let tag = format!("v{version}");
-    let dir = std::env::temp_dir().join(format!("hzksh-update-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).map_err(|e| failed(format!("{}: {e}", dir.display())))?;
+    // Private and new: what is downloaded here is run.
+    let dir = crate::fsx::private_temp_dir("hzksh-update")
+        .map_err(|e| failed(format!("{}: {e}", std::env::temp_dir().display())))?;
     let script = dir.join("install.sh");
     let assets = ["install.sh", "SHA256SUMS", "SHA256SUMS.minisig"];
     let downloaded = steps.run(&format!("downloading hzksh {version}"), |_| {
@@ -709,6 +717,10 @@ mod tests {
     #[test]
     fn package_installs_use_the_distro_package() {
         assert_eq!(install_mode(Path::new("/usr/bin/hzksh")), (vec![], None));
+        assert_eq!(
+            install_mode(Path::new("/usr/local/bin/hzksh")).1,
+            Some(PathBuf::from("/usr/local/bin"))
+        );
         assert_eq!(
             install_mode(Path::new("/home/u/.local/bin/hzksh")),
             (vec!["--binary"], Some(PathBuf::from("/home/u/.local/bin")))

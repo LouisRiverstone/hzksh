@@ -253,13 +253,14 @@ fn shown(path: &Path) -> String {
 
 /// Writes `text` over `path`, keeping the old file as `config.toml.bak`.
 pub(super) fn save(path: &Path, text: &str) -> Result<(), ShellError> {
-    if path.exists() {
-        std::fs::copy(path, path.with_extension("toml.bak")).map_err(io)?;
-    }
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(io)?;
     }
-    std::fs::write(path, text).map_err(io)
+    if path.exists() {
+        let old = std::fs::read(path).map_err(io)?;
+        crate::fsx::write_atomic(&path.with_extension("toml.bak"), &old).map_err(io)?;
+    }
+    crate::fsx::write_atomic(path, text.as_bytes()).map_err(io)
 }
 
 fn set(compiled: &[Box<dyn Plugin>], key: &str, raw: &str) -> Result<(), ShellError> {
@@ -276,10 +277,13 @@ fn set(compiled: &[Box<dyn Plugin>], key: &str, raw: &str) -> Result<(), ShellEr
         ));
     }
     let config = Config::parse(&text)?;
-    let scratch = std::env::temp_dir().join(format!("hzksh-config-{}.toml", std::process::id()));
-    std::fs::write(&scratch, &text).map_err(io)?;
-    let (plugins, segments) = known_names(compiled, &scratch);
-    let _ = std::fs::remove_file(&scratch);
+    let dir = crate::fsx::private_temp_dir("hzksh-config").map_err(io)?;
+    let scratch = dir.join("config.toml");
+    let written = std::fs::File::create_new(&scratch)
+        .and_then(|mut file| std::io::Write::write_all(&mut file, text.as_bytes()));
+    let names = written.map(|()| known_names(compiled, &scratch));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (plugins, segments) = names.map_err(io)?;
     let problems = config.problems(&plugins, &segments);
     let (here, elsewhere): (Vec<_>, Vec<_>) = problems
         .into_iter()
@@ -527,5 +531,41 @@ mod tests {
         let (text, changed) = migrate_in("[prompt]\nstyle = \"a\"\ndesign = \"b\"\n");
         assert_eq!(changed.len(), 1);
         assert_eq!(text, "[prompt]\ndesign = \"b\"\n");
+    }
+
+    #[test]
+    fn save_replaces_the_file_whole_and_keeps_links() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let dir = std::env::temp_dir().join(format!("hzksh-save-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (real, link) = (dir.join("dotfiles.toml"), dir.join("config.toml"));
+        std::fs::write(&real, "old\n").unwrap();
+        std::fs::set_permissions(&real, PermissionsExt::from_mode(0o600)).unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let before = std::fs::metadata(&real).unwrap().ino();
+        save(&link, "new\n").unwrap();
+        let after = std::fs::metadata(&real).unwrap();
+        assert_ne!(after.ino(), before, "renamed over, not rewritten");
+        assert_eq!(after.permissions().mode() & 0o777, 0o600);
+        assert!(std::fs::symlink_metadata(&link).unwrap().is_symlink());
+        assert_eq!(std::fs::read_to_string(&link).unwrap(), "new\n");
+        let bak = link.with_extension("toml.bak");
+        assert_eq!(std::fs::read_to_string(bak).unwrap(), "old\n");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 3, "no leftovers");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_quoted_key_is_found_again() {
+        let value = Value::Boolean(true);
+        let (once, line) = set_in("", "aliases", "my.key", &value);
+        let (twice, again) = set_in(&once, "aliases", "my.key", &value);
+        assert_eq!((once.as_str(), line), (twice.as_str(), again));
+        assert!(
+            !unset_in(&once, "aliases", "my.key")
+                .unwrap()
+                .contains("my.key")
+        );
     }
 }

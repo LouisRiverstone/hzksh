@@ -83,16 +83,19 @@ fn add_to_shells(binary: &Path) -> Result<(), ShellError> {
     run_as_root(&words, &format!("add {path} to {SHELLS}"))
 }
 
+/// Removes the lines of file `$2` that are exactly `$1`, taken as text,
+/// not as a pattern. The new file is renamed over the old, with its mode.
+const REMOVE_LINE: &str = "new=\"$2.hzksh-new\"
+cp -p \"$2\" \"$new\" || exit 1
+grep -vxF -- \"$1\" \"$2\" > \"$new\"
+if [ $? -le 1 ] && mv -f \"$new\" \"$2\"; then exit 0; fi
+rm -f \"$new\"
+exit 1";
+
 /// Takes `binary` out of `/etc/shells`, as root.
 pub(crate) fn remove_from_shells(binary: &Path) -> Result<(), ShellError> {
     let path = binary.display().to_string();
-    let delete = [
-        "sh",
-        "-c",
-        "sed -i \"\\|^$1\\$|d\" /etc/shells",
-        "sh",
-        &path,
-    ];
+    let delete = ["sh", "-c", REMOVE_LINE, "sh", &path, SHELLS];
     let words: Vec<&str> = match found("remove-shell") {
         true => vec!["remove-shell", &path],
         false => delete.to_vec(),
@@ -191,6 +194,27 @@ pub fn run(args: &[String]) -> Result<(), ShellError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn removes_only_the_line_that_is_the_path() {
+        use std::os::unix::fs::PermissionsExt;
+        let file = std::env::temp_dir().join(format!("hzksh-shells-{}", std::process::id()));
+        for path in ["/o.p/a|b/hzksh", "/o/[x]*/hzksh"] {
+            let others = "/bin/sh\n/oxp/a|b/hzksh\n/o/x/hzksh\n";
+            std::fs::write(&file, format!("{path}\n{others}")).unwrap();
+            std::fs::set_permissions(&file, PermissionsExt::from_mode(0o640)).unwrap();
+            let status = Command::new("sh")
+                .args(["-c", REMOVE_LINE, "sh", path])
+                .arg(&file)
+                .status()
+                .unwrap();
+            assert!(status.success());
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), others);
+            let mode = std::fs::metadata(&file).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o640);
+        }
+        std::fs::remove_file(file).unwrap();
+    }
 
     #[test]
     fn finds_the_binary_among_the_shells() {
