@@ -121,7 +121,7 @@ pub fn element_key(
         .iter()
         .filter_map(|key| key.parse::<i64>().ok())
         .max()
-        .map_or(0, |last| last + 1);
+        .map_or(0, |last: i64| last.saturating_add(1));
     Ok((end + index >= 0).then(|| (end + index).to_string()))
 }
 
@@ -254,25 +254,31 @@ fn custom_ifs(env: &dyn ExpandEnv) -> Option<String> {
 
 /// `value` split on the characters of `ifs`. Runs of whitespace separators
 /// count as one; each other separator ends a field, so `a::b` with `IFS=:`
-/// gives `a`, ``, `b`.
+/// gives `a`, ``, `b`. Whitespace around such a separator is part of it.
 fn split_ifs(value: &str, ifs: &str) -> Vec<String> {
     let mut fields = Vec::new();
     let mut current = String::new();
     let mut pending = false;
+    // Whitespace ended the last field: a separator right after it adds none.
+    let mut spaced = false;
     for c in value.chars() {
         if !ifs.contains(c) {
             current.push(c);
             pending = true;
+            spaced = false;
             continue;
         }
         if c.is_whitespace() {
             if pending {
                 fields.push(std::mem::take(&mut current));
                 pending = false;
+                spaced = true;
             }
             continue;
         }
-        fields.push(std::mem::take(&mut current));
+        if !std::mem::take(&mut spaced) {
+            fields.push(std::mem::take(&mut current));
+        }
         pending = false;
     }
     if pending {
@@ -377,6 +383,14 @@ fn replace(value: &str, pattern: &Pattern, with: &str, mode: ReplaceMode) -> Str
     let bounds = boundaries(value);
     let chars: Vec<char> = value.chars().collect();
     let mut out = String::with_capacity(value.len());
+    let matches_empty_at = |at: usize| pattern.ends_from(&chars, at).contains(&at);
+    // `${X/#/with}` inserts at the start: no longer match begins there.
+    if mode == ReplaceMode::Prefix
+        && matches_empty_at(0)
+        && !pattern.ends_from(&chars, 0).iter().any(|end| *end > 0)
+    {
+        return format!("{with}{value}");
+    }
     let mut index = 0;
     while index < chars.len() {
         let anchored_out = mode == ReplaceMode::Prefix && index > 0;
@@ -402,6 +416,9 @@ fn replace(value: &str, pattern: &Pattern, with: &str, mode: ReplaceMode) -> Str
         }
         index = end;
     }
+    if mode == ReplaceMode::Suffix && matches_empty_at(chars.len()) {
+        out.push_str(with);
+    }
     out
 }
 
@@ -409,13 +426,15 @@ fn replace(value: &str, pattern: &Pattern, with: &str, mode: ReplaceMode) -> Str
 fn slice<T: Clone>(items: &[T], offset: i64, length: Option<i64>) -> Vec<T> {
     let len = items.len() as i64;
     let start = match offset {
-        o if o < 0 => (len + o).max(0),
+        // Before the first item: nothing.
+        o if o < 0 && len + o < 0 => return Vec::new(),
+        o if o < 0 => len + o,
         o => o.min(len),
     };
     let end = match length {
         None => len,
         Some(l) if l < 0 => (len + l).max(start),
-        Some(l) => (start + l).min(len),
+        Some(l) => start.saturating_add(l).min(len),
     };
     items[start as usize..end.max(start) as usize].to_vec()
 }
@@ -1014,12 +1033,14 @@ fn sequence(text: &str) -> Option<Vec<String>> {
 
 /// `first` to `last` (either direction) by `step`, bounded in size.
 fn range(first: i64, last: i64, step: u64) -> Option<Vec<i64>> {
-    let count = first.abs_diff(last) / step + 1;
+    let count = (first.abs_diff(last) / step).checked_add(1)?;
     if count > MAX_BRACE_WORDS as u64 {
         return None;
     }
-    let step = step as i64 * if last < first { -1 } else { 1 };
-    Some((0..count as i64).map(|i| first + i * step).collect())
+    // Every value lies between `first` and `last`, so wrapping is exact.
+    let step = (step as i64).wrapping_mul(if last < first { -1 } else { 1 });
+    let value = |i: i64| first.wrapping_add(i.wrapping_mul(step));
+    Some((0..count as i64).map(value).collect())
 }
 
 /// The alternatives of the brace group opening at `open`, and where it

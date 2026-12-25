@@ -1192,3 +1192,86 @@ fn the_version_variable_is_the_binary_version() {
         format!("{}\n", env!("CARGO_PKG_VERSION"))
     );
 }
+
+#[test]
+fn exec_in_a_substitution_does_not_replace_the_shell() {
+    assert_eq!(hzksh(r#"x=$(exec echo hi); echo "got $x""#).0, "got hi\n");
+    let status = "x=$(exec sh -c 'exit 5'; echo no); echo \"$? [$x]\"";
+    assert_eq!(hzksh(status).0, "5 []\n");
+    assert_eq!(
+        hzksh("x=$(exec hzksh-nope 2>/dev/null); echo $?").0,
+        "127\n"
+    );
+    let trapped = "x=$(trap 'echo T' EXIT; exec echo hi); echo \"$x\"";
+    assert_eq!(hzksh(trapped).0, "hi\n");
+    // Its redirections stay inside.
+    let fds = "x=$(exec 2>&1; ls /hzksh-nope); test -n \"$x\" && echo caught; \
+               y=$(exec >/dev/null); echo out; \
+               z=$(exec 3>&1); { echo no >&3; } 2>/dev/null; echo $?";
+    assert_eq!(hzksh(fds).0, "caught\nout\n1\n");
+}
+
+#[test]
+fn command_substitution_keeps_its_state_to_itself() {
+    assert_eq!(hzksh("set -- a b; y=$(shift); echo $1").0, "a\n");
+    assert_eq!(
+        hzksh("x=$(f(){ echo leaked; }); f 2>/dev/null; echo $?").0,
+        "127\n"
+    );
+    let aliases =
+        "alias k=true; x=$(unalias k; alias q=true); alias k; alias q 2>/dev/null; echo $?";
+    assert_eq!(hzksh(aliases).0, "k=true\n1\n");
+    assert_eq!(hzksh("umask 022; x=$(umask 077); umask").0, "0022\n");
+    assert_eq!(hzksh("x=$(pushd /); dirs -p | wc -l").0.trim(), "1");
+}
+
+#[test]
+fn a_substitution_ends_at_its_own_parenthesis() {
+    let case = "x=$(case a in a) echo yes;; esac); echo $x";
+    assert_eq!(hzksh(case), ("yes\n".into(), 0));
+    let nested = "x=$(case b in (a) echo 1;; @(b|c)) case c in c) echo 2;; esac;; esac); echo $x";
+    assert_eq!(hzksh(nested), ("2\n".into(), 0));
+    let comment = "x=$(echo hi # don't )\n); echo $x; y=$(echo case in esac ${#x} a#b); echo $y";
+    assert_eq!(hzksh(comment).0, "hi\ncase in esac 2 a#b\n");
+}
+
+#[test]
+fn xor_assigns() {
+    assert_eq!(hzksh("a=5; (( a ^= 1 )); echo $a").0, "4\n");
+}
+
+#[test]
+fn anchored_empty_patterns_insert() {
+    let source = r#"a=(x y); echo "${a[@]/#/-I}"; v=abc; echo ${v/%/!} ${v/#/<}; e=; echo "${e/#/x}${e/%/y}" "${v/z/q}${v//}""#;
+    assert_eq!(hzksh(source).0, "-Ix -Iy\nabc! <abc\nxy abcabc\n");
+}
+
+#[test]
+fn a_word_after_the_duplicate_redirect_takes_both_streams() {
+    let file = std::env::temp_dir().join(format!("hzksh-both-{}", std::process::id()));
+    let source = format!(
+        "{{ echo out; echo err >&2; }} >& '{0}'; cat '{0}'; echo x 2>& nope 2>/dev/null; echo $?",
+        file.display()
+    );
+    assert_eq!(hzksh(&source).0, "out\nerr\n1\n");
+    std::fs::remove_file(file).unwrap();
+}
+
+#[test]
+fn huge_numbers_and_offsets_do_not_overflow() {
+    let max = i64::MAX;
+    let slice = format!(
+        "x=hello; echo ${{x:1:{max}}}; echo [${{x: -10}}]; a=(1 2 3); echo [${{a[@]: -9:2}}]"
+    );
+    assert_eq!(hzksh(&slice).0, "ello\n[]\n[]\n");
+    let index = format!("a[{max}]=z; echo [${{a[-1]}}]");
+    assert_eq!(hzksh(&index).1, 0);
+    let range = format!("echo {{{}..{max}}}", i64::MIN);
+    assert_eq!(hzksh(&range).0, format!("{{{}..{max}}}\n", i64::MIN));
+}
+
+#[test]
+fn ifs_spaces_belong_to_the_delimiter_next_to_them() {
+    let source = r#"set -o posix; IFS=" :"; v="a :b : c::d"; for f in $v; do echo -n "[$f]"; done"#;
+    assert_eq!(hzksh(source).0, "[a][b][c][][d]");
+}

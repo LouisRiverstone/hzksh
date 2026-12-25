@@ -26,7 +26,7 @@ pub mod trash;
 mod vars;
 mod winpath;
 pub use vars::env_diff;
-mod limits;
+pub(crate) mod limits;
 mod options;
 mod printf;
 mod run;

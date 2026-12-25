@@ -520,7 +520,7 @@ impl Lexer {
         while let Some(c) = self.peek() {
             if matches!(c, '<' | '>') && self.peek_at(1) == Some('(') {
                 self.pos += 2;
-                let source = self.until_closing('(', ')', "process substitution")?;
+                let source = self.until_substitution_end("process substitution")?;
                 word.push(Part::ProcSub {
                     source,
                     output: c == '>',
@@ -755,12 +755,12 @@ impl Lexer {
                 }
                 // `$((cmd) | x)`: a command substitution starting with `(`.
                 self.pos = start + 1;
-                let source = self.until_closing('(', ')', "command substitution")?;
+                let source = self.until_substitution_end("command substitution")?;
                 word.push(Part::Cmd { source, quoted });
             }
             Some('(') => {
                 self.pos += 1;
-                let source = self.until_closing('(', ')', "command substitution")?;
+                let source = self.until_substitution_end("command substitution")?;
                 word.push(Part::Cmd { source, quoted });
             }
             // `$[expr]`: the old form of `$((expr))`.
@@ -818,6 +818,119 @@ impl Lexer {
         Ok(())
     }
 
+    /// Reads the commands of a `$(...)` or `<(...)` up to its `)`. A `)`
+    /// that ends a `case` pattern or sits in a comment does not close it.
+    fn until_substitution_end(&mut self, what: &str) -> Result<String, ShellError> {
+        let start = self.pos;
+        let mut depth = 1;
+        // The open `case`s, each with the parenthesis depth it started at.
+        let mut cases: Vec<(usize, CaseState)> = Vec::new();
+        let mut word_start = true;
+        let mut command_position = true;
+        while let Some(c) = self.bump() {
+            let at_word_start = std::mem::replace(&mut word_start, false);
+            let case = cases.last().copied();
+            let in_pattern = case == Some((depth, CaseState::Pattern));
+            match c {
+                '\\' => {
+                    // A line continuation leaves the next word where it was.
+                    if self.bump() == Some('\n') {
+                        word_start = at_word_start;
+                    }
+                }
+                '\'' => self.skip_until('\'', what)?,
+                '"' => self.skip_double(what)?,
+                '#' if at_word_start => {
+                    while self.peek().is_some_and(|c| c != '\n') {
+                        self.pos += 1;
+                    }
+                }
+                ' ' | '\t' => word_start = true,
+                // `(a)` as a pattern; `@(a|b)` nests like any parenthesis.
+                '(' => {
+                    let extended = self.pos >= 2
+                        && matches!(self.chars[self.pos - 2], '?' | '*' | '+' | '@' | '!');
+                    if !in_pattern || extended {
+                        depth += 1;
+                    }
+                    word_start = true;
+                    command_position = !in_pattern;
+                }
+                ')' => {
+                    word_start = true;
+                    command_position = true;
+                    if in_pattern {
+                        cases.pop();
+                        cases.push((depth, CaseState::Body));
+                        continue;
+                    }
+                    depth -= 1;
+                    if depth == 0 {
+                        return Ok(self.chars[start..self.pos - 1].iter().collect());
+                    }
+                }
+                ';' => {
+                    word_start = true;
+                    command_position = true;
+                    // `;;`, `;&` and `;;&` lead to the next pattern.
+                    if case == Some((depth, CaseState::Body))
+                        && matches!(self.peek(), Some(';' | '&'))
+                    {
+                        self.pos += 1;
+                        self.eat('&');
+                        cases.pop();
+                        cases.push((depth, CaseState::Pattern));
+                    }
+                }
+                '\n' | '&' | '|' => {
+                    word_start = true;
+                    command_position = c == '\n' || !in_pattern;
+                }
+                '<' | '>' => word_start = true,
+                _ if at_word_start => {
+                    let mut word = String::from(c);
+                    while let Some(next) = self.peek().filter(|c| !ends_keyword(*c)) {
+                        word.push(next);
+                        self.pos += 1;
+                    }
+                    // Quoted or expanded text right after: not a keyword.
+                    if self
+                        .peek()
+                        .is_some_and(|c| matches!(c, '\'' | '"' | '\\' | '$' | '`'))
+                    {
+                        command_position = false;
+                        continue;
+                    }
+                    let starts_command = std::mem::replace(
+                        &mut command_position,
+                        matches!(
+                            word.as_str(),
+                            "then" | "do" | "else" | "elif" | "if" | "while" | "until" | "!" | "{"
+                        ),
+                    );
+                    match (word.as_str(), case) {
+                        ("in", Some((level, CaseState::Subject))) => {
+                            cases.pop();
+                            cases.push((level, CaseState::Pattern));
+                            command_position = true;
+                        }
+                        ("esac", Some((_, CaseState::Pattern | CaseState::Body)))
+                            if starts_command =>
+                        {
+                            cases.pop();
+                        }
+                        ("case", _) if starts_command && !in_pattern => {
+                            cases.push((depth, CaseState::Subject));
+                        }
+                        _ => {}
+                    }
+                }
+                _ => {}
+            }
+        }
+        Err(incomplete(what))
+    }
+
     /// Reads up to the matching `close`, honoring nesting and quotes, and
     /// returns the text in between.
     fn until_closing(&mut self, open: char, close: char, what: &str) -> Result<String, ShellError> {
@@ -865,6 +978,23 @@ impl Lexer {
             }
         }
     }
+}
+
+/// Where the scan of a substitution is inside a `case`.
+#[derive(Clone, Copy, PartialEq)]
+enum CaseState {
+    /// Between `case` and `in`.
+    Subject,
+    Pattern,
+    /// The commands after a pattern's `)`.
+    Body,
+}
+
+fn ends_keyword(c: char) -> bool {
+    matches!(
+        c,
+        ' ' | '\t' | '\n' | ';' | '&' | '|' | '(' | ')' | '<' | '>' | '\'' | '"' | '\\' | '$' | '`'
+    )
 }
 
 /// Splits `text` at the first `separator` not escaped with `\\`.

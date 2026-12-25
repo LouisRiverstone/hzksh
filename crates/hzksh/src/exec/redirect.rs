@@ -197,6 +197,17 @@ impl Streams {
         let open_error =
             |error: io::Error| ShellError::new(REDIRECT_OPEN_FAILED, format!("{target}: {error}"));
         let path = cwd.join(crate::bytes::path(target));
+        // `>& file` is `&> file`; a number or `-` there names a descriptor.
+        let names_fd = target
+            .trim_end_matches('-')
+            .chars()
+            .all(|c| c.is_ascii_digit());
+        let kind = match kind {
+            RedirectKind::Duplicate if fd == 1 && target != "-" && !names_fd => {
+                RedirectKind::WriteBoth
+            }
+            other => other,
+        };
         let overwrites = matches!(kind, RedirectKind::Write | RedirectKind::WriteBoth);
         if noclobber && overwrites && path.is_file() {
             let message = format!("{target}: cannot overwrite existing file");

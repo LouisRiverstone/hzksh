@@ -25,9 +25,9 @@ use crate::ShellError;
 use crate::parse::ast::{AndOr, Command, Connector, Pipeline, Program, SimpleCommand};
 use crate::parse::expand::{ExpandEnv, expand_command, expand_joined};
 use crate::parse::parse;
-use crate::shell::{Builtin, Shell};
+use crate::shell::{Builtin, InProcess, Shell};
 use jobs::{Job, ProcState};
-use redirect::{Io, StdIo, Streams};
+use redirect::{Io, ShellFds, StdIo, Streams};
 
 pub const CMD_NOT_FOUND: &str = "CMD_NOT_FOUND";
 pub const EXEC_SPAWN_FAILED: &str = "EXEC_SPAWN_FAILED";
@@ -459,7 +459,7 @@ pub fn resolve_key(shell: &mut Shell, name: &str, index: &str) -> Result<String,
         .iter()
         .filter_map(|key| key.parse::<i64>().ok())
         .max()
-        .map_or(0, |last| last + 1);
+        .map_or(0, |last: i64| last.saturating_add(1));
     if end + position < 0 {
         let message = format!("{name}[{index}]: bad array subscript");
         return Err(ShellError::new(ARRAY_BAD_SUBSCRIPT, message));
@@ -563,8 +563,9 @@ pub fn nested<T>(
     result
 }
 
-/// Runs `source` with stdout captured, like `$(...)`. Variable and directory
-/// changes made inside do not leak out, as in a subshell.
+/// Runs `source` with stdout captured, like `$(...)`. What it changes in the
+/// shell (variables, directory, functions, aliases, descriptors, `umask`)
+/// does not leak out, as in a subshell.
 pub fn capture(shell: &mut Shell, source: &str) -> Result<String, ShellError> {
     nested(shell, "$(...)", |shell| capture_nested(shell, source))
 }
@@ -578,6 +579,24 @@ fn capture_nested(shell: &mut Shell, source: &str) -> Result<String, ShellError>
         reader.read_to_end(&mut output).map(|_| output)
     });
 
+    let saved_fds = shell
+        .fds
+        .iter()
+        .map(|(number, fd)| Ok((*number, fd.try_clone()?)))
+        .collect::<io::Result<ShellFds>>()
+        .map_err(spawn_error)?;
+    let saved_positional = shell.positional.clone();
+    let saved_functions = shell.functions.clone();
+    let saved_places = shell.function_places.clone();
+    let saved_aliases = shell.aliases.clone();
+    let saved_owners = shell.alias_owners.clone();
+    let saved_dirs = shell.dir_stack.clone();
+    let saved_umask = crate::builtins::limits::current_umask();
+    let saved_substitution = shell.substitution.replace(InProcess {
+        pid: std::process::id(),
+        replaced: Vec::new(),
+        execed: false,
+    });
     let saved_vars = shell.vars.clone();
     let saved_cwd = shell.cwd.clone();
     let saved_options = shell.options;
@@ -597,8 +616,23 @@ fn capture_nested(shell: &mut Shell, source: &str) -> Result<String, ShellError>
     if let Some(code) = shell.exit_requested.take() {
         status = code;
     }
-    crate::builtins::trap::run_exit(shell, &base);
+    if !shell.in_process().is_some_and(|running| running.execed) {
+        crate::builtins::trap::run_exit(shell, &base);
+    }
     drop(base);
+    // Before reading: a redirected stream may still hold the pipe open.
+    let ended = std::mem::replace(&mut shell.substitution, saved_substitution);
+    for (target, saved) in ended.into_iter().flat_map(|running| running.replaced).rev() {
+        restore_std(target, saved);
+    }
+    shell.fds = saved_fds;
+    shell.positional = saved_positional;
+    shell.functions = saved_functions;
+    shell.function_places = saved_places;
+    shell.aliases = saved_aliases;
+    shell.alias_owners = saved_owners;
+    shell.dir_stack = saved_dirs;
+    crate::builtins::limits::restore_umask(saved_umask);
     std::mem::replace(&mut shell.traps, saved_traps).undo();
     shell.exit_requested = None;
     shell.options = saved_options;
@@ -617,6 +651,21 @@ fn capture_nested(shell: &mut Shell, source: &str) -> Result<String, ShellError>
         .map_err(|_| ShellError::new(EXEC_SPAWN_FAILED, "output reader panicked"))?
         .map_err(spawn_error)?;
     Ok(crate::bytes::decode_vec(output))
+}
+
+/// Puts a standard stream back as it was before a `$(...)` redirected it.
+fn restore_std(target: i32, saved: Option<std::os::fd::OwnedFd>) {
+    use std::os::fd::AsRawFd;
+    match saved {
+        // SAFETY: dup2 onto 0-2 only replaces the shell's standard streams.
+        Some(fd) => unsafe {
+            nix::libc::dup2(fd.as_raw_fd(), target);
+        },
+        // SAFETY: closes a standard stream that was closed before.
+        None => unsafe {
+            nix::libc::close(target);
+        },
+    }
 }
 
 /// A variable for a child's environment, raw bytes restored.
@@ -1301,7 +1350,7 @@ fn assign_declared(shell: &mut Shell, arrays: &[Assigned], stderr: &Io) -> i32 {
     0
 }
 
-fn exit_code(status: std::process::ExitStatus) -> i32 {
+pub(crate) fn exit_code(status: std::process::ExitStatus) -> i32 {
     if let Some(code) = status.code() {
         return code;
     }
