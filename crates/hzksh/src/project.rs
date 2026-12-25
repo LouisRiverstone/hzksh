@@ -150,17 +150,15 @@ fn ask(file: &Path) -> Option<(bool, bool)> {
 }
 
 fn keep(file: &Path, dir: &Path, answer: bool) -> std::io::Result<()> {
-    if let Some(parent) = file.parent() {
-        std::fs::create_dir_all(parent)?;
+    // A line break in the name would write lines about other folders.
+    if dir.to_string_lossy().contains(['\n', '\r']) {
+        return Ok(());
     }
     let word = match answer {
         true => "allow",
         false => "deny",
     };
-    let mut out = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(file)?;
+    let mut out = hzksh_api::paths::open_private(file, true)?;
     writeln!(out, "{word} {}", dir.display())
 }
 

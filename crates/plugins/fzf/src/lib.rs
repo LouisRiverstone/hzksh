@@ -266,7 +266,7 @@ fn pick(
 pub fn quote(text: &str) -> String {
     let plain = text
         .chars()
-        .all(|c| c.is_alphanumeric() || "-_./~+=:,@%".contains(c));
+        .all(|c| c.is_alphanumeric() || "-_./+=:,@%".contains(c));
     match plain && !text.is_empty() {
         true => text.to_owned(),
         false => format!("'{}'", text.replace('\'', r"'\''")),
@@ -459,6 +459,9 @@ mod tests {
         assert_eq!(quote("my file.txt"), "'my file.txt'");
         assert_eq!(quote("it's"), r"'it'\''s'");
         assert_eq!(quote("$HOME"), "'$HOME'");
+        // A file named `~` must not become the home folder.
+        assert_eq!(quote("~"), "'~'");
+        assert_eq!(quote("~/x"), "'~/x'");
     }
 
     #[test]

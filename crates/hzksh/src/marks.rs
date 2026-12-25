@@ -2,6 +2,7 @@
 //! (or `cd @NAME/sub`) goes back to it from anywhere. Kept in
 //! `marks.toml` next to the history.
 
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use crate::ShellError;
@@ -61,9 +62,30 @@ pub fn save(path: &Path, marks: &[(String, PathBuf)]) -> Result<(), ShellError> 
         })
         .collect();
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(io)?;
+        hzksh_api::paths::create_private_dir(dir).map_err(io)?;
     }
-    std::fs::write(path, toml::to_string(&table).unwrap_or_default()).map_err(io)
+    let text = toml::to_string(&table).unwrap_or_default();
+    crate::fsx::write_atomic(path, text.as_bytes()).map_err(io)?;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).map_err(io)
+}
+
+/// Applies `change` to the marks as they are on disk now and saves them,
+/// under a lock: two shells never lose each other's marks.
+pub fn update(
+    path: &Path,
+    change: impl FnOnce(&mut Vec<(String, PathBuf)>) -> Result<(), ShellError>,
+) -> Result<(), ShellError> {
+    let io =
+        |error: std::io::Error| ShellError::new(MARK_IO, format!("{}: {error}", path.display()));
+    if let Some(dir) = path.parent() {
+        hzksh_api::paths::create_private_dir(dir).map_err(io)?;
+    }
+    let lock = hzksh_api::paths::open_private(&path.with_extension("lock"), true).map_err(io)?;
+    lock.lock().map_err(io)?;
+    let mut marks = load(path)?;
+    change(&mut marks)?;
+    marks.sort_unstable();
+    save(path, &marks)
 }
 
 /// `@NAME` or `@NAME/rest` as a directory: `None` when `word` is not a
@@ -133,6 +155,28 @@ mod tests {
         assert!(!valid_name(""));
         assert!(!valid_name("a b"));
         assert!(!valid_name("a/b"));
+    }
+
+    #[test]
+    fn shells_marking_at_once_lose_nothing() {
+        let dir = crate::fsx::private_temp_dir("hzksh-marks-race").unwrap();
+        let path = dir.join("marks.toml");
+        std::thread::scope(|scope| {
+            for n in 0..16 {
+                let path = &path;
+                scope.spawn(move || {
+                    update(path, |marks| {
+                        marks.push((format!("m{n}"), PathBuf::from("/srv")));
+                        Ok(())
+                    })
+                    .unwrap();
+                });
+            }
+        });
+        assert_eq!(load(&path).unwrap().len(), 16);
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

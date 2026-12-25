@@ -30,11 +30,11 @@ pub fn mark(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, Sh
         ));
     }
     let path = file(shell)?;
-    let mut saved = marks::load(&path)?;
-    saved.retain(|(own, _)| *own != name);
-    saved.push((name, shell.cwd.clone()));
-    saved.sort_unstable();
-    marks::save(&path, &saved)?;
+    marks::update(&path, |saved| {
+        saved.retain(|(own, _)| *own != name);
+        saved.push((name, shell.cwd.clone()));
+        Ok(())
+    })?;
     Ok(0)
 }
 
@@ -64,21 +64,22 @@ pub fn unmark(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, 
         return Err(ShellError::new(MARK_USAGE, "usage: unmark NAME..."));
     }
     let path = file(shell)?;
-    let mut saved = marks::load(&path)?;
     let names: Vec<&str> = args[1..]
         .iter()
         .map(|name| name.trim_start_matches('@'))
         .collect();
-    if let Some(name) = names
-        .iter()
-        .find(|name| !saved.iter().any(|(own, _)| own == *name))
-    {
-        return Err(ShellError::new(
-            marks::MARK_NOT_FOUND,
-            format!("no such mark `@{name}`; `marks` lists them"),
-        ));
-    }
-    saved.retain(|(own, _)| !names.contains(&own.as_str()));
-    marks::save(&path, &saved)?;
+    marks::update(&path, |saved| {
+        if let Some(name) = names
+            .iter()
+            .find(|name| !saved.iter().any(|(own, _)| own == *name))
+        {
+            return Err(ShellError::new(
+                marks::MARK_NOT_FOUND,
+                format!("no such mark `@{name}`; `marks` lists them"),
+            ));
+        }
+        saved.retain(|(own, _)| !names.contains(&own.as_str()));
+        Ok(())
+    })?;
     Ok(0)
 }

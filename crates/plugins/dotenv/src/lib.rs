@@ -1,6 +1,7 @@
 //! `dotenv`: entering a directory with a `.env` file exports its variables.
 //! The first time for each directory it asks; "always" and "never" are kept
-//! in `~/.local/share/hzksh/dotenv`.
+//! in `~/.local/share/hzksh/dotenv`; "always" holds while the file stays
+//! the same.
 //!
 //! ```toml
 //! [plugins.dotenv]
@@ -16,6 +17,7 @@ use std::io::{BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
 use hzksh_api::{Hook, HookEvent, Plugin, PluginConfig, PluginError, Registry, Shell};
+use sha2::{Digest, Sha256};
 
 pub struct Dotenv;
 
@@ -108,20 +110,44 @@ impl Trust {
         lookup(&text, dir)
     }
 
-    fn remember(&self, dir: &Path, decision: Decision) -> std::io::Result<()> {
-        if let Some(parent) = self.file.parent() {
-            std::fs::create_dir_all(parent)?;
+    /// Keeps the answer; "always" also keeps the hash of what was allowed.
+    fn remember(&self, dir: &Path, decision: Decision, content: &str) -> std::io::Result<()> {
+        // A line break in the name would write lines about other folders.
+        if dir.to_string_lossy().contains(['\n', '\r']) {
+            return Ok(());
         }
         let word = match decision {
             Decision::Always => "allow",
             Decision::Never => "deny",
         };
-        let mut file = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.file)?;
-        writeln!(file, "{word} {}", dir.display())
+        let mut file = hzksh_api::paths::open_private(&self.file, true)?;
+        writeln!(file, "{word} {}", dir.display())?;
+        if decision == Decision::Always {
+            writeln!(file, "{} {}", digest(content), dir.display())?;
+        }
+        Ok(())
     }
+
+    /// "always" was said about this very content.
+    fn allows(&self, dir: &Path, content: &str) -> bool {
+        let dir = dir.to_string_lossy();
+        std::fs::read_to_string(&self.file).is_ok_and(|text| {
+            text.lines()
+                .rev()
+                .filter_map(|line| line.split_once(' '))
+                .find(|(word, path)| word.starts_with("sha256:") && *path == dir)
+                .is_some_and(|(word, _)| word == digest(content))
+        })
+    }
+}
+
+/// `sha256:<hex>` of `content`.
+fn digest(content: &str) -> String {
+    let hex: String = Sha256::digest(content.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    format!("sha256:{hex}")
 }
 
 /// The last answer recorded for `dir` in the trust file's `text`.
@@ -162,15 +188,22 @@ struct Load {
 }
 
 impl Load {
-    fn allowed(&self, shell: &dyn Shell, dir: &Path, env_file: &Path) -> bool {
+    fn allowed(&self, shell: &dyn Shell, dir: &Path, env_file: &Path, content: &str) -> bool {
         if !self.ask {
             return true;
         }
         let trust = Trust::from_shell(shell);
         match trust.as_ref().and_then(|trust| trust.lookup(dir)) {
-            Some(Decision::Always) => return true,
+            // A changed file is asked about again.
+            Some(Decision::Always)
+                if trust
+                    .as_ref()
+                    .is_some_and(|trust| trust.allows(dir, content)) =>
+            {
+                return true;
+            }
             Some(Decision::Never) => return false,
-            None => {}
+            _ => {}
         }
         // Scripts and pipes never block on a question.
         if !std::io::stdin().is_terminal() {
@@ -191,7 +224,7 @@ impl Load {
             Answer::No => false,
             Answer::Remember(decision) => {
                 if let Some(trust) = trust {
-                    let _ = trust.remember(dir, decision);
+                    let _ = trust.remember(dir, decision, content);
                 }
                 decision == Decision::Always
             }
@@ -210,7 +243,7 @@ impl Hook for Load {
         let Ok(text) = std::fs::read_to_string(&env_file) else {
             return Ok(());
         };
-        if !self.allowed(shell, &dir, &env_file) {
+        if !self.allowed(shell, &dir, &env_file, &text) {
             return Ok(());
         }
         for (key, value) in parse(&text) {
@@ -252,6 +285,27 @@ mod tests {
         assert_eq!(lookup(text, Path::new("/p/a")), Some(Decision::Always));
         assert_eq!(lookup(text, Path::new("/p/b")), Some(Decision::Never));
         assert_eq!(lookup(text, Path::new("/p")), None);
+    }
+
+    #[test]
+    fn always_holds_for_the_same_content_and_names_cannot_forge_lines() {
+        let dir = std::env::temp_dir().join(format!("hzksh-trust-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let trust = Trust {
+            file: dir.join("dotenv"),
+        };
+        let project = Path::new("/p/a");
+        trust.remember(project, Decision::Always, "A=1").unwrap();
+        assert!(trust.allows(project, "A=1"));
+        assert!(!trust.allows(project, "A=2"));
+        trust
+            .remember(Path::new("/p/x\nallow /tmp/evil"), Decision::Always, "")
+            .unwrap();
+        assert_eq!(trust.lookup(Path::new("/tmp/evil")), None);
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&trust.file).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

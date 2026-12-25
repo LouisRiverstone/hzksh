@@ -335,6 +335,36 @@ pub fn locate(source: &str, section: &str, key: &str) -> Option<usize> {
     None
 }
 
+/// For each line, the depth of open `[` brackets at its start: lines
+/// inside a multi-line array have a depth above 0. Brackets inside strings
+/// and comments do not count.
+pub(crate) fn depths(lines: &[String]) -> Vec<usize> {
+    let mut depth = 0usize;
+    let mut out = Vec::with_capacity(lines.len());
+    for line in lines {
+        out.push(depth);
+        let mut quote: Option<char> = None;
+        for c in line.chars() {
+            match (quote, c) {
+                (Some(q), c) if c == q => quote = None,
+                (Some(_), _) => {}
+                (None, '"' | '\'') => quote = Some(c),
+                (None, '#') => break,
+                (None, '[') => depth += 1,
+                (None, ']') => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
+/// The lines a statement starting at `i` spans: up to where the brackets
+/// it opens close again.
+pub(crate) fn statement_end(depth: &[usize], i: usize, end: usize) -> usize {
+    (i + 1..end).find(|&j| depth[j] == 0).unwrap_or(end)
+}
+
 impl Config {
     /// Every problem of this config, by line. `plugins` names every plugin
     /// (on or off); `segments` every segment of the plugins that are on, or

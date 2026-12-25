@@ -10,7 +10,7 @@ use toml::Value;
 
 use crate::ShellError;
 use crate::config::{Config, DEFAULT_CONFIG, config_dir};
-use crate::config_check::{describe, locate, tilde};
+use crate::config_check::{depths, describe, locate, statement_end, tilde};
 use crate::shell::{Shell, Vars};
 
 const USAGE: &str = "usage: hzksh config get KEY | set KEY VALUE | unset KEY | edit | path | reset | schema [--print] | migrate";
@@ -50,7 +50,8 @@ pub fn set_in(source: &str, section: &str, key: &str, value: &Value) -> (String,
     let line = format!("{quoted_key} = {value}");
     let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
     if let Some(at) = locate(source, section, key) {
-        lines[at - 1] = line;
+        let end = statement_end(&depths(&lines), at - 1, lines.len());
+        lines.splice(at - 1..end, [line]);
         return (join(&lines), at);
     }
     let header = match section {
@@ -75,15 +76,13 @@ pub fn set_in(source: &str, section: &str, key: &str, value: &Value) -> (String,
     (join(&lines), index + 1)
 }
 
-/// `source` without the line that sets `section.key`, if there is one.
+/// `source` without the statement that sets `section.key` (every line of
+/// a multi-line value), if there is one.
 pub fn unset_in(source: &str, section: &str, key: &str) -> Option<String> {
     let at = locate(source, section, key)?;
-    let lines: Vec<String> = source
-        .lines()
-        .enumerate()
-        .filter(|(index, _)| index + 1 != at)
-        .map(|(_, line)| line.to_owned())
-        .collect();
+    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    let end = statement_end(&depths(&lines), at - 1, lines.len());
+    lines.drain(at - 1..end);
     Some(join(&lines))
 }
 
@@ -104,7 +103,15 @@ pub fn migrate_in(source: &str) -> (String, Vec<String>) {
             let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
             let line = &lines[at - 1];
             let indent = line.len() - line.trim_start().len();
-            let rest = line.trim_start()[key.len()..].to_owned();
+            // Bare or in either pair of quotes.
+            let Some(rest) = ["\"", "'", ""].iter().find_map(|quote| {
+                line.trim_start()
+                    .strip_prefix(quote)?
+                    .strip_prefix(key)?
+                    .strip_prefix(quote)
+            }) else {
+                continue;
+            };
             lines[at - 1] = format!("{}{new_key}{rest}", &line[..indent]);
             text = join(&lines);
             continue;
@@ -166,7 +173,7 @@ fn migrate() -> Result<(), ShellError> {
         println!("{} already uses the current names", shown(&path));
         return Ok(());
     }
-    save(&path, &text)?;
+    save_parsed(&path, &text)?;
     for line in &changed {
         println!("  {line}");
     }
@@ -263,19 +270,30 @@ pub(super) fn save(path: &Path, text: &str) -> Result<(), ShellError> {
     crate::fsx::write_atomic(path, text.as_bytes()).map_err(io)
 }
 
+/// [`save`], unless `text` is no longer TOML.
+fn save_parsed(path: &Path, text: &str) -> Result<(), ShellError> {
+    parsed(path, text)?;
+    save(path, text)
+}
+
+fn parsed(path: &Path, text: &str) -> Result<(), ShellError> {
+    let Err(error) = text.parse::<toml::Table>() else {
+        return Ok(());
+    };
+    let why = crate::config_check::explain_syntax(text, &error);
+    Err(ShellError::new(
+        CONFIG_REFUSED,
+        format!("not saved: {}{why}", shown(path)),
+    ))
+}
+
 fn set(compiled: &[Box<dyn Plugin>], key: &str, raw: &str) -> Result<(), ShellError> {
     let path = file()?;
     let source = std::fs::read_to_string(&path).unwrap_or_else(|_| DEFAULT_CONFIG.to_owned());
     let (section, name) = split_key(key);
     let value = parse_value(raw);
     let (text, line) = set_in(&source, section, name, &value);
-    if let Err(error) = text.parse::<toml::Table>() {
-        let why = crate::config_check::explain_syntax(&text, &error);
-        return Err(ShellError::new(
-            CONFIG_REFUSED,
-            format!("not saved: {}{why}", shown(&path)),
-        ));
-    }
+    parsed(&path, &text)?;
     let config = Config::parse(&text)?;
     let dir = crate::fsx::private_temp_dir("hzksh-config").map_err(io)?;
     let scratch = dir.join("config.toml");
@@ -326,7 +344,7 @@ fn unset(key: &str) -> Result<(), ShellError> {
             format!("{key} is not set in {}", shown(&path)),
         ));
     };
-    save(&path, &text)
+    save_parsed(&path, &text)
 }
 
 fn edit(compiled: &[Box<dyn Plugin>]) -> Result<(), ShellError> {
@@ -487,6 +505,27 @@ mod tests {
             Some("[prompt]\ntransient = true\n")
         );
         assert_eq!(unset_in(source, "prompt", "nope"), None);
+    }
+
+    #[test]
+    fn a_value_over_several_lines_is_removed_whole() {
+        let source = "[prompt]\nright = [\"status\",\n  \"time\"]\nlines = 2\n";
+        assert_eq!(
+            unset_in(source, "prompt", "right").as_deref(),
+            Some("[prompt]\nlines = 2\n")
+        );
+        let (text, _) = set_in(source, "prompt", "right", &parse_value("[]"));
+        assert_eq!(text, "[prompt]\nright = []\nlines = 2\n");
+        let old = "[plugins.sys]\ntime_format = [\n  \"a\",\n]\n";
+        let (text, _) = migrate_in(old);
+        assert!(text.parse::<toml::Table>().is_ok(), "{text}");
+        assert!(!text.contains("plugins.sys"), "{text}");
+    }
+
+    #[test]
+    fn a_quoted_old_key_is_renamed() {
+        let (text, _) = migrate_in("[prompt]\n\"style\" = \"rails\"\n");
+        assert_eq!(text, "[prompt]\ndesign = \"rails\"\n");
     }
 
     #[test]

@@ -4,7 +4,7 @@
 //! arguments they run `git add`, `git restore` and `git commit --fixup`.
 
 use std::io::IsTerminal;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use hzksh_api::{Command, Io, Pick, PickItem, PluginError, Shell};
 
@@ -36,8 +36,8 @@ fn interactive(io: &Io<'_>) -> bool {
     std::io::stdin().is_terminal() && (io.color || (no_color && std::io::stdout().is_terminal()))
 }
 
-/// One line of `git status --porcelain`: the two status letters and the
-/// path (the new one for a rename).
+/// One entry of `git status --porcelain -z`: the two status letters and
+/// the path from the top of the repository (the new one for a rename).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Change {
     pub staged: char,
@@ -45,23 +45,37 @@ pub struct Change {
     pub path: String,
 }
 
+/// With `-z` paths come as they are, never quoted, and a rename or copy is
+/// followed by the old path as an entry of its own.
 pub fn changes(porcelain: &str) -> Vec<Change> {
-    porcelain
-        .lines()
-        .filter_map(|line| {
-            let mut letters = line.chars();
-            let staged = letters.next()?;
-            let unstaged = letters.next()?;
-            let path = line.get(3..)?;
-            let path = path.split(" -> ").last().unwrap_or(path);
-            let path = path.trim_matches('"').to_owned();
-            Some(Change {
-                staged,
-                unstaged,
-                path,
-            })
-        })
-        .collect()
+    let mut entries = porcelain.split('\0');
+    let mut found = Vec::new();
+    while let Some(entry) = entries.next() {
+        let mut letters = entry.chars();
+        let (Some(staged), Some(unstaged), Some(path)) =
+            (letters.next(), letters.next(), entry.get(3..))
+        else {
+            continue;
+        };
+        if [staged, unstaged]
+            .iter()
+            .any(|letter| matches!(letter, 'R' | 'C'))
+        {
+            entries.next();
+        }
+        found.push(Change {
+            staged,
+            unstaged,
+            path: path.to_owned(),
+        });
+    }
+    found
+}
+
+/// A path from [`changes`] as git takes it from any folder of the
+/// repository, `*` and `[` taken literally.
+fn pathspec(path: &str) -> String {
+    format!(":(top,literal){path}")
 }
 
 /// What a change is, in a word.
@@ -77,8 +91,14 @@ fn describe(letter: char) -> &'static str {
     }
 }
 
-fn status(cwd: &Path) -> Option<Vec<Change>> {
-    git(cwd, &["status", "--porcelain", "--untracked-files=all"]).map(|text| changes(&text))
+/// The top folder of the repository and what changed in it.
+fn status(cwd: &Path) -> Option<(PathBuf, Vec<Change>)> {
+    let top = git(cwd, &["rev-parse", "--show-toplevel"])?;
+    let text = git(
+        cwd,
+        &["status", "--porcelain", "-z", "--untracked-files=all"],
+    )?;
+    Some((PathBuf::from(top.trim_end_matches('\n')), changes(&text)))
 }
 
 /// The diff of `path` against what is staged; for a new file, its lines.
@@ -118,6 +138,7 @@ fn run_with_args(shell: &mut dyn Shell, base: &str, args: &[String]) -> i32 {
 /// Files to pick (several, with Tab), each with its diff beside the list.
 fn pick_files(
     shell: &mut dyn Shell,
+    top: &Path,
     title: &str,
     files: Vec<Change>,
     letter: fn(&Change) -> char,
@@ -136,8 +157,7 @@ fn pick_files(
         multi: true,
         ..Pick::default()
     };
-    let cwd = shell.cwd().to_owned();
-    shell.pick_with_preview(pick, &|path| diff_of(&cwd, path))
+    shell.pick_with_preview(pick, &|path| diff_of(top, path))
 }
 
 fn ask(io: &mut Io<'_>, question: &str) -> Result<bool, PluginError> {
@@ -163,7 +183,7 @@ impl Command for Add {
         if args.len() > 1 || !interactive(io) {
             return Ok(run_with_args(shell, "add", &args[1..]));
         }
-        let Some(found) = status(shell.cwd()) else {
+        let Some((top, found)) = status(shell.cwd()) else {
             return not_a_repo(io, "gadd");
         };
         let files: Vec<Change> = found
@@ -175,11 +195,13 @@ impl Command for Add {
                 .map_err(io_error)?;
             return Ok(1);
         }
-        let Some(picked) = pick_files(shell, "add (Tab marks)", files, |change| change.unstaged)
-        else {
+        let Some(picked) = pick_files(shell, &top, "add (Tab marks)", files, |change| {
+            change.unstaged
+        }) else {
             return Ok(1);
         };
-        Ok(run_with_args(shell, "add --", &picked))
+        let specs: Vec<String> = picked.iter().map(|path| pathspec(path)).collect();
+        Ok(run_with_args(shell, "add --", &specs))
     }
 }
 
@@ -195,7 +217,7 @@ impl Command for Restore {
         if args.len() > 1 || !interactive(io) {
             return Ok(run_with_args(shell, "restore", &args[1..]));
         }
-        let Some(found) = status(shell.cwd()) else {
+        let Some((top, found)) = status(shell.cwd()) else {
             return not_a_repo(io, "grestore");
         };
         // Tracked files with changes not staged: what `git restore` undoes.
@@ -212,9 +234,8 @@ impl Command for Restore {
             .map_err(io_error)?;
             return Ok(1);
         }
-        let Some(picked) = pick_files(shell, "throw away changes (Tab marks)", files, |change| {
-            change.unstaged
-        }) else {
+        let title = "throw away changes (Tab marks)";
+        let Some(picked) = pick_files(shell, &top, title, files, |change| change.unstaged) else {
             return Ok(1);
         };
         for path in &picked {
@@ -227,7 +248,8 @@ impl Command for Restore {
         if !ask(io, &question)? {
             return Ok(1);
         }
-        Ok(run_with_args(shell, "restore --", &picked))
+        let specs: Vec<String> = picked.iter().map(|path| pathspec(path)).collect();
+        Ok(run_with_args(shell, "restore --", &specs))
     }
 }
 
@@ -360,8 +382,50 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_picked_file_is_the_one_restored_from_a_subfolder() {
+        let top = std::env::temp_dir().join(format!("hzksh-staging-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&top);
+        let docs = top.join("docs");
+        std::fs::create_dir_all(&docs).unwrap();
+        let run = |cwd: &Path, args: &[&str]| assert!(git(cwd, args).is_some(), "{args:?}");
+        for file in ["README.md", "docs/README.md"] {
+            std::fs::write(top.join(file), "old\n").unwrap();
+        }
+        run(&top, &["init", "-q"]);
+        run(&top, &["add", "."]);
+        run(
+            &top,
+            &[
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "commit",
+                "-qm",
+                "one",
+            ],
+        );
+        for file in ["README.md", "docs/README.md"] {
+            std::fs::write(top.join(file), "new\n").unwrap();
+        }
+        let (root, found) = status(&docs).unwrap();
+        let picked = found.iter().find(|c| c.path == "README.md").unwrap();
+        assert!(diff_of(&root, &picked.path).contains(&"+new".to_owned()));
+        run(&docs, &["restore", "--", &pathspec(&picked.path)]);
+        assert_eq!(
+            std::fs::read_to_string(top.join("README.md")).unwrap(),
+            "old\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(docs.join("README.md")).unwrap(),
+            "new\n"
+        );
+        std::fs::remove_dir_all(top).unwrap();
+    }
+
+    #[test]
     fn status_lines_become_changes() {
-        let found = changes(" M src/a.rs\nM  b.rs\n?? new.txt\nR  old.rs -> new.rs\n");
+        let found = changes(" M src/a.rs\0M  b.rs\0?? new \"é\".txt\0R  new.rs\0old.rs\0");
         assert_eq!(
             found[0],
             Change {
@@ -372,6 +436,8 @@ mod tests {
         );
         assert_eq!(found[1].staged, 'M');
         assert_eq!(found[2].unstaged, '?');
+        assert_eq!(found[2].path, "new \"é\".txt");
+        assert_eq!(found.len(), 4);
         assert_eq!(found[3].path, "new.rs");
         let commits = commit_items(
             "abc1234\t2 days ago\tfix: x\ndef5678\t1 hour ago\tfeat: y\n",

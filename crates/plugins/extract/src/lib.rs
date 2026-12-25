@@ -6,8 +6,11 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+use std::collections::hash_map::RandomState;
 use std::fs::File;
-use std::io::{BufReader, Read};
+use std::hash::{BuildHasher, Hasher};
+use std::io::{BufReader, ErrorKind, Read};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 use hzksh_api::{Command, Io, Plugin, PluginConfig, PluginError, Registry, Shell, process};
@@ -95,21 +98,26 @@ fn decoder(codec: Codec, file: &Path) -> Result<Box<dyn Read>, PluginError> {
     })
 }
 
+/// Something is at `path`, a link that leads nowhere included.
+fn taken(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok()
+}
+
 /// `name`, or `name-1`, `name-2`... whichever does not exist yet.
 fn free_name(dir: &Path, name: &str) -> PathBuf {
     let first = dir.join(name);
-    if !first.exists() {
+    if !taken(&first) {
         return first;
     }
     (1..)
         .map(|n| dir.join(format!("{name}-{n}")))
-        .find(|candidate| !candidate.exists())
+        .find(|candidate| !taken(candidate))
         .unwrap_or(first)
 }
 
 /// Unzips entry by entry: names that would escape the target and symlinks
 /// are skipped, so a hostile archive cannot write outside it.
-fn unzip(file: &Path, into: &Path) -> Result<(), PluginError> {
+fn unzip(file: &Path, into: &Path, umask: u32) -> Result<(), PluginError> {
     let input = File::open(file).map_err(|e| failed(file, e))?;
     let mut archive = zip::ZipArchive::new(input).map_err(|e| failed(file, e))?;
     for index in 0..archive.len() {
@@ -131,32 +139,76 @@ fn unzip(file: &Path, into: &Path) -> Result<(), PluginError> {
         let mut out = File::create(&target).map_err(|e| failed(file, e))?;
         std::io::copy(&mut entry, &mut out).map_err(|e| failed(file, e))?;
         if let Some(mode) = entry.unix_mode() {
-            use std::os::unix::fs::PermissionsExt;
-            let _ =
-                std::fs::set_permissions(&target, std::fs::Permissions::from_mode(mode & 0o777));
+            let _ = std::fs::set_permissions(
+                &target,
+                std::fs::Permissions::from_mode(mode & 0o777 & !umask),
+            );
         }
     }
     Ok(())
 }
 
+/// A new folder in `cwd` only you can open: never one (or a link) that was
+/// already there.
+fn scratch_dir(cwd: &Path, stem: &str) -> std::io::Result<PathBuf> {
+    let base = format!(".{stem}.extracting-{}", std::process::id());
+    let mut scratch = cwd.join(&base);
+    let mut tries = 0;
+    loop {
+        match std::fs::DirBuilder::new().mode(0o700).create(&scratch) {
+            Ok(()) => return Ok(scratch),
+            Err(error) if error.kind() == ErrorKind::AlreadyExists && tries < 16 => {
+                tries += 1;
+                let random = RandomState::new().build_hasher().finish();
+                scratch = cwd.join(format!("{base}-{random:016x}"));
+            }
+            Err(error) => return Err(error),
+        }
+    }
+}
+
+/// The umask, read off a file made inside `dir`: what `tar` and `unzip`
+/// take from the modes an archive asks for.
+fn umask_in(dir: &Path) -> std::io::Result<u32> {
+    let probe = dir.join(".umask");
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o777)
+        .open(&probe)?;
+    let mode = file.metadata()?.permissions().mode();
+    std::fs::remove_file(probe)?;
+    Ok(0o777 & !mode)
+}
+
 /// Extracts into a scratch folder next to the archive, then moves the
 /// result into place.
 fn unpack(file: &Path, format: Format, stem: &str, cwd: &Path) -> Result<PathBuf, PluginError> {
-    let scratch = cwd.join(format!(".{stem}.extracting-{}", std::process::id()));
-    std::fs::create_dir_all(&scratch).map_err(|e| failed(file, e))?;
-    let result = match format {
-        Format::Tar(codec) => {
-            let mut archive = tar::Archive::new(decoder(codec, file)?);
-            archive.set_preserve_permissions(true);
-            archive.unpack(&scratch).map_err(|e| failed(file, e))
+    let scratch = scratch_dir(cwd, stem).map_err(|e| failed(file, e))?;
+    let result = umask_in(&scratch)
+        .map_err(|e| failed(file, e))
+        .and_then(|umask| {
+            match format {
+                Format::Tar(codec) => {
+                    let mut archive = tar::Archive::new(decoder(codec, file)?);
+                    // As GNU tar for a user who is not root: no set-id or
+                    // sticky bits, and the umask applies.
+                    archive.set_preserve_permissions(false);
+                    archive.set_mask(umask);
+                    archive.unpack(&scratch).map_err(|e| failed(file, e))
+                }
+                Format::Zip => unzip(file, &scratch, umask),
+                Format::Single(_) | Format::External(..) => Ok(()),
+            }?;
+            Ok(umask)
+        });
+    let umask = match result {
+        Ok(umask) => umask,
+        Err(error) => {
+            let _ = std::fs::remove_dir_all(&scratch);
+            return Err(error);
         }
-        Format::Zip => unzip(file, &scratch),
-        Format::Single(_) | Format::External(..) => Ok(()),
     };
-    if let Err(error) = result {
-        let _ = std::fs::remove_dir_all(&scratch);
-        return Err(error);
-    }
     let entries: Vec<PathBuf> = std::fs::read_dir(&scratch)
         .map_err(|e| failed(file, e))?
         .flatten()
@@ -164,7 +216,7 @@ fn unpack(file: &Path, format: Format, stem: &str, cwd: &Path) -> Result<PathBuf
         .collect();
     if let [only] = entries.as_slice()
         && let Some(name) = only.file_name()
-        && !cwd.join(name).exists()
+        && !taken(&cwd.join(name))
     {
         let target = cwd.join(name);
         std::fs::rename(only, &target).map_err(|e| failed(file, e))?;
@@ -173,13 +225,16 @@ fn unpack(file: &Path, format: Format, stem: &str, cwd: &Path) -> Result<PathBuf
     }
     let target = free_name(cwd, stem);
     std::fs::rename(&scratch, &target).map_err(|e| failed(file, e))?;
+    // The scratch folder was private; the result is an ordinary one.
+    std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o777 & !umask))
+        .map_err(|e| failed(file, e))?;
     Ok(target)
 }
 
 fn decompress(file: &Path, codec: Codec, stem: &str, cwd: &Path) -> Result<PathBuf, PluginError> {
     let target = free_name(cwd, stem);
     let mut input = decoder(codec, file)?;
-    let mut output = File::create(&target).map_err(|e| failed(file, e))?;
+    let mut output = File::create_new(&target).map_err(|e| failed(file, e))?;
     if let Err(error) = std::io::copy(&mut input, &mut output) {
         let _ = std::fs::remove_file(&target);
         return Err(failed(file, error));
@@ -208,7 +263,7 @@ pub fn extract(file: &Path, cwd: &Path, shell: &dyn Shell) -> Result<PathBuf, Pl
                 ));
             };
             let target = free_name(cwd, &stem);
-            std::fs::create_dir_all(&target).map_err(|e| failed(file, e))?;
+            std::fs::create_dir(&target).map_err(|e| failed(file, e))?;
             let status = command.args(args).arg(file).current_dir(&target).status();
             match status {
                 Ok(status) if status.success() => Ok(target),

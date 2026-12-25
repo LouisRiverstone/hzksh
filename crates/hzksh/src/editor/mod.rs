@@ -106,7 +106,7 @@ pub fn history_path(home: Option<&str>) -> Option<PathBuf> {
 pub fn keep_private(file: &Path) {
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     if let Some(dir) = file.parent() {
-        let _ = std::fs::create_dir_all(dir);
+        let _ = hzksh_api::paths::create_private_dir(dir);
     }
     let _ = std::fs::OpenOptions::new()
         .create(true)

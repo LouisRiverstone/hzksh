@@ -1770,6 +1770,7 @@ name = "hzksh-plugin-dotenv"
 version = "0.9.1"
 dependencies = [
  "hzksh-api",
+ "sha2",
 ]
 
 [[package]]
