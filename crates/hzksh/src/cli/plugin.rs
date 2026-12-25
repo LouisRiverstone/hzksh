@@ -74,7 +74,7 @@ pub fn run(args: &[String], env: &Env, compiled: &[Box<dyn Plugin>]) -> Result<(
                 let line = match &entry.origin {
                     Origin::Path(path) => format!("crate {}: {path}", entry.name),
                     Origin::Git { url, reference } => {
-                        let built = locked_commit(&lock, &entry.name);
+                        let built = locked_commit(&lock, entry.package());
                         let pinned = reference
                             .as_ref()
                             .map(|(kind, value)| format!(" ({kind} {value})"))
@@ -129,7 +129,7 @@ pub fn run(args: &[String], env: &Env, compiled: &[Box<dyn Plugin>]) -> Result<(
                 let cargo = super::rebuild::cargo_binary()?;
                 for entry in &wanted {
                     let _ = std::process::Command::new(&cargo)
-                        .args(["update", "-q", "-p", &entry.name])
+                        .args(["update", "-q", "-p", entry.package()])
                         .current_dir(&project)
                         .status();
                 }
@@ -199,10 +199,17 @@ fn remote_commit(url: &str, reference: Option<&(String, String)>) -> Option<Stri
         Some((_, value)) => value.as_str(),
         None => "HEAD",
     };
-    let output = git_quiet().args(["ls-remote", url, name]).output().ok()?;
+    // An annotated tag lists its own object first; `^{}` is its commit.
+    let peeled = format!("{name}^{{}}");
+    let output = git_quiet()
+        .args(["ls-remote", url, name, &peeled])
+        .output()
+        .ok()?;
     let text = String::from_utf8_lossy(&output.stdout);
+    let tag = format!("\trefs/tags/{peeled}");
     text.lines()
-        .next()
+        .find(|line| reference.is_some_and(|(kind, _)| kind == "tag") && line.ends_with(&tag))
+        .or_else(|| text.lines().next())
         .and_then(|line| line.split_whitespace().next())
         .map(str::to_owned)
 }
@@ -293,6 +300,8 @@ fn verify(mut entry: Entry, named: bool) -> Result<Entry, ShellError> {
     };
     if !named {
         entry.name = package;
+    } else if entry.name != package {
+        entry.package = Some(package);
     }
     Ok(entry)
 }
@@ -323,6 +332,7 @@ pub fn entry_for(target: &str, flags: &[String]) -> Result<Entry, ShellError> {
             let dir = local.canonicalize().unwrap_or(local);
             Entry {
                 name: name.map_or_else(|| package_name(&dir), Ok)?,
+                package: None,
                 origin: Origin::Path(dir.to_string_lossy().into_owned()),
             }
         }
@@ -342,6 +352,7 @@ pub fn entry_for(target: &str, flags: &[String]) -> Result<Entry, ShellError> {
                 .to_owned();
             Entry {
                 name: name.unwrap_or(derived),
+                package: None,
                 origin: Origin::Git {
                     url: target.to_owned(),
                     reference,
@@ -512,5 +523,45 @@ mod tests {
         let entry = entry_for(dir.to_str().unwrap(), &[]).unwrap();
         assert_eq!(entry.name, "my_plugin");
         std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn another_name_keeps_the_package_in_the_dependency() {
+        let base = std::env::temp_dir().join(format!("hzksh-renamed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let dir = base.join("real_name");
+        scaffold("real_name", &dir, &Source::Path("/src/hzksh".into())).unwrap();
+        let flags = ["--name".to_owned(), "other".to_owned()];
+        let entry = verify(entry_for(dir.to_str().unwrap(), &flags).unwrap(), true).unwrap();
+        assert!(entry.dependency().contains(r#"package = "real_name""#));
+        let file = base.join("plugins.toml");
+        manifest::save(&file, std::slice::from_ref(&entry)).unwrap();
+        assert_eq!(manifest::load(&file).unwrap(), [entry]);
+        std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn an_annotated_tag_is_its_commit() {
+        let dir = std::env::temp_dir().join(format!("hzksh-annotated-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let git = |args: &[&str]| {
+            let output = git_quiet()
+                .arg("-C")
+                .arg(&dir)
+                .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+                .args(["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"])
+                .args(args)
+                .output()
+                .unwrap();
+            String::from_utf8_lossy(&output.stdout).trim().to_owned()
+        };
+        git(&["init", "-q"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "one"]);
+        git(&["tag", "-a", "v1", "-m", "v1"]);
+        let head = git(&["rev-parse", "HEAD"]);
+        let tag = ("tag".to_owned(), "v1".to_owned());
+        assert_eq!(remote_commit(dir.to_str().unwrap(), Some(&tag)), Some(head));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

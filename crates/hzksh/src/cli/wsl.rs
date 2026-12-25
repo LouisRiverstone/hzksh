@@ -26,6 +26,14 @@ fn json(text: &str) -> String {
     out
 }
 
+/// `text` as one word of a Windows command line.
+fn windows_word(text: &str) -> String {
+    match text.contains([' ', '\t', '"']) {
+        true => format!("\"{}\"", text.replace('"', "\\\"")),
+        false => text.to_owned(),
+    }
+}
+
 /// The fragment: one profile, `wsl.exe` into this distribution, at home,
 /// running this binary as a login shell.
 pub fn fragment(distro: &str, exe: &str, font: Option<&str>) -> String {
@@ -35,7 +43,11 @@ pub fn fragment(distro: &str, exe: &str, font: Option<&str>) -> String {
     format!(
         "{{\n  \"profiles\": [\n    {{\n      \"name\": {},\n      \"commandline\": {},{font}\n    }}\n  ]\n}}\n",
         json(&format!("hzksh ({distro})")),
-        json(&format!("wsl.exe -d {distro} --cd ~ -e {exe} -l")),
+        json(&format!(
+            "wsl.exe -d {} --cd ~ -e {} -l",
+            windows_word(distro),
+            windows_word(exe)
+        )),
     )
 }
 
@@ -127,5 +139,13 @@ mod tests {
         assert!(text.contains(r#""font": { "face": "GeistMono Nerd Font" }"#));
         assert!(!fragment("Ubuntu", "/x", None).contains("font"));
         assert_eq!(json("a\"b\\c"), r#""a\"b\\c""#);
+    }
+
+    #[test]
+    fn names_with_spaces_are_quoted_on_the_command_line() {
+        let text = fragment("My Distro", "/home/me/my bin/hzksh", None);
+        assert!(text.contains(
+            r#""commandline": "wsl.exe -d \"My Distro\" --cd ~ -e \"/home/me/my bin/hzksh\" -l""#
+        ), "{text}");
     }
 }

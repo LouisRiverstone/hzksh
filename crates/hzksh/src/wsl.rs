@@ -772,7 +772,11 @@ fn words(line: &str) -> Vec<Word> {
             None => {
                 let end = line[start..]
                     .find(|c: char| c.is_whitespace() || "|;&<>()".contains(c))
-                    .map_or(bytes.len(), |offset| start + offset.max(1));
+                    // At least the first character, whole: it may be a
+                    // blank of several bytes.
+                    .map_or(bytes.len(), |offset| {
+                        start + offset.max(line[start..].chars().next().map_or(1, char::len_utf8))
+                    });
                 (line[start..end].to_owned(), end)
             }
         };
@@ -1061,5 +1065,21 @@ mod tests {
         assert_eq!(convert(r"explorer.exe C:\Users"), None);
         assert_eq!(convert("ls -la /tmp"), None);
         assert_eq!(convert(r#"echo "x"C:\y"#), None);
+    }
+
+    #[test]
+    fn words_step_over_multi_byte_blanks() {
+        for blank in ['\u{a0}', '\u{3000}'] {
+            // No path to convert, and no panic inside the blank.
+            assert!(
+                words(&format!("ls{blank}foo"))
+                    .iter()
+                    .all(|w| w.text != "ls")
+            );
+            assert_eq!(
+                words(&format!("{blank} x")).last().map(|w| w.text.as_str()),
+                Some("x")
+            );
+        }
     }
 }

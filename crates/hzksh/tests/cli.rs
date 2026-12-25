@@ -260,3 +260,42 @@ fn sync_carries_the_config_between_two_homes() {
     );
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+/// A file left out of the sync for holding a secret is not overwritten by
+/// the repository's older copy of it.
+#[test]
+fn sync_leaves_a_file_with_a_secret_alone() {
+    let root = std::env::temp_dir().join(format!("hzksh-sync-secret-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let remote = root.join("remote.git");
+    std::process::Command::new("git")
+        .args(["init", "-q", "--bare", remote.to_str().unwrap()])
+        .output()
+        .unwrap();
+    let home = root.join("a");
+    let rc = home.join(".hzkshrc");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(&rc, "alias gg='git status'\n").unwrap();
+    let sync = |args: &[&str]| {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+            .arg("sync")
+            .args(args)
+            .env_clear()
+            .env("HOME", &home)
+            .env("PATH", std::env::var("PATH").unwrap())
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).unwrap()
+    };
+    sync(&["init", remote.to_str().unwrap()]);
+    let edited = "alias gg='git status'\nexport API_KEY=sk-abc123456789012345678901234\n";
+    std::fs::write(&rc, edited).unwrap();
+    assert!(sync(&[]).contains("looks like a secret"));
+    assert_eq!(std::fs::read_to_string(&rc).unwrap(), edited);
+    std::fs::remove_dir_all(&root).unwrap();
+}

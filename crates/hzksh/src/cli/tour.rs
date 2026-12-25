@@ -94,7 +94,8 @@ fn print_step(number: usize) -> bool {
 
 /// The practice folder: a few projects, notes and a deploy script.
 fn practice_folder() -> Result<PathBuf, ShellError> {
-    let root = std::env::temp_dir().join(format!("hzksh-tour-{}", std::process::id()));
+    // Private and new: the rc file written here is sourced.
+    let root = crate::fsx::private_temp_dir("hzksh-tour").map_err(io(&std::env::temp_dir()))?;
     let error = io(&root);
     for dir in ["projects/api/src", "projects/web", ".data/hzksh"] {
         std::fs::create_dir_all(root.join(dir)).map_err(&error)?;
@@ -170,5 +171,16 @@ mod tests {
         assert!(print_step(STEPS.len()));
         assert!(!print_step(STEPS.len() + 1));
         assert!(!print_step(0));
+    }
+
+    #[test]
+    fn each_practice_folder_is_new_and_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let (a, b) = (practice_folder().unwrap(), practice_folder().unwrap());
+        assert_ne!(a, b);
+        let mode = std::fs::metadata(&a).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+        std::fs::remove_dir_all(a).unwrap();
+        std::fs::remove_dir_all(b).unwrap();
     }
 }

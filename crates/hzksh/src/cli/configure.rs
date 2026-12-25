@@ -499,14 +499,7 @@ pub(super) fn run(args: &[String], env: &Env) -> Result<(), ShellError> {
         println!("{}", crate::i18n::tr("configure: nothing changed"));
         return Ok(());
     }
-    let io = |e: std::io::Error| ShellError::new("CONFIGURE_IO", e.to_string());
-    if let Some(dir) = file.parent() {
-        std::fs::create_dir_all(dir).map_err(io)?;
-    }
-    if file.exists() {
-        std::fs::copy(&file, file.with_extension("toml.bak")).map_err(io)?;
-    }
-    std::fs::write(&file, text).map_err(io)?;
+    super::config::save(&file, &text)?;
     let saved = format!("saved; the old file is {}.bak", file.display());
     println!(
         "{}{}",

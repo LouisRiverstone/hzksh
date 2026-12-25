@@ -143,6 +143,13 @@ fn import(list: &[(String, PathBuf)], repo: &Path) -> Vec<String> {
         if old.as_deref() == Some(bytes.as_slice()) {
             continue;
         }
+        // Left out of the export: the repository's copy is older than this.
+        if old
+            .as_deref()
+            .is_some_and(|old| secret_line(&String::from_utf8_lossy(old)).is_some())
+        {
+            continue;
+        }
         if old.is_some() {
             let mut keep = local.as_os_str().to_owned();
             keep.push(".before-sync");

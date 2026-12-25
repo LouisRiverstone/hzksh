@@ -256,6 +256,7 @@ mod tests {
     fn generated_project_lists_every_plugin_crate() {
         let entries = vec![Entry {
             name: "hzk-weather".into(),
+            package: None,
             origin: Origin::Path("/p/w".into()),
         }];
         let (cargo, main) = generate(&entries, &Source::Path("/src".into()));
@@ -268,6 +269,7 @@ mod tests {
         assert!(!empty.contains("extend"));
         let from_git = vec![Entry {
             name: "hzk-clock".into(),
+            package: None,
             origin: Origin::Git {
                 url: "https://g/clock".into(),
                 reference: None,
@@ -287,10 +289,12 @@ mod tests {
         let entries = vec![
             Entry {
                 name: "hzk-good".into(),
+                package: None,
                 origin: Origin::Path("/g".into()),
             },
             Entry {
                 name: "hzk-bad".into(),
+                package: None,
                 origin: Origin::Path("/b".into()),
             },
         ];

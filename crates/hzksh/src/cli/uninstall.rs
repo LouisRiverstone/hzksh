@@ -176,7 +176,7 @@ pub fn run(args: &[String]) -> Result<(), ShellError> {
     }
     let binary = crate::builtins::current_binary().map_err(|e| failed(e.to_string()))?;
     let binary = binary.canonicalize().unwrap_or(binary);
-    let packaged = binary.starts_with("/usr");
+    let packaged = crate::update::packaged(&binary);
     if !flags.yes
         && !agrees(&ask(&format!(
             "Uninstall hzksh ({})? [y/N] ",

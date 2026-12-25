@@ -319,13 +319,16 @@ pub fn locate(source: &str, section: &str, key: &str) -> Option<usize> {
         if current != section || key.is_empty() {
             continue;
         }
-        let Some(rest) = line.strip_prefix(key) else {
+        // Bare or in either pair of quotes.
+        let Some(rest) = ["\"", "'", ""].iter().find_map(|quote| {
+            line.strip_prefix(quote)?
+                .strip_prefix(key)?
+                .strip_prefix(quote)
+        }) else {
             continue;
         };
         let rest = rest.trim_start();
-        let named = rest.starts_with('=') || (key.contains('.') && rest.starts_with('.'));
-        let quoted = line.starts_with(&format!("\"{key}\""));
-        if named || quoted {
+        if rest.starts_with('=') || (key.contains('.') && rest.starts_with('.')) {
             return Some(index + 1);
         }
     }
