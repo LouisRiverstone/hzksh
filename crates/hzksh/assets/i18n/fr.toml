@@ -63,6 +63,9 @@ name = "français"
 "(missing)" = "(n'existe plus)"
 "new here?" = "nouveau ici ?"
 "is a five-minute lesson" = "est une leçon de cinq minutes"
+"invalid timeout specification" = "spécification de délai non valide"
+"Numerical result out of range" = "Résultat numérique hors limites"
+"is the current directory or holds it, kept" = "est le répertoire courant ou le contient, conservé"
 
 [messages]
 "missing `{word}` to close the `{block}`" = "il manque `{word}` pour fermer le `{block}`"

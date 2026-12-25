@@ -36,11 +36,17 @@ pub fn return_(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
     let status = match args.get(1) {
         None => shell.last_status,
         Some(text) => text
-            .parse::<i32>()
+            .parse::<i64>()
+            .map(exit_byte)
             .map_err(|_| usage(format!("return: {text}: numeric argument required")))?,
     };
     shell.flow = Some(Flow::Return(status));
     Ok(status)
+}
+
+/// A status as `$?` shows it: its low byte (`return -1` is 255).
+pub(super) fn exit_byte(status: i64) -> i32 {
+    i32::from(status.to_le_bytes()[0])
 }
 
 fn loop_jump(
@@ -83,18 +89,22 @@ pub fn local(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
     };
     for arg in &args[1..] {
         let (name, value) = match arg.split_once('=') {
-            Some((name, value)) => (name, value),
-            None => (arg.as_str(), ""),
+            Some((name, value)) => (name, Some(value)),
+            None => (arg.as_str(), None),
         };
         if shell.vars.is_readonly(name) {
             return Err(usage(format!("local: {name}: readonly variable")));
         }
-        if !frame.iter().any(|(saved, _)| saved == name) {
+        // `local x` is local but unset; again, it keeps what it holds.
+        let declared = frame.iter().any(|(saved, _)| saved == name);
+        if !declared {
             let previous = shell.vars.unset(name);
             frame.push((name.to_owned(), previous));
         }
-        shell.vars.unset(name);
-        shell.vars.set(name, value);
+        if let Some(value) = value {
+            shell.vars.unset(name);
+            shell.vars.set(name, value);
+        }
     }
     Ok(0)
 }
@@ -133,6 +143,8 @@ struct Limits {
     count: Option<usize>,
     /// `-N`: the delimiter is just another character.
     exact: bool,
+    /// `-r`: a backslash is a character like any other.
+    raw: bool,
     deadline: Option<std::time::Instant>,
     /// The input's descriptor, to wait on with a deadline.
     fd: std::os::fd::RawFd,
@@ -169,6 +181,7 @@ fn char_width(lead: u8) -> usize {
 fn read_limited(input: &mut dyn Read, limits: &Limits) -> std::io::Result<ReadEnd> {
     let mut line = Vec::new();
     let (mut chars, mut pending) = (0usize, 0usize);
+    let mut escaped = false;
     let mut byte = [0u8];
     loop {
         if limits.count.is_some_and(|count| chars >= count) && pending == 0 {
@@ -182,10 +195,21 @@ fn read_limited(input: &mut dyn Read, limits: &Limits) -> std::io::Result<ReadEn
         }
         match input.read(&mut byte) {
             Ok(0) => return Ok(ReadEnd::Eof(line)),
-            Ok(_) if byte[0] == limits.delimiter && !limits.exact => {
+            // Backslash-newline joins the two lines: both go.
+            Ok(_) if escaped && byte[0] == b'\n' => {
+                escaped = false;
+                line.pop();
+            }
+            Ok(_) if byte[0] == limits.delimiter && !limits.exact && !escaped => {
                 return Ok(ReadEnd::Line(line));
             }
+            // The backslash is not one of the characters `-n` counts.
+            Ok(_) if byte[0] == b'\\' && !limits.raw && !escaped => {
+                escaped = true;
+                line.push(byte[0]);
+            }
             Ok(_) => {
+                escaped = false;
                 line.push(byte[0]);
                 pending = match byte[0] & 0xC0 == 0x80 {
                     true => pending.saturating_sub(1),
@@ -254,24 +278,36 @@ const STATUS_TIMEOUT: i32 = 142;
 
 /// Splits `line` on the characters of `ifs` into at most `max` fields; the
 /// last one keeps the rest of the line. Whitespace separators around a
-/// field are dropped, other separators end a field each (`a::b`).
-fn split_fields(line: &str, ifs: &str, max: usize) -> Vec<String> {
-    let blank = |c: char| c.is_whitespace() && ifs.contains(c);
-    let mut rest = line.trim_start_matches(blank);
+/// field are dropped, other separators end a field each (`a::b`). A
+/// character marked `true` was escaped: never a separator.
+fn split_fields(line: &[(char, bool)], ifs: &str, max: usize) -> Vec<String> {
+    let separator = |&(c, escaped): &(char, bool)| !escaped && ifs.contains(c);
+    let blank = |item: &(char, bool)| separator(item) && item.0.is_whitespace();
+    let skip = |mut rest: &[(char, bool)]| {
+        while let Some((_, tail)) = rest.split_first().filter(|(first, _)| blank(first)) {
+            rest = tail;
+        }
+        rest.to_vec()
+    };
+    let text = |items: &[(char, bool)]| items.iter().map(|(c, _)| *c).collect::<String>();
+    let mut rest = skip(line);
     let mut fields = Vec::new();
     while fields.len() + 1 < max {
-        let Some(end) = rest.find(|c: char| ifs.contains(c)) else {
+        let Some(end) = rest.iter().position(separator) else {
             break;
         };
-        fields.push(rest[..end].to_owned());
-        rest = rest[end..].trim_start_matches(blank);
-        if let Some(next) = rest.chars().next().filter(|c| ifs.contains(*c)) {
-            rest = rest[next.len_utf8()..].trim_start_matches(blank);
+        fields.push(text(&rest[..end]));
+        rest = skip(&rest[end..]);
+        if rest.first().is_some_and(separator) {
+            rest = skip(&rest[1..]);
         }
     }
-    let last = rest.trim_end_matches(blank);
-    if !last.is_empty() || fields.len() + 1 == max {
-        fields.push(last.to_owned());
+    let end = rest
+        .iter()
+        .rposition(|item| !blank(item))
+        .map_or(0, |at| at + 1);
+    if end > 0 || fields.len() + 1 == max {
+        fields.push(text(&rest[..end]));
     }
     fields
 }
@@ -418,14 +454,15 @@ pub(crate) fn edit_line(prompt: &str, initial: &str) -> Option<String> {
     }
 }
 
-/// Removes backslashes (`read` without `-r`): `\x` is `x`.
-fn unescape(line: &str) -> String {
-    let mut text = String::with_capacity(line.len());
+/// The characters of `line`, each marked when a backslash escaped it:
+/// without `-r`, `\x` is a literal `x`.
+fn unescape(line: &str, raw: bool) -> Vec<(char, bool)> {
+    let mut text = Vec::with_capacity(line.len());
     let mut chars = line.chars();
     while let Some(c) = chars.next() {
         match c {
-            '\\' => text.extend(chars.next()),
-            _ => text.push(c),
+            '\\' if !raw => text.extend(chars.next().map(|c| (c, true))),
+            _ => text.push((c, false)),
         }
     }
     text
@@ -442,7 +479,7 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     let mut delimiter = b'\n';
     let mut count: Option<usize> = None;
     let mut exact = false;
-    let mut timeout: Option<f64> = None;
+    let mut timeout: Option<std::time::Duration> = None;
     let mut names: Vec<&str> = Vec::new();
     let mut prompt: Option<&str> = None;
     let mut input_fd: Option<&str> = None;
@@ -491,12 +528,16 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
                 }
                 't' => {
                     let text = value()?;
-                    let seconds = text
+                    // Negative, not finite, or past what the clock holds.
+                    let wait = text
                         .parse::<f64>()
                         .ok()
-                        .filter(|s| *s >= 0.0 && s.is_finite())
-                        .ok_or_else(|| usage(format!("read: {text}: invalid timeout")))?;
-                    timeout = Some(seconds);
+                        .and_then(|s| std::time::Duration::try_from_secs_f64(s).ok())
+                        .filter(|wait| std::time::Instant::now().checked_add(*wait).is_some())
+                        .ok_or_else(|| {
+                            usage(format!("read: {text}: invalid timeout specification"))
+                        })?;
+                    timeout = Some(wait);
                     break;
                 }
                 'a' => {
@@ -539,15 +580,15 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             .map_err(super::io_error)?;
     }
     // `-t 0`: only whether input is waiting.
-    if timeout == Some(0.0) {
+    if timeout == Some(std::time::Duration::ZERO) {
         return Ok(i32::from(!ready(fd, std::time::Duration::ZERO)));
     }
     let limits = Limits {
         delimiter,
         count,
         exact,
-        deadline: timeout
-            .map(|s| std::time::Instant::now() + std::time::Duration::from_secs_f64(s)),
+        raw,
+        deadline: timeout.and_then(|wait| std::time::Instant::now().checked_add(wait)),
         fd,
     };
     let end = match edited {
@@ -566,7 +607,8 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     };
     let (line, status) = match end? {
         ReadEnd::Line(line) => (Some(line), 0),
-        ReadEnd::Eof(line) => ((!line.is_empty()).then_some(line), 0),
+        // No delimiter: the names are set, the status says so.
+        ReadEnd::Eof(line) => ((!line.is_empty()).then_some(line), 1),
         ReadEnd::Timeout(line) => (Some(line), STATUS_TIMEOUT),
     };
     let Some(line) = line else {
@@ -580,7 +622,8 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     };
     let line = crate::bytes::decode_vec(line);
     let line = line.strip_suffix('\r').unwrap_or(&line);
-    let line = if raw { line.to_owned() } else { unescape(line) };
+    let line = unescape(line, raw);
+    let whole = || line.iter().map(|(c, _)| *c).collect::<String>();
     let ifs = shell.var("IFS").unwrap_or_else(|| " \t\n".to_owned());
     if let Some(array) = array {
         let items = split_fields(&line, &ifs, usize::MAX)
@@ -591,7 +634,7 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         return Ok(status);
     }
     if names.is_empty() {
-        shell.vars.set("REPLY", &line);
+        shell.vars.set("REPLY", &whole());
         return Ok(status);
     }
     let mut fields = split_fields(&line, &ifs, names.len()).into_iter();

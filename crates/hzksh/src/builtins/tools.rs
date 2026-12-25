@@ -32,7 +32,10 @@ pub fn duration(text: &str) -> Option<Duration> {
         "h" => value * 3600.0,
         _ => return None,
     };
-    Some(Duration::from_secs_f64(seconds))
+    // Past `u32::MAX` seconds (136 years) adding it to the clock overflows.
+    Duration::try_from_secs_f64(seconds)
+        .ok()
+        .filter(|time| time.as_secs() <= u64::from(u32::MAX))
 }
 
 /// `12.3 ms`, `1.20 s`, `850 µs`.

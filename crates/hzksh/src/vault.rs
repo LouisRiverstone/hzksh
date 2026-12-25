@@ -60,7 +60,11 @@ pub fn parse_keep(text: &str) -> Option<Duration> {
         "d" => 86_400,
         _ => return None,
     };
-    Some(Duration::from_secs(number * unit))
+    // Past `u32::MAX` seconds (136 years) adding it to the clock overflows.
+    let seconds = number
+        .checked_mul(unit)
+        .filter(|seconds| *seconds <= u64::from(u32::MAX))?;
+    Some(Duration::from_secs(seconds))
 }
 
 /// The entry `[secrets] name` holds, or why it cannot be used.
@@ -251,6 +255,9 @@ mod tests {
         assert_eq!(parse_keep("0"), Some(Duration::ZERO));
         assert_eq!(parse_keep("soon"), None);
         assert_eq!(parse_keep("5w"), None);
+        // `[secrets] keep` this long would overflow the clock.
+        assert_eq!(parse_keep("18446744073709551615"), None);
+        assert_eq!(parse_keep("999999999999999999d"), None);
     }
 
     #[test]

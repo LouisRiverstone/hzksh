@@ -63,6 +63,9 @@ name = "简体中文"
 "(missing)" = "（已不存在）"
 "new here?" = "第一次用？"
 "is a five-minute lesson" = "是一堂五分钟的课"
+"invalid timeout specification" = "超时设置无效"
+"Numerical result out of range" = "数值结果超出范围"
+"is the current directory or holds it, kept" = "是当前目录或包含当前目录，已保留"
 
 [messages]
 "missing `{word}` to close the `{block}`" = "缺少 `{word}` 来结束 `{block}`"

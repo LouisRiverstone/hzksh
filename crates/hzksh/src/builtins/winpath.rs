@@ -25,9 +25,8 @@ pub fn winpath(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
     };
     for path in paths {
         let absolute = super::trash::absolute(&shell.cwd, path);
-        let text = absolute.to_string_lossy();
-        let windows =
-            hzksh_api::paths::to_windows(&text, &distro).unwrap_or_else(|| text.into_owned());
+        let text = crate::bytes::from_os(absolute.as_os_str());
+        let windows = hzksh_api::paths::to_windows(&text, &distro).unwrap_or(text);
         writeln!(io.stdout, "{windows}").map_err(io_error)?;
     }
     Ok(0)

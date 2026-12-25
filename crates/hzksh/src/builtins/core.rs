@@ -285,7 +285,8 @@ pub fn logout(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
 pub fn exit(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let status = match args.get(1) {
         Some(code) => code
-            .parse::<i32>()
+            .parse::<i64>()
+            .map(super::flow::exit_byte)
             .map_err(|_| usage(format!("exit: bad status {code}")))?,
         None => shell.last_status,
     };
