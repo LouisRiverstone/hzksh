@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
+use nix::fcntl::{FcntlArg, FdFlag, fcntl};
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::pty::{Winsize, openpty};
 
@@ -52,8 +53,17 @@ impl Term {
     }
 
     /// The HOME a session named `name` gets, to fill before it starts.
+    /// Homes live on tmpfs when there is one: the shell opens its SQLite
+    /// history before the first prompt, and on a busy disk each fsync can
+    /// stall for seconds, so a full test run used to time out at random.
     fn home_for(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("hzksh-term-{name}-{}", std::process::id()))
+        let shm = Path::new("/dev/shm");
+        let base = if shm.is_dir() {
+            shm.to_path_buf()
+        } else {
+            std::env::temp_dir()
+        };
+        base.join(format!("hzksh-term-{name}-{}", std::process::id()))
     }
 
     /// [`Term::start_sized`] running `binary`.
@@ -68,6 +78,11 @@ impl Term {
         .unwrap();
         std::fs::write(home.join(".hzkshrc"), "RC_RAN=yes\n").unwrap();
         let pty = openpty(&size, None).unwrap();
+        // Tests run in parallel: without this every shell inherits the pty
+        // masters of the others.
+        for end in [&pty.master, &pty.slave] {
+            fcntl(end, FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC)).unwrap();
+        }
         let slave: OwnedFd = pty.slave;
         let fd = |f: &OwnedFd| Stdio::from(f.try_clone().unwrap());
         let mut command = Command::new(binary);
