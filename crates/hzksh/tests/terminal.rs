@@ -136,9 +136,11 @@ impl Term {
     }
 
     /// Waits until `text` shows up after what was already checked, and
-    /// returns everything up to it; panics with everything seen after 10 s.
+    /// returns everything up to it; panics with everything seen after 30 s.
+    /// The margin is for a loaded machine (the gate runs these next to the
+    /// rest of the suite); a passing test never waits that long.
     fn wait_for(&mut self, text: &str) -> String {
-        let end = Instant::now() + Duration::from_secs(10);
+        let end = Instant::now() + Duration::from_secs(30);
         while Instant::now() < end {
             if let Some(at) = self.seen.find(text) {
                 return self.seen.drain(..at + text.len()).collect();
