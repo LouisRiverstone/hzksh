@@ -8,7 +8,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::RwLock;
 use std::time::{Duration, Instant};
 
-use hzksh_api::{API_VERSION, Plugin, PluginConfig, PluginError, Registry};
+use hzksh_api::{API_VERSION, Conflict, Plugin, PluginConfig, PluginError, Registry};
 
 use crate::ShellError;
 
@@ -71,6 +71,24 @@ fn init_one(
     Err(failure)
 }
 
+fn conflict_error(conflict: &Conflict) -> ShellError {
+    let Conflict {
+        kind,
+        name,
+        holder,
+        refused,
+    } = conflict;
+    let message = match *kind {
+        "command" => format!(
+            "plugin {refused}: plugin {holder} already has the command `{name}`, and keeps it"
+        ),
+        _ => format!(
+            "plugin {refused}: plugin {holder} already completes `{name}`, and keeps doing it"
+        ),
+    };
+    ShellError::new("PLUGIN_CONFLICT", message)
+}
+
 impl PluginHost {
     /// A host with no plugin loaded.
     pub fn empty() -> Self {
@@ -89,17 +107,15 @@ impl PluginHost {
         let mut registry = Registry::default();
         let empty = PluginConfig::default();
         let mut timings = Vec::new();
-        let failures = plugins
-            .iter()
-            .filter(|plugin| enabled(plugin.name()))
-            .filter_map(|plugin| {
-                let config = configs.get(plugin.name()).unwrap_or(&empty);
-                let started = Instant::now();
-                let outcome = init_one(plugin.as_ref(), &mut registry, config);
-                timings.push((plugin.name(), started.elapsed()));
-                outcome.err()
-            })
-            .collect();
+        let mut failures = Vec::new();
+        for plugin in plugins.iter().filter(|plugin| enabled(plugin.name())) {
+            let config = configs.get(plugin.name()).unwrap_or(&empty);
+            let started = Instant::now();
+            let outcome = init_one(plugin.as_ref(), &mut registry, config);
+            timings.push((plugin.name(), started.elapsed()));
+            failures.extend(outcome.err());
+            failures.extend(registry.take_conflicts().iter().map(conflict_error));
+        }
         Loaded {
             host: PluginHost {
                 registry,
@@ -270,6 +286,50 @@ mod tests {
         let loaded = PluginHost::load(&plugins(), &HashMap::new(), |name| name == "good");
         assert!(loaded.failures.is_empty());
         assert_eq!(loaded.host.registry.aliases.len(), 1);
+    }
+
+    struct Claim(&'static str, bool);
+    impl hzksh_api::Command for Claim {
+        fn run(
+            &self,
+            _: &[String],
+            _: &mut hzksh_api::Io<'_>,
+            _: &mut dyn hzksh_api::Shell,
+        ) -> Result<i32, PluginError> {
+            Ok(0)
+        }
+    }
+    impl Plugin for Claim {
+        fn name(&self) -> &'static str {
+            self.0
+        }
+        fn init(&self, registry: &mut Registry, _: &PluginConfig) -> Result<(), PluginError> {
+            registry.command("same", Claim(self.0, self.1));
+            match self.1 {
+                true => Err(PluginError::new("BOOM", "nope")),
+                false => Ok(()),
+            }
+        }
+    }
+
+    #[test]
+    fn the_first_of_a_name_keeps_it() {
+        let claims: Vec<Box<dyn Plugin>> = vec![
+            Box::new(Claim("first", false)),
+            Box::new(Claim("second", false)),
+            Box::new(Claim("third", true)),
+        ];
+        let loaded = PluginHost::load(&claims, &HashMap::new(), |_| true);
+        assert_eq!(loaded.host.registry.commands["same"].owner, "first");
+        let codes: Vec<_> = loaded.failures.iter().map(|f| f.code).collect();
+        assert_eq!(codes, ["PLUGIN_CONFLICT", "PLUGIN_INIT_FAILED"]);
+        assert!(loaded.failures[0].message.contains("`same`"));
+    }
+
+    #[test]
+    fn bundled_plugins_do_not_claim_the_same_names() {
+        let loaded = PluginHost::load(&crate::bundle::bundled_plugins(), &HashMap::new(), |_| true);
+        assert_eq!(loaded.failures, []);
     }
 
     #[test]

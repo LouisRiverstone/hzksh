@@ -2429,6 +2429,7 @@ name = "hzksh-seg-pulumi"
 version = "0.9.1"
 dependencies = [
  "hzksh-seg-common",
+ "sha1dc",
 ]
 
 [[package]]

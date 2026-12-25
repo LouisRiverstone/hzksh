@@ -41,6 +41,16 @@ fn unescape(bytes: &[u8]) -> Vec<u8> {
     out
 }
 
+/// A line as text: one that is UTF-8 is taken as it is (`ƒ` holds the
+/// escape byte; escaping a UTF-8 character leaves it invalid), else its
+/// escapes are undone.
+fn decode(line: &[u8]) -> String {
+    match std::str::from_utf8(line) {
+        Ok(text) => text.to_owned(),
+        Err(_) => String::from_utf8_lossy(&unescape(line)).into_owned(),
+    }
+}
+
 /// `: 1700000000:0;command` as its time and command.
 fn timed_line(line: &str) -> Option<(i64, &str)> {
     let rest = line.strip_prefix(": ")?;
@@ -53,32 +63,6 @@ fn timed_line(line: &str) -> Option<(i64, &str)> {
 /// backslashes.
 fn continues(line: &str) -> bool {
     line.chars().rev().take_while(|c| *c == '\\').count() % 2 == 1
-}
-
-fn parse_timed(text: &str) -> Vec<Entry> {
-    let mut entries: Vec<Entry> = Vec::new();
-    let mut open = false;
-    for line in text.lines() {
-        if open && let Some(last) = entries.last_mut() {
-            last.command.push('\n');
-            last.command.push_str(line);
-        } else if let Some((time, command)) = timed_line(line) {
-            entries.push(Entry {
-                command: command.to_owned(),
-                time: Some(time),
-            });
-        } else {
-            entries.push(Entry {
-                command: line.to_owned(),
-                time: None,
-            });
-        }
-        open = continues(line);
-        if open && let Some(last) = entries.last_mut() {
-            last.command.pop();
-        }
-    }
-    entries
 }
 
 /// `\n` and `\\` in a `- cmd:` value.
@@ -118,34 +102,56 @@ fn parse_listed(text: &str) -> Vec<Entry> {
     entries
 }
 
-fn parse_plain(text: &str) -> Vec<Entry> {
-    let mut entries = Vec::new();
-    let mut time = None;
-    for line in text.lines() {
-        if let Some(stamp) = line.strip_prefix('#')
-            && let Ok(stamp) = stamp.trim().parse::<i64>()
+/// One command per line, each one timed (`: <time>:<seconds>;`), after a
+/// `#<time>` line, or bare: a file may mix them. Where it has timed ones, a
+/// line ending in `\` goes on in the next.
+fn parse_lines(bytes: &[u8]) -> Vec<Entry> {
+    let lines = || {
+        bytes
+            .split(|b| *b == b'\n')
+            .map(|line| line.strip_suffix(b"\r").unwrap_or(line))
+    };
+    let timed = lines().any(|line| timed_line(&String::from_utf8_lossy(line)).is_some());
+    let mut entries: Vec<Entry> = Vec::new();
+    let (mut open, mut stamp) = (false, None);
+    for line in lines() {
+        let line = match timed {
+            true => decode(line),
+            false => String::from_utf8_lossy(line).into_owned(),
+        };
+        if open && let Some(last) = entries.last_mut() {
+            last.command.push('\n');
+            last.command.push_str(&line);
+        } else if let Some((time, command)) = timed_line(&line) {
+            entries.push(Entry {
+                command: command.to_owned(),
+                time: Some(time),
+            });
+        } else if let Some(time) = line.strip_prefix('#')
+            && let Ok(time) = time.trim().parse::<i64>()
         {
-            time = Some(stamp);
+            stamp = Some(time);
             continue;
+        } else {
+            entries.push(Entry {
+                command: line.clone(),
+                time: stamp.take(),
+            });
         }
-        entries.push(Entry {
-            command: line.to_owned(),
-            time: time.take(),
-        });
+        open = timed && continues(&line);
+        if open && let Some(last) = entries.last_mut() {
+            last.command.pop();
+        }
     }
     entries
 }
 
 /// The commands in a history file, oldest first, in whichever format it is.
 pub fn parse(bytes: &[u8]) -> Vec<Entry> {
-    let first = bytes.split(|b| *b == b'\n').next().unwrap_or_default();
-    let first = String::from_utf8_lossy(first);
-    let entries = if timed_line(&first).is_some() {
-        parse_timed(&String::from_utf8_lossy(&unescape(bytes)))
-    } else if first.starts_with("- cmd: ") {
+    let entries = if bytes.starts_with(b"- cmd: ") {
         parse_listed(&String::from_utf8_lossy(bytes))
     } else {
-        parse_plain(&String::from_utf8_lossy(bytes))
+        parse_lines(bytes)
     };
     entries
         .into_iter()
@@ -289,6 +295,25 @@ mod tests {
     fn escaped_bytes_rebuild_utf8() {
         // "ã" is C3 A3: 83 83 is the escaped form of A3.
         assert_eq!(commands(b": 1:0;echo \xc3\x83\x83\n")[0].0, "echo ã");
+    }
+
+    #[test]
+    fn a_file_may_mix_formats() {
+        assert_eq!(
+            commands(b"ls\n: 1700000000:0;cd /\n#1700000001\npwd\n"),
+            [
+                ("ls".to_owned(), None),
+                ("cd /".to_owned(), Some(1_700_000_000)),
+                ("pwd".to_owned(), Some(1_700_000_001)),
+            ]
+        );
+    }
+
+    #[test]
+    fn utf8_with_the_escape_byte_is_left_alone() {
+        // "ƒ" is C6 92, "Ã" is C3 83.
+        let parsed = commands(": 1:0;echo ƒ Ã x\n".as_bytes());
+        assert_eq!(parsed[0].0, "echo ƒ Ã x");
     }
 
     #[test]

@@ -88,6 +88,9 @@ phrases = [
 messages = [
   "Docker needs {sudo} here: `{sudo} hzksh clean` or add yourself to the docker group",
   "{count} packages no longer needed: `{sudo} apt-get autoremove` removes them",
+  "plugin {refused}: plugin {holder} already has the command `{name}`, and keeps it",
+  "plugin {refused}: plugin {holder} already completes `{name}`, and keeps doing it",
+  "snip: cannot change `{name}` in {file}: edit the file",
   "missing `{word}` to close the `{block}`",
   "missing `{word}` to close the loop",
   "{file}: {n} problems, the rest of the file is in use",

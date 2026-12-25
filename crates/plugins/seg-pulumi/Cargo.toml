@@ -11,4 +11,5 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+sha1dc = "0.1.5"
 hzksh-seg-common = { path = "../seg-common" }

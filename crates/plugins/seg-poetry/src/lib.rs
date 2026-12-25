@@ -5,7 +5,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 use hzksh_api::PromptCtx;
-use hzksh_seg_common::ini_value;
+use hzksh_seg_common::{ini_value, toml_string};
 
 /// `name version` of the project in `pyproject.toml`, from `[project]` or
 /// `[tool.poetry]`; just the name when there is no version.
@@ -13,7 +13,7 @@ pub fn project(text: &str, sections: &[&str]) -> Option<String> {
     let field = |key: &str| {
         sections.iter().find_map(|section| {
             let value = ini_value(text, section, key)?;
-            let value = value.trim_matches(['"', '\'']).to_owned();
+            let value = toml_string(&value)?;
             (!value.is_empty()).then_some(value)
         })
     };
@@ -62,5 +62,11 @@ mod tests {
             Some("web 1.0.0")
         );
         assert!(applies_with(&plugin(), &["poetry.lock"]));
+    }
+
+    #[test]
+    fn comments_after_values_are_dropped() {
+        let text = "[project]\nname = 'web' # app\nversion = \"1.2.0\"  # bump \"it\"\n";
+        assert_eq!(project(text, &["project"]).as_deref(), Some("web 1.2.0"));
     }
 }

@@ -194,8 +194,32 @@ fn find_nvmrc(start: &Path) -> Option<String> {
     start
         .ancestors()
         .find_map(|dir| std::fs::read_to_string(dir.join(".nvmrc")).ok())
-        .map(|text| text.trim().to_owned())
-        .filter(|text| !text.is_empty())
+        .and_then(|text| {
+            text.lines()
+                .find_map(|line| line.split('#').next()?.split_whitespace().next())
+                .map(str::to_owned)
+        })
+}
+
+/// The version `nvm install <args>` names, `None` when it takes `.nvmrc`'s.
+fn installed_spec(args: &[String]) -> Option<String> {
+    let mut lts = None;
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "-j" => {
+                args.next();
+            }
+            "--lts" => lts = Some("lts/*".to_owned()),
+            flag if flag.starts_with('-') => {
+                if let Some(name) = flag.strip_prefix("--lts=") {
+                    lts = Some(format!("lts/{}", name.to_lowercase()));
+                }
+            }
+            version => return Some(version.to_owned()),
+        }
+    }
+    lts
 }
 
 struct NvmCommand;
@@ -346,10 +370,14 @@ impl Command for NvmCommand {
             Some("install") => {
                 let status = self.delegate(args, io, shell, &nvm)?;
                 // bash switched versions in its own process; do it here too.
-                if status != 0 {
+                let rest = &args[2..];
+                if status != 0 || rest.iter().any(|a| a == "--help" || a == "-h") {
                     return Ok(status);
                 }
-                self.use_version(spec.or(Some("node")), io, shell, &nvm)
+                let spec = installed_spec(rest)
+                    .or_else(|| find_nvmrc(shell.cwd()))
+                    .unwrap_or_else(|| "node".to_owned());
+                self.use_version(Some(&spec), io, shell, &nvm)
             }
             _ => self.delegate(args, io, shell, &nvm),
         }
@@ -383,13 +411,21 @@ impl Hook for Activate {
                 let Some(spec) = find_nvmrc(new) else {
                     return Ok(());
                 };
-                let Some(Target::Node(version)) = nvm.resolve(&spec) else {
-                    eprintln!("nvm: .nvmrc wants {spec}, not installed (nvm install {spec})");
-                    return Ok(());
-                };
-                if current(shell, &nvm).as_ref() != Some(&version) {
-                    activate(shell, &nvm, &Target::Node(version.clone()));
-                    eprintln!("Now using node {}", version.name());
+                match nvm.resolve(&spec) {
+                    None => {
+                        eprintln!("nvm: .nvmrc wants {spec}, not installed (nvm install {spec})");
+                    }
+                    Some(Target::System) if current(shell, &nvm).is_some() => {
+                        activate(shell, &nvm, &Target::System);
+                        eprintln!("Now using system version of node.");
+                    }
+                    Some(Target::Node(version))
+                        if current(shell, &nvm).as_ref() != Some(&version) =>
+                    {
+                        activate(shell, &nvm, &Target::Node(version.clone()));
+                        eprintln!("Now using node {}", version.name());
+                    }
+                    Some(_) => {}
                 }
             }
             _ => {}
@@ -437,6 +473,119 @@ mod tests {
         assert_eq!(nvm.resolve("loop"), None, "alias cycle ends");
         assert_eq!(nvm.resolve("../../etc/passwd"), None);
         std::fs::remove_dir_all(&nvm.0).unwrap();
+    }
+
+    struct FakeShell {
+        cwd: PathBuf,
+        vars: std::collections::HashMap<String, String>,
+    }
+
+    impl Shell for FakeShell {
+        fn cwd(&self) -> &Path {
+            &self.cwd
+        }
+        fn chdir(&mut self, path: &Path) -> Result<(), PluginError> {
+            self.cwd = path.to_path_buf();
+            Ok(())
+        }
+        fn var(&self, name: &str) -> Option<String> {
+            self.vars.get(name).cloned()
+        }
+        fn set_var(&mut self, name: &str, value: &str, _: bool) {
+            self.vars.insert(name.to_owned(), value.to_owned());
+        }
+        fn unset_var(&mut self, name: &str) {
+            self.vars.remove(name);
+        }
+        fn last_status(&self) -> i32 {
+            0
+        }
+        fn history(&self, _: usize) -> Vec<String> {
+            Vec::new()
+        }
+        fn env(&self) -> Vec<(String, String)> {
+            self.vars.clone().into_iter().collect()
+        }
+    }
+
+    /// A temp nvm with a `nvm.sh` whose `install` makes `installs`, and a
+    /// shell in a project inside it.
+    fn install_setup(name: &str, installs: &str) -> (PathBuf, FakeShell) {
+        let dir = std::env::temp_dir().join(format!("hzksh-nvm-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for v in ["v18.20.4", "v26.13.0"] {
+            std::fs::create_dir_all(dir.join("versions/node").join(v).join("bin")).unwrap();
+        }
+        std::fs::create_dir_all(dir.join("alias/lts")).unwrap();
+        std::fs::create_dir_all(dir.join("project")).unwrap();
+        std::fs::write(dir.join("alias/lts/*"), "v22.12.0\n").unwrap();
+        std::fs::write(dir.join("project/.nvmrc"), "18\n").unwrap();
+        std::fs::write(
+            dir.join("nvm.sh"),
+            format!("nvm() {{ mkdir -p \"$NVM_DIR/versions/node/{installs}/bin\"; }}\n"),
+        )
+        .unwrap();
+        let vars = [
+            ("NVM_DIR", dir.to_string_lossy().into_owned()),
+            ("PATH", "/usr/bin:/bin".to_owned()),
+        ];
+        let shell = FakeShell {
+            cwd: dir.join("project"),
+            vars: vars.map(|(k, v)| (k.to_owned(), v)).into(),
+        };
+        (dir, shell)
+    }
+
+    fn run_nvm(shell: &mut FakeShell, args: &[&str]) -> (i32, String) {
+        let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
+        let (mut stdin, mut stdout, mut stderr) = (std::io::empty(), Vec::new(), Vec::new());
+        let mut io = Io {
+            stdin: &mut stdin,
+            stdout: &mut stdout,
+            stderr: &mut stderr,
+            color: false,
+        };
+        let status = NvmCommand.run(&args, &mut io, shell).unwrap();
+        (status, String::from_utf8_lossy(&stdout).into_owned())
+    }
+
+    #[test]
+    fn install_activates_what_it_installed() {
+        for (name, args, installs) in [
+            ("lts", &["nvm", "install", "--lts"][..], "v22.12.0"),
+            ("nvmrc", &["nvm", "install"][..], "v18.20.4"),
+        ] {
+            let (dir, mut shell) = install_setup(name, installs);
+            let (status, out) = run_nvm(&mut shell, args);
+            assert_eq!(
+                (status, out),
+                (0, format!("Now using node {installs}\n")),
+                "{name}"
+            );
+            std::fs::remove_dir_all(dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn nvmrc_comments_and_system() {
+        let (dir, mut shell) = install_setup("system", "v22.12.0");
+        std::fs::write(dir.join("project/.nvmrc"), "# pinned\nv18.20.4 # x\n").unwrap();
+        assert_eq!(find_nvmrc(&shell.cwd).as_deref(), Some("v18.20.4"));
+        std::fs::write(dir.join("project/.nvmrc"), "system\n").unwrap();
+        let bin = dir.join("versions/node/v18.20.4/bin");
+        shell.set_var("PATH", &format!("{}:/usr/bin", bin.display()), true);
+        let hook = Activate {
+            done: Arc::new(AtomicBool::new(true)),
+            follow_nvmrc: true,
+        };
+        let cwd = shell.cwd.clone();
+        let event = HookEvent::Chpwd {
+            old: &dir,
+            new: &cwd,
+        };
+        hook.call(&event, &mut shell).unwrap();
+        assert_eq!(shell.var("PATH").as_deref(), Some("/usr/bin"));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
