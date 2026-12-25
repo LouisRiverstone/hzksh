@@ -368,7 +368,7 @@ impl Parser<'_> {
         let next = usize::from(posix) + 1;
         if !matches!(
             self.tokens.get(next),
-            Some(Token::Word(_) | Token::Arith(_))
+            Some(Token::Word(_) | Token::Arith(_) | Token::Cond(_) | Token::Op(Op::LParen))
         ) {
             return None;
         }
@@ -705,7 +705,12 @@ impl Parser<'_> {
     /// `name ()` ahead: the name of a function being defined. Checked before
     /// alias expansion, so an alias can be redefined as a function.
     fn function_name(&mut self) -> Option<String> {
-        let name = self.peek_word().filter(|n| is_valid_name(n))?.to_owned();
+        // Any plain word names a function (`git-root`, `a.b`, `x:y`), but
+        // `a=(...)` assigns an array.
+        let name = self
+            .peek_word()
+            .filter(|n| !n.is_empty() && !n.contains('=') && *n != "!")?
+            .to_owned();
         let is_definition = matches!(self.tokens.get(1), Some(Token::Op(Op::LParen)))
             && matches!(self.tokens.get(2), Some(Token::Op(Op::RParen)));
         if !is_definition || KEYWORDS.contains(&name.as_str()) {

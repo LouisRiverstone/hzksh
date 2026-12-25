@@ -807,9 +807,14 @@ impl Lexer {
             match self.bump() {
                 None => return Err(incomplete("backquote")),
                 Some('`') => break,
-                Some('\\') if self.peek() == Some('`') => {
-                    self.pos += 1;
-                    source.push('`');
+                // `\$`, `\\` and `` \` `` lose the backslash here; `\"` too
+                // inside double quotes.
+                Some('\\')
+                    if self
+                        .peek()
+                        .is_some_and(|c| matches!(c, '`' | '$' | '\\') || (quoted && c == '"')) =>
+                {
+                    source.extend(self.bump());
                 }
                 Some(c) => source.push(c),
             }
@@ -827,6 +832,10 @@ impl Lexer {
         let mut cases: Vec<(usize, CaseState)> = Vec::new();
         let mut word_start = true;
         let mut command_position = true;
+        // Here-documents opened on this line: their text is not commands.
+        let mut heredocs: Vec<(String, bool)> = Vec::new();
+        // The depth an `((` was opened at: its `<<` is a shift.
+        let mut arithmetic = None;
         while let Some(c) = self.bump() {
             let at_word_start = std::mem::replace(&mut word_start, false);
             let case = cases.last().copied();
@@ -851,6 +860,9 @@ impl Lexer {
                     let extended = self.pos >= 2
                         && matches!(self.chars[self.pos - 2], '?' | '*' | '+' | '@' | '!');
                     if !in_pattern || extended {
+                        if self.peek() == Some('(') && arithmetic.is_none() {
+                            arithmetic = Some(depth);
+                        }
                         depth += 1;
                     }
                     word_start = true;
@@ -867,6 +879,9 @@ impl Lexer {
                     depth -= 1;
                     if depth == 0 {
                         return Ok(self.chars[start..self.pos - 1].iter().collect());
+                    }
+                    if arithmetic == Some(depth) {
+                        arithmetic = None;
                     }
                 }
                 ';' => {
@@ -885,6 +900,20 @@ impl Lexer {
                 '\n' | '&' | '|' => {
                     word_start = true;
                     command_position = c == '\n' || !in_pattern;
+                    if c == '\n' {
+                        for (delimiter, strip_tabs) in heredocs.drain(..) {
+                            self.skip_heredoc(&delimiter, strip_tabs);
+                        }
+                    }
+                }
+                '<' if arithmetic.is_none() && self.peek() == Some('<') => {
+                    self.pos += 1;
+                    word_start = true;
+                    // `<<<` takes a word, not lines.
+                    if !self.eat('<') {
+                        let strip_tabs = self.eat('-');
+                        heredocs.extend(self.heredoc_delimiter().map(|d| (d, strip_tabs)));
+                    }
                 }
                 '<' | '>' => word_start = true,
                 _ if at_word_start => {
@@ -929,6 +958,42 @@ impl Lexer {
             }
         }
         Err(incomplete(what))
+    }
+
+    /// The word after `<<`, without its quotes.
+    fn heredoc_delimiter(&mut self) -> Option<String> {
+        while matches!(self.peek(), Some(' ' | '\t')) {
+            self.pos += 1;
+        }
+        let mut delimiter = String::new();
+        while let Some(c) = self.peek() {
+            if c.is_whitespace() || ";&|<>()".contains(c) {
+                break;
+            }
+            self.pos += 1;
+            if !matches!(c, '\'' | '"' | '\\') {
+                delimiter.push(c);
+            }
+        }
+        (!delimiter.is_empty()).then_some(delimiter)
+    }
+
+    /// Moves past a here-document's text and its delimiter line. Without
+    /// that line nothing is skipped (`EOF)` closes both).
+    fn skip_heredoc(&mut self, delimiter: &str, strip_tabs: bool) {
+        let mut pos = self.pos;
+        for line in self.chars[self.pos..].split(|c| *c == '\n') {
+            let text: String = line.iter().collect();
+            let text = match strip_tabs {
+                true => text.trim_start_matches('\t'),
+                false => &text,
+            };
+            pos += line.len() + 1;
+            if text == delimiter {
+                self.pos = pos.min(self.chars.len());
+                return;
+            }
+        }
     }
 
     /// Reads up to the matching `close`, honoring nesting and quotes, and

@@ -17,19 +17,28 @@ pub fn is_executable(path: &Path) -> bool {
         .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
 }
 
-fn search(name: &str, path_var: &str) -> Option<PathBuf> {
+/// The folders of `path_var`; an empty entry (`:/bin`) is the current one.
+fn folders(path_var: &str) -> impl Iterator<Item = &str> {
     path_var
         .split(':')
-        .filter(|dir| !dir.is_empty() && !crate::wsl_path::absent(dir, name))
-        .map(|dir| Path::new(dir).join(name))
+        .filter(|_| !path_var.is_empty())
+        .map(|dir| if dir.is_empty() { "." } else { dir })
+}
+
+fn search(name: &str, path_var: &str, cwd: &Path) -> Option<PathBuf> {
+    folders(path_var)
+        .filter(|dir| !crate::wsl_path::absent(dir, name))
+        .map(|dir| match dir {
+            "." => cwd.join(name),
+            dir => Path::new(dir).join(name),
+        })
         .find(|candidate| is_executable(candidate))
 }
 
 /// Every executable named `name` in `$PATH`, in search order (`type -a`).
 pub fn search_all(name: &str, path_var: &str) -> Vec<PathBuf> {
-    path_var
-        .split(':')
-        .filter(|dir| !dir.is_empty() && !crate::wsl_path::absent(dir, name))
+    folders(path_var)
+        .filter(|dir| !crate::wsl_path::absent(dir, name))
         .map(|dir| Path::new(dir).join(name))
         .filter(|candidate| is_executable(candidate))
         .collect()
@@ -55,8 +64,11 @@ impl PathCache {
         if let Some(found) = self.entries.get(name).filter(|path| is_executable(path)) {
             return Some(found.clone());
         }
-        let found = search(name, path_var)?;
-        self.entries.insert(name.to_owned(), found.clone());
+        let found = search(name, path_var, cwd)?;
+        // What the current folder holds changes with `cd`: not remembered.
+        if found.parent() != Some(cwd) {
+            self.entries.insert(name.to_owned(), found.clone());
+        }
         Some(found)
     }
 

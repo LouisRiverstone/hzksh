@@ -328,6 +328,38 @@ pub fn assign(shell: &mut Shell, name: &str, value: &str) -> Result<(), ShellErr
     Ok(())
 }
 
+/// `name`, `name=value` or `name+=value`, as a declaration builtin gets
+/// it: the name, the value and whether it is appended.
+pub fn split_declaration(arg: &str) -> (&str, Option<&str>, bool) {
+    let Some((name, value)) = arg.split_once('=') else {
+        return (arg, None, false);
+    };
+    match name.strip_suffix('+') {
+        Some(name) => (name, Some(value), true),
+        None => (name, Some(value), false),
+    }
+}
+
+/// The assignment of a declaration's `name=value` or `name+=value`.
+pub fn assign_declaration(
+    shell: &mut Shell,
+    name: &str,
+    value: &str,
+    append: bool,
+) -> Result<(), ShellError> {
+    if !append {
+        return assign(shell, name, value);
+    }
+    let (base, index) = crate::parse::expand::split_subscript(name);
+    let assigned = Assigned {
+        name: base.to_owned(),
+        index: index.map(str::to_owned),
+        append,
+        value: Assignment::Text(value.to_owned()),
+    };
+    assign_to(shell, &assigned)
+}
+
 /// Where a command word alone on the line changes to: a directory, `..`
 /// repeated for `...` (two up), `....` (three up)..., or `-` for the
 /// previous directory.
@@ -850,8 +882,15 @@ fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellErr
     while args.len() > 1 && args[0] == "command" {
         match args[1].as_str() {
             "-p" if args.len() > 2 => {
-                args.drain(..2);
+                args.remove(1);
                 standard_path = true;
+                continue;
+            }
+            // `command -- name`: the name follows.
+            "--" if args.len() > 2 => {
+                args.drain(..2);
+                skip_functions = true;
+                break;
             }
             flag if flag.starts_with('-') => break,
             _ => {
@@ -1299,6 +1338,12 @@ fn run_in_process(shell: &mut Shell, stage: Stage) -> i32 {
         }
         return status;
     }
+    // Readonly before the builtin ran: its array stays as it is.
+    let frozen: Vec<bool> = stage
+        .arrays
+        .iter()
+        .map(|assigned| shell.vars.is_readonly(&assigned.name))
+        .collect();
     let mut stdio = StdIo::from_streams(stage.streams);
     let result = match stage.target {
         Target::Builtin(builtin) => builtin(shell, &stage.args, &mut stdio),
@@ -1328,18 +1373,18 @@ fn run_in_process(shell: &mut Shell, stage: Stage) -> i32 {
         shell.vars.restore(&name, previous);
     }
     if status == 0 {
-        status = assign_declared(shell, &stage.arrays, &error_stream);
+        status = assign_declared(shell, &stage.arrays, &frozen, &error_stream);
     }
     status
 }
 
 /// `local a=(x)`, `readonly r=(y)`: the arrays a declaration was given,
 /// assigned after it ran (so `local` scopes them first). A `readonly` it
-/// just set does not stop its own value.
-fn assign_declared(shell: &mut Shell, arrays: &[Assigned], stderr: &Io) -> i32 {
-    for assigned in arrays {
+/// just set does not stop its own value; an older one (`frozen`) does.
+fn assign_declared(shell: &mut Shell, arrays: &[Assigned], frozen: &[bool], stderr: &Io) -> i32 {
+    for (assigned, &frozen) in arrays.iter().zip(frozen) {
         let readonly = shell.vars.is_readonly(&assigned.name);
-        shell.vars.attributes(&assigned.name).readonly = false;
+        shell.vars.attributes(&assigned.name).readonly = frozen;
         let result = assign_to(shell, assigned);
         shell.vars.attributes(&assigned.name).readonly = readonly;
         if let Err(error) = result {

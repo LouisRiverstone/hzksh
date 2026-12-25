@@ -1,6 +1,5 @@
 //! `alias`, `unalias`, `abbr`, `bind`.
 
-use std::collections::HashMap;
 use std::io::Write;
 
 use hzksh_api::Key;
@@ -13,30 +12,34 @@ use crate::shell::{Shell, UserBinding};
 
 pub const BIND_INVALID_KEY: &str = "BIND_INVALID_KEY";
 
-fn list(map: &HashMap<String, String>, prefix: &str, io: &mut StdIo) -> Result<(), ShellError> {
-    let mut entries: Vec<_> = map.iter().collect();
-    entries.sort_unstable();
-    for (name, value) in entries {
-        writeln!(io.stdout, "{prefix}{name}={}", quote(value)).map_err(io_error)?;
-    }
-    Ok(())
+/// `alias name='value'`: a line that defines it again.
+fn alias_line(name: &str, value: &str) -> String {
+    format!("alias {name}='{}'", value.replace('\'', r"'\''"))
 }
 
-/// `alias`, `alias name`, `alias name=value ...`
+/// `alias`, `alias -p`, `alias name`, `alias name=value ...`
 pub fn alias(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
-    if args.len() == 1 {
-        list(&shell.aliases, "", io)?;
-        return Ok(0);
+    let mut rest = &args[1..];
+    let all = rest.is_empty() || rest.first().is_some_and(|arg| arg == "-p");
+    if rest.first().is_some_and(|arg| arg == "-p" || arg == "--") {
+        rest = &rest[1..];
+    }
+    if all {
+        let mut entries: Vec<_> = shell.aliases.iter().collect();
+        entries.sort_unstable();
+        for (name, value) in entries {
+            writeln!(io.stdout, "{}", alias_line(name, value)).map_err(io_error)?;
+        }
     }
     let mut status = 0;
-    for arg in &args[1..] {
-        if let Some((name, value)) = arg.split_once('=') {
+    for arg in rest {
+        if let Some((name, value)) = arg.split_once('=').filter(|(name, _)| !name.is_empty()) {
             shell.aliases.insert(name.to_owned(), value.to_owned());
             shell.alias_owners.remove(name);
             continue;
         }
         match shell.aliases.get(arg) {
-            Some(value) => writeln!(io.stdout, "{arg}={}", quote(value)).map_err(io_error)?,
+            Some(value) => writeln!(io.stdout, "{}", alias_line(arg, value)).map_err(io_error)?,
             None => {
                 let line = crate::error::line(&format!("alias: {arg}: not found"), false);
                 io.stderr.write_all(line.as_bytes()).map_err(io_error)?;

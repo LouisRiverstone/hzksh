@@ -32,7 +32,8 @@ fn describe(name: &str, spec: &CompleteSpec) -> String {
 /// it, `complete [-p] [name...]` prints the definitions.
 pub fn complete(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let mut spec = CompleteSpec::default();
-    let (mut remove, mut print) = (false, false);
+    // `ignored`: bash options accepted so completion scripts load quietly.
+    let (mut remove, mut print, mut ignored) = (false, false, false);
     let mut rest = args[1..].iter();
     let mut names: Vec<&String> = Vec::new();
     while let Some(arg) = rest.next() {
@@ -46,8 +47,21 @@ pub fn complete(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i3
             "-f" => spec.files = true,
             "-r" => remove = true,
             "-p" => print = true,
+            "-A" => match rest.next().map(String::as_str) {
+                Some("directory") => spec.dirs = true,
+                Some("file") => spec.files = true,
+                _ => ignored = true,
+            },
+            // A function or command run at Tab, and how to show its words.
+            "-F" | "-C" | "-G" | "-X" | "-P" | "-S" | "-o" => {
+                rest.next();
+                ignored = true;
+            }
             flag if flag.starts_with('-') && flag.len() > 1 => {
-                return Err(usage(format!("{flag}: unsupported option")));
+                if !flag[1..].chars().all(|c| "abcegjksuvDEI".contains(c)) {
+                    return Err(usage(format!("{flag}: unsupported option")));
+                }
+                ignored = true;
             }
             _ => names.push(arg),
         }
@@ -60,6 +74,9 @@ pub fn complete(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i3
         return Ok(0);
     }
     let defines = !spec.words.is_empty() || spec.dirs || spec.files;
+    if ignored && !defines && !print {
+        return Ok(0);
+    }
     if print || !defines {
         let mut listed: Vec<(&String, &CompleteSpec)> = shell
             .completions

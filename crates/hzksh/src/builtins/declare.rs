@@ -5,8 +5,8 @@ use std::io::Write;
 use super::io_error;
 use crate::ShellError;
 use crate::builtins::core::quote;
-use crate::exec::assign;
 use crate::exec::redirect::StdIo;
+use crate::exec::{VAR_READONLY, assign_declaration, split_declaration};
 use crate::shell::{Array, LetterCase, Shell, Var};
 
 const DECLARE_BAD_OPTION: &str = "DECLARE_BAD_OPTION";
@@ -170,10 +170,23 @@ fn make_local(shell: &mut Shell, name: &str) {
 }
 
 fn declare_one(shell: &mut Shell, arg: &str, change: &Change) -> Result<(), ShellError> {
-    let (name, value) = match arg.split_once('=') {
-        Some((name, value)) => (name, Some(value)),
-        None => (arg, None),
-    };
+    let (name, value, append) = split_declaration(arg);
+    // A readonly variable takes no local, no value and no new kind.
+    let (base, _) = crate::parse::expand::split_subscript(name);
+    let shadows = !change.global
+        && shell
+            .local_frames
+            .last()
+            .is_some_and(|frame| frame.iter().all(|(saved, _)| saved != base));
+    let changes = value.is_some()
+        || change.integer.is_some()
+        || change.array.is_some()
+        || change.case.is_some()
+        || change.reference;
+    if (shadows || changes) && shell.vars.is_readonly(base) {
+        let message = format!("{base}: readonly variable");
+        return Err(ShellError::new(VAR_READONLY, message));
+    }
     if !change.global {
         make_local(shell, name);
     }
@@ -195,7 +208,7 @@ fn declare_one(shell: &mut Shell, arg: &str, change: &Change) -> Result<(), Shel
         shell.vars.declare_array(name, assoc);
     }
     if let Some(value) = value {
-        assign(shell, name, value)?;
+        assign_declaration(shell, name, value, append)?;
     }
     if change.readonly == Some(true) {
         shell.vars.attributes(name).readonly = true;

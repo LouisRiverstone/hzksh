@@ -1172,6 +1172,7 @@ fn is_assignment(word: &Word) -> bool {
     let Some((name, _)) = text.split_once('=') else {
         return false;
     };
+    let name = name.strip_suffix('+').unwrap_or(name);
     let mut chars = name.chars();
     chars
         .next()
