@@ -334,7 +334,7 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
     ),
     (
         "port",
-        "port number [--kill]",
+        "port number [--kill] [--udp]",
         "Shows what listens on the port: command, pid and folder, and asks whether to stop it; --kill stops it without asking.",
     ),
     (

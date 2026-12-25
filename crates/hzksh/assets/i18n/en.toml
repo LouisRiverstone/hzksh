@@ -393,6 +393,8 @@ whole = [
   "shows its diff",
   "deletes it",
   "Shows what listens on the port: command, pid and folder, and asks whether to stop it; --kill stops it without asking.",
+  "fc: the editor is suspended; what it saves is not run",
+  "port: {name} ({pid}) holds it over UDP; `port {port} --kill --udp` stops it",
   "stop it? [y/N] ",
   "Reminds you after the delay (10m, 1h, 90s), in the terminal and on the desktop; later list shows the reminders waiting.",
   "Runs the command after the delay (10m, 1h, 90s) as a background job; list shows what is waiting, cancel stops it.",

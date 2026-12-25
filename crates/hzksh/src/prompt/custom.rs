@@ -134,30 +134,14 @@ impl Custom {
             .args(["-c", &script])
             .current_dir(cwd)
             .stdin(Stdio::null())
-            .stdout(Stdio::piped())
             .stderr(Stdio::null());
         for name in ["PATH", "HOME"] {
             if let Some(value) = (ctx.env)(name) {
                 command.env(name, value);
             }
         }
-        let mut child = command.spawn().ok()?;
-        let started = Instant::now();
-        loop {
-            match child.try_wait() {
-                Ok(Some(_)) => break,
-                Ok(None) if started.elapsed() < TIMEOUT => {
-                    std::thread::sleep(Duration::from_millis(10));
-                }
-                _ => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return None;
-                }
-            }
-        }
-        let output = child.wait_with_output().ok()?;
-        let text = String::from_utf8_lossy(&output.stdout);
+        let (_, output) = crate::procs::output_in_group(command, TIMEOUT)?;
+        let text = String::from_utf8_lossy(&output);
         let line = text.lines().next().unwrap_or_default().trim();
         (!line.is_empty()).then(|| line.to_owned())
     }

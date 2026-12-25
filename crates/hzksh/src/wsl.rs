@@ -588,17 +588,19 @@ pub fn nerd_fonts() -> Vec<String> {
     families
 }
 
-/// The port a `netstat -ano` line listens on, with the pid holding it:
-/// `  TCP  0.0.0.0:3000  0.0.0.0:0  LISTENING  4242`.
-fn listener(line: &str) -> Option<(u16, u32)> {
+/// The port a `netstat -ano` line listens on, the pid holding it and
+/// whether it is UDP: `  TCP  0.0.0.0:3000  0.0.0.0:0  LISTENING  4242`.
+/// A listener is told by its empty foreign address: the state word is in
+/// Windows' language, and may be two words.
+fn listener(line: &str) -> Option<(u16, u32, bool)> {
     let fields: Vec<&str> = line.split_whitespace().collect();
-    let (local, pid) = match fields.as_slice() {
-        ["TCP", local, _, "LISTENING", pid] => (*local, *pid),
-        ["UDP", local, _, pid] => (*local, *pid),
+    let (local, pid, udp) = match fields.as_slice() {
+        ["TCP", local, "0.0.0.0:0" | "[::]:0", _, .., pid] => (*local, *pid, false),
+        ["UDP", local, _, pid] => (*local, *pid, true),
         _ => return None,
     };
     let port = local.rsplit(':').next()?.parse().ok()?;
-    Some((port, pid.parse().ok()?))
+    Some((port, pid.parse().ok()?, udp))
 }
 
 /// A `tasklist /FO CSV /NH` line's program name: `"node.exe","4242",...`.
@@ -607,22 +609,24 @@ fn task_name(line: &str) -> Option<String> {
     (!name.is_empty() && !name.starts_with("INFO:")).then(|| name.to_owned())
 }
 
-/// Windows programs listening on `port`, by pid and name. WSL's own
+/// Windows programs listening on `port`, by pid and name, and whether only
+/// over UDP. WSL's own
 /// forwarder (`wslrelay.exe`) is left out: it stands for a Linux process.
-pub fn windows_listeners(port: u16) -> Vec<(u32, String)> {
+pub fn windows_listeners(port: u16) -> Vec<(u32, String, bool)> {
     let Ok(output) = system_program("netstat.exe").arg("-ano").output() else {
         return Vec::new();
     };
-    let mut pids: Vec<u32> = String::from_utf8_lossy(&output.stdout)
+    let mut pids: Vec<(u32, bool)> = String::from_utf8_lossy(&output.stdout)
         .lines()
         .filter_map(listener)
-        .filter(|(on, pid)| *on == port && *pid != 0)
-        .map(|(_, pid)| pid)
+        .filter(|(on, pid, _)| *on == port && *pid != 0)
+        .map(|(_, pid, udp)| (pid, udp))
         .collect();
+    // A pid on both counts as TCP, which sorts first.
     pids.sort_unstable();
-    pids.dedup();
+    pids.dedup_by_key(|(pid, _)| *pid);
     pids.into_iter()
-        .filter_map(|pid| {
+        .filter_map(|(pid, udp)| {
             let output = system_program("tasklist.exe")
                 .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
                 .output()
@@ -630,7 +634,7 @@ pub fn windows_listeners(port: u16) -> Vec<(u32, String)> {
             let name = String::from_utf8_lossy(&output.stdout)
                 .lines()
                 .find_map(task_name)?;
-            (name != "wslrelay.exe").then_some((pid, name))
+            (name != "wslrelay.exe").then_some((pid, name, udp))
         })
         .collect()
 }
@@ -927,19 +931,27 @@ mod tests {
     fn windows_tables_and_ini_files_read_right() {
         assert_eq!(
             listener("  TCP    0.0.0.0:3000           0.0.0.0:0              LISTENING       4242"),
-            Some((3000, 4242))
+            Some((3000, 4242, false))
         );
         assert_eq!(
             listener("  TCP    [::]:8080              [::]:0                 LISTENING       17"),
-            Some((8080, 17))
+            Some((8080, 17, false))
         );
         assert_eq!(
             listener("  TCP    127.0.0.1:3000         127.0.0.1:50000        ESTABLISHED     4242"),
             None
         );
+        for localized in ["ESCUTANDO", "ABHÖREN", "À L'ÉCOUTE"] {
+            assert_eq!(
+                listener(&format!(
+                    "  TCP    0.0.0.0:80   0.0.0.0:0   {localized}   7"
+                )),
+                Some((80, 7, false))
+            );
+        }
         assert_eq!(
             listener("  UDP    0.0.0.0:5353           *:*                                    900"),
-            Some((5353, 900))
+            Some((5353, 900, true))
         );
         assert_eq!(
             task_name("\"node.exe\",\"4242\",\"Console\",\"1\",\"50.000 K\""),

@@ -1742,6 +1742,7 @@ version = "0.9.1"
 dependencies = [
  "gix",
  "hzksh-api",
+ "nix",
  "serde_json",
  "toml",
 ]

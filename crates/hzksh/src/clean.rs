@@ -1131,37 +1131,15 @@ pub fn on_path(program: &str, path: &str) -> bool {
 
 /// The output of `words`, or `None` when it fails or runs past `limit`.
 pub fn output_within(words: &[&str], limit: Duration) -> Option<String> {
-    use std::io::Read;
-    let mut child = std::process::Command::new(words.first()?)
+    let mut command = std::process::Command::new(words.first()?);
+    command
         .args(&words[1..])
         .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .ok()?;
-    let mut stdout = child.stdout.take()?;
-    let reader = std::thread::spawn(move || {
-        let mut text = String::new();
-        let _ = stdout.read_to_string(&mut text);
-        text
-    });
-    let deadline = std::time::Instant::now() + limit;
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                let text = reader.join().ok()?;
-                return status.success().then_some(text);
-            }
-            Ok(None) if std::time::Instant::now() < deadline => {
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
-        }
-    }
+        .stderr(std::process::Stdio::null());
+    let (status, bytes) = crate::procs::output_in_group(command, limit)?;
+    status
+        .success()
+        .then(|| String::from_utf8(bytes).unwrap_or_default())
 }
 
 /// git ignores `path` in its repository.
@@ -1519,6 +1497,17 @@ mod tests {
         );
         assert!(start.elapsed() < Duration::from_secs(2));
         assert_eq!(output_within(&["false"], Duration::from_secs(5)), None);
+        // A grandchild holding the pipe neither hangs it nor loses output.
+        let started = std::time::Instant::now();
+        assert_eq!(
+            output_within(&["sh", "-c", "sleep 20 & echo hi"], Duration::from_secs(5)).as_deref(),
+            Some("hi\n")
+        );
+        assert_eq!(
+            output_within(&["sh", "-c", "sleep 20 & wait"], Duration::from_millis(200)),
+            None
+        );
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 }
 

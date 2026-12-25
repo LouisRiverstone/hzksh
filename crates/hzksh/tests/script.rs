@@ -1275,3 +1275,17 @@ fn ifs_spaces_belong_to_the_delimiter_next_to_them() {
     let source = r#"set -o posix; IFS=" :"; v="a :b : c::d"; for f in $v; do echo -n "[$f]"; done"#;
     assert_eq!(hzksh(source).0, "[a][b][c][][d]");
 }
+
+/// The states of the shell's children after a run: none may be a zombie.
+#[test]
+fn disowned_jobs_are_reaped() {
+    let (out, status) = hzksh(
+        "for i in 1 2 3; do sleep 0.1 & disown; done; sleep 0.6; \
+         ps -o stat=,comm= --ppid $$",
+    );
+    assert_eq!(status, 0, "{out}");
+    assert!(
+        !out.lines().any(|line| line.trim_start().starts_with('Z')),
+        "{out}"
+    );
+}

@@ -1,10 +1,12 @@
 //! `fc`: lists, edits and re-runs commands from the history.
 
 use std::io::Write;
-use std::os::unix::process::CommandExt;
+use std::os::unix::fs::DirBuilderExt;
+use std::path::PathBuf;
 
 use super::io_error;
 use crate::ShellError;
+use crate::exec::jobs::{self, STATUS_STOPPED};
 use crate::exec::redirect::StdIo;
 use crate::shell::Shell;
 
@@ -82,9 +84,26 @@ fn rerun(shell: &mut Shell, source: &str, io: &mut StdIo) -> Result<i32, ShellEr
     Ok(crate::exec::run_program(shell, &program, &io.streams))
 }
 
-/// Opens `text` in the editor and returns what was saved, `None` when the
-/// editor failed (nothing is run then).
-fn edit(shell: &Shell, editor: Option<&str>, text: &str) -> Result<Option<String>, ShellError> {
+/// A new folder only the user can enter, under a name nobody can guess:
+/// what is saved in it is run.
+fn private_dir() -> std::io::Result<PathBuf> {
+    use std::hash::{BuildHasher, Hasher};
+    let random = std::collections::hash_map::RandomState::new()
+        .build_hasher()
+        .finish();
+    let dir = std::env::temp_dir().join(format!("hzksh-fc-{random:016x}"));
+    // Fails when the name is taken, by a link too.
+    std::fs::DirBuilder::new().mode(0o700).create(&dir)?;
+    Ok(dir)
+}
+
+/// Opens `text` in the editor and returns what was saved. `Err` holds the
+/// status when nothing is to run: the editor failed, or Ctrl+Z stopped it.
+fn edit(
+    shell: &mut Shell,
+    editor: Option<&str>,
+    text: &str,
+) -> Result<Result<String, i32>, ShellError> {
     let failed = |error: std::io::Error| ShellError::new(FC_EDITOR_FAILED, format!("fc: {error}"));
     let editor = editor
         .map(str::to_owned)
@@ -92,7 +111,8 @@ fn edit(shell: &Shell, editor: Option<&str>, text: &str) -> Result<Option<String
         .or_else(|| shell.var("VISUAL"))
         .or_else(|| shell.var("EDITOR"))
         .unwrap_or_else(|| "vi".to_owned());
-    let file = std::env::temp_dir().join(format!("hzksh-fc-{}.sh", std::process::id()));
+    let dir = private_dir().map_err(failed)?;
+    let file = dir.join("command.sh");
     std::fs::write(&file, format!("{text}\n")).map_err(failed)?;
     let mut words = editor.split_whitespace();
     let program = words.next().unwrap_or("vi");
@@ -103,20 +123,21 @@ fn edit(shell: &Shell, editor: Option<&str>, text: &str) -> Result<Option<String
         .env_clear()
         .envs(shell.vars.exported())
         .current_dir(&shell.cwd);
-    // SAFETY: reset_signals only restores default signal dispositions.
-    unsafe {
-        command.pre_exec(|| {
-            crate::exec::jobs::reset_signals();
-            Ok(())
-        })
+    let status = jobs::run_foreground(shell, command, &format!("{editor} {}", file.display()));
+    // A stopped editor still has the file open: it stays.
+    let Some(status) = status.map_err(failed)? else {
+        eprintln!(
+            "{}",
+            crate::i18n::tr("fc: the editor is suspended; what it saves is not run")
+        );
+        return Ok(Err(STATUS_STOPPED));
     };
-    let status = command.status().map_err(failed)?;
     let edited = std::fs::read_to_string(&file).map_err(failed);
-    let _ = std::fs::remove_file(&file);
-    if !status.success() {
-        return Ok(None);
+    let _ = std::fs::remove_dir_all(&dir);
+    if status != 0 {
+        return Ok(Err(1));
     }
-    Ok(Some(edited?))
+    Ok(Ok(edited?))
 }
 
 /// `fc -l [-nr] [first [last]]` lists history; `fc -s [old=new] [cmd]`
@@ -191,8 +212,9 @@ pub fn fc(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, She
     }
     let (start, end) = range(&entries, rest.first(), rest.get(1))?;
     let text = entries[start..=end].join("\n");
-    let Some(edited) = edit(shell, editor.as_deref(), &text)? else {
-        return Ok(1);
+    let edited = match edit(shell, editor.as_deref(), &text)? {
+        Ok(edited) => edited,
+        Err(status) => return Ok(status),
     };
     if edited.trim().is_empty() {
         return Ok(0);
