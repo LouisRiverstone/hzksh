@@ -16,12 +16,34 @@ const ULIMIT_FAILED: &str = "ULIMIT_FAILED";
 
 const PERMISSIONS: u32 = 0o777;
 
+/// The process umask. On Linux it is read from /proc without changing it:
+/// setting it to 0 and back, the only portable way, lets a file another
+/// thread creates in between come out world-writable, and `$(...)` asks
+/// for it on every substitution.
 pub(crate) fn current_umask() -> u32 {
+    #[cfg(target_os = "linux")]
+    if let Some(mask) = std::fs::read_to_string("/proc/thread-self/status")
+        .or_else(|_| std::fs::read_to_string("/proc/self/status"))
+        .ok()
+        .as_deref()
+        .and_then(umask_in_status)
+    {
+        return mask;
+    }
     let mask = set_umask(Mode::empty());
     set_umask(mask);
     // u32 on Linux, u16 on macOS.
     #[allow(clippy::useless_conversion)]
     u32::from(mask.bits())
+}
+
+/// The `Umask:` line of /proc/<pid>/status, in octal.
+#[cfg(target_os = "linux")]
+fn umask_in_status(status: &str) -> Option<u32> {
+    let value = status
+        .lines()
+        .find_map(|line| line.strip_prefix("Umask:"))?;
+    u32::from_str_radix(value.trim(), 8).ok()
 }
 
 /// `u=rwx,g=rx,o=` for the permissions a mask leaves allowed.
@@ -277,4 +299,38 @@ pub fn ulimit(_: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, She
     setrlimit(limit.resource, next_soft, next_hard)
         .map_err(|errno| ShellError::new(ULIMIT_FAILED, format!("ulimit: {}", errno.desc())))?;
     Ok(0)
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod umask_tests {
+    use super::*;
+
+    #[test]
+    fn reading_the_umask_leaves_it_alone() {
+        assert_eq!(
+            umask_in_status("Name:\tx\nUmask:\t0027\nState:\tR\n"),
+            Some(0o027)
+        );
+        assert_eq!(umask_in_status("Name:\tx\n"), None);
+        // Another thread watches the mask while this one reads it many
+        // times: with the old set-and-restore it saw 0 at some point.
+        let before = current_umask();
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let watcher = {
+            let stop = stop.clone();
+            std::thread::spawn(move || {
+                let mut zero = false;
+                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    let status = std::fs::read_to_string("/proc/self/status").unwrap();
+                    zero |= umask_in_status(&status) == Some(0) && before != 0;
+                }
+                zero
+            })
+        };
+        for _ in 0..20_000 {
+            assert_eq!(current_umask(), before);
+        }
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        assert!(!watcher.join().unwrap(), "the mask was 0 for a moment");
+    }
 }
