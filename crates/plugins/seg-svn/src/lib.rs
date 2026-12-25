@@ -4,18 +4,15 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 use hzksh_seg_common::hzksh_api::{PluginError, PromptCtx, Segment, SegmentOut, Side};
+use hzksh_seg_common::{SEGMENT_LIMIT, output_within};
 
 pub struct Svn;
 
 /// What `program args` prints in `dir`, with no terminal and no color.
 fn output(program: &str, args: &[&str], dir: &std::path::Path) -> Option<String> {
-    let out = std::process::Command::new(program)
-        .args(args)
-        .current_dir(dir)
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output()
-        .ok()?;
+    let mut command = std::process::Command::new(program);
+    command.args(args).current_dir(dir);
+    let out = output_within(&mut command, SEGMENT_LIMIT)?;
     let text = String::from_utf8_lossy(&out.stdout).trim().to_owned();
     (out.status.success() && !text.is_empty()).then_some(text)
 }

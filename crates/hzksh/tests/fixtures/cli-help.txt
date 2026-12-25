@@ -77,8 +77,9 @@ checks font, colors, login shell, config and plugins;
 --script: the lines of FILE that run differently under sh
 
 $ hzksh history --help
-usage: hzksh history import [FILE...]
-brings in another shell's history (default ~/.bash_history)
+usage: hzksh history import [FILE...] | export [--format plain|json] [FILE]
+import brings in another shell's history (default ~/.bash_history);
+export writes this one
 
 $ hzksh icons --help
 usage: hzksh icons

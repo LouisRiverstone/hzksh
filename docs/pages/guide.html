@@ -313,7 +313,10 @@ most recent directory that matches a few letters:</p>
 z proj src    # a path with "proj" then "src"; the last term matches the last part
 z -l rust     # list matches with their scores
 z -e hz       # print the best match, stay here
-z -x          # forget the current directory</code></pre>
+z -x          # forget the current directory
+z -c src      # only directories below the current one
+z -           # back to the previous directory
+z some/dir    # a path that exists is just cd'd to</code></pre>
 <p><kbd>Alt+←</kbd> and <kbd>Alt+→</kbd> walk back and forward through visited
 directories, and <kbd>Alt+↑</kbd> goes to the parent directory.</p>
 <p>At the prompt, a directory typed alone changes to it (<code>shopt -u

@@ -208,7 +208,8 @@ hzksh does not let that happen:
 
 `hzksh doctor` checks the setup and says what to do about each problem: the
 Nerd Font, the terminal's colors, `/etc/shells` and the login shell, errors
-and unknown keys in `config.toml`, plugins that are slow to load, and
+and unknown keys in `config.toml`, plugins that are slow to load, a locale that is not UTF-8, a start above
+100 ms, and
 anything another user could use to run commands as you: a `~/.hzkshrc`,
 `config.toml`, script plugin or function file others can change, and `.` or
 a directory anyone can write to in `PATH`. An interactive shell shows those
@@ -226,6 +227,7 @@ To keep the commands you typed in your previous shell, import its history:
 ```sh
 hzksh history import                     # $HISTFILE and ~/.bash_history
 hzksh history import ~/.other_history    # any history file
+hzksh history export --format json h.json  # or plain, one command per line
 ```
 
 Plain files, files of `: <time>:<seconds>;command` lines and files of
@@ -664,7 +666,7 @@ fill = "·"
 |---|---|
 | `git` | Git aliases: `g`, `gst`, `gco`, `gcm`, `gp`, `gl`, `glog`, and more. `gcob NAME` starts a branch from the up-to-date main branch (fetched first, not tracking it); `gprune` lists the local branches already merged into the main branch and deletes them after you confirm (`-y` does not ask). With no arguments `gsw` picks a branch (newest first, with its last commit), `glog` picks a commit to show and copies its hash, and `gstash` picks a stash to apply, pop, show or drop; with arguments they run `git switch`, `git log --oneline --decorate --graph` and `git stash`. `gadd` picks files to stage and `grestore` files whose changes to throw away (after asking), both with each file's diff beside the list and Tab to mark several; `gfixup` picks the commit the staged changes belong to, with its diff, then runs `git commit --fixup` and an autosquash rebase, asking first when that commit is already pushed. With arguments they run `git add`, `git restore` and `git commit --fixup`. |
 | `common-aliases` | `l`, `la`, `ll`, and interactive `rm` / `cp` / `mv`. |
-| `z` | `z foo` jumps to the most frecent directory matching `foo`. |
+| `z` | `z foo` jumps to the most frecent directory matching `foo`; `z -c foo` looks only below the current one, `z -` goes back, `z some/dir` just goes there. |
 | `notes` | `note TEXT` keeps a note for the project you are in (the nearest folder with `.git` or `.hzksh.toml`), outside the repository in `~/.local/share/hzksh/notes/`; `note` lists the open ones, `note done N` closes one, `note all` shows the closed too and `note clear` forgets them (`note -- done …` writes a note that starts with a keyword). Entering a project with open notes says how many, and the `notes` segment shows the count. |
 | `extract` | `extract file.tar.gz` unpacks tar, gz, bz2, xz, zst, zip and more. |
 | `fzf` | `Ctrl+R` searches history, `Ctrl+T` picks files, `Alt+C` changes directory: with `fzf` when installed, else with the shell's own picker (filters, a preview that also draws pictures). |
@@ -737,7 +739,7 @@ line.
 marked with `disown -h`.
 `~+` and `~-` expand to the current and previous directory; `$RANDOM`,
 `$SECONDS`, `$PPID`, `$LINENO`, `$EPOCHSECONDS`, `$EPOCHREALTIME`,
-`${FUNCNAME[@]}`, `$UID`, `$EUID`, `$HOSTNAME`, `$OSTYPE`, `$MACHTYPE` and
+`${FUNCNAME[@]}`, `$UID`, `$EUID`, `$HOSTNAME`, `$HOSTTYPE`, `$OSTYPE`, `$MACHTYPE`, `$SRANDOM`, `$BASHPID` and
 `$COLUMNS` / `$LINES` work as usual (`$HZKSH_PID` is the process running
 the command, which differs from `$$` in a subshell); `RANDOM=n` seeds `$RANDOM`. `help` lists
 the builtins (`help cd` shows one), `caller` says where the running

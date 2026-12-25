@@ -1392,3 +1392,55 @@ fn path_order_is_the_one_of_bash() {
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(result, ("from-path\ncwdprog\n".to_owned(), 0));
 }
+
+#[test]
+fn bashpid_srandom_and_hosttype() {
+    let (out, _) = hzksh("echo $$ $BASHPID; (echo $$ $BASHPID)");
+    let pids: Vec<&str> = out.split_whitespace().collect();
+    assert_eq!(pids[0], pids[1]);
+    assert_eq!(pids[2], pids[0]);
+    assert_ne!(pids[3], pids[2]);
+    let (out, _) = hzksh("echo $SRANDOM $SRANDOM $SRANDOM");
+    let numbers: Vec<u32> = out.split_whitespace().map(|n| n.parse().unwrap()).collect();
+    assert_eq!(numbers.len(), 3);
+    assert!(numbers[0] != numbers[1] || numbers[1] != numbers[2]);
+    assert_eq!(
+        hzksh("echo $HOSTTYPE").0,
+        format!("{}\n", std::env::consts::ARCH)
+    );
+}
+
+#[test]
+fn z_goes_back_below_and_to_paths() {
+    let home = std::env::temp_dir().join(format!("hzksh-zjump-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    for dir in ["work/sub/app", "other/app"] {
+        std::fs::create_dir_all(home.join(dir)).unwrap();
+    }
+    let home = home.canonicalize().unwrap();
+    // A script loads the plugins, and so records visits, from its first `z`.
+    let source = "z -l; cd ~/work/sub/app; cd ~/other/app; cd ~/other/app/..; \
+                  z - ; pwd; cd ~/work; z -c app; pwd; z -c other || echo none; \
+                  cd ~; z other/app; pwd";
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc", "-c", source])
+        .env("HOME", &home)
+        .env_remove("XDG_DATA_HOME")
+        .env_remove("XDG_CONFIG_HOME")
+        .current_dir(&home)
+        .output()
+        .unwrap();
+    let at = |dir: &str| home.join(dir).display().to_string();
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        format!(
+            "{}\n{}\nnone\n{}\n",
+            at("other/app"),
+            at("work/sub/app"),
+            at("other/app")
+        ),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    std::fs::remove_dir_all(home).unwrap();
+}

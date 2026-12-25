@@ -1638,6 +1638,7 @@ dependencies = [
  "qrcode",
  "reedline",
  "regex",
+ "serde_json",
  "sha2",
  "toml",
  "unicode-width",
@@ -1667,6 +1668,7 @@ name = "hzksh-lang-common"
 version = "0.9.1"
 dependencies = [
  "hzksh-api",
+ "hzksh-seg-common",
  "serde_json",
 ]
 
@@ -1682,6 +1684,7 @@ name = "hzksh-plugin-auto-env"
 version = "0.9.1"
 dependencies = [
  "hzksh-api",
+ "hzksh-seg-common",
  "serde_json",
 ]
 

@@ -12,4 +12,4 @@ workspace = true
 
 [dependencies]
 hzksh-api = { path = "../../hzksh-api" }
-nix = { version = "0.32.0", features = ["net"] }
+nix = { version = "0.32.0", features = ["net", "signal"] }

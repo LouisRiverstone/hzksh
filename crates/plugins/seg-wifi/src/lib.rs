@@ -12,10 +12,10 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use hzksh_seg_common::env;
 use hzksh_seg_common::hzksh_api::{
     Plugin, PluginConfig, PluginError, PromptCtx, Registry, Segment, SegmentOut, Side, find_program,
 };
+use hzksh_seg_common::{SEGMENT_LIMIT, env, output_within};
 
 /// How long a looked-up SSID is reused.
 const SSID_TTL: Duration = Duration::from_secs(30);
@@ -71,13 +71,9 @@ pub fn ssid_from_nmcli(text: &str) -> Option<String> {
 }
 
 fn output(program: &Path, args: &[&str]) -> Option<String> {
-    let out = std::process::Command::new(program)
-        .args(args)
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output()
-        .ok()
-        .filter(|out| out.status.success())?;
+    let mut command = std::process::Command::new(program);
+    command.args(args);
+    let out = output_within(&mut command, SEGMENT_LIMIT).filter(|out| out.status.success())?;
     Some(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 

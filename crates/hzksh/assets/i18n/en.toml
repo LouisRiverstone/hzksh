@@ -241,6 +241,9 @@ messages = [
   "{count} entries could not be removed",
   "the disk with your home folder is {percent}% full ({free} free)",
   "{size} can be freed: `hzksh clean` lists it",
+  "the locale is UTF-8 ({locale})",
+  "the locale is not UTF-8 ({locale}): accents and icons may show wrong",
+  "startup takes {ms} ms",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -636,4 +639,7 @@ whole = [
   "this includes the project you are in",
   "the lines with sudo ask for your password",
   "there is no trash folder",
+  "add `export LANG=C.UTF-8` to ~/.profile, and unset LC_ALL and LC_CTYPE if they differ",
+  "`hzksh profile` shows where the time goes",
+  "z: no previous directory",
 ]

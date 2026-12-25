@@ -142,7 +142,9 @@ pub const USAGES: [(&str, &str); 26] = [
     ),
     (
         "history",
-        "usage: hzksh history import [FILE...]\nbrings in another shell's history (default ~/.bash_history)",
+        "usage: hzksh history import [FILE...] | export [--format plain|json] [FILE]\n\
+                import brings in another shell's history (default ~/.bash_history);\n\
+                export writes this one",
     ),
     (
         "icons",
