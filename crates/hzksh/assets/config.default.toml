@@ -78,6 +78,8 @@
 # share = false               # true: each tab sees the other tabs' commands at once
 # ignore = ["vault write"]    # regular expressions; these lines are not kept
                               # (tokens, passwords and keys never are)
+# max_entries = 100000        # at startup, once a day, keep only this many of the newest
+# max_age = "365d"            # and drop what is older: d, w, mo or y (`hzksh history prune` does it now)
 
 # [secrets]                   # keys read when a command needs them, never kept in a file
 # OPENAI_API_KEY = "pass show openai"           # `with OPENAI_API_KEY -- cmd` gives it to cmd
@@ -236,6 +238,8 @@
 # key = "esc"                 # Esc Esc; any other key toggles on one press
 #
 # [plugins.git-status]
+# untracked = true            # false: do not count untracked files
+# max_index = 0               # above this many tracked files show the branch and `?`; 0: no limit
 # clean = 76
 # dirty = 178
 # conflict = 196

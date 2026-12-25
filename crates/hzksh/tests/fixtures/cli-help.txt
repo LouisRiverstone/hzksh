@@ -77,9 +77,10 @@ checks font, colors, login shell, config and plugins;
 --script: the lines of FILE that run differently under sh
 
 $ hzksh history --help
-usage: hzksh history import [FILE...] | export [--format plain|json] [FILE]
+usage: hzksh history import [FILE...] | export [--format plain|json] [FILE] | prune [--dry-run]
 import brings in another shell's history (default ~/.bash_history);
-export writes this one
+export writes this one;
+prune applies [history] max_entries and max_age now
 
 $ hzksh icons --help
 usage: hzksh icons

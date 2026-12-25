@@ -276,7 +276,9 @@ fn start(shell: &mut Shell, line: &str, item: &str, io: &StdIo) -> Result<Runnin
         .map_err(|error| ShellError::new("EACH_FAILED", error.to_string()))?;
     match fork {
         ForkResult::Parent { child } => {
-            let _ = nix::unistd::setpgid(child, child);
+            if !shell.keep_group {
+                let _ = nix::unistd::setpgid(child, child);
+            }
             Ok(Running {
                 pid: child,
                 item: item.to_owned(),
@@ -285,7 +287,9 @@ fn start(shell: &mut Shell, line: &str, item: &str, io: &StdIo) -> Result<Runnin
         }
         ForkResult::Child => {
             shell.subshell += 1;
-            let _ = nix::unistd::setpgid(Pid::from_raw(0), Pid::from_raw(0));
+            if !shell.keep_group {
+                let _ = nix::unistd::setpgid(Pid::from_raw(0), Pid::from_raw(0));
+            }
             jobs::reset_signals();
             shell.job_control = None;
             let status = crate::exec::run_program(shell, &program, &streams);

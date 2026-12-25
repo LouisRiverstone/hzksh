@@ -14,6 +14,10 @@ fn usage(message: impl Into<String>) -> ShellError {
 /// The line that defines `spec` for `name` again.
 fn describe(name: &str, spec: &CompleteSpec) -> String {
     let mut line = String::from("complete");
+    if let Some(function) = &spec.function {
+        line.push_str(" -F ");
+        line.push_str(&quote(function));
+    }
     if !spec.words.is_empty() {
         line.push_str(" -W ");
         line.push_str(&quote(&spec.words.join(" ")));
@@ -27,8 +31,8 @@ fn describe(name: &str, spec: &CompleteSpec) -> String {
     format!("{line} {}", quote(name))
 }
 
-/// `complete [-W words] [-d] [-f] name...` sets what Tab offers after
-/// `name`: the words, directories, files. `complete -r name...` removes
+/// `complete [-F func] [-W words] [-d] [-f] name...` sets what Tab offers after
+/// `name`: what the function answers, the words, directories, files. `complete -r name...` removes
 /// it, `complete [-p] [name...]` prints the definitions.
 pub fn complete(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let mut spec = CompleteSpec::default();
@@ -52,8 +56,12 @@ pub fn complete(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i3
                 Some("file") => spec.files = true,
                 _ => ignored = true,
             },
-            // A function or command run at Tab, and how to show its words.
-            "-F" | "-C" | "-G" | "-X" | "-P" | "-S" | "-o" => {
+            "-F" => {
+                let function = rest.next().ok_or_else(|| usage("-F: missing function"))?;
+                spec.function = Some(function.clone());
+            }
+            // A command run at Tab, and how to show the words.
+            "-C" | "-G" | "-X" | "-P" | "-S" | "-o" => {
                 rest.next();
                 ignored = true;
             }
@@ -73,7 +81,7 @@ pub fn complete(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i3
             .retain(|name, _| !all && !names.contains(&name));
         return Ok(0);
     }
-    let defines = !spec.words.is_empty() || spec.dirs || spec.files;
+    let defines = spec != CompleteSpec::default();
     if ignored && !defines && !print {
         return Ok(0);
     }
@@ -88,6 +96,10 @@ pub fn complete(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i3
             writeln!(io.stdout, "{}", describe(name, spec)).map_err(io_error)?;
         }
         return Ok(i32::from(!names.is_empty() && listed.len() < names.len()));
+    }
+    // `complete -D -F loader`: no command named, nothing to remember.
+    if names.is_empty() && ignored {
+        return Ok(0);
     }
     if names.is_empty() {
         return Err(usage("missing command name"));

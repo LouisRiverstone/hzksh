@@ -21,6 +21,7 @@ pub mod fmt;
 mod fsx;
 pub mod guard;
 pub mod hints;
+pub mod history_prune;
 pub mod i18n;
 pub mod images;
 pub mod marks;

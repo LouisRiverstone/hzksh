@@ -403,12 +403,16 @@ fn start(
     // SAFETY: the child runs shell code on its own copy and exits.
     match unsafe { nix::unistd::fork() }.map_err(failed)? {
         ForkResult::Parent { child } => {
-            let _ = nix::unistd::setpgid(child, child);
+            if !shell.keep_group {
+                let _ = nix::unistd::setpgid(child, child);
+            }
             Ok(child)
         }
         ForkResult::Child => {
             shell.subshell += 1;
-            let _ = jobs::child_setup(None, None);
+            if !shell.keep_group {
+                let _ = jobs::child_setup(None, None);
+            }
             shell.job_control = None;
             let status = crate::exec::run_program(shell, program, &io.streams);
             std::process::exit(status);

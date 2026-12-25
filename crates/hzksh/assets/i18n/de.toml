@@ -2,6 +2,7 @@
 name = "Deutsch"
 
 [phrases]
+"history pruning is off: set [history] max_entries or max_age" = "das Kürzen des Verlaufs ist aus: setze [history] max_entries oder max_age"
 "Docker's data in /var/lib/docker" = "Docker-Daten in /var/lib/docker"
 "rootless Docker's data in ~/.local/share/docker" = "Daten von Rootless-Docker in ~/.local/share/docker"
 "with the daemon running, `docker system df` says what can go; never delete this folder by hand" = "läuft der Daemon, sagt `docker system df`, was weg kann; diesen Ordner nie von Hand löschen"
@@ -85,9 +86,13 @@ name = "Deutsch"
 "is the current directory or holds it, kept" = "ist das aktuelle Verzeichnis oder enthält es, bleibt erhalten"
 
 [messages]
+"[history] max_entries: not a number above 0: {value}" = "[history] max_entries: keine Zahl über 0: {value}"
 "{path} is a link to a missing file; left as it is" = "{path} ist ein Link auf eine fehlende Datei; bleibt unverändert"
 "the history was corrupt; it is now {path} and a new one started" = "der Verlauf war beschädigt; er liegt jetzt in {path} und ein neuer wurde begonnen"
 "could not read the edited line: {error}" = "die bearbeitete Zeile konnte nicht gelesen werden: {error}"
+"history entries that would be removed: {count}" = "Verlaufseinträge, die entfernt würden: {count}"
+"history entries removed: {count}" = "entfernte Verlaufseinträge: {count}"
+"[history] max_age: not an age like \"365d\": {age}" = "[history] max_age: kein Alter wie \"365d\": {age}"
 "Docker needs {sudo} here: `{sudo} hzksh clean` or add yourself to the docker group" = "Docker braucht hier {sudo}: `{sudo} hzksh clean` oder füge dich der Gruppe docker hinzu"
 "{count} packages no longer needed: `{sudo} apt-get autoremove` removes them" = "{count} Pakete werden nicht mehr gebraucht: `{sudo} apt-get autoremove` entfernt sie"
 "plugin {refused}: plugin {holder} already has the command `{name}`, and keeps it" = "Plugin {refused}: Plugin {holder} hat den Befehl `{name}` schon und behält ihn"

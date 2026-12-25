@@ -284,6 +284,27 @@ pub fn run_foreground(
 static HANGUP_GROUPS: [std::sync::atomic::AtomicI32; 64] =
     [const { std::sync::atomic::AtomicI32::new(0) }; 64];
 
+/// Also hangs up `group`, a child outside the job table, until the returned
+/// value drops.
+pub fn also_hang_up(group: Pid) -> HangUpToo {
+    use std::sync::atomic::Ordering::Relaxed;
+    let slot = HANGUP_GROUPS.iter().find(|slot| {
+        slot.compare_exchange(0, group.as_raw(), Relaxed, Relaxed)
+            .is_ok()
+    });
+    HangUpToo(slot)
+}
+
+pub struct HangUpToo(Option<&'static std::sync::atomic::AtomicI32>);
+
+impl Drop for HangUpToo {
+    fn drop(&mut self) {
+        if let Some(slot) = self.0 {
+            slot.store(0, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+}
+
 /// Copies the table's process groups for the hangup handler.
 pub fn publish(table: &JobTable) {
     let mut groups = table

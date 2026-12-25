@@ -334,7 +334,12 @@ fn paint(name: &str, out: &SegmentOut, stale: bool, fade: u8, look: &Look) -> Pa
         _ => String::new(),
     };
     let plain = format!("{icon}{}{slower}", look.icons.render(&out.text));
-    let styled = format!("\x1b[{weight}{}m{plain}\x1b[0m", color.sgr());
+    let mut styled = format!("\x1b[{weight}{}m{plain}\x1b[0m", color.sgr());
+    let mut plain = plain;
+    if let Some(mark) = out.muted {
+        styled.push_str(&format!("\x1b[{}m {mark}\x1b[0m", look.muted.sgr()));
+        plain = format!("{plain} {mark}");
+    }
     let styled = match (&out.link, look.links) {
         (Some(url), true) => style::link(url, &styled),
         _ => styled,

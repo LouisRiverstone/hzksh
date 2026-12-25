@@ -477,6 +477,8 @@ pub struct CompleteSpec {
     pub dirs: bool,
     /// `-f`: files and directories.
     pub files: bool,
+    /// `-F`: a shell function that fills `COMPREPLY`.
+    pub function: Option<String>,
 }
 
 /// The command history the editor keeps.
@@ -552,6 +554,9 @@ pub struct Shell {
     pub jobs: JobTable,
     /// `None` when not interactive: no process groups, no terminal handoff.
     pub job_control: Option<JobControl>,
+    /// Set in a `complete -F` child: nothing it starts gets a process group
+    /// of its own, so killing that child's group ends all of it.
+    pub keep_group: bool,
     /// Pid of the last `&` job (`$!`).
     pub last_background: Option<i32>,
     pub plugins: Arc<PluginHost>,
@@ -726,6 +731,7 @@ impl Shell {
             exit_requested: None,
             jobs: JobTable::default(),
             job_control: None,
+            keep_group: false,
             last_background: None,
             plugins: Arc::new(PluginHost::empty()),
             abbreviations: HashMap::new(),

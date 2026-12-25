@@ -625,6 +625,11 @@ impl ShellCompleter {
     }
 
     pub fn items(&self, line: &Line) -> Vec<Item> {
+        self.items_typed(line, "")
+    }
+
+    /// [`Self::items`], with the text up to the cursor for `COMP_LINE`.
+    fn items_typed(&self, line: &Line, typed: &str) -> Vec<Item> {
         let Ok(state) = self.state.read() else {
             return Vec::new();
         };
@@ -671,7 +676,21 @@ impl ShellCompleter {
                 .collect();
         }
         if let Some(spec) = state.specs.get(&words[0]) {
-            return from_spec(spec, word, line.quote, &state);
+            let reply = spec
+                .function
+                .as_ref()
+                .filter(|function| state.functions.contains(function))
+                .and_then(|function| super::compfunc::candidates(function, &words, typed))
+                .unwrap_or_default();
+            let mut items = from_reply(reply, word);
+            let listed = !spec.words.is_empty() || spec.dirs || spec.files;
+            if listed {
+                items.extend(from_spec(spec, word, line.quote, &state));
+            }
+            // A function that offers nothing leaves Tab as without it.
+            if listed || !items.is_empty() {
+                return items;
+            }
         }
         // `t <Tab>`: the project's tasks, each with the command it runs.
         if words[0] == "t" && words.len() == 2 && !word.starts_with('-') {
@@ -780,6 +799,38 @@ const CHMOD_MODES: [(&str, &str); 12] = [
     ("700", "only the owner, and the owner does everything"),
 ];
 
+/// What a `complete -F` function answered: the ones matching the word, or
+/// all of them when it rewrote the word itself.
+fn from_reply(reply: Vec<String>, word: &str) -> Vec<Item> {
+    // `add ` is `add` and done: the space is the one Tab appends.
+    let reply: Vec<(String, bool)> = reply
+        .into_iter()
+        .map(|value| match value.strip_suffix(' ') {
+            Some(done) => (done.to_owned(), true),
+            None => {
+                let complete = !value.ends_with(['/', ':', '=']);
+                (value, complete)
+            }
+        })
+        .collect();
+    let mut found = best(reply.clone(), word, |(value, _)| value);
+    if found.is_empty() {
+        found = reply.into_iter().map(|value| (value, Vec::new())).collect();
+    }
+    found
+        .into_iter()
+        .map(|((value, complete), matched)| Item {
+            display: value.clone(),
+            complete,
+            value,
+            description: None,
+            verbatim: false,
+            style: None,
+            matched,
+        })
+        .collect()
+}
+
 /// Candidates of a `complete` definition: its words, then paths.
 fn from_spec(
     spec: &crate::shell::CompleteSpec,
@@ -838,7 +889,7 @@ impl Completer for ShellCompleter {
             }
         }
         let suggestions: Vec<Suggestion> = self
-            .items(&line)
+            .items_typed(&line, &text[..pos])
             .into_iter()
             .map(|item| suggestion(item, &line, pos))
             .collect();

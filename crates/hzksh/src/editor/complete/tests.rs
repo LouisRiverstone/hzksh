@@ -498,3 +498,16 @@ fn completes_the_command_behind_a_wrapper() {
     assert_eq!(values(&completer, "sudo -E gi"), ["git"]);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn a_reply_with_a_trailing_space_is_a_finished_word() {
+    let reply = ["add ", "opt=", "a b  "].map(str::to_owned).to_vec();
+    let found: Vec<(String, bool)> = super::from_reply(reply, "")
+        .into_iter()
+        .map(|item| (item.value, item.complete))
+        .collect();
+    assert_eq!(
+        found,
+        [("add", true), ("opt=", false), ("a b ", true)].map(|(v, c)| (v.to_owned(), c))
+    );
+}

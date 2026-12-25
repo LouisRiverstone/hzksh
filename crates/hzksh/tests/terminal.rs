@@ -1422,3 +1422,17 @@ fn onchange_commands_can_read_from_the_terminal() {
     term.send("echo stopped$((1+1))\r");
     term.wait_for("stopped2");
 }
+
+#[test]
+fn tab_runs_the_function_of_complete() {
+    let mut term = Term::start("compfunc");
+    term.run(
+        "_foo(){ COMPREPLY=(alpha beta); }; complete -F _foo foo; foo(){ echo \"got <$1>\"; }; echo re$((1))ady",
+        "re1ady",
+    );
+    term.settle();
+    term.send("foo a\t");
+    term.wait_for("alpha");
+    term.send("\r");
+    term.wait_for("got <alpha>");
+}

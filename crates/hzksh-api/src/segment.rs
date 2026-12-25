@@ -87,6 +87,7 @@ pub struct PromptCtx<'a> {
 
 /// What a segment draws: an optional icon and colored text.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SegmentOut {
     /// Glyph drawn before the text (dropped when the user's `icons` mode
     /// cannot show it).
@@ -99,6 +100,8 @@ pub struct SegmentOut {
     pub bold: bool,
     /// Where a click on it goes, in terminals that make links clickable.
     pub link: Option<String>,
+    /// Drawn muted after the text: what the segment does not know.
+    pub muted: Option<&'static str>,
 }
 
 impl SegmentOut {
@@ -110,7 +113,14 @@ impl SegmentOut {
             color,
             bold: false,
             link: None,
+            muted: None,
         }
+    }
+
+    /// Adds `mark` after the text, in the muted color.
+    pub fn muted(mut self, mark: &'static str) -> Self {
+        self.muted = Some(mark);
+        self
     }
 
     /// Makes it a link to `url` (the repository page of a branch).

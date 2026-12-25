@@ -164,7 +164,9 @@ fn start_coproc(
         ForkResult::Parent { child } => child,
         ForkResult::Child => {
             shell.subshell += 1;
-            let _ = nix::unistd::setpgid(Pid::from_raw(0), Pid::from_raw(0));
+            if !shell.keep_group {
+                let _ = nix::unistd::setpgid(Pid::from_raw(0), Pid::from_raw(0));
+            }
             jobs::reset_signals();
             shell.job_control = None;
             // The parent's ends must close here, or the command would
@@ -177,7 +179,9 @@ fn start_coproc(
         }
     };
     drop(child_streams);
-    let _ = nix::unistd::setpgid(child, child);
+    if !shell.keep_group {
+        let _ = nix::unistd::setpgid(child, child);
+    }
     let mut free = (10..).filter(|n| !shell.fds.contains_key(n));
     let (read_fd, write_fd) = match (free.next(), free.next()) {
         (Some(read), Some(write)) => (read, write),

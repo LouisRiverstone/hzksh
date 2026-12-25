@@ -299,3 +299,30 @@ fn sync_leaves_a_file_with_a_secret_alone() {
     assert_eq!(std::fs::read_to_string(&rc).unwrap(), edited);
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn history_prune_counts_then_removes() {
+    let home = std::env::temp_dir().join(format!("hzksh-cli-prune-{}", std::process::id()));
+    let config = home.join(".config/hzksh");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::write(config.join("config.toml"), "[history]\nmax_entries = 1\n").unwrap();
+    std::fs::write(home.join("old"), "one\ntwo\nthree\n").unwrap();
+    let run = |args: &[&str]| {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+            .args(args)
+            .env_clear()
+            .env("HOME", &home)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "hzksh {args:?}: {output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let old = home.join("old");
+    run(&["history", "import", old.to_str().unwrap()]);
+    let dry = run(&["history", "prune", "--dry-run"]);
+    assert_eq!(dry, "history entries that would be removed: 2\n");
+    let gone = run(&["history", "prune"]);
+    assert_eq!(gone, "history entries removed: 2\n");
+    assert_eq!(run(&["history", "export"]), "three\n");
+    std::fs::remove_dir_all(home).unwrap();
+}

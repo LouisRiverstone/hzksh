@@ -1214,7 +1214,14 @@ fn interactive(shell: &mut Shell) -> i32 {
     let share = history_shared(&shell.config);
     let mut editor =
         match editor::build(&shared, history.clone(), &all_bindings(shell), style, share) {
-            Ok(editor) => editor,
+            Ok(editor) => {
+                // The editor opened the history: a corrupt one is aside by now.
+                if let Some(file) = &history {
+                    let vars = |name: &str| shell.var(name);
+                    crate::history_prune::at_startup(&shell.config, &vars, file);
+                }
+                editor
+            }
             Err(error) => {
                 error.print();
                 let Ok(editor) = editor::build(&shared, None, &all_bindings(shell), style, share)
@@ -1341,7 +1348,7 @@ fn interactive(shell: &mut Shell) -> i32 {
         if let Ok(mut secrets) = shared.secrets.write() {
             secrets.clone_from(&shell.secrets);
         }
-        let read = editor.read_line(prompt);
+        let read = editor::compfunc::lend(shell, || editor.read_line(prompt));
         if !matches!(read, Ok(Signal::HostCommand(_)))
             && let Ok(mut slot) = shared.snippet.lock()
         {

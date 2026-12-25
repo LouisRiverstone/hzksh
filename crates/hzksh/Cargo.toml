@@ -164,6 +164,8 @@ nix = { version = "0.32.0", features = ["signal", "process", "term", "fs", "reso
 lscolors = "0.21"
 nu-ansi-term = "0.50"
 reedline = { version = "0.53.0", features = ["sqlite"] }
+# Reedline's own, to prune its history database.
+rusqlite = "0.41"
 toml = "1"
 
 [dev-dependencies]

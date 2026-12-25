@@ -176,6 +176,12 @@ status and how long it took: <code>[1]  done  make  ~/proj  exit 0 after
   plugin: <code>complete -W 'start stop status' svc</code> offers those words
   after <code>svc</code>, <code>complete -d goto</code> directories and
   <code>complete -f open</code> files. They win over a plugin's completions.
+  <code>complete -F _svc svc</code> calls a shell function instead, with
+  <code>COMP_WORDS</code>, <code>COMP_CWORD</code>, <code>COMP_LINE</code>,
+  <code>COMP_POINT</code> and the command, current and previous words as
+  <code>$1</code> <code>$2</code> <code>$3</code>, and offers what it puts in
+  <code>COMPREPLY</code>. It runs in a copy of the shell, for 300 ms at most:
+  what it changes or prints is discarded.
   <code>complete -p</code> lists them, <code>complete -r svc</code> removes
   one.</li>
   <li><kbd>Alt+E</kbd> opens the line in <code>$VISUAL</code> or
