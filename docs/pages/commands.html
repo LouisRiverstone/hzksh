@@ -58,7 +58,8 @@ only lists.</p>
   <code>.nvmrc</code> of your projects asks for. When the tool is installed its
   own command is used (<code>pnpm store prune</code>, <code>go clean
   -modcache</code>). Folders in <code>~/.cache</code> of programs no longer
-  installed and untouched for 90 days are one line.</li>
+  installed and untouched for 90 days are one line, and so are the
+  <code>scratch</code> folders untouched for 7 days, whatever their size.</li>
   <li><strong>Docker</strong> (native on Linux or Docker Desktop): images,
   stopped containers, volumes and build cache that no container uses, from
   <code>docker system df</code>, each with its own prune command. When your

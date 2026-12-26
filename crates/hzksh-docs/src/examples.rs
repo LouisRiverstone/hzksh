@@ -40,6 +40,8 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("ts", "ts 1767000000"),
     ("meter", "meter ubuntu.iso | gzip > ubuntu.iso.gz"),
     ("sizes", "sizes ~/projects"),
+    ("scratch", "scratch keep ~/projects/demo"),
+    ("up", "up src"),
     ("cron", "cron add 'every day 9:00' ~/bin/backup.sh"),
     ("ask", "name=$(ask 'Your name?' -d guest)"),
     ("confirm", "confirm 'Delete the build?' && rm -r build"),

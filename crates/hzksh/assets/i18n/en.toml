@@ -2,6 +2,12 @@
 # `phrases` are replaced wherever they appear; `messages` are whole lines with {fields}.
 
 phrases = [
+  "scratch: HOME is not set",
+  "changed today",
+  "changed yesterday",
+  "hzksh clean removes it",
+  "scratch: no scratch folder yet: scratch makes one",
+  "scratch keep: the current folder is not a scratch folder",
   "at every startup (@reboot)",
   "no next run",
   "cron: crontab did not take the new table; nothing changed",
@@ -135,6 +141,11 @@ messages = [
   "{count} lines",
   "{count} lines/s",
   "{time} left",
+  "changed {n} days ago",
+  "scratch keep: {path} is already there",
+  "kept in {path}",
+  "up: no folder above is named {name}",
+  "{count} scratch folders in {dir}",
   "expired {span} ago",
   "expires in {span}",
   "not valid for another {span}",
@@ -364,6 +375,8 @@ messages = [
 
 # Whole lines only: titles, labels and the descriptions of `help`.
 whole = [
+  "Makes a new empty folder in ~/.cache/hzksh/scratch, named by the date and a number, and goes into it. scratch list shows them, the newest first, with size and age; Enter goes into one. scratch keep moves the one you are in to ~/scratch, or to DEST, and follows it. hzksh clean lists the ones untouched for 7 days.",
+  "Goes up N folders (one by default), or up to the nearest folder above named NAME; Tab after up offers the names of the folders above.",
   "Lists your crontab's lines and the timers of systemd, the soonest first, each with when it runs next (tomorrow 09:00) and how the last run of a timer went; Del removes a crontab line after asking. cron add shows the line and its next three runs and writes it only after you agree (-y skips the question); the schedule is five fields, @hourly and the like, or words such as 'every day 9:00' or 'every 15 minutes'. cron rm picks a line to remove. Piped, prints the list.",
   "Copies its input (FILE, or standard input) to its output unchanged and shows on stderr how much went through, how fast and for how long; reading a file, also a bar, the share done and the time left. -l counts lines. Away from a terminal it only copies.",
   "Asks QUESTION on the terminal and prints the answer, for $(ask ...) in scripts; Enter alone gives the DEFAULT, --secret hides what is typed. With no terminal it prints the DEFAULT, or fails with status 2 when there is none.",

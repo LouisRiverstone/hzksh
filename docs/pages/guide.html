@@ -395,6 +395,23 @@ Marks are kept in <code>~/.local/share/hzksh/marks.toml</code>. To list a
 directory when you enter it, set <code>list = true</code> under
 <code>[cd]</code>.</p>
 
+<h3 id="scratch">Scratch folders and going up</h3>
+<pre><code>scratch                        # a new empty folder, and you are in it
+scratch list                   # the ones there are, newest first
+scratch keep                   # worth keeping: moved to ~/scratch/&lt;name&gt;
+scratch keep ~/projects/demo   # or to a place of your choosing
+up                             # one folder up
+up 3                           # three up
+up src                         # up to the nearest folder above named src</code></pre>
+<p><code>scratch</code> makes <code>~/.cache/hzksh/scratch/2026-12-26-1</code>
+(the date and the next number of the day; <code>$XDG_CACHE_HOME</code> when
+set) and goes in. <code>scratch list</code> shows each with its size and when
+it last changed; on a terminal Enter goes into one. <code>scratch keep</code>,
+run from inside one (or a folder in it), moves it where it stays and keeps
+you in it. The ones untouched for 7 days show in <code>hzksh clean</code>,
+whatever their size. Tab after <code>up</code> offers the names of the
+folders above, the nearest first.</p>
+
 <h2>Builtins</h2>
 <p>{{builtins}}</p>
 <p>The <a href="reference.html">builtin reference</a> has the usage of each, what it does and an example; <code>help name</code> prints the same at the prompt.</p>
