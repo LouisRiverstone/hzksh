@@ -703,4 +703,9 @@ whole = [
   "Makes a random password, or made-up words with --words; -c copies it instead of printing.",
   "Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1.",
   "Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates.",
+  "Lists the system's services and yours in a picker, the log beside; Enter shows the status and offers start, stop, restart, enable, disable and the log, with sudo only when needed.",
+  "svc: no service manager here: neither systemd nor OpenRC (rc-service) was found",
+  "svc: no services found",
+  "service",
+  "svc: systemd runs, but systemctl is not in PATH",
 ]

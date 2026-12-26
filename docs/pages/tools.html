@@ -126,6 +126,19 @@ desktop notice, sent like the ones of <code>bgnotify</code>. Plain
 <code>https://</code> ones need <code>curl</code> or <code>wget</code>, and
 without them it says so: wait for the port instead.</p>
 
+<h2>Services</h2>
+<p><code>svc</code> lists the services of systemd, the system's and yours
+(<code>systemctl --user</code>, marked <code>user:</code>), with their state and
+the last lines of their log beside the list. Enter shows the status, then
+offers start, stop, restart, enable, disable and the log; <code>sudo</code> is
+added only for a system service when you are not root. Without the picker:
+<code>svc restart nginx.service</code>, <code>svc stop pipewire.service --user</code>,
+<code>svc logs cron.service</code>, and <code>svc list</code> (also what
+<code>svc</code> prints into a pipe). Where OpenRC runs the services (Alpine),
+it uses <code>rc-status</code>, <code>rc-service</code> and
+<code>rc-update</code>. Under WSL without systemd it says what to add to
+<code>/etc/wsl.conf</code>.</p>
+
 <h2>Ports and processes</h2>
 <p><code>port 3000</code> says what listens on the port: the command, its pid
 and the folder it runs in, and asks whether to stop it.

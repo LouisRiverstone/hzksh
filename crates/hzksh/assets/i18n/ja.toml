@@ -700,6 +700,11 @@ name = "日本語"
 "Makes a random password, or made-up words with --words; -c copies it instead of printing." = "ランダムなパスワードを作ります。--words で作り語を使います。-c は表示せずにコピーします。"
 "Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1." = "ポートが開く、ファイルが現れる、URL が応答する、プロセスが終わる、またはコマンドが成功するまで待ち、-- の後のコマンドを実行する。-t で時間切れになると状態 1 で終わる。"
 "Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates." = "各パターンに合う部分をテーマの色で塗る。行が届くたびに 1 行ずつ出力する。-l はログレベルと日付を塗る。"
+"Lists the system's services and yours in a picker, the log beside; Enter shows the status and offers start, stop, restart, enable, disable and the log, with sudo only when needed." = "システムとユーザーのサービスを一覧で選ばせ、横にログを表示する。Enter で状態を表示し、start、stop、restart、enable、disable、ログを選べる。sudo は必要なときだけ付く。"
+"svc: no service manager here: neither systemd nor OpenRC (rc-service) was found" = "svc: サービスマネージャーがありません: systemd も OpenRC (rc-service) も見つかりません"
+"svc: no services found" = "svc: サービスが見つかりません"
+"service" = "サービス"
+"svc: systemd runs, but systemctl is not in PATH" = "svc: systemd は動いていますが、systemctl が PATH にありません"
 
 
 

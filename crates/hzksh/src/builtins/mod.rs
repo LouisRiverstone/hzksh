@@ -23,6 +23,7 @@ mod port;
 pub mod rename;
 mod serve;
 pub mod snip;
+mod svc;
 mod task;
 mod tools;
 pub mod trash;
@@ -71,7 +72,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 101] = [
+    let core: [(&'static str, crate::shell::Builtin); 102] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -179,6 +180,7 @@ pub fn install(shell: &mut Shell) {
         ("bench", tools::bench),
         ("waitfor", waitfor::waitfor),
         ("hl", hl::hl),
+        ("svc", svc::svc),
     ];
     shell.builtins.extend(core);
 }

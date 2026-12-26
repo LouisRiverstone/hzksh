@@ -98,6 +98,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates.",
     ),
     (
+        "svc",
+        "svc [ACTION NAME [--user] | list]",
+        "Lists the system's services and yours in a picker, the log beside; Enter shows the status and offers start, stop, restart, enable, disable and the log, with sudo only when needed.",
+    ),
+    (
         "trash",
         "trash FILE... | list | restore NAME... | empty",
         "Moves files to the desktop's trash, lists it, puts them back or empties it.",
