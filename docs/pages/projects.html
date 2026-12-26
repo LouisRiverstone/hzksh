@@ -18,6 +18,37 @@ right = ["rust"]            # added to your own segments
 [snippets]
 migrate = "cargo run --bin migrate -- &#123;&#123;direction:up}}"</code></pre>
 
+<h2 id="profiles">Environment profiles</h2>
+<p>A profile is a set of variables you switch together: an AWS profile, a
+kube config, the email of your commits. <code>profile use work</code> exports
+the variables of <code>[profiles.work]</code> in <code>config.toml</code>,
+<code>profile off</code> puts every one back exactly as it was (its value, or
+unset, and whether it was exported), and <code>profile</code> lists the
+profiles, the one on marked with <code>*</code>.</p>
+<pre><code>[profiles.work]
+dirs = ["~/work/**"]               # on by itself in ~/work and below
+AWS_PROFILE = "work"
+KUBECONFIG = "~/.kube/work"        # ~/ is your home
+GIT_AUTHOR_EMAIL = "me@company.example"
+
+[profiles.oss]
+AWS_PROFILE = "personal"</code></pre>
+<p>With <code>dirs</code>, the profile turns on when the shell enters one of
+those folders and off when it leaves them; when several match, the most
+precise pattern wins. A profile turned on by hand stays wherever you go, and
+<code>profile off</code> inside a profile's folders keeps it off until you
+leave them. <code>$HZKSH_PROFILE</code> names the one on, and the
+<code>profile</code> segment shows it.</p>
+<p>Before <code>git commit</code>, the shell asks when the email git would
+write is not the one expected: the <code>GIT_AUTHOR_EMAIL</code> of the profile
+on, else the first <code>[git] identity</code> rule whose <code>dir</code> takes
+in the current folder.</p>
+<pre><code>[git]
+identity = [
+  { dir = "~/work/**", email = "me@company.example" },
+  { dir = "~/oss/**", email = "me@example.org" },
+]</code></pre>
+
 <h2 id="tasks">Project tasks</h2>
 <p><code>t</code> runs the project's tasks. They come from <code>[tasks]</code>
 in <code>.hzksh.toml</code> (<code>dev = "cargo run -- serve"</code>), the

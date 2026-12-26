@@ -32,6 +32,7 @@ pub mod picker;
 pub mod plugin_host;
 pub mod posix_check;
 pub mod procs;
+pub mod profiles;
 pub mod project;
 pub mod prompt;
 pub mod quantity;

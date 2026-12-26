@@ -1692,3 +1692,63 @@ fn tab_runs_the_function_of_complete() {
     term.send("\r");
     term.wait_for("got <alpha>");
 }
+
+/// `profile use` and `profile off` put every variable back; a profile with
+/// `dirs` turns on inside them and off outside; `git commit` asks when its
+/// email is not the one expected there (git is a fake here).
+#[test]
+fn profiles_follow_folders_and_check_the_commit_email() {
+    let name = "profiles";
+    let xdg = Term::home_for(name).join("xdg");
+    std::fs::create_dir_all(xdg.join("hzksh")).unwrap();
+    std::fs::write(
+        xdg.join("hzksh/config.toml"),
+        "[update]\ncheck = false\n[prompt]\nadd_newline = false\ntransient = false\n\
+         right = [\"profile\"]\n\
+         [git]\nidentity = [{ dir = \"~/client/**\", email = \"me@client.example\" }]\n\
+         [profiles.work]\ndirs = [\"~/work/**\"]\nAWS_PROFILE = \"work\"\n\
+         GIT_AUTHOR_EMAIL = \"me@company.example\"\n\
+         [profiles.oss]\nAWS_PROFILE = \"oss\"\n",
+    )
+    .unwrap();
+    let mut term = Term::start_with(name, &[("XDG_CONFIG_HOME", xdg.to_str().unwrap())]);
+    term.wait_for("❯");
+    term.settle();
+    let bin = term.home.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(
+        bin.join("git"),
+        "#!/bin/sh\nif [ \"$1 $2\" = \"var GIT_AUTHOR_IDENT\" ]; then\n\
+         echo \"Me <${GIT_AUTHOR_EMAIL:-me@home.example}> 0 +0000\"; exit 0; fi\n\
+         echo fake-git \"$@\"\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(
+        bin.join("git"),
+        std::os::unix::fs::PermissionsExt::from_mode(0o755),
+    )
+    .unwrap();
+    term.run(
+        &format!(
+            "export PATH={}:$PATH AWS_PROFILE=mine; mkdir -p ~/work/app ~/client; cd ~/work/app; echo ready$((1+1))",
+            bin.display()
+        ),
+        "ready2",
+    );
+    term.run("echo a=$AWS_PROFILE", "a=work");
+    term.run("git commit -m x", "fake-git commit -m x");
+    term.run("cd ~/client", "❯");
+    term.run("echo b=$AWS_PROFILE", "b=mine");
+    term.send("git commit -m y\r");
+    term.wait_for("expects me@client.example");
+    term.send("n\r");
+    term.run("echo c=$AWS_PROFILE", "c=mine");
+    assert!(
+        !term.seen.contains("fake-git commit -m y"),
+        "{:?}",
+        term.seen
+    );
+    term.run("profile use oss; profile", "* oss");
+    term.run("echo d=$AWS_PROFILE", "d=oss");
+    term.run("profile off; echo e=$AWS_PROFILE", "e=mine");
+}

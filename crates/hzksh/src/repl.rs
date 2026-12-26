@@ -1296,6 +1296,7 @@ fn interactive(shell: &mut Shell) -> i32 {
         notify_jobs(shell);
         update_size(shell);
         crate::project::update(shell);
+        crate::profiles::update(shell);
         shared.commands.refresh(shell);
         if let Ok(mut cwd) = shared.cwd.write() {
             cwd.clone_from(&shell.cwd);

@@ -181,8 +181,9 @@ on_command = ["curl"]       # only while typing one of these
 color = 6                   # 0-255; "#rrggbb" in [colors.segments]
 icon = "*"</code></pre>
 <p>A command that takes longer than 2 seconds or prints nothing leaves
-its segment out. <code>histcmd</code> is a ready segment: the number the next
-command gets in the history.</p>
+its segment out. Two segments are ready: <code>histcmd</code>, the number the
+next command gets in the history, and <code>profile</code>, the
+<a href="projects.html#profiles">environment profile</a> on.</p>
 
 <h3>Big repositories</h3>
 <pre><code>[plugins.git-status]

@@ -191,7 +191,7 @@ impl SchemaTable {
             // `[colors]`, `[plugins]` and `[segments]` also take names of
             // segments and plugins.
             let inner = match name.as_str() {
-                "colors" | "segments" | "plugins" => "{}",
+                "colors" | "segments" | "plugins" | "profiles" => "{}",
                 _ => "false",
             };
             properties.push(format!("{}: {}", json(name), table.render(inner)));
@@ -212,6 +212,10 @@ pub fn schema() -> String {
     let mut root = SchemaTable::default();
     let wants = documented_wants();
     for (section, keys) in crate::config::documented_keys() {
+        // `[profiles.<name>]` is named by the user: any table is allowed.
+        if section.starts_with("profiles.") {
+            continue;
+        }
         for key in keys {
             let at = (section.clone(), key.clone());
             let kind = match (
@@ -415,8 +419,16 @@ impl Config {
         };
         found.extend(self.custom_problems());
         found.extend(self.secret_problems());
+        found.extend(
+            crate::profiles::problems(self)
+                .into_iter()
+                .map(|(profile, key, message)| Problem {
+                    line: locate(&self.source, &format!("profiles.{profile}"), &key),
+                    message,
+                }),
+        );
         for (name, value) in &self.table {
-            if name == "segments" || name == "secrets" {
+            if name == "segments" || name == "secrets" || name == "profiles" {
                 continue;
             }
             let Some(table) = value.as_table() else {
@@ -450,7 +462,7 @@ impl Config {
             let mut all = segments.to_vec();
             let custom = self.custom_names();
             all.extend(custom.iter().map(String::as_str));
-            all.push("histcmd");
+            all.extend(["histcmd", "profile"]);
             found.extend(self.segment_problems(plugins, &all));
         }
         found.sort_by_key(|problem| problem.line.unwrap_or(usize::MAX));
