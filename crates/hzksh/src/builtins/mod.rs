@@ -1,6 +1,7 @@
 //! Commands implemented inside the shell.
 
 mod alias;
+mod ask;
 mod complete;
 mod core;
 mod declare;
@@ -77,7 +78,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 107] = [
+    let core: [(&'static str, crate::shell::Builtin); 111] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -191,6 +192,10 @@ pub fn install(shell: &mut Shell) {
         ("waitfor", waitfor::waitfor),
         ("hl", hl::hl),
         ("svc", svc::svc),
+        ("ask", ask::ask),
+        ("confirm", ask::confirm),
+        ("choose", ask::choose),
+        ("spin", ask::spin),
     ];
     shell.builtins.extend(core);
 }

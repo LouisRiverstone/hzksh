@@ -1133,6 +1133,36 @@ fn recent_files_open_in_the_editor_and_go_in_the_line() {
     term.wait_for("pick2 notes.txt");
 }
 
+/// `ask`, `confirm`, `choose` and `spin` on a terminal: the answer goes to
+/// `$( )`, a secret is not echoed, and spin keeps the command's status.
+#[test]
+fn script_questions_answer_on_the_terminal() {
+    let mut term = Term::start("questions");
+    term.send("n=$(ask \"Name $((1+1))?\" -d guest); echo \"got:$n:$((2+2))\"\r");
+    term.wait_for("Name 2?");
+    term.send("Ana\r");
+    term.wait_for("got:Ana:4");
+    term.send("t=$(ask \"Token $((1+2)):\" --secret); echo \"len:${#t}:$((3+3))\"\r");
+    term.wait_for("Token 3:");
+    term.send("abc\r");
+    let shown = term.wait_for("len:3:6");
+    assert!(!shown.contains("abc"), "{shown:?}");
+    term.send("confirm \"Go $((2+5))?\" && echo yes$((1+1)) || echo no$((1+1))\r");
+    term.wait_for("Go 7?");
+    term.send("y\r");
+    term.wait_for("yes2");
+    term.send("c=$(choose red green blue); echo \"pick:$c:$((4+4))\"\r");
+    term.wait_for("blue");
+    term.send("gre");
+    term.read(Duration::from_millis(300));
+    term.send("\r");
+    term.wait_for("pick:green:8");
+    term.send("spin \"Work $((3+4))\" -- sh -c 'echo hid''den; exit 4'; echo \"st:$?:$((5+5))\"\r");
+    let shown = term.wait_for("st:4:10");
+    assert!(shown.contains("Work 7"), "{shown:?}");
+    assert!(shown.contains("hidden"), "{shown:?}");
+}
+
 /// `sizes` goes into a folder with Enter, back with Backspace, and Del
 /// moves the selected item to the trash after asking.
 #[test]

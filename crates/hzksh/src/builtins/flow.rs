@@ -234,13 +234,13 @@ fn read_limited(input: &mut dyn Read, limits: &Limits) -> std::io::Result<ReadEn
 
 /// Puts a terminal in character mode (`-n`, `-N`) and/or without echo
 /// (`-s`) while `read` runs; the settings come back on drop.
-struct TerminalMode {
+pub(crate) struct TerminalMode {
     fd: std::os::fd::RawFd,
     saved: Option<nix::sys::termios::Termios>,
 }
 
 impl TerminalMode {
-    fn new(fd: std::os::fd::RawFd, by_char: bool, silent: bool) -> Self {
+    pub(crate) fn new(fd: std::os::fd::RawFd, by_char: bool, silent: bool) -> Self {
         use nix::sys::termios::{
             LocalFlags, SetArg, SpecialCharacterIndices, tcgetattr, tcsetattr,
         };

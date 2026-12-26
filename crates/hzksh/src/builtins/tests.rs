@@ -548,3 +548,42 @@ fn waitfor_runs_the_command_or_gives_up() {
     assert!(said.contains("needs curl or wget"), "{said}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn questions_never_wait_away_from_a_terminal() {
+    let mut shell = shell();
+    assert_eq!(
+        out(&mut shell, "ask 'Name?' -d guest </dev/null 2>/dev/null"),
+        "guest\n"
+    );
+    assert_eq!(
+        out(&mut shell, "ask 'Name?' </dev/null 2>/dev/null; echo $?"),
+        "2\n"
+    );
+    assert_eq!(
+        out(
+            &mut shell,
+            "confirm 'Delete?' </dev/null 2>/dev/null; echo $?"
+        ),
+        "1\n"
+    );
+    assert_eq!(
+        out(&mut shell, "choose b a c </dev/null 2>/dev/null"),
+        "b\n"
+    );
+    assert_eq!(
+        out(&mut shell, "printf 'x\\ny\\n' | choose 2>/dev/null"),
+        "x\n"
+    );
+    assert_eq!(
+        out(&mut shell, "choose </dev/null 2>/dev/null; echo $?"),
+        "1\n"
+    );
+    assert_eq!(
+        out(
+            &mut shell,
+            "spin 'Working' -- sh -c 'echo done; exit 3' </dev/null 2>/dev/null; echo $?"
+        ),
+        "done\n3\n"
+    );
+}

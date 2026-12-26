@@ -104,6 +104,27 @@ inside another, 100 levels of <code>eval</code>, <code>source</code> or
 <code>$(...)</code>, 1000 operators in one <code>$(( ))</code>) is an error
 with a message, never a crash.</p>
 
+<h3 id="ask">Questions in scripts</h3>
+<pre><code>name=$(ask 'Your name?' -d guest)       # Enter alone gives guest
+token=$(ask 'Token:' --secret)          # what is typed does not show
+confirm 'Delete the build?' &amp;&amp; rm -r build
+branch=$(git branch --format='%(refname:short)' | choose)
+spin 'Downloading' -- curl -sO https://example.com/big.iso</code></pre>
+<p>The questions are written to stderr in the colors of the theme, so
+<code>$( )</code> takes only the answer. <code>confirm</code> exits 0 for
+yes and 1 for anything else. <code>choose</code> takes its items from the
+arguments, or one a line of the input, and opens the picker; Esc exits 1.
+<code>spin</code> turns a spinner beside the label until the command ends,
+then shows a check mark or a cross; what the command printed shows only
+when it fails, and its status is the one <code>spin</code> returns. Output
+sent elsewhere, as in <code>x=$(spin ...)</code>, still goes there. With
+<code>[ui] motion = false</code> only the last line shows.</p>
+<p>Without a terminal (a pipe, cron, CI) nothing waits for a key:
+<code>ask</code> prints its <code>-d</code> default or exits 2 when there is
+none, <code>confirm</code> answers no, <code>choose</code> prints the first
+item and <code>spin</code> only runs the command.
+<code>command choose</code> runs a program of the same name instead.</p>
+
 <h3>Jobs</h3>
 <p>End a command with <code>&amp;</code> to run it in the background. <kbd>Ctrl+Z</kbd>
 suspends the foreground job; the first time, a line says how to get it back.
