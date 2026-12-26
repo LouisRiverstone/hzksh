@@ -5,6 +5,7 @@ mod ask;
 mod codec;
 mod complete;
 mod core;
+mod cron;
 mod declare;
 mod dirs;
 mod each;
@@ -80,7 +81,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 115] = [
+    let core: [(&'static str, crate::shell::Builtin); 116] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -202,6 +203,7 @@ pub fn install(shell: &mut Shell) {
         ("confirm", ask::confirm),
         ("choose", ask::choose),
         ("spin", ask::spin),
+        ("cron", cron::cron),
     ];
     shell.builtins.extend(core);
 }

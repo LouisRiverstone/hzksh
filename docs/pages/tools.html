@@ -154,6 +154,31 @@ it uses <code>rc-status</code>, <code>rc-service</code> and
 <code>rc-update</code>. Under WSL without systemd it says what to add to
 <code>/etc/wsl.conf</code>.</p>
 
+<h2 id="cron">Schedules</h2>
+<p><code>cron</code> lists the lines of your crontab and the timers of
+systemd (the system's and yours) in one picker, the soonest first, each with
+when it runs next in plain words (<code>today 18:00</code>,
+<code>tomorrow 09:00</code>, else the date) and, for a timer, how its last
+run went and its exit status. Del on a crontab line removes it after
+asking; a timer is turned off with <code>svc</code>. <code>cron | grep
+backup</code> prints the list.</p>
+<pre><code>cron add 'every day 9:00' ~/bin/backup.sh
+cron add '*/15 * * * *' 'cd ~/site &amp;&amp; git pull -q'
+cron add @hourly ~/bin/sync
+cron rm</code></pre>
+<p><code>cron add</code> checks the schedule, prints the line with its next
+three runs and writes it only after you answer yes (<code>-y</code> skips
+the question, for scripts; with no terminal and no <code>-y</code> nothing
+is written). A schedule is cron's five fields, a name such as
+<code>@hourly</code>, <code>@daily</code>, <code>@weekly</code> or
+<code>@reboot</code>, or a few words: <code>every day 9:00</code>,
+<code>every 15 minutes</code>, <code>every 2 hours</code>,
+<code>every monday 8:30</code>, <code>weekdays 6pm</code>, and the same in
+Portuguese (<code>todo dia 9:00</code>, <code>a cada 15 minutos</code>).
+<code>cron rm</code> picks a line to take out. The table is read and
+written with <code>crontab</code>; when it is not installed, nothing is
+written and the message says which package to install.</p>
+
 <h2>Ports and processes</h2>
 <p><code>port 3000</code> says what listens on the port: the command, its pid
 and the folder it runs in, and asks whether to stop it.

@@ -156,28 +156,35 @@ pub fn ask(_shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     Ok(0)
 }
 
+/// Asks `question` with `[y/N]` on the terminal; `false` away from one,
+/// for any answer but yes, and on Ctrl+C.
+pub(super) fn agrees(io: &mut StdIo, question: &str) -> Result<bool, ShellError> {
+    if !answerable(io) {
+        return Ok(false);
+    }
+    let colors = colors(io);
+    let line = format!(
+        "{}{} ",
+        question_line(&colors, question, None),
+        colors.paint(Role::Muted, &crate::i18n::tr("[y/N]"))
+    );
+    write!(io.stderr, "{line}").map_err(io_error)?;
+    io.stderr.flush().map_err(io_error)?;
+    let answer = answer_line(&mut io.stdin).unwrap_or_default();
+    Ok(!jobs::interrupted() && crate::cli::clean::yes(&answer))
+}
+
 /// `confirm QUESTION`: 0 for yes, 1 for anything else; away from a
 /// terminal the answer is no.
 pub fn confirm(_shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     if args.len() < 2 {
         return Err(usage("usage: confirm QUESTION"));
     }
-    if !answerable(io) {
-        return Ok(1);
-    }
-    let colors = colors(io);
-    let line = format!(
-        "{}{} ",
-        question_line(&colors, &args[1..].join(" "), None),
-        colors.paint(Role::Muted, &crate::i18n::tr("[y/N]"))
-    );
-    write!(io.stderr, "{line}").map_err(io_error)?;
-    io.stderr.flush().map_err(io_error)?;
-    let answer = answer_line(&mut io.stdin).unwrap_or_default();
+    let yes = agrees(io, &args[1..].join(" "))?;
     if jobs::interrupted() {
         return Ok(jobs::STATUS_INTERRUPTED);
     }
-    Ok(i32::from(!crate::cli::clean::yes(&answer)))
+    Ok(i32::from(!yes))
 }
 
 /// The items `choose` offers: its arguments, else one a line of the input.
