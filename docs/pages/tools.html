@@ -88,6 +88,18 @@ fields kept whole), or JSON, where an array of objects gives one column per
 key. Columns of numbers are aligned right; <code>--no-header</code> leaves the
 first row unpainted.</p>
 
+<h2>Highlighting output</h2>
+<p><code>cmd | hl error warn 'id=\d+'</code> paints what matches each pattern
+in a color of the theme, the first pattern's color where two take the same
+text. Patterns are regular expressions; one without capitals ignores case,
+and one with a group paints only the group: <code>hl 'user=(\w+)'</code>.
+<code>hl -l</code> paints the log levels (<code>ERROR</code>, <code>WARN</code>,
+<code>INFO</code>, <code>DEBUG</code>, and <code>level=warn</code> or
+<code>[info]</code> in lower case) and dates and times. Each line goes out as
+soon as it comes, so <code>tail -f app.log | hl -l</code> works. Colors are
+only used on a terminal without <code>NO_COLOR</code>; <code>--color</code>
+keeps them for <code>less -R</code>.</p>
+
 <h2>Reminders and commands for later</h2>
 <p><code>remind 10m stretch your legs</code> says so at the prompt when the
 time comes, and on the desktop the way <code>[plugins.bgnotify] method</code>

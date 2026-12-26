@@ -11,6 +11,7 @@ mod fc;
 mod fix;
 pub mod flow;
 pub mod getopts;
+mod hl;
 mod imgcat;
 mod info;
 pub mod later;
@@ -70,7 +71,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 100] = [
+    let core: [(&'static str, crate::shell::Builtin); 101] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -177,6 +178,7 @@ pub fn install(shell: &mut Shell) {
         ("retry", tools::retry),
         ("bench", tools::bench),
         ("waitfor", waitfor::waitfor),
+        ("hl", hl::hl),
     ];
     shell.builtins.extend(core);
 }

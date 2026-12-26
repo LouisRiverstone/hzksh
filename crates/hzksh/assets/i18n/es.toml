@@ -294,6 +294,7 @@ name = "español"
 "{what}: ready after {time}" = "{what}: listo después de {time}"
 "{what}: not ready after {time}, giving up" = "{what}: no estuvo listo en {time}, me rindo"
 "waitfor: {url} needs curl or wget to be checked; install one, or wait for its port with `waitfor port N`" = "waitfor: {url} necesita curl o wget para comprobarse; instala uno, o espera su puerto con `waitfor port N`"
+"hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: no es un patrón válido: {reason}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia de directorio: el home sin argumento, el anterior con -, CDPATH para nombres simples. -L conserva los enlaces simbólicos en la ruta."
@@ -698,6 +699,7 @@ name = "español"
 "Prints a random UUID (version 4)." = "Muestra un UUID aleatorio (versión 4)."
 "Makes a random password, or made-up words with --words; -c copies it instead of printing." = "Genera una contraseña aleatoria, o palabras inventadas con --words; -c la copia en vez de mostrarla."
 "Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1." = "Espera hasta que un puerto se abra, aparezca un archivo, una URL responda, un proceso termine o un comando funcione, y luego ejecuta el comando tras --. -t se rinde con estado 1."
+"Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates." = "Pinta lo que coincide con cada patrón en un color del tema, línea a línea según llega; -l pinta niveles de log y fechas."
 
 
 

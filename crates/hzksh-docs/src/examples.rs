@@ -25,6 +25,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ),
     ("bench", "bench -n 20 'git status'"),
     ("waitfor", "waitfor -t 60s port 5432 -- npm run migrate"),
+    ("hl", "tail -f app.log | hl -l 'user=\\w+'"),
     ("trash", "trash old.log && trash restore old.log"),
     ("undo", "mv report.pdf old/ && undo"),
     ("bak", "bak nginx.conf && bak -r nginx.conf"),
