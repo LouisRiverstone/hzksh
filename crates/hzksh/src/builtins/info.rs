@@ -103,6 +103,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Lists the system's services and yours in a picker, the log beside; Enter shows the status and offers start, stop, restart, enable, disable and the log, with sudo only when needed.",
     ),
     (
+        "sizes",
+        "sizes [FOLDER]",
+        "Shows what takes the space in FOLDER (the current one by default), biggest first, measured on disk in parallel as hzksh clean measures: links are not followed and another disk is not entered. Enter goes into a folder, Backspace back up, Del moves the selected item to the trash after asking: only below HOME, and never what [clean] keep holds. Piped, prints the sizes.",
+    ),
+    (
         "trash",
         "trash FILE... | list | restore NAME... | empty",
         "Moves files to the desktop's trash, lists it, puts them back or empties it.",

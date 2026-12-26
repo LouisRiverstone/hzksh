@@ -340,7 +340,10 @@ caches and system leftovers on Ubuntu, Mint, Debian, Fedora, Arch, openSUSE,
 Alpine and others, and, under WSL, the virtual disks that never shrink),
 biggest first, each with the command that frees it or the steps to take.
 In a terminal, Tab marks what to free and it asks before running anything;
-build folders of projects go to the shell's trash.
+build folders of projects go to the shell's trash. `sizes [FOLDER]` shows
+what takes the space in one folder, biggest first, measured the same way:
+Enter goes in, Backspace back up, Del moves an item to the trash after
+asking (only below HOME, never what `[clean] keep` holds).
 
 After an update renames a config key, the old name keeps working with a note
 at startup; `hzksh config migrate` rewrites it under the new name, keeping

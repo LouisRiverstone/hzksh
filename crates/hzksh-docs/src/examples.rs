@@ -35,6 +35,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("checksum", "checksum ubuntu.iso"),
     ("uuid", "uuid -n 3"),
     ("genpass", "genpass -n 32 -c"),
+    ("sizes", "sizes ~/projects"),
     ("vared", "vared PATH"),
     ("envs", "envs aws"),
     ("alias", "alias ll='ls -lh'"),
