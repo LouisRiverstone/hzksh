@@ -21,9 +21,9 @@ struct Spec {
     precision: Option<usize>,
 }
 
-/// Decodes the backslash escapes of a format (or of `%b`). Returns the text
-/// and whether `\c` asked to stop all output.
-fn escapes(text: &str, in_b: bool) -> (String, bool) {
+/// Decodes the backslash escapes of a format (or of `%b` and `echo -e`).
+/// Returns the text and whether `\c` asked to stop all output.
+pub(super) fn escapes(text: &str, in_b: bool) -> (String, bool) {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
@@ -45,8 +45,9 @@ fn escapes(text: &str, in_b: bool) -> (String, bool) {
             'v' => Some('\x0b'),
             'e' | 'E' => Some('\x1b'),
             '\\' => Some('\\'),
-            '"' => Some('"'),
-            '\'' => Some('\''),
+            // Only the format takes these; `%b` and `echo -e` keep them.
+            '"' if !in_b => Some('"'),
+            '\'' if !in_b => Some('\''),
             _ => None,
         };
         if let Some(simple) = simple {
