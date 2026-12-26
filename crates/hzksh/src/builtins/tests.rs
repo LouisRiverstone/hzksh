@@ -504,3 +504,47 @@ fn with_gives_a_secret_to_one_command_only() {
     assert_eq!(run_line(&mut shell, "with MISSING -- true 2>/dev/null"), 1);
     assert_eq!(run_line(&mut shell, "with TEST_SECRET 2>/dev/null"), 1);
 }
+
+#[test]
+fn waitfor_runs_the_command_or_gives_up() {
+    let mut shell = shell();
+    let dir = std::env::temp_dir().join(format!("hzksh-waitfor-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let flag = dir.join("ok");
+    std::fs::write(&flag, "").unwrap();
+    let flag = flag.display();
+    assert_eq!(
+        out(&mut shell, &format!("waitfor file {flag} -- echo there")),
+        "there\n"
+    );
+    assert_eq!(
+        out(&mut shell, "waitfor cmd 'test 1 = 1' -- echo works"),
+        "works\n"
+    );
+    assert_eq!(
+        run_line(
+            &mut shell,
+            &format!("waitfor -t 300ms file {flag}.no 2>/dev/null")
+        ),
+        1
+    );
+    let mut child = std::process::Command::new("sleep")
+        .arg("0.3")
+        .spawn()
+        .unwrap();
+    let pid = child.id();
+    let reaper = std::thread::spawn(move || child.wait());
+    assert_eq!(
+        out(&mut shell, &format!("waitfor -t 10s pid {pid}; echo $?")),
+        "0\n"
+    );
+    reaper.join().unwrap().unwrap();
+    // No curl or wget: https cannot be checked, and it says so.
+    shell.vars.set("PATH", &dir.display().to_string());
+    let said = out(
+        &mut shell,
+        "builtin waitfor url https://example.invalid 2>&1",
+    );
+    assert!(said.contains("needs curl or wget"), "{said}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

@@ -49,7 +49,7 @@ pub fn human(time: Duration) -> String {
 }
 
 /// The shell code to run: one argument as is, several quoted word by word.
-fn code(words: &[String]) -> String {
+pub(super) fn code(words: &[String]) -> String {
     match words {
         [one] => one.clone(),
         _ => words
@@ -61,7 +61,7 @@ fn code(words: &[String]) -> String {
 }
 
 /// Sleeps `time`, waking for Ctrl+C; `false` when interrupted.
-fn pause(time: Duration) -> bool {
+pub(super) fn pause(time: Duration) -> bool {
     let until = Instant::now() + time;
     while Instant::now() < until {
         if jobs::interrupted() {

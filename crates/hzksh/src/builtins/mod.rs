@@ -27,6 +27,7 @@ mod tools;
 pub mod trash;
 pub mod undo;
 mod vars;
+mod waitfor;
 mod winpath;
 pub use vars::env_diff;
 pub(crate) mod limits;
@@ -69,7 +70,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 99] = [
+    let core: [(&'static str, crate::shell::Builtin); 100] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -175,6 +176,7 @@ pub fn install(shell: &mut Shell) {
         ("every", tools::every),
         ("retry", tools::retry),
         ("bench", tools::bench),
+        ("waitfor", waitfor::waitfor),
     ];
     shell.builtins.extend(core);
 }

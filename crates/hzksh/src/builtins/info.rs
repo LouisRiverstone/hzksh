@@ -88,6 +88,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Times a command over several runs: mean, deviation, min and max.",
     ),
     (
+        "waitfor",
+        "waitfor [-t TIME] port N | file PATH | url URL | pid N | cmd CODE [-- COMMAND]",
+        "Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1.",
+    ),
+    (
         "trash",
         "trash FILE... | list | restore NAME... | empty",
         "Moves files to the desktop's trash, lists it, puts them back or empties it.",

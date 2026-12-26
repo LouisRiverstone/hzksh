@@ -144,7 +144,7 @@ fn add(
 }
 
 /// The desktop method `[plugins.bgnotify] method` names.
-fn method(shell: &Shell) -> String {
+pub(super) fn notify_method(shell: &Shell) -> String {
     shell
         .config
         .section("plugins")
@@ -164,7 +164,7 @@ pub fn remind(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
         let text = args[2..].join(" ");
         let title = tr("reminder").into_owned();
         writeln!(io.stderr, "\n\u{23f0} {title}: {text}").map_err(io_error)?;
-        hzksh_plugin_bgnotify::notify(&method(shell), &title, &text, &*shell);
+        hzksh_plugin_bgnotify::notify(&notify_method(shell), &title, &text, &*shell);
         return Ok(0);
     }
     let (Some(when), Some(_)) = (args.get(1).and_then(|text| delay(text)), args.get(2)) else {

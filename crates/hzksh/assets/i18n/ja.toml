@@ -290,6 +290,10 @@ name = "日本語"
 "{sum} is not a sum of that kind" = "{sum} はその種類のチェックサムではありません"
 "matches {file}" = "{file} と一致します"
 "DOES NOT MATCH {file}" = "{file} と一致しません"
+"waiting for {what}: {time}" = "{what} を待機中: {time}"
+"{what}: ready after {time}" = "{what}: {time} 後に準備完了"
+"{what}: not ready after {time}, giving up" = "{what}: {time} 経っても準備できず、あきらめます"
+"waitfor: {url} needs curl or wget to be checked; install one, or wait for its port with `waitfor port N`" = "waitfor: {url} の確認には curl か wget が必要です。どちらかを入れるか、`waitfor port N` でポートを待ってください"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -693,6 +697,7 @@ name = "日本語"
 "Prints a file's sum and compares it with the one given or listed in SHA256SUMS next to it." = "ファイルのチェックサムを表示し、指定した値または隣の SHA256SUMS の値と比べます。"
 "Prints a random UUID (version 4)." = "ランダムな UUID (バージョン 4) を表示します。"
 "Makes a random password, or made-up words with --words; -c copies it instead of printing." = "ランダムなパスワードを作ります。--words で作り語を使います。-c は表示せずにコピーします。"
+"Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1." = "ポートが開く、ファイルが現れる、URL が応答する、プロセスが終わる、またはコマンドが成功するまで待ち、-- の後のコマンドを実行する。-t で時間切れになると状態 1 で終わる。"
 
 
 
