@@ -67,6 +67,28 @@ fn absurd_times_are_errors_not_panics() {
 }
 
 #[test]
+fn every_keeps_its_output_where_no_link_can_be_waiting() {
+    let dir = scratch("every");
+    std::fs::create_dir(dir.join("tmp")).unwrap();
+    std::fs::write(dir.join("kept"), "mine\n").unwrap();
+    // A link under the name it used to take, `hzksh-every-<pid>`.
+    let source = "ln -s \"$HOME/kept\" \"$TMPDIR/hzksh-every-$$\"; every -n 1 0.01 echo over >/dev/null; \
+                  echo $?; every 0 true 2>/dev/null; echo $?";
+    let output = Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc", "-c", source])
+        .current_dir(&dir)
+        .env("HOME", &dir)
+        .env("TMPDIR", dir.join("tmp"))
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "0\n1\n");
+    assert_eq!(std::fs::read_to_string(dir.join("kept")).unwrap(), "mine\n");
+    // Its own folder is gone once it ends; only the link is left.
+    assert_eq!(std::fs::read_dir(dir.join("tmp")).unwrap().count(), 1);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn a_huge_stack_index_is_out_of_range() {
     let source = "pushd /tmp >/dev/null; popd -18446744073709551615";
     assert_eq!(hzksh(source).1, 1);
