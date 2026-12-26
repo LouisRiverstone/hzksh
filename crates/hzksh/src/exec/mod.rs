@@ -1544,9 +1544,15 @@ fn run_stages(shell: &mut Shell, commands: &[Command], base: &Streams) -> i32 {
     };
     let mut later: std::collections::VecDeque<Streams> = streams.into();
     let several = commands.len() > 1;
-    let last_in_process = commands.iter().rposition(
-        |command| matches!(command, Command::Simple(simple) if runs_in_process(shell, simple)),
-    );
+    // Only for a pipeline: a lone command would pay for a name lookup.
+    let in_process = |command: &Command| match command {
+        Command::Simple(simple) => runs_in_process(shell, simple),
+        _ => false,
+    };
+    let last_in_process = match several {
+        true => commands.iter().rposition(in_process),
+        false => None,
+    };
     for (index, command) in commands.iter().enumerate() {
         let Some(stage_streams) = later.pop_front() else {
             break;

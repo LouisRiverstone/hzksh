@@ -942,7 +942,8 @@ cargo build --release && cargo run -p hzksh-docs -- demo target/release/hzksh do
 `scripts/gate.sh` runs what CI runs: formatting, clippy, the tests, the API
 docs and `cargo audit`. It also compares the speed and memory with the last
 release: that release is built once in `target/bench-base/<tag>` and kept,
-both binaries are timed in turns, and the gate fails when the tree is more
+fresh copies of both binaries are timed in turns (a binary the linker just
+wrote starts slower than a copy of itself), and the gate fails when the tree is more
 than 30% slower in startup or a benchmark, or 10% in a script or the memory of
 `hzksh -c true`. `--slower-ok` reports a slowdown on purpose without failing;
 `--no-bench` skips the check while iterating.
