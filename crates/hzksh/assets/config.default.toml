@@ -170,6 +170,10 @@
 #                             # (output passes through a pty, so programs still see a terminal)
 # keep_output_skip = []       # more programs that draw the whole screen and run without it
 
+[diff]
+# git_pager = false           # git diff and git show page through hdiff (side by side),
+#                             # set for git in this shell only: ~/.gitconfig is untouched
+
 [plugins]                     # built-in plugins, on by default unless noted
 # git = true                    # git aliases (gst, gco, gcm...)
 # common-aliases = true         # l, la, ll, rm -i, cp -i, mv -i...

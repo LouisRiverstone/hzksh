@@ -283,3 +283,48 @@ fn loc_counts_by_language_and_follows_gitignore() {
     }
     assert_eq!(run(&dir, "loc nope").status.code(), Some(1));
 }
+
+#[test]
+fn hdiff_compares_files_and_reads_unified_diffs() {
+    let dir = scratch("hdiff");
+    std::fs::write(dir.join("old"), "one\ntwo\nthree\n").unwrap();
+    std::fs::write(dir.join("new"), "one\n2\nthree\n").unwrap();
+    let output = run(
+        &dir,
+        "hdiff -w 60 old new; echo \"status $?\"; hdiff old old; echo \"same $?\"",
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "old → new\n1 1   one\n2   - two\n  2 + 2\n3 3   three\nstatus 1\nsame 0\n"
+    );
+    let unified = "printf -- '--- a/f\\n+++ b/f\\n@@ -1 +1 @@\\n-a\\n+b\\n' | hdiff -u -w 60";
+    assert_eq!(
+        String::from_utf8_lossy(&run(&dir, unified).stdout),
+        "f\n⋯\n1   - a\n  1 + b\n"
+    );
+    assert_eq!(
+        run(&dir, "hdiff old nope 2>/dev/null").status.code(),
+        Some(2)
+    );
+    // `[diff] git_pager` makes git page diffs through hdiff, in this shell.
+    let config = dir.join(".config/hzksh");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::write(config.join("config.toml"), "[diff]\ngit_pager = true\n").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args([
+            "-i",
+            "-c",
+            "echo $GIT_CONFIG_COUNT $GIT_CONFIG_KEY_0 $GIT_CONFIG_KEY_1",
+        ])
+        .current_dir(&dir)
+        .env("HOME", &dir)
+        .env("LC_ALL", "C")
+        .env("XDG_CONFIG_HOME", dir.join(".config"))
+        .env_remove("GIT_CONFIG_COUNT")
+        .output()
+        .unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout).lines().last(),
+        Some("2 pager.diff pager.show")
+    );
+}

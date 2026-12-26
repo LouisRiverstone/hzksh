@@ -140,6 +140,9 @@ phrases = [
 ]
 
 messages = [
+  "binary files {old} and {new} differ",
+  "hdiff: {path} is a folder",
+  "hdiff: {path} is too big to compare here; diff can",
   "loc: {path} is not a folder",
   "loc: no source file in {path}",
   "{count} lines",
@@ -379,6 +382,7 @@ messages = [
 
 # Whole lines only: titles, labels and the descriptions of `help`.
 whole = [
+  "Shows the differences between two files side by side (one above the other when the screen has fewer than 100 columns), with the part of each changed line that changed in reverse, in the theme's colors. -u reads a unified diff from standard input instead (git diff | hdiff -u); lines that are not part of one pass through. Exits 0 when the files are the same, 1 when they differ. With [diff] git_pager = true, git diff and git show page through it.",
   "Makes a new empty folder in ~/.cache/hzksh/scratch, named by the date and a number, and goes into it. scratch list shows them, the newest first, with size and age; Enter goes into one. scratch keep moves the one you are in to ~/scratch, or to DEST, and follows it. hzksh clean lists the ones untouched for 7 days.",
   "Goes up N folders (one by default), or up to the nearest folder above named NAME; Tab after up offers the names of the folders above.",
   "language",
