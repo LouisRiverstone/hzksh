@@ -239,7 +239,9 @@ times is kept once at its last run, and running it again adds nothing new.
 the config folder go to `~/.cache/hzksh-remote` there, with history and data
 beside them; nothing else on the host changes. `--rc` also takes
 `~/.hzkshrc`, `--clean` removes the folder, and when a step fails the host's
-own shell opens instead.
+own shell opens instead. `sshp` picks a host to connect to, the most used
+first, from `~/.ssh/config` (with its `Include` files), `known_hosts` and the
+history; Enter runs `ssh`, Alt+S `hzksh ssh`.
 
 Under WSL, hzksh speaks Windows' display language when Linux is left in
 `C.UTF-8`, and `hzksh doctor` compares the time zones. Windows programs come after the Linux commands in Tab and step

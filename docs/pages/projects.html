@@ -116,3 +116,15 @@ default because it often holds keys and paths of this machine.
 <code>hzksh ssh --clean server</code> removes the folder from the host. When a
 step fails (the host is not Linux, the binary does not run there), the
 host's own shell opens instead, with a line saying why.</p>
+<h3 id="sshp">Picking a host</h3>
+<p><code>sshp</code> lists the ssh hosts, the ones you connect to most
+first, each with the user, address and port its config gives and how often
+the history used it. The hosts are the <code>Host</code> lines of
+<code>~/.ssh/config</code> (following its <code>Include</code> lines, with
+wildcards such as <code>Include config.d/*</code>), the names in
+<code>~/.ssh/known_hosts</code> (hashed lines have no name to show) and the
+hosts the history connected to with <code>ssh</code>, <code>scp</code>,
+<code>rsync</code>, <code>mosh</code> or <code>hzksh ssh</code>. Enter runs
+<code>ssh HOST</code> and Alt+S <code>hzksh ssh HOST</code>. Tab after
+<code>ssh</code>, <code>scp</code> and <code>rsync</code> offers the same
+hosts from the files.</p>

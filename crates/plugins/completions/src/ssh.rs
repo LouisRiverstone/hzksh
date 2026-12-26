@@ -1,5 +1,6 @@
 //! ssh, scp, sftp, rsync, mosh: hosts from `~/.ssh/config` (`Host` lines
-//! without wildcards) and `~/.ssh/known_hosts` (unhashed entries). For scp
+//! without wildcards, and the files its `Include` lines name) and
+//! `~/.ssh/known_hosts` (unhashed entries). For scp
 //! and rsync, `host:/dir/pa` completes on the remote machine, asked over ssh
 //! without a password prompt and remembered for half a minute.
 
@@ -18,17 +19,161 @@ const WITH_VALUE: &[&str] = &[
     "-R", "-S", "-W", "-w", "-P",
 ];
 
+/// One host of the ssh config, with what it connects to.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Host {
+    pub name: String,
+    pub hostname: Option<String>,
+    pub user: Option<String>,
+    pub port: Option<String>,
+}
+
+impl Host {
+    /// `me@10.0.0.1:2222`, from what the config says; empty when nothing.
+    pub fn target(&self) -> String {
+        let mut out = String::new();
+        if let Some(user) = &self.user {
+            out.push_str(user);
+            out.push('@');
+        }
+        match &self.hostname {
+            Some(hostname) => out.push_str(hostname),
+            None if out.is_empty() && self.port.is_none() => return out,
+            None => out.push_str(&self.name),
+        }
+        if let Some(port) = &self.port {
+            out.push(':');
+            out.push_str(port);
+        }
+        out
+    }
+}
+
+/// How deep `Include` may nest, so a file including itself ends.
+const INCLUDE_DEPTH: usize = 16;
+
+/// `*` and `?` in a file name, as ssh's `Include` reads them.
+fn wildcard(pattern: &[char], name: &[char]) -> bool {
+    match (pattern.first(), name.first()) {
+        (None, None) => true,
+        (Some('*'), _) => {
+            wildcard(&pattern[1..], name) || (!name.is_empty() && wildcard(pattern, &name[1..]))
+        }
+        (Some('?'), Some(_)) => wildcard(&pattern[1..], &name[1..]),
+        (Some(p), Some(n)) if p == n => wildcard(&pattern[1..], &name[1..]),
+        _ => false,
+    }
+}
+
+/// The files one `Include` word names: `~/` is HOME, a relative path is
+/// under `~/.ssh`, and wildcards in the file name match, sorted.
+fn included(word: &str, home: &Path) -> Vec<std::path::PathBuf> {
+    let path = match word.strip_prefix("~/") {
+        Some(rest) => home.join(rest),
+        None if word.starts_with('/') => std::path::PathBuf::from(word),
+        None => home.join(".ssh").join(word),
+    };
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if !name.contains(['*', '?']) {
+        return vec![path];
+    }
+    let pattern: Vec<char> = name.chars().collect();
+    let Some(dir) = path.parent() else {
+        return Vec::new();
+    };
+    let mut found: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| {
+            let name: Vec<char> = entry.file_name().to_string_lossy().chars().collect();
+            wildcard(&pattern, &name)
+        })
+        .map(|entry| entry.path())
+        .collect();
+    found.sort();
+    found
+}
+
+/// Reads an ssh config into `out`: `Host` names without patterns (`*`,
+/// `?`, `!`), with the `HostName`, `User` and `Port` under them, and the
+/// files its `Include` lines name.
+fn read_config(text: &str, home: &Path, depth: usize, out: &mut Vec<Host>) {
+    let mut current: Vec<usize> = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.starts_with('#') {
+            continue;
+        }
+        let Some((key, value)) = line.split_once(|c: char| c.is_whitespace() || c == '=') else {
+            continue;
+        };
+        let value = value.trim_start_matches(|c: char| c.is_whitespace() || c == '=');
+        let first = || value.split_whitespace().next().map(str::to_owned);
+        match key.to_ascii_lowercase().as_str() {
+            "host" => {
+                current.clear();
+                for name in value.split_whitespace() {
+                    if name.contains(['*', '?', '!']) {
+                        continue;
+                    }
+                    let at = match out.iter().position(|host| host.name == name) {
+                        Some(at) => at,
+                        None => {
+                            out.push(Host {
+                                name: name.to_owned(),
+                                ..Host::default()
+                            });
+                            out.len() - 1
+                        }
+                    };
+                    current.push(at);
+                }
+            }
+            "match" => current.clear(),
+            // The first value given wins, as in ssh.
+            "hostname" | "user" | "port" => {
+                for at in &current {
+                    let host = &mut out[*at];
+                    let field = match key.to_ascii_lowercase().as_str() {
+                        "hostname" => &mut host.hostname,
+                        "user" => &mut host.user,
+                        _ => &mut host.port,
+                    };
+                    if field.is_none() {
+                        *field = first();
+                    }
+                }
+            }
+            "include" if depth < INCLUDE_DEPTH => {
+                for word in value.split_whitespace() {
+                    for file in included(word, home) {
+                        if let Ok(text) = std::fs::read_to_string(&file) {
+                            read_config(&text, home, depth + 1, out);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The hosts of an ssh config and the files it includes.
+pub fn config_entries(text: &str, home: &Path) -> Vec<Host> {
+    let mut out = Vec::new();
+    read_config(text, home, 0, &mut out);
+    out
+}
+
 /// `Host` names of an ssh config, without patterns (`*`, `?`, `!`).
 pub fn config_hosts(text: &str) -> Vec<String> {
-    text.lines()
-        .filter_map(|line| {
-            let line = line.trim();
-            let (key, value) = line.split_once(|c: char| c.is_whitespace() || c == '=')?;
-            key.eq_ignore_ascii_case("host").then_some(value)
-        })
-        .flat_map(str::split_whitespace)
-        .filter(|host| !host.contains(['*', '?', '!']))
-        .map(String::from)
+    config_entries(text, Path::new("/nonexistent"))
+        .into_iter()
+        .map(|host| host.name)
         .collect()
 }
 
@@ -48,17 +193,61 @@ pub fn known_hosts(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Every known host, config first, once each.
-pub fn hosts(home: &Path) -> Vec<String> {
+/// Every known host: `~/.ssh/config` (with what it includes) first, then
+/// the unhashed names of `~/.ssh/known_hosts`, once each. `sshp` lists the
+/// same hosts.
+pub fn host_list(home: &Path) -> Vec<Host> {
     let read =
         |name: &str| std::fs::read_to_string(home.join(".ssh").join(name)).unwrap_or_default();
-    let mut all = config_hosts(&read("config"));
-    for host in known_hosts(&read("known_hosts")) {
-        if !all.contains(&host) {
-            all.push(host);
+    let mut all = config_entries(&read("config"), home);
+    for name in known_hosts(&read("known_hosts")) {
+        if !all.iter().any(|host| host.name == name) {
+            all.push(Host {
+                name,
+                ..Host::default()
+            });
         }
     }
     all
+}
+
+/// The names of [`host_list`].
+pub fn hosts(home: &Path) -> Vec<String> {
+    host_list(home).into_iter().map(|host| host.name).collect()
+}
+
+/// The host a command line connects to, if it is `ssh`, `mosh`, `sftp`,
+/// `scp`, `rsync` or `hzksh ssh`: the first word that is not an option,
+/// without the user and the remote path (for scp and rsync, only a word
+/// with `:`).
+pub fn host_in(line: &str) -> Option<String> {
+    let mut words = line.split_whitespace();
+    let mut program = words.next()?;
+    if program == "hzksh" {
+        program = words.next().filter(|word| *word == "ssh")?;
+    }
+    let program = program.rsplit('/').next().unwrap_or(program);
+    if !COMMANDS.contains(&program) && program != "sshp" {
+        return None;
+    }
+    let copies = matches!(program, "scp" | "rsync");
+    while let Some(word) = words.next() {
+        if WITH_VALUE.contains(&word) {
+            words.next();
+            continue;
+        }
+        if word.starts_with('-') {
+            continue;
+        }
+        if copies && !word.contains(':') {
+            continue;
+        }
+        let host = word.split(':').next().unwrap_or(word);
+        let host = host.rsplit('@').next().unwrap_or(host);
+        let host = host.trim_matches(|c| c == '\'' || c == '"');
+        return (!host.is_empty() && !host.contains('/')).then(|| host.to_owned());
+    }
+    None
 }
 
 /// How long a remote listing is reused.
@@ -197,6 +386,49 @@ mod tests {
             known_hosts(known),
             ["github.com", "140.82.1.1", "git.local"]
         );
+    }
+
+    #[test]
+    fn includes_are_followed_and_targets_kept() {
+        let home = std::env::temp_dir().join(format!("hz-ssh-include-{}", std::process::id()));
+        let ssh = home.join(".ssh");
+        std::fs::create_dir_all(ssh.join("config.d")).unwrap();
+        std::fs::write(
+            ssh.join("config"),
+            "Include config.d/*.conf ~/extra\nHost work\n  HostName 10.0.0.1\n  User me\n  Port 2222\n  User other\n",
+        )
+        .unwrap();
+        std::fs::write(ssh.join("config.d/a.conf"), "Host pi\n HostName=pi.local\n").unwrap();
+        std::fs::write(ssh.join("config.d/skip.txt"), "Host no\n").unwrap();
+        // Including itself stops at the depth limit.
+        std::fs::write(home.join("extra"), "Host box\nInclude ~/extra\n").unwrap();
+        std::fs::write(
+            ssh.join("known_hosts"),
+            "box ssh-ed25519 A\n|1|hashed= ssh-rsa A\nseen.example ssh-rsa A\n",
+        )
+        .unwrap();
+        let list = host_list(&home);
+        let names: Vec<&str> = list.iter().map(|host| host.name.as_str()).collect();
+        assert_eq!(names, ["pi", "box", "work", "seen.example"]);
+        assert_eq!(list[0].target(), "pi.local");
+        assert_eq!(list[2].target(), "me@10.0.0.1:2222");
+        assert_eq!(list[3].target(), "");
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn the_host_of_a_command_line() {
+        assert_eq!(host_in("ssh -p 22 me@pi"), Some("pi".to_owned()));
+        assert_eq!(host_in("hzksh ssh --rc work"), Some("work".to_owned()));
+        assert_eq!(host_in("scp ./a pi:/tmp/"), Some("pi".to_owned()));
+        assert_eq!(
+            host_in("rsync -av dir/ me@box:backup/"),
+            Some("box".to_owned())
+        );
+        assert_eq!(host_in("mosh -- laptop"), Some("laptop".to_owned()));
+        assert_eq!(host_in("scp a b"), None);
+        assert_eq!(host_in("ls pi"), None);
+        assert_eq!(host_in("hzksh doctor"), None);
     }
 
     #[test]
