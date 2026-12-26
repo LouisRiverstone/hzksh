@@ -81,6 +81,26 @@ pub trait Shell {
         let _ = preview;
         self.pick(pick)
     }
+    /// Like [`Shell::pick`], with `actions` as more keys that close the
+    /// list (Alt+O, Del), and an optional preview as in
+    /// [`Shell::pick_with_preview`]: which one closed it (`None` for Enter)
+    /// and the values. A shell without such keys only closes on Enter.
+    fn pick_with_actions(
+        &mut self,
+        pick: crate::Pick,
+        preview: Option<crate::PickPreview<'_>>,
+        actions: &[crate::PickAction],
+    ) -> Option<crate::Picked> {
+        let _ = actions;
+        let values = match preview {
+            Some(preview) => self.pick_with_preview(pick, preview),
+            None => self.pick(pick),
+        }?;
+        Some(crate::Picked {
+            action: None,
+            values,
+        })
+    }
     /// Like [`Shell::pick`], also giving the items taken out with Shift+Del
     /// (when [`crate::Pick::removable`]).
     fn pick_removing(&mut self, pick: crate::Pick) -> (Option<Vec<String>>, Vec<String>) {

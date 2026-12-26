@@ -730,6 +730,18 @@ name = "简体中文"
 "svc: no services found" = "svc：未找到服务"
 "service" = "服务"
 "svc: systemd runs, but systemctl is not in PATH" = "svc：systemd 正在运行，但 systemctl 不在 PATH 中"
+"approved" = "已批准"
+"CI failing" = "CI 失败"
+"CI passing" = "CI 通过"
+"CI running" = "CI 运行中"
+"draft" = "草稿"
+"merged" = "已合并"
+"closed" = "已关闭"
+"pull request" = "拉取请求"
+"browser" = "浏览器"
+"not inside a git repository" = "不在 git 仓库中"
+"needs gh for GitHub or glab for GitLab, installed and logged in" = "需要 GitHub 的 gh 或 GitLab 的 glab，已安装并已登录"
+"no open pull requests" = "没有打开的拉取请求"
 
 
 

@@ -730,6 +730,18 @@ name = "italiano"
 "svc: no services found" = "svc: nessun servizio trovato"
 "service" = "servizio"
 "svc: systemd runs, but systemctl is not in PATH" = "svc: systemd è attivo, ma systemctl non è nel PATH"
+"approved" = "approvata"
+"CI failing" = "CI fallita"
+"CI passing" = "CI superata"
+"CI running" = "CI in corso"
+"draft" = "bozza"
+"merged" = "unita"
+"closed" = "chiusa"
+"pull request" = "pull request"
+"browser" = "browser"
+"not inside a git repository" = "non sei in un repository git"
+"needs gh for GitHub or glab for GitLab, installed and logged in" = "serve gh per GitHub o glab per GitLab, installato e con accesso effettuato"
+"no open pull requests" = "nessuna pull request aperta"
 
 
 

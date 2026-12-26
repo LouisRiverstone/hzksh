@@ -70,7 +70,22 @@ on a terminal 100 columns or wider), the preview draws the selected picture
 the same way, and a PDF's first page when <code>pdftoppm</code> is
 installed.</p>
 
-<h2>JSON and tables</h2>
+<h2>Pull and merge requests</h2>
+<p><code>gpr</code> lists the open pull requests of the repository with the
+state of their checks, and the diff of the selected one beside the list.
+Enter checks it out; Alt+O opens it in the browser. <code>gpr 12</code> checks
+out #12 directly, and into a pipe <code>gpr</code> prints the list. It runs
+<code>gh</code> for GitHub and <code>glab</code> for GitLab, picked by the
+<code>origin</code> remote, so either must be installed and logged in.</p>
+<p>The <code>pr</code> prompt segment (add it to <code>[prompt] left</code> or
+<code>right</code>) shows the number of the current branch's request and its
+state: approved, CI failing, draft, merged or closed (just the number while it
+is open and waiting). It is asked in the background and kept for five
+minutes in <code>~/.cache/hzksh/pr</code>, so the prompt never waits for the
+network; without <code>gh</code> or <code>glab</code>, or not logged in, it
+does not show.</p>
+
+
 <p><code>json</code> takes a value out of a JSON document, from a file or
 standard input, with no other program needed:</p>
 <pre><code>json .items[0].name data.json      # "first"

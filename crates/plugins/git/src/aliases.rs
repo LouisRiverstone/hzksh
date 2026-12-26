@@ -144,7 +144,6 @@ pub const ALIASES: &[(&str, &str)] = &[
     ("gmtl", r#"git mergetool --no-prompt"#),
     ("gmtlvim", r#"git mergetool --no-prompt --tool=vimdiff"#),
     ("gl", r#"git pull"#),
-    ("gpr", r#"git pull --rebase"#),
     ("gprv", r#"git pull --rebase -v"#),
     ("gpra", r#"git pull --rebase --autostash"#),
     ("gprav", r#"git pull --rebase --autostash -v"#),

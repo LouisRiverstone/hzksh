@@ -45,7 +45,9 @@ pub use config::PluginConfig;
 pub use error::PluginError;
 pub use hook::{Hook, HookEvent};
 pub use key::{Key, KeyCode, KeyParseError};
-pub use pick::{HistoryEntry, Pick, PickFilter, PickItem};
+pub use pick::{
+    HistoryEntry, Pick, PickAction, PickActionKey, PickFilter, PickItem, PickPreview, Picked,
+};
 pub use registry::{
     ANY_COMMAND, Command, Conflict, Io, KeyAction, KeyOutcome, LineBuffer, Owned, Registry,
 };
