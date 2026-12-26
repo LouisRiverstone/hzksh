@@ -87,6 +87,7 @@ impl Completer for Hzksh {
             (3, "history", "prune") => plain(&["--dry-run"]),
             (2, "config", _) => plain(&["get", "set", "unset", "edit", "path", "reset"]),
             (2, "stats", _) => plain(&["--here", "--days", "--top"]),
+            (2, "suggest", _) => plain(&["--min", "--top"]),
             (2, "uninstall", _) => plain(&["--yes", "--purge"]),
             (3, "theme", "show") => themes(),
             (3, "design", "show") => plain(&crate::prompt::style::DESIGNS),

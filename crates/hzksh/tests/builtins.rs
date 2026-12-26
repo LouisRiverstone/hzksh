@@ -363,3 +363,37 @@ fn rx_shows_groups_replacements_and_where_a_pattern_breaks() {
     );
     assert!(stderr.contains("rx: no match"), "{stderr}");
 }
+
+#[test]
+fn suggest_prints_free_abbreviations_for_repeated_lines_and_writes_nothing_piped() {
+    use reedline::{History, HistoryItem, SqliteBackedHistory};
+    let dir = scratch("suggest");
+    let data = dir.join(".local/share/hzksh");
+    std::fs::create_dir_all(&data).unwrap();
+    let mut history = SqliteBackedHistory::with_file(data.join("history.db"), None, None).unwrap();
+    for _ in 0..4 {
+        for line in [
+            "docker compose logs -f api",
+            "git status --short --branch",
+            "ls",
+        ] {
+            history.save(HistoryItem::from_command_line(line)).unwrap();
+        }
+    }
+    history
+        .save(HistoryItem::from_command_line("cargo build --release"))
+        .unwrap();
+    drop(history);
+    let rc = "alias dclfa=ls\nabbr gs 'git status --short --branch'\n";
+    std::fs::write(dir.join(".hzkshrc"), rc).unwrap();
+    let bin = env!("CARGO_BIN_EXE_hzksh");
+    let output = run(&dir, &format!("{bin} suggest --min 3 </dev/null"));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "abbr dclfa2 'docker compose logs -f api'  # run 4 times\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(std::fs::read_to_string(dir.join(".hzkshrc")).unwrap(), rc);
+    let _ = std::fs::remove_dir_all(&dir);
+}

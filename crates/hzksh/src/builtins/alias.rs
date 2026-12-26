@@ -73,6 +73,9 @@ pub fn unalias(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
 /// defines one, `abbr -e name...` erases. In the expansion, a `%` that is
 /// not part of `%s` or `%F` marks where the cursor goes.
 pub fn abbr(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    if args.get(1).is_some_and(|flag| flag == "--suggest") {
+        return super::suggest::suggest(shell, &args[2..], io);
+    }
     let mut args = &args[1..];
     let global = args
         .first()
