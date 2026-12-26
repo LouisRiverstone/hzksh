@@ -34,32 +34,84 @@ pub type Preview<'a> = &'a dyn Fn(&str) -> Vec<String>;
 /// Like [`run`], with `preview` giving what shows beside the list. Lines
 /// starting with `+`, `-` or `@@` are colored as in a diff.
 pub fn run_with_preview(pick: Pick, cwd: &Path, preview: Preview<'_>) -> Option<Vec<String>> {
-    run_inner(pick, cwd, Some(preview)).0
+    run_inner(pick, cwd, Some(preview), &[]).0
 }
 
 /// Like [`run`], also giving the items taken out with Shift+Del.
 pub fn run_removing(pick: Pick, cwd: &Path) -> (Option<Vec<String>>, Vec<String>) {
-    run_inner(pick, cwd, None)
+    let (chosen, removed, _) = run_inner(pick, cwd, None, &[]);
+    (chosen, removed)
+}
+
+/// A key the caller acts on besides Enter: pressing it closes the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActionKey {
+    /// Alt and a lower-case letter.
+    Alt(char),
+    /// Del; Shift+Del still takes items out of a removable list.
+    Delete,
+    /// Backspace with nothing typed.
+    BackspaceEmpty,
+}
+
+/// One such key and what it does, for the keys line ("editor", "copy").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Action {
+    pub key: ActionKey,
+    pub label: String,
+}
+
+impl Action {
+    pub fn new(key: ActionKey, label: impl Into<String>) -> Action {
+        Action {
+            key,
+            label: label.into(),
+        }
+    }
+}
+
+/// What closed the list: Enter (`action` is `None`) or one of the
+/// caller's keys (its index), with the chosen values (none when the list
+/// was empty after filtering).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Chosen {
+    pub action: Option<usize>,
+    pub values: Vec<String>,
+}
+
+/// Like [`run`], with `actions` as more keys that close the list, and an
+/// optional preview as in [`run_with_preview`].
+pub fn run_with_actions(
+    pick: Pick,
+    cwd: &Path,
+    custom: Option<Preview<'_>>,
+    actions: &[Action],
+) -> Option<Chosen> {
+    let (values, _, action) = run_inner(pick, cwd, custom, actions);
+    let values = values?;
+    Some(Chosen { action, values })
 }
 
 fn run_inner(
     pick: Pick,
     cwd: &Path,
     custom: Option<Preview<'_>>,
-) -> (Option<Vec<String>>, Vec<String>) {
+    actions: &[Action],
+) -> (Option<Vec<String>>, Vec<String>, Option<usize>) {
     use std::io::IsTerminal;
     if pick.items.is_empty() || !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal()
     {
-        return (None, Vec::new());
+        return (None, Vec::new(), None);
     }
     let colors = crate::theme::current_theme().colors(crate::error::no_color_unset());
     let mut state = State::new(pick);
+    state.actions = actions.to_vec();
     if terminal::enable_raw_mode().is_err() {
-        return (None, Vec::new());
+        return (None, Vec::new(), None);
     }
     let result = session(&mut state, &colors, cwd, custom);
     let _ = terminal::disable_raw_mode();
-    (result, state.removed)
+    (result, state.removed, state.action)
 }
 
 fn session(
@@ -242,6 +294,9 @@ struct State {
     /// Shift+Del takes items out, kept here.
     removable: bool,
     removed: Vec<String>,
+    /// The caller's keys, and the one that closed the list.
+    actions: Vec<Action>,
+    action: Option<usize>,
 }
 
 impl State {
@@ -269,6 +324,8 @@ impl State {
             page: 1,
             removable: pick.removable,
             removed: Vec::new(),
+            actions: Vec::new(),
+            action: None,
         };
         state.refilter();
         state
@@ -362,7 +419,24 @@ impl State {
         Some(vec![self.entries[found.index].item.value.clone()])
     }
 
+    /// The caller's key `key` is, if any.
+    fn action_for(&self, key: KeyEvent) -> Option<usize> {
+        let alt = key.modifiers.contains(KeyModifiers::ALT);
+        let shift = key.modifiers.contains(KeyModifiers::SHIFT);
+        self.actions.iter().position(|action| match action.key {
+            ActionKey::Alt(letter) => {
+                alt && matches!(key.code, KeyCode::Char(c) if lowercase(c) == letter)
+            }
+            ActionKey::Delete => key.code == KeyCode::Delete && !shift,
+            ActionKey::BackspaceEmpty => key.code == KeyCode::Backspace && self.query.is_empty(),
+        })
+    }
+
     fn key(&mut self, key: KeyEvent) -> Step {
+        if let Some(at) = self.action_for(key) {
+            self.action = Some(at);
+            return Step::Done(Some(self.chosen().unwrap_or_default()));
+        }
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         let alt = key.modifiers.contains(KeyModifiers::ALT);
         let page = isize::try_from(self.page).unwrap_or(1);
@@ -652,6 +726,14 @@ fn draw(
     if state.multi {
         help.push_str("  Tab mark");
     }
+    for action in &state.actions {
+        let key = match action.key {
+            ActionKey::Alt(letter) => format!("Alt+{}", letter.to_ascii_uppercase()),
+            ActionKey::Delete => "Del".to_owned(),
+            ActionKey::BackspaceEmpty => "Backspace".to_owned(),
+        };
+        let _ = write!(help, "  {key} {}", action.label);
+    }
     for filter in &state.filters {
         let _ = write!(
             help,
@@ -826,6 +908,42 @@ mod tests {
         picker.query = "Cargo".into();
         picker.refilter();
         assert!(shown(&picker).is_empty(), "upper case matches exactly");
+    }
+
+    #[test]
+    fn the_callers_keys_close_the_list_and_say_which() {
+        let mut picker = state(&["a", "b"]);
+        picker.actions = vec![
+            Action::new(ActionKey::Alt('e'), "editor"),
+            Action::new(ActionKey::Delete, "unset"),
+            Action::new(ActionKey::BackspaceEmpty, "up"),
+        ];
+        // Typed text is still a query, and Backspace deletes it first.
+        picker.key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::NONE));
+        assert!(matches!(
+            picker.key(KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE)),
+            Step::Stay
+        ));
+        assert_eq!(picker.action, None);
+        let Step::Done(Some(values)) =
+            picker.key(KeyEvent::new(KeyCode::Char('E'), KeyModifiers::ALT))
+        else {
+            panic!("Alt+E closes the list");
+        };
+        assert_eq!((picker.action, values), (Some(0), vec!["a".to_owned()]));
+        assert!(matches!(
+            picker.key(KeyEvent::new(KeyCode::Delete, KeyModifiers::NONE)),
+            Step::Done(Some(_))
+        ));
+        assert_eq!(picker.action, Some(1));
+        assert!(matches!(
+            picker.key(KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE)),
+            Step::Done(Some(_))
+        ));
+        assert_eq!(picker.action, Some(2));
+        // Other Alt keys are not typed into the query.
+        picker.key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::ALT));
+        assert!(picker.query.is_empty());
     }
 
     #[test]
