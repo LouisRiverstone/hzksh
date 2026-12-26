@@ -462,7 +462,7 @@ impl Config {
             let mut all = segments.to_vec();
             let custom = self.custom_names();
             all.extend(custom.iter().map(String::as_str));
-            all.extend(["histcmd", "profile", "present"]);
+            all.extend(["histcmd", "profile", "present", "timer"]);
             found.extend(self.segment_problems(plugins, &all));
         }
         found.sort_by_key(|problem| problem.line.unwrap_or(usize::MAX));

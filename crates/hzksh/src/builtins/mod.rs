@@ -34,6 +34,7 @@ mod serve;
 mod sizes;
 pub mod snip;
 mod sshp;
+mod stopwatch;
 mod svc;
 mod task;
 mod tools;
@@ -86,7 +87,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 122] = [
+    let core: [(&'static str, crate::shell::Builtin); 124] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -160,6 +161,8 @@ pub fn install(shell: &mut Shell) {
         ("sshp", sshp::sshp),
         ("remind", later::remind),
         ("later", later::later),
+        ("timer", later::timer),
+        ("stopwatch", stopwatch::stopwatch),
         ("winpath", winpath::winpath),
         ("linpath", winpath::linpath),
         ("wtsplit", winpath::wtsplit),

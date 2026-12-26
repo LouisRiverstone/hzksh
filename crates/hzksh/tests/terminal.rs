@@ -1855,3 +1855,52 @@ fn present_mode_hides_paths_and_secrets_and_keeps_no_history() {
         "a line run while presenting was kept"
     );
 }
+
+/// `timer` rings, says so and notifies the desktop when it ends (through a
+/// fake notify-send); `timer list` and `timer cancel` manage the rest.
+#[test]
+fn timers_ring_and_notify_and_can_be_cancelled() {
+    let name = "timer";
+    let bin = Term::home_for(name).join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let sent = Term::home_for(name).join("notified");
+    std::fs::write(
+        bin.join("notify-send"),
+        format!("#!/bin/sh\necho \"$@\" >> {}\n", sent.display()),
+    )
+    .unwrap();
+    std::fs::set_permissions(
+        bin.join("notify-send"),
+        std::os::unix::fs::PermissionsExt::from_mode(0o755),
+    )
+    .unwrap();
+    let path = format!("{}:/usr/bin:/bin", bin.display());
+    let mut term = Term::start_with(name, &[("PATH", path.as_str())]);
+    term.wait_for("❯");
+    term.settle();
+    term.run("timer 1s tea is ready", "timer 1 ends at");
+    term.run(
+        "timer 10m long one; timer 20m longer; timer list",
+        "timer: longer",
+    );
+    term.wait_for("timer: tea is ready");
+    term.run("timer cancel; timer list; echo listed$((1+1))", "listed2");
+    term.run("echo n=$(timer list | grep -c long)", "n=1");
+    term.run("timer cancel 9", "no timer 9");
+    let notified = std::fs::read_to_string(&sent).unwrap_or_default();
+    assert!(notified.contains("tea is ready"), "{notified:?}");
+}
+
+/// `stopwatch` notes a lap on Space and stops on Enter.
+#[test]
+fn the_stopwatch_notes_laps_until_enter() {
+    let mut term = Term::start("stopwatch");
+    term.send("stopwatch\r");
+    term.wait_for("Enter: stop");
+    term.read(Duration::from_millis(300));
+    term.send(" ");
+    term.wait_for("lap 1");
+    term.send("\r");
+    term.wait_for("total");
+    term.run("echo after$((1+1))", "after2");
+}

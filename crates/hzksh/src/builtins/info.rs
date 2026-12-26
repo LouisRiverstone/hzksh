@@ -488,6 +488,16 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Reminds you after the delay (10m, 1h, 90s), in the terminal and on the desktop; later list shows the reminders waiting.",
     ),
     (
+        "timer",
+        "timer delay [text...] | timer list | timer cancel [n...]",
+        "Starts a timer of the delay (25m, 1h, 90s) in the background; when it ends it rings the bell and says so at the prompt and on the desktop, with the text (time is up by default). list shows the timers, cancel stops the one that ends first or the numbers given. The timer segment shows the time left on the nearest one.",
+    ),
+    (
+        "stopwatch",
+        "stopwatch",
+        "Counts the time on one line until Enter (or Esc, q); each Space notes a lap with its own time and the total so far.",
+    ),
+    (
         "later",
         "later delay command... | later list | later cancel n...",
         "Runs the command after the delay (10m, 1h, 90s) as a background job; list shows what is waiting, cancel stops it.",

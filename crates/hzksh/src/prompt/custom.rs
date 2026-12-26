@@ -285,9 +285,53 @@ impl Segment for PresentMark {
     }
 }
 
+/// `timer`: the time left on the nearest `timer`, from `$HZKSH_TIMER`.
+pub struct TimerLeft;
+
+/// What is left until `due` (Unix seconds), whole seconds; `None` once due.
+pub fn time_left(due: &str, now: std::time::SystemTime) -> Option<Duration> {
+    let due = std::time::UNIX_EPOCH + Duration::from_secs(due.parse().ok()?);
+    due.duration_since(now)
+        .ok()
+        .filter(|left| !left.is_zero())
+        .map(|left| Duration::from_secs(left.as_secs()))
+}
+
+impl Segment for TimerLeft {
+    fn name(&self) -> &'static str {
+        "timer"
+    }
+
+    fn side(&self) -> Side {
+        Side::Right
+    }
+
+    fn applies(&self, ctx: &PromptCtx<'_>) -> bool {
+        (ctx.env)(crate::builtins::later::TIMER_VAR)
+            .is_some_and(|due| time_left(&due, std::time::SystemTime::now()).is_some())
+    }
+
+    fn render(&self, ctx: &PromptCtx<'_>) -> Result<Option<SegmentOut>, PluginError> {
+        let left = (ctx.env)(crate::builtins::later::TIMER_VAR)
+            .and_then(|due| time_left(&due, std::time::SystemTime::now()));
+        Ok(left.map(|left| {
+            SegmentOut::new(hzksh_seg_duration::format_duration(left), 179).icon("\u{23f2}")
+        }))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_timer_segment_counts_down_to_the_end() {
+        let now = std::time::UNIX_EPOCH + Duration::from_secs(1_000);
+        assert_eq!(time_left("1090", now), Some(Duration::from_secs(90)));
+        assert_eq!(time_left("1000", now), None);
+        assert_eq!(time_left("900", now), None);
+        assert_eq!(time_left("soon", now), None);
+    }
 
     #[test]
     fn a_table_becomes_a_segment_with_its_settings() {
