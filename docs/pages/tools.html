@@ -292,3 +292,23 @@ through <code>hdiff</code> (then <code>less</code>). It is set only for the
 git run from this shell, through git's <code>GIT_CONFIG_COUNT</code>
 variables: <code>~/.gitconfig</code> is not touched, and a pager set there
 for other commands still works.</p>
+
+<h2 id="color">Colors</h2>
+<p><code>color '#ff8800'</code> (or <code>f80</code>,
+<code>'rgb(255, 136, 0)'</code>, or one of the 256 terminal colors by its
+number) shows a swatch beside the same color written every way:</p>
+<pre><code>#ff8800
+rgb(255, 136, 0)
+hsl(32, 100%, 50%)
+oklch(0.744 0.181 56.5)
+256: 208 (#ff8700)</code></pre>
+<p>The nearest of the 256 is the one that looks closest (measured in OKLab),
+leaving out the first 16, which each terminal draws its own way. Without
+truecolor the swatch itself is drawn with that nearest color.</p>
+<p><code>color test</code> shows what the terminal draws: what it says it
+supports (from <code>COLORTERM</code> and <code>TERM</code>), the 16 colors,
+the 256, a hue ramp that is smooth only in truecolor, and bold, dim, italic,
+underline, curly and colored underline, strikethrough and reverse.
+<code>color theme</code> lists each color of the current theme by its
+<code>[colors]</code> key, with its value and a sample, so you can see which
+key to change.</p>

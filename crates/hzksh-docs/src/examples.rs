@@ -41,6 +41,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("meter", "meter ubuntu.iso | gzip > ubuntu.iso.gz"),
     ("loc", "loc src --json"),
     ("hdiff", "git diff | hdiff -u"),
+    ("color", "color '#ff8800'"),
     ("sizes", "sizes ~/projects"),
     ("scratch", "scratch keep ~/projects/demo"),
     ("up", "up src"),
