@@ -45,7 +45,10 @@ when you used <code>--slower-ok</code>, and why.</p>
   <code>crates/hzksh/tests/terminal.rs</code> for what only shows at the
   prompt (keys, menus, questions). Tests run with a temporary
   <code>HOME</code>, create files only inside it, and never signal a process
-  they did not start.</li>
+  they did not start. What a test starts it also stops, from a guard whose
+  <code>Drop</code> runs even when an assertion fails: the terminal tests'
+  <code>Term</code> kills the shell and whatever is left in its session
+  (background jobs, timers) and removes its <code>HOME</code>.</li>
   <li><strong>Translations.</strong> Text the user reads goes in
   <code>crates/hzksh/assets/i18n/en.toml</code> and in the seven other
   catalogs, with the same <code>{fields}</code>. The descriptions of

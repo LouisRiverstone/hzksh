@@ -207,10 +207,48 @@ impl Term {
 }
 
 impl Drop for Term {
+    /// Runs even when the test fails: the shell, then what it left running
+    /// in its session (a `timer` waits in a background job the shell does
+    /// not stop when killed).
     fn drop(&mut self) {
+        let session = self.child.id();
         let _ = self.child.kill();
         let _ = self.child.wait();
+        kill_session(session);
         let _ = std::fs::remove_dir_all(&self.home);
+    }
+}
+
+/// The processes of session `session` (the shell started it with
+/// `setsid`), from `/proc`; empty where there is none.
+fn session_members(session: u32) -> Vec<i32> {
+    let Ok(entries) = std::fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter_map(|entry| entry.file_name().to_str()?.parse::<i32>().ok())
+        .filter(|pid| {
+            // After the name in parentheses: state, ppid, pgrp, session.
+            std::fs::read_to_string(format!("/proc/{pid}/stat")).is_ok_and(|stat| {
+                stat.rsplit_once(") ")
+                    .and_then(|(_, rest)| rest.split_whitespace().nth(3)?.parse::<u32>().ok())
+                    == Some(session)
+            })
+        })
+        .collect()
+}
+
+/// Kills what is left of session `session` and waits, up to two seconds,
+/// for it to be gone.
+fn kill_session(session: u32) {
+    use nix::sys::signal::{Signal, kill};
+    for pid in session_members(session) {
+        let _ = kill(nix::unistd::Pid::from_raw(pid), Signal::SIGKILL);
+    }
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while !session_members(session).is_empty() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
     }
 }
 
@@ -1889,6 +1927,11 @@ fn timers_ring_and_notify_and_can_be_cancelled() {
     term.run("timer cancel 9", "no timer 9");
     let notified = std::fs::read_to_string(&sent).unwrap_or_default();
     assert!(notified.contains("tea is ready"), "{notified:?}");
+    // The 10-minute timer still waits; nothing of the session outlives it.
+    let session = term.child.id();
+    assert!(session_members(session).len() > 1);
+    drop(term);
+    assert_eq!(session_members(session), Vec::<i32>::new());
 }
 
 /// `stopwatch` notes a lap on Space and stops on Enter.
