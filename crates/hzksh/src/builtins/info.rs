@@ -244,8 +244,8 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
     ),
     (
         "abbr",
-        "abbr [-g] [name=expansion] | abbr -e name...",
-        "Defines or lists abbreviations, expanded in the line when Space or Enter is pressed. -g expands anywhere in the line; a % marks where the cursor goes.",
+        "abbr [-g] [name=expansion] | abbr -e name... | abbr --suggest [--min N] [--top N]",
+        "Defines or lists abbreviations, expanded in the line when Space or Enter is pressed. -g expands anywhere in the line; a % marks where the cursor goes. --suggest (hzksh suggest) proposes one for each long line the history repeats; the ones you choose are added to ~/.hzkshrc.",
     ),
     (
         "bind",

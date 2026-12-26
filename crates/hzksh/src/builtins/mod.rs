@@ -37,6 +37,7 @@ mod sizes;
 pub mod snip;
 mod sshp;
 mod stopwatch;
+mod suggest;
 mod svc;
 mod task;
 mod tools;

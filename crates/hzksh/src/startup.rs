@@ -85,6 +85,7 @@ commands:
   icons                    every icon in its forms, to check the font
   history import [FILE..]  bring in another shell's history (default ~/.bash_history)
   stats [--here] [--days N] the commands run most, slowest and failing most
+  suggest [--min N]        abbreviations for the long lines you repeat; Enter saves them
   sync [init|clone URL]    config, rc, themes and marks kept in a git repository
   lint FILE...             lines of a script that run differently under sh rules, with the fix
   fmt [-w|--check] FILE... reindent a script without changing what it does

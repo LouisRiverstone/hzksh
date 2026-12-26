@@ -23,7 +23,7 @@ mod share;
 mod ssh;
 
 mod script;
-mod stats;
+pub(crate) mod stats;
 mod sync;
 mod theme;
 mod tour;
@@ -104,7 +104,7 @@ fn env() -> Result<Env, ShellError> {
 
 /// What `hzksh <command> --help` prints. Part of the stable surface: the
 /// snapshot in `tests/fixtures/cli-help.txt` changes only on purpose.
-pub const USAGES: [(&str, &str); 27] = [
+pub const USAGES: [(&str, &str); 28] = [
     (
         "clean",
         "usage: hzksh clean [--dry-run] [DIR...]\n\
@@ -186,6 +186,13 @@ pub const USAGES: [(&str, &str); 27] = [
         "usage: hzksh stats [--here] [--days N] [--top N]\nthe commands run most, slowest and failing most",
     ),
     (
+        "suggest",
+        "usage: hzksh suggest [--min N] [--top N]\n\
+                the long command lines the history repeats (N times or more, 5 by default), each\n\
+                with an abbreviation that names nothing yet; in a terminal, Enter adds the ones\n\
+                marked to ~/.hzkshrc, else they print as abbr lines and nothing is written",
+    ),
+    (
         "sync",
         "usage: hzksh sync [init URL | clone URL | status]\n\
                 keeps config.toml, ~/.hzkshrc, themes, snippets, plugins and marks in a git\n\
@@ -241,7 +248,7 @@ pub const USAGES: [(&str, &str); 27] = [
 /// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
 /// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
-    const COMMANDS: [&str; 27] = [
+    const COMMANDS: [&str; 28] = [
         "bug-report",
         "clean",
         "keys",
@@ -260,6 +267,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "history",
         "config",
         "stats",
+        "suggest",
         "record",
         "tour",
         "tips",
@@ -302,6 +310,22 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         let status = std::process::Command::new(me)
             .arg("-i")
             .env(crate::present::START_VAR, "1")
+            .status()
+            .ok()
+            .and_then(|status| status.code())
+            .unwrap_or(1);
+        return Some(ExitCode::from(u8::try_from(status).unwrap_or(1)));
+    }
+    // The abbreviations, aliases and plugins of a session decide which
+    // names are free, so it runs in one.
+    if command == "suggest" {
+        let me = std::env::current_exe().unwrap_or_else(|_| "hzksh".into());
+        let line = std::iter::once("abbr --suggest".to_owned())
+            .chain(args[2..].iter().map(|arg| crate::builtins::quote(arg)))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let status = std::process::Command::new(me)
+            .args(["-i", "-c", &line])
             .status()
             .ok()
             .and_then(|status| status.code())

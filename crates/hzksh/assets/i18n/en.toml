@@ -2,6 +2,8 @@
 # `phrases` are replaced wherever they appear; `messages` are whole lines with {fields}.
 
 phrases = [
+  "nothing saved",
+  "abbr: HOME is not set",
   "timer: no timer is running",
   "stopwatch: needs a terminal to read Space and Enter",
   "Space: lap · Enter: stop",
@@ -146,6 +148,9 @@ messages = [
   "rx: no match",
   "rx: {pattern}: not a valid pattern: {reason}",
   "rx: not a valid pattern at column {column}: {reason}",
+  "no command line repeated {min} times or more is long enough for an abbreviation",
+  "run {n} times",
+  "saved {name} = {expansion} in ~/.hzkshrc",
   "color: not a color: {text}",
   "binary files {old} and {new} differ",
   "hdiff: {path} is a folder",
@@ -393,6 +398,7 @@ messages = [
 # Whole lines only: titles, labels and the descriptions of `help`.
 whole = [
   "Tries a regular expression, with the engine of [[ =~ ]] and hl, on TEXT or on each line of the input: each line that matches is shown with the match painted and, under it, where the match is and every group by number and name. -g shows every match, -i ignores case and -r shows the line after the replacement ($1, ${name}). A syntax error points at its column. Exits 1 when nothing matches.",
+  "abbreviation",
   "bold",
   "dim",
   "italic",
@@ -458,7 +464,7 @@ whole = [
   "Edits the value of a variable in the line editor.",
   "Defines or lists aliases.",
   "Removes aliases (-a: all of them).",
-  "Defines or lists abbreviations, expanded in the line when Space or Enter is pressed. -g expands anywhere in the line; a % marks where the cursor goes.",
+  "Defines or lists abbreviations, expanded in the line when Space or Enter is pressed. -g expands anywhere in the line; a % marks where the cursor goes. --suggest (hzksh suggest) proposes one for each long line the history repeats; the ones you choose are added to ~/.hzkshrc.",
   "Binds a key to a command, or lists the bindings.",
   "Checks files (-f -d -e -r -w -x...), strings (-z -n = !=), numbers (-eq -lt...) and variables (-v).",
   "Runs a file in this shell; the arguments become $1, $2 while it runs.",

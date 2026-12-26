@@ -120,6 +120,36 @@ fn number(args: &[String], index: usize) -> Result<u64, ShellError> {
         .ok_or_else(|| ShellError::new("USAGE", USAGE))
 }
 
+/// The commands of the history, oldest first: only those run in `cwd`
+/// when given, only those started after `since` (seconds since the
+/// epoch) when given.
+pub fn read(cwd: Option<&std::path::Path>, since: Option<u64>) -> Result<Vec<Run>, ShellError> {
+    let home = std::env::var("HOME").ok();
+    let file = crate::editor::history_path(home.as_deref())
+        .filter(|file| file.exists())
+        .ok_or_else(|| ShellError::new("HISTORY_UNAVAILABLE", "no history yet"))?;
+    let history = SqliteBackedHistory::with_file(file, None, None)
+        .map_err(|error| ShellError::new("HISTORY_UNAVAILABLE", error.to_string()))?;
+    let mut query = SearchQuery::everything(SearchDirection::Forward, None);
+    query.filter.cwd_exact = cwd.map(|cwd| cwd.to_string_lossy().into_owned());
+    Ok(history
+        .search(query)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|item| Run {
+            command: item.command_line,
+            duration: item.duration,
+            status: item.exit_status,
+            started: item.start_timestamp.map(|time| time.to_millis() / 1000),
+        })
+        .filter(|run| match (since, run.started) {
+            (Some(since), Some(started)) => u64::try_from(started).is_ok_and(|s| s >= since),
+            (Some(_), None) => false,
+            (None, _) => true,
+        })
+        .collect())
+}
+
 /// `hzksh stats`
 pub fn run(args: &[String]) -> Result<(), ShellError> {
     let mut here = false;
@@ -141,40 +171,19 @@ pub fn run(args: &[String]) -> Result<(), ShellError> {
         }
         index += 1;
     }
-    let home = std::env::var("HOME").ok();
-    let file = crate::editor::history_path(home.as_deref())
-        .filter(|file| file.exists())
-        .ok_or_else(|| ShellError::new("HISTORY_UNAVAILABLE", "no history yet"))?;
-    let history = SqliteBackedHistory::with_file(file, None, None)
-        .map_err(|error| ShellError::new("HISTORY_UNAVAILABLE", error.to_string()))?;
-    let mut query = SearchQuery::everything(SearchDirection::Forward, None);
-    if here {
-        let cwd =
-            std::env::current_dir().map_err(|error| ShellError::new("CWD", error.to_string()))?;
-        query.filter.cwd_exact = Some(cwd.to_string_lossy().into_owned());
-    }
     let since = days.map(|days| {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default();
         now.as_secs().saturating_sub(days * 86_400)
     });
-    let runs: Vec<Run> = history
-        .search(query)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|item| Run {
-            command: item.command_line,
-            duration: item.duration,
-            status: item.exit_status,
-            started: item.start_timestamp.map(|time| time.to_millis() / 1000),
-        })
-        .filter(|run| match (since, run.started) {
-            (Some(since), Some(started)) => u64::try_from(started).is_ok_and(|s| s >= since),
-            (Some(_), None) => false,
-            (None, _) => true,
-        })
-        .collect();
+    let cwd = match here {
+        true => Some(
+            std::env::current_dir().map_err(|error| ShellError::new("CWD", error.to_string()))?,
+        ),
+        false => None,
+    };
+    let runs = read(cwd.as_deref(), since)?;
     if runs.is_empty() {
         match days {
             Some(days) => println!(
