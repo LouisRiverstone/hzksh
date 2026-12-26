@@ -48,7 +48,9 @@ when you used <code>--slower-ok</code>, and why.</p>
   they did not start. What a test starts it also stops, from a guard whose
   <code>Drop</code> runs even when an assertion fails: the terminal tests'
   <code>Term</code> kills the shell and whatever is left in its session
-  (background jobs, timers) and removes its <code>HOME</code>.</li>
+  (background jobs, timers) and removes its <code>HOME</code>; a folder made
+  under <code>std::env::temp_dir()</code> is removed by a guard the same way,
+  not by a last line the failed assertion skips.</li>
   <li><strong>Translations.</strong> Text the user reads goes in
   <code>crates/hzksh/assets/i18n/en.toml</code> and in the seven other
   catalogs, with the same <code>{fields}</code>. The descriptions of

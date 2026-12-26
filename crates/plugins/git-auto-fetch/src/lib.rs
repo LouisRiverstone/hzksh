@@ -245,9 +245,30 @@ impl Command for Toggle {
 mod tests {
     use super::*;
 
+    /// A fresh directory under the temporary one, removed when dropped:
+    /// also when an assertion fails halfway.
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(name: &str) -> TempDir {
+            let dir =
+                std::env::temp_dir().join(format!("hzksh-autofetch-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            TempDir(dir)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
     #[test]
     fn fetch_is_due_when_old_or_never_and_not_turned_off() {
-        let dir = std::env::temp_dir().join(format!("hzksh-autofetch-{}", std::process::id()));
+        let temp = TempDir::new("due");
+        let dir = temp.0.clone();
         let git = dir.join("repo/.git");
         std::fs::create_dir_all(git.join("refs")).unwrap();
         std::fs::create_dir_all(dir.join("repo/src")).unwrap();
@@ -267,7 +288,8 @@ mod tests {
 
     #[test]
     fn a_git_file_points_to_the_git_directory() {
-        let dir = std::env::temp_dir().join(format!("hzksh-autofetch-wt-{}", std::process::id()));
+        let temp = TempDir::new("wt");
+        let dir = temp.0.clone();
         std::fs::create_dir_all(dir.join("wt")).unwrap();
         std::fs::write(dir.join("wt/.git"), "gitdir: ../main/.git/worktrees/wt\n").unwrap();
         let (_, git_dir) = repository(&dir.join("wt")).unwrap();
@@ -278,9 +300,8 @@ mod tests {
     #[test]
     fn a_config_that_runs_programs_is_not_fetched() {
         use hzksh_api::testing::FakeShell;
-        let dir = std::env::temp_dir().join(format!("hzksh-autofetch-evil-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let temp = TempDir::new("evil");
+        let dir = temp.0.clone();
         let git = |args: &[&str], cwd: &Path| {
             let done = std::process::Command::new("git")
                 .args(args)
@@ -320,7 +341,6 @@ mod tests {
         hook.call(&HookEvent::Precmd, &mut shell).unwrap();
         std::thread::sleep(Duration::from_secs(2));
         assert!(!marker.exists(), "the repository's command ran");
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -339,8 +359,8 @@ mod tests {
 
     #[test]
     fn a_plain_repository_is_trusted() {
-        let dir = std::env::temp_dir().join(format!("hzksh-autofetch-ok-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let temp = TempDir::new("ok");
+        let dir = temp.0.clone();
         let env = [
             ("PATH".to_owned(), std::env::var("PATH").unwrap()),
             ("HOME".to_owned(), dir.to_str().unwrap().to_owned()),
@@ -348,6 +368,5 @@ mod tests {
         let init = git(&dir, &env).unwrap().args(["init", "-q"]).status();
         assert!(init.unwrap().success());
         assert!(trusted(&dir, &dir.join(".git"), &env));
-        std::fs::remove_dir_all(dir).unwrap();
     }
 }
