@@ -131,6 +131,9 @@ name = "português (Brasil)"
 "could not copy to the clipboard" = "não foi possível copiar para a área de transferência"
 
 [messages]
+"{count} lines" = "{count} linhas"
+"{count} lines/s" = "{count} linhas/s"
+"{time} left" = "faltam {time}"
 "expired {span} ago" = "expirou há {span}"
 "expires in {span}" = "expira em {span}"
 "not valid for another {span}" = "só vale daqui a {span}"
@@ -359,6 +362,7 @@ name = "português (Brasil)"
 
 [whole]
 "Lists your crontab's lines and the timers of systemd, the soonest first, each with when it runs next (tomorrow 09:00) and how the last run of a timer went; Del removes a crontab line after asking. cron add shows the line and its next three runs and writes it only after you agree (-y skips the question); the schedule is five fields, @hourly and the like, or words such as 'every day 9:00' or 'every 15 minutes'. cron rm picks a line to remove. Piped, prints the list." = "Lista as linhas do seu crontab e os timers do systemd, os mais próximos primeiro, cada um com quando roda de novo (amanhã 09:00) e como foi a última execução de um timer; Del remove uma linha do crontab depois de perguntar. cron add mostra a linha e as três próximas execuções e só grava depois que você concorda (-y pula a pergunta); o agendamento é de cinco campos, @hourly e afins, ou palavras como 'todo dia 9:00' ou 'a cada 15 minutos'. cron rm escolhe uma linha para remover. Num pipe, mostra a lista."
+"Copies its input (FILE, or standard input) to its output unchanged and shows on stderr how much went through, how fast and for how long; reading a file, also a bar, the share done and the time left. -l counts lines. Away from a terminal it only copies." = "Copia a entrada (FILE, ou a entrada padrão) para a saída sem mudar nada e mostra no stderr quanto passou, a velocidade e há quanto tempo; lendo um arquivo, mostra também uma barra, quanto já foi e o tempo que falta. -l conta linhas. Fora de um terminal, só copia."
 "Asks QUESTION on the terminal and prints the answer, for $(ask ...) in scripts; Enter alone gives the DEFAULT, --secret hides what is typed. With no terminal it prints the DEFAULT, or fails with status 2 when there is none." = "Faz a pergunta QUESTION no terminal e mostra a resposta, para $(ask ...) em scripts; Enter sozinho dá o DEFAULT, --secret esconde o que é digitado. Sem terminal, mostra o DEFAULT, ou falha com status 2 quando não há um."
 "Asks a yes or no question on the terminal: status 0 for yes, 1 for anything else. With no terminal the answer is no." = "Faz uma pergunta de sim ou não no terminal: status 0 para sim, 1 para qualquer outra resposta. Sem terminal, a resposta é não."
 "Shows the items (the arguments, or one a line of the input) in the picker and prints the one chosen; status 1 when closed with Esc. With no terminal it prints the first." = "Mostra os itens (os argumentos, ou um por linha da entrada) no seletor e imprime o escolhido; status 1 quando fechado com Esc. Sem terminal, imprime o primeiro."

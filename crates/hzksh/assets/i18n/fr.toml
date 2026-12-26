@@ -131,6 +131,9 @@ name = "français"
 "could not copy to the clipboard" = "impossible de copier dans le presse-papiers"
 
 [messages]
+"{count} lines" = "{count} lignes"
+"{count} lines/s" = "{count} lignes/s"
+"{time} left" = "reste {time}"
 "expired {span} ago" = "expiré il y a {span}"
 "expires in {span}" = "expire dans {span}"
 "not valid for another {span}" = "pas encore valide avant {span}"
@@ -359,6 +362,7 @@ name = "français"
 
 [whole]
 "Lists your crontab's lines and the timers of systemd, the soonest first, each with when it runs next (tomorrow 09:00) and how the last run of a timer went; Del removes a crontab line after asking. cron add shows the line and its next three runs and writes it only after you agree (-y skips the question); the schedule is five fields, @hourly and the like, or words such as 'every day 9:00' or 'every 15 minutes'. cron rm picks a line to remove. Piped, prints the list." = "Liste les lignes de votre crontab et les minuteurs de systemd, les plus proches d'abord, chacun avec sa prochaine exécution (demain 09:00) et le résultat de la dernière pour un minuteur ; Suppr retire une ligne du crontab après confirmation. cron add affiche la ligne et ses trois prochaines exécutions et ne l'écrit qu'après votre accord (-y saute la question) ; la planification est en cinq champs, @hourly et similaires, ou en mots comme 'every day 9:00' ou 'every 15 minutes'. cron rm choisit une ligne à retirer. Dans un tube, affiche la liste."
+"Copies its input (FILE, or standard input) to its output unchanged and shows on stderr how much went through, how fast and for how long; reading a file, also a bar, the share done and the time left. -l counts lines. Away from a terminal it only copies." = "Copie son entrée (FILE, ou l'entrée standard) vers sa sortie sans rien changer et affiche sur stderr ce qui est passé, à quelle vitesse et depuis combien de temps ; en lisant un fichier, aussi une barre, la part faite et le temps restant. -l compte les lignes. Hors d'un terminal, il ne fait que copier."
 "Asks QUESTION on the terminal and prints the answer, for $(ask ...) in scripts; Enter alone gives the DEFAULT, --secret hides what is typed. With no terminal it prints the DEFAULT, or fails with status 2 when there is none." = "Pose la question QUESTION dans le terminal et affiche la réponse, pour $(ask ...) dans les scripts ; Entrée seule donne DEFAULT, --secret cache ce qui est tapé. Sans terminal, affiche DEFAULT, ou échoue avec le statut 2 s'il n'y en a pas."
 "Asks a yes or no question on the terminal: status 0 for yes, 1 for anything else. With no terminal the answer is no." = "Pose une question oui ou non dans le terminal : statut 0 pour oui, 1 pour tout le reste. Sans terminal, la réponse est non."
 "Shows the items (the arguments, or one a line of the input) in the picker and prints the one chosen; status 1 when closed with Esc. With no terminal it prints the first." = "Affiche les éléments (les arguments, ou un par ligne de l'entrée) dans le sélecteur et affiche celui choisi ; statut 1 si fermé avec Échap. Sans terminal, affiche le premier."

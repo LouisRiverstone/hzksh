@@ -131,6 +131,9 @@ name = "日本語"
 "could not copy to the clipboard" = "クリップボードにコピーできませんでした"
 
 [messages]
+"{count} lines" = "{count} 行"
+"{count} lines/s" = "{count} 行/秒"
+"{time} left" = "残り {time}"
 "expired {span} ago" = "{span} 前に期限切れ"
 "expires in {span}" = "{span} 後に期限切れ"
 "not valid for another {span}" = "あと {span} は無効"
@@ -359,6 +362,7 @@ name = "日本語"
 
 [whole]
 "Lists your crontab's lines and the timers of systemd, the soonest first, each with when it runs next (tomorrow 09:00) and how the last run of a timer went; Del removes a crontab line after asking. cron add shows the line and its next three runs and writes it only after you agree (-y skips the question); the schedule is five fields, @hourly and the like, or words such as 'every day 9:00' or 'every 15 minutes'. cron rm picks a line to remove. Piped, prints the list." = "crontab の行と systemd のタイマーを、近いものから順に、次回の実行 (明日 09:00) とタイマーの前回の結果付きで一覧にします。Del は確認のうえ crontab の行を削除します。cron add は行と次の 3 回の実行を表示し、同意したときだけ書き込みます (-y で確認を省略)。スケジュールは 5 つのフィールド、@hourly など、または 'every day 9:00' や 'every 15 minutes' のような言葉です。cron rm は削除する行を選びます。パイプでは一覧を出力します。"
+"Copies its input (FILE, or standard input) to its output unchanged and shows on stderr how much went through, how fast and for how long; reading a file, also a bar, the share done and the time left. -l counts lines. Away from a terminal it only copies." = "入力（FILE、または標準入力）をそのまま出力へコピーし、通過した量、速度、経過時間を stderr に表示します。ファイルを読むときはバー、進んだ割合、残り時間も表示します。-l は行を数えます。端末でないときはコピーだけします。"
 "Asks QUESTION on the terminal and prints the answer, for $(ask ...) in scripts; Enter alone gives the DEFAULT, --secret hides what is typed. With no terminal it prints the DEFAULT, or fails with status 2 when there is none." = "端末で QUESTION を尋ねて答えを出力します (スクリプトの $(ask ...) 用)。Enter だけなら DEFAULT、--secret は入力を表示しません。端末がないときは DEFAULT を出力し、なければ状態 2 で失敗します。"
 "Asks a yes or no question on the terminal: status 0 for yes, 1 for anything else. With no terminal the answer is no." = "端末ではい/いいえを尋ねます: はいなら状態 0、それ以外は 1。端末がないときの答えはいいえです。"
 "Shows the items (the arguments, or one a line of the input) in the picker and prints the one chosen; status 1 when closed with Esc. With no terminal it prints the first." = "項目 (引数、または入力の 1 行ずつ) をピッカーに表示し、選んだものを出力します。Esc で閉じると状態 1。端末がないときは最初の項目を出力します。"
