@@ -1498,8 +1498,8 @@ fn run_pipeline(shell: &mut Shell, pipeline: &Pipeline, base: &Streams) -> i32 {
 }
 
 /// Whether a simple command would run in the shell process: a builtin, a
-/// function or only assignments. A name that is not literal counts as a
-/// program.
+/// function, a plugin command or only assignments. A name that is not
+/// literal counts as a program.
 fn runs_in_process(shell: &Shell, simple: &SimpleCommand) -> bool {
     let Some(first) = simple.words.first() else {
         return true;
@@ -1507,14 +1507,16 @@ fn runs_in_process(shell: &Shell, simple: &SimpleCommand) -> bool {
     let Some(name) = crate::parse::ast::literal_text(first) else {
         return false;
     };
-    shell.functions.contains_key(&name) || shell.builtins.contains_key(name.as_str())
+    shell.functions.contains_key(&name)
+        || shell.builtins.contains_key(name.as_str())
+        || plugin_command(shell, &name).is_some()
 }
 
 /// Externals are all started first; builtins then run in order. Waiting on
-/// the children last lets data flow through every pipe.
-// shortcut: two adjacent builtins share a kernel pipe (64 KiB); a builtin
-// writing more than that to another builtin would block. Use a thread per
-// builtin if that ever matters.
+/// the children last lets data flow through every pipe. Builtins run one
+/// after the other, so only the last of them stays in the shell: an earlier
+/// one runs in a fork, or it would fill the pipe (64 KiB) towards the later
+/// one, which only reads once it has finished.
 pub fn run_commands(shell: &mut Shell, commands: &[Command], base: &Streams) -> i32 {
     let status = run_stages(shell, commands, base);
     // What the `mv`, `rm`... of these commands really changed, for `undo`.
@@ -1542,15 +1544,17 @@ fn run_stages(shell: &mut Shell, commands: &[Command], base: &Streams) -> i32 {
     };
     let mut later: std::collections::VecDeque<Streams> = streams.into();
     let several = commands.len() > 1;
-    for command in commands {
+    let last_in_process = commands.iter().rposition(
+        |command| matches!(command, Command::Simple(simple) if runs_in_process(shell, simple)),
+    );
+    for (index, command) in commands.iter().enumerate() {
         let Some(stage_streams) = later.pop_front() else {
             break;
         };
+        // posix: `echo 1 | read x` leaves `x` alone.
+        let in_fork = shell.options.posix || last_in_process != Some(index);
         let simple = match command {
-            // posix: `echo 1 | read x` leaves `x` alone.
-            Command::Simple(simple)
-                if !(several && shell.options.posix && runs_in_process(shell, simple)) =>
-            {
+            Command::Simple(simple) if !(several && in_fork && runs_in_process(shell, simple)) => {
                 Some(simple)
             }
             _ => None,
