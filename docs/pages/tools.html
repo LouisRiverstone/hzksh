@@ -1,6 +1,6 @@
 <h1>Tools</h1>
 
-<p>Commands for work that would otherwise need a script or another program: pickers for git, running many things at once or again on change, sharing a folder, pictures, JSON, reminders and ports.</p>
+<p>Commands for work that would otherwise need a script or another program: pickers for git, running many things at once or again on change, sharing a folder, pictures, JSON, encodings and timestamps, reminders and ports.</p>
 
 <h2 id="git">Git with a picker</h2>
 <p>Some git aliases open a list when given no arguments, with a preview beside it:</p>
@@ -181,3 +181,25 @@ sum that differs sets the status to 1.</p>
 source (<code>-n 40</code> for another length); <code>--words</code> makes
 made-up words instead, easy to read out; <code>-c</code> copies it to the
 clipboard without showing it.</p>
+
+<h2 id="codec">Encoding, tokens and timestamps</h2>
+<p><code>codec b64 'hello'</code> encodes as base64; <code>b64url</code>
+(the URL-safe alphabet, no padding), <code>hex</code> and <code>url</code>
+(percent-encoding) are the other formats, and <code>codec -d hex 6869</code>
+decodes. With no text it reads standard input, so binary files work too:
+<code>codec b64 &lt; key.der</code>. Nothing else needs to be installed.
+A text that is not of the format sets the status to 1.</p>
+<p><code>jwt "$TOKEN"</code> (or <code>echo "$TOKEN" | jwt</code>; a leading
+<code>Bearer</code> is fine) shows the token's header and payload as
+colored JSON, then <code>exp</code>, <code>iat</code> and <code>nbf</code>
+as dates in the local zone with how far they are from now
+(<code>expired 3 h ago</code>, <code>expires in 20 min</code>). The
+signature is never verified, and the last line always says so.</p>
+<p><code>ts 1767000000</code> shows a time given in seconds since 1970, or
+in milliseconds when it has 12 digits or more, as the local date and UTC,
+with how far it is from now. <code>ts now</code> (or <code>ts</code>) gives
+the current seconds and milliseconds, and <code>ts '2026-12-26 10:00'</code>
+the other way round: a date without an offset is read in the local zone
+(<code>$TZ</code> when set). When another <code>ts</code> is installed (the
+one that puts the time before each line), <code>cmd | ts</code> with no
+argument and <code>ts -s</code> run it.</p>

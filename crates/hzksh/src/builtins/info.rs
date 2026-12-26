@@ -168,6 +168,21 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Makes a random password, or made-up words with --words; -c copies it instead of printing.",
     ),
     (
+        "codec",
+        "codec [-d] b64|b64url|hex|url [TEXT...]",
+        "Encodes TEXT (the arguments, or standard input) as base64, base64url, hex or URL percent-encoding; -d decodes. Binary input stays whole.",
+    ),
+    (
+        "jwt",
+        "jwt [TOKEN]",
+        "Shows the header and the payload of a JSON Web Token (an argument or standard input), with exp, iat and nbf as local dates, how far they are from now and whether it expired. The signature is not verified, and every output says so.",
+    ),
+    (
+        "ts",
+        "ts [SECONDS|MILLISECONDS|now|DATE]",
+        "Converts between seconds since 1970 (or milliseconds, told by their length) and dates: ts 1767000000, ts now, ts '2026-12-26 10:00' (read in the local zone unless it has an offset). Prints the seconds, the milliseconds, the local date, UTC and how far it is from now. Piped with no argument, runs an installed ts instead.",
+    ),
+    (
         "envs",
         "envs [QUERY]",
         "Lists the exported variables with their values beside them; values that look like secrets (tokens, passwords, keys) are masked by the patterns that keep them out of the history. Enter edits one with vared, Alt+C copies its value and Del unsets it. Piped, prints NAME=value lines, masked the same way.",

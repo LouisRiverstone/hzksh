@@ -193,3 +193,33 @@ fn trash_refuses_the_current_directory_and_what_holds_it() {
     assert!(dir.join("x").exists() && !dir.join("a/x").exists());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn codec_jwt_and_ts_need_no_other_program() {
+    let dir = scratch("codec");
+    let source = "PATH=/nonexistent; codec b64 'hi there'; printf 'hi\\n' | codec hex; \
+        codec -d b64url aGk_; echo; codec url 'a b'; codec -d hex zz; echo \"status $?\"";
+    let output = run(&dir, source);
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "aGkgdGhlcmU=\n6869\nhi?\na%20b\nstatus 1\n"
+    );
+    assert!(String::from_utf8_lossy(&output.stderr).contains("codec: not hex"));
+    // {"alg":"none"} . {"exp":1000,"sub":"x"} . signature
+    let token = "eyJhbGciOiJub25lIn0.eyJleHAiOjEwMDAsInN1YiI6IngifQ.c2ln";
+    let (shown, status) = hzksh(&format!("TZ=UTC jwt {token}"));
+    assert_eq!(status, 0);
+    assert!(shown.contains("\"alg\": \"none\""), "{shown}");
+    assert!(
+        shown.contains("exp  1970-01-01 00:16:40 UTC  (expired "),
+        "{shown}"
+    );
+    assert!(shown.ends_with(
+        "the signature was not verified: anyone can write a token that reads like this\n"
+    ));
+    assert_eq!(hzksh("jwt nope 2>/dev/null").1, 1);
+    let (shown, status) = hzksh("TZ=UTC ts 1767000000123");
+    assert_eq!(status, 0);
+    assert!(shown.starts_with("seconds       1767000000\nmilliseconds  1767000000000\nlocal         2025-12-29 09:20:00 UTC\n"), "{shown}");
+    assert_eq!(hzksh("ts 'next week' 2>/dev/null").1, 1);
+}

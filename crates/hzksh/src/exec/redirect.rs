@@ -429,6 +429,14 @@ impl StdIo {
         }
     }
 
+    /// Whether stdin is a terminal: nothing was piped in.
+    pub fn stdin_tty(&self) -> bool {
+        match &self.streams.0[0] {
+            Io::Inherit => io::stdin().is_terminal(),
+            Io::Fd(fd) => fd.is_terminal(),
+        }
+    }
+
     /// Whether stderr is a terminal, for progress lines.
     pub fn stderr_tty(&self) -> bool {
         match &self.streams.0[2] {
