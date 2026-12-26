@@ -158,6 +158,9 @@ phrases = [
 ]
 
 messages = [
+  "new: {name} already exists; it was left as it is",
+  "created {name} from the {key} template",
+  "created {name}, empty: no template for it",
   "{count} conflicts",
   "no conflicts left: {command} goes on",
   "gconf: {path} has a conflict that is not closed; open it with Enter",
@@ -425,6 +428,8 @@ messages = [
 
 # Whole lines only: titles, labels and the descriptions of `help`.
 whole = [
+  "yours",
+  "Makes each FILE from a template chosen by its name (Dockerfile, Makefile, .editorconfig, .gitignore) or its extension (.sh, .bash, .py, .rs, .go, .html); a script starts with its shebang and set -eu and can run, {{name}} becomes the file's name. Templates in ~/.config/hzksh/templates add to these or replace them: templates/Dockerfile for files named so, templates/sh for every .sh. A file that exists is never touched. new --list shows the templates.",
   "no markers left",
   "1 conflict",
   "no conflicts left",

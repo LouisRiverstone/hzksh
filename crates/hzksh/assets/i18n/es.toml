@@ -157,6 +157,9 @@ name = "español"
 "could not copy to the clipboard" = "no se pudo copiar al portapapeles"
 
 [messages]
+"new: {name} already exists; it was left as it is" = "new: {name} ya existe; se dejó como estaba"
+"created {name} from the {key} template" = "{name} creado a partir de la plantilla {key}"
+"created {name}, empty: no template for it" = "{name} creado, vacío: no hay plantilla para él"
 "{count} conflicts" = "{count} conflictos"
 "no conflicts left: {command} goes on" = "no quedan conflictos: {command} continúa"
 "gconf: {path} has a conflict that is not closed; open it with Enter" = "gconf: {path} tiene un conflicto sin cerrar; ábrelo con Enter"
@@ -422,6 +425,8 @@ name = "español"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: no es un patrón válido: {reason}"
 
 [whole]
+"yours" = "tuyo"
+"Makes each FILE from a template chosen by its name (Dockerfile, Makefile, .editorconfig, .gitignore) or its extension (.sh, .bash, .py, .rs, .go, .html); a script starts with its shebang and set -eu and can run, {{name}} becomes the file's name. Templates in ~/.config/hzksh/templates add to these or replace them: templates/Dockerfile for files named so, templates/sh for every .sh. A file that exists is never touched. new --list shows the templates." = "Crea cada FILE a partir de una plantilla elegida por su nombre (Dockerfile, Makefile, .editorconfig, .gitignore) o su extensión (.sh, .bash, .py, .rs, .go, .html); un script empieza con su shebang y set -eu y puede ejecutarse, {{name}} se vuelve el nombre del archivo. Las plantillas de ~/.config/hzksh/templates se suman a estas o las reemplazan: templates/Dockerfile para archivos con ese nombre, templates/sh para todo .sh. Un archivo que existe nunca se toca. new --list muestra las plantillas."
 "no markers left" = "sin marcas"
 "1 conflict" = "1 conflicto"
 "no conflicts left" = "no quedan conflictos"

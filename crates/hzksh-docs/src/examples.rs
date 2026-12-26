@@ -48,6 +48,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("sysinfo", "sysinfo --json"),
     ("net", "net --public"),
     ("sizes", "sizes ~/projects"),
+    ("new", "new deploy.sh Dockerfile"),
     ("scratch", "scratch keep ~/projects/demo"),
     ("up", "up src"),
     ("cron", "cron add 'every day 9:00' ~/bin/backup.sh"),

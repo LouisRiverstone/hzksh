@@ -25,6 +25,7 @@ pub mod later;
 mod marks;
 mod meter;
 mod net;
+mod new;
 mod onchange;
 mod otp;
 mod out;
@@ -94,7 +95,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 130] = [
+    let core: [(&'static str, crate::shell::Builtin); 131] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -229,6 +230,7 @@ pub fn install(shell: &mut Shell) {
         ("choose", ask::choose),
         ("spin", ask::spin),
         ("cron", cron::cron),
+        ("new", new::new),
         ("scratch", scratch::scratch),
         ("up", scratch::up),
     ];

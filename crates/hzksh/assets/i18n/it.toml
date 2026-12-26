@@ -157,6 +157,9 @@ name = "italiano"
 "could not copy to the clipboard" = "impossibile copiare negli appunti"
 
 [messages]
+"new: {name} already exists; it was left as it is" = "new: {name} esiste già; è rimasto com'era"
+"created {name} from the {key} template" = "{name} creato dal modello {key}"
+"created {name}, empty: no template for it" = "{name} creato, vuoto: nessun modello per lui"
 "{count} conflicts" = "{count} conflitti"
 "no conflicts left: {command} goes on" = "nessun conflitto rimasto: {command} continua"
 "gconf: {path} has a conflict that is not closed; open it with Enter" = "gconf: {path} ha un conflitto non chiuso; aprilo con Invio"
@@ -422,6 +425,8 @@ name = "italiano"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: non è un pattern valido: {reason}"
 
 [whole]
+"yours" = "tuo"
+"Makes each FILE from a template chosen by its name (Dockerfile, Makefile, .editorconfig, .gitignore) or its extension (.sh, .bash, .py, .rs, .go, .html); a script starts with its shebang and set -eu and can run, {{name}} becomes the file's name. Templates in ~/.config/hzksh/templates add to these or replace them: templates/Dockerfile for files named so, templates/sh for every .sh. A file that exists is never touched. new --list shows the templates." = "Crea ogni FILE da un modello scelto dal nome (Dockerfile, Makefile, .editorconfig, .gitignore) o dall'estensione (.sh, .bash, .py, .rs, .go, .html); uno script inizia con lo shebang e set -eu ed è eseguibile, {{name}} diventa il nome del file. I modelli in ~/.config/hzksh/templates si aggiungono a questi o li sostituiscono: templates/Dockerfile per i file con quel nome, templates/sh per ogni .sh. Un file che esiste non viene mai toccato. new --list mostra i modelli."
 "no markers left" = "nessun marcatore"
 "1 conflict" = "1 conflitto"
 "no conflicts left" = "nessun conflitto rimasto"
