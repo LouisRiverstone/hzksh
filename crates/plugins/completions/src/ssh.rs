@@ -221,7 +221,9 @@ pub fn hosts(home: &Path) -> Vec<String> {
 /// without the user and the remote path (for scp and rsync, only a word
 /// with `:`).
 pub fn host_in(line: &str) -> Option<String> {
-    let mut words = line.split_whitespace();
+    // The first command of the line: `ssh pi; echo done` connects to pi.
+    let first = line.split([';', '|', '&', '\n']).next().unwrap_or_default();
+    let mut words = first.split_whitespace();
     let mut program = words.next()?;
     if program == "hzksh" {
         program = words.next().filter(|word| *word == "ssh")?;
@@ -419,6 +421,8 @@ mod tests {
     #[test]
     fn the_host_of_a_command_line() {
         assert_eq!(host_in("ssh -p 22 me@pi"), Some("pi".to_owned()));
+        assert_eq!(host_in("ssh pi; echo done"), Some("pi".to_owned()));
+        assert_eq!(host_in("ssh box&& ls"), Some("box".to_owned()));
         assert_eq!(host_in("hzksh ssh --rc work"), Some("work".to_owned()));
         assert_eq!(host_in("scp ./a pi:/tmp/"), Some("pi".to_owned()));
         assert_eq!(
