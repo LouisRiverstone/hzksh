@@ -213,6 +213,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Shows the differences between two files side by side (one above the other when the screen has fewer than 100 columns), with the part of each changed line that changed in reverse, in the theme's colors. -u reads a unified diff from standard input instead (git diff | hdiff -u); lines that are not part of one pass through. Exits 0 when the files are the same, 1 when they differ. With [diff] git_pager = true, git diff and git show page through it.",
     ),
     (
+        "color",
+        "color COLOR | test | theme",
+        "Shows a color (#rrggbb, #rgb, rgb(R, G, B) or one of the 256 by number) as a swatch and as hex, rgb, hsl, oklch and the nearest of the 256 terminal colors. color test shows what the terminal draws: the 16 and 256 colors, a truecolor ramp and the underline styles. color theme shows each color of the current theme by its [colors] key.",
+    ),
+    (
         "envs",
         "envs [QUERY]",
         "Lists the exported variables with their values beside them; values that look like secrets (tokens, passwords, keys) are masked by the patterns that keep them out of the history. Enter edits one with vared, Alt+C copies its value and Del unsets it. Piped, prints NAME=value lines, masked the same way.",

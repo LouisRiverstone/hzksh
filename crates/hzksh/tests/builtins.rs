@@ -328,3 +328,18 @@ fn hdiff_compares_files_and_reads_unified_diffs() {
         Some("2 pager.diff pager.show")
     );
 }
+
+#[test]
+fn color_shows_a_color_in_every_notation() {
+    let dir = scratch("color");
+    let output = run(
+        &dir,
+        "color '#ff8800'; color theme | head -1; color nope; echo \"status $?\"",
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(
+        stdout,
+        "#ff8800\nrgb(255, 136, 0)\nhsl(32, 100%, 50%)\noklch(0.744 0.181 56.5)\n256: 208 (#ff8700)\nok               76 (#5fd700)\nstatus 1\n"
+    );
+    assert!(String::from_utf8_lossy(&output.stderr).contains("color: not a color: nope"));
+}
