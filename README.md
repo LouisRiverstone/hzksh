@@ -806,8 +806,9 @@ and `-f` turns globbing off. `shopt -s` / `-u` sets `nullglob` (a glob
 without matches expands to nothing instead of an error), `dotglob`
 (wildcards match hidden names), `nocaseglob` and `nocasematch` (`case`,
 `[[ == ]]` and `=~` ignore case); `extglob` and `globstar` are always on.
-`trap` runs commands on `EXIT`, on `ERR` and on signals such as `INT` and
-`TERM`.
+`trap` runs commands on `EXIT`, on `ERR` and on signals such as `INT`,
+`TERM`, `PIPE`, `TSTP`, `CONT`, `TTIN` and `XFSZ`; `trap '' PIPE` ignores
+the signal, and the programs started after it keep ignoring it.
 
 Globs know `*`, `?`, `**` (any depth), `[a-z]`, `[!x]`, POSIX classes
 (`[[:alpha:]]`, `[[:digit:]]`, `[[:upper:]]`...) and extended groups:

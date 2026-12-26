@@ -50,6 +50,53 @@ fn traps_run_on_err_exit_and_signals() {
     assert_eq!(hzksh("trap x BOGUS").1, 1);
 }
 
+/// The signals a program was started ignoring, from its `SigIgn` line.
+fn ignored_in_child(source: &str) -> u64 {
+    let (out, _) = hzksh(source);
+    let mask = out.trim().strip_prefix("SigIgn:").unwrap().trim();
+    u64::from_str_radix(mask, 16).unwrap()
+}
+
+#[test]
+fn pipe_and_stop_signals_can_be_trapped_and_an_ignored_one_holds_in_children() {
+    for name in ["PIPE", "TSTP", "CONT", "TTIN", "XFSZ", "SIGPIPE", "13"] {
+        let (out, status) = hzksh(&format!("trap '' {name}; trap -p"));
+        assert_eq!(status, 0, "{name}");
+        assert!(out.starts_with("trap -- ''"), "{name}: {out}");
+    }
+    // The writer gets EPIPE and fails instead of being killed (141).
+    let (out, _) = hzksh("trap '' PIPE; yes 2>/dev/null | head -1; echo ${PIPESTATUS[0]}");
+    assert_eq!(out, "y\n1\n");
+    let status = "grep SigIgn /proc/self/status";
+    let pipe = 1 << (13 - 1);
+    let xfsz = 1 << (25 - 1);
+    assert_eq!(ignored_in_child(status) & pipe, 0);
+    assert_ne!(
+        ignored_in_child(&format!("trap '' PIPE; {status}")) & pipe,
+        0
+    );
+    assert_ne!(
+        ignored_in_child(&format!("trap '' PIPE; ({status})")) & pipe,
+        0
+    );
+    assert_ne!(
+        ignored_in_child(&format!("trap '' PIPE; {status} | cat")) & pipe,
+        0
+    );
+    assert_ne!(
+        ignored_in_child(&format!("trap '' XFSZ; {status}")) & xfsz,
+        0
+    );
+    assert_eq!(
+        ignored_in_child(&format!("trap '' PIPE; trap - PIPE; {status}")) & pipe,
+        0
+    );
+    assert_eq!(
+        ignored_in_child(&format!("trap 'echo p' PIPE; {status}")) & pipe,
+        0
+    );
+}
+
 #[test]
 fn command_substitution_is_a_subshell() {
     assert_eq!(hzksh("x=$(exit 3); echo $?").0, "3\n");

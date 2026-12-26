@@ -216,13 +216,7 @@ fn process_substitution(
                 jobs::reset_signals();
             }
             // A reader that stops early ends the writer, as in a pipeline.
-            // SAFETY: setting a default disposition is async-signal-safe.
-            let _ = unsafe {
-                nix::sys::signal::signal(
-                    nix::sys::signal::Signal::SIGPIPE,
-                    nix::sys::signal::SigHandler::SigDfl,
-                )
-            };
+            jobs::default_pipe();
             shell.job_control = None;
             // Their descriptors are closed already.
             std::mem::forget(std::mem::take(&mut shell.proc_subs));
@@ -1315,6 +1309,15 @@ fn spawn(shell: &Shell, stage: Stage, pgid: Option<Pid>) -> Result<Child, (Shell
         let terminal = Some(control.terminal_fd());
         // SAFETY: child_setup only makes async-signal-safe calls.
         unsafe { process.pre_exec(move || jobs::child_setup(pgid, terminal)) };
+    }
+    if shell.job_control.is_none() && jobs::pipe_ignored() {
+        // SAFETY: default_pipe only sets a signal disposition.
+        unsafe {
+            process.pre_exec(|| {
+                jobs::default_pipe();
+                Ok(())
+            })
+        };
     }
     process.spawn().map_err(|error| {
         let message = match crlf_interpreter(path, &error) {
