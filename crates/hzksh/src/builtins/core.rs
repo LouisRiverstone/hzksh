@@ -218,29 +218,10 @@ pub fn pwd(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, Sh
     Ok(0)
 }
 
+/// The escapes of `echo -e`: those of `printf %b` (`\n`, `\t`, `\a`,
+/// `\0nnn`, `\xHH`, `\uHHHH`...), `\c` stopping the output.
 fn unescape(text: &str) -> (String, bool) {
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars();
-    while let Some(c) = chars.next() {
-        if c != '\\' {
-            out.push(c);
-            continue;
-        }
-        match chars.next() {
-            Some('n') => out.push('\n'),
-            Some('t') => out.push('\t'),
-            Some('e') => out.push('\x1b'),
-            Some('\\') => out.push('\\'),
-            // `\c` stops output, newline included.
-            Some('c') => return (out, true),
-            Some(other) => {
-                out.push('\\');
-                out.push(other);
-            }
-            None => out.push('\\'),
-        }
-    }
-    (out, false)
+    super::printf::escapes(text, true)
 }
 
 /// `echo [-neE] args...`. Escapes are on by default.
@@ -726,6 +707,10 @@ mod tests {
         assert_eq!(unescape(r"a\nb\tc\\d"), ("a\nb\tc\\d".into(), false));
         assert_eq!(unescape(r"x\cy"), ("x".into(), true));
         assert_eq!(unescape(r"\q"), (r"\q".into(), false));
+        assert_eq!(
+            unescape(r#"\x41|\0101|\u00e9|\a\v\f\r|\e|\"|\101"#),
+            ("A|A|é|\x07\x0b\x0c\r|\x1b|\\\"|\\101".into(), false)
+        );
     }
 
     #[test]
