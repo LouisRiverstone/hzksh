@@ -562,8 +562,12 @@ fn execute(shell: &mut Shell, editor: &mut Reedline, typed: &str) {
     let started = Instant::now();
     let started_at = std::time::SystemTime::now();
     let before = shell.cwd.clone();
+    let stack_before = shell.dir_stack.len();
     let status = run_kept(shell, line);
     let duration = started.elapsed();
+    if shell.cwd != before || shell.dir_stack.len() != stack_before {
+        crate::session::save(shell);
+    }
     if shell.cwd != before {
         after_cd(shell);
     }

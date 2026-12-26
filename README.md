@@ -437,6 +437,9 @@ time = false
 
 [plugins.duration]       # options of one plugin
 threshold_ms = 3000
+
+[session]
+restore = true           # a new terminal opens where the last one was, pushd stack too
 ```
 
 ### Terminal integration

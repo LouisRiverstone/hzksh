@@ -680,12 +680,16 @@ fn run_shell(raw: &[String], plugins: &'static [Box<dyn Plugin>]) -> ExitCode {
     }
     if interactive && !args.safe {
         restore_last_dir(&mut shell, home.as_deref());
+        crate::session::restore(&mut shell, home.as_deref());
     }
     if interactive && !args.safe && update::enabled(&shell.config) {
         offer_update(&shell);
     }
     panic_for_tests(recovered);
     let status = repl::run(&mut shell, interactive);
+    if interactive && !args.safe {
+        crate::session::save(&shell);
+    }
     status_code(finish(&mut shell, status))
 }
 
