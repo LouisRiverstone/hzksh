@@ -108,6 +108,26 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Renames many files by an expression or in the editor, showing each change and asking first; undo takes it back.",
     ),
     (
+        "pack",
+        "pack OUT SOURCE...",
+        "Makes an archive (tar.gz, tar.zst, tar.xz, tar.bz2, tar, zip, 7z) chosen by the name, with the programs installed.",
+    ),
+    (
+        "checksum",
+        "checksum [-a md5|sha1|sha256|sha512] FILE... [EXPECTED]",
+        "Prints a file's sum and compares it with the one given or listed in SHA256SUMS next to it.",
+    ),
+    (
+        "uuid",
+        "uuid [-n COUNT]",
+        "Prints a random UUID (version 4).",
+    ),
+    (
+        "genpass",
+        "genpass [-n LENGTH] [--words] [-c]",
+        "Makes a random password, or made-up words with --words; -c copies it instead of printing.",
+    ),
+    (
         "vared",
         "vared NAME",
         "Edits the value of a variable in the line editor.",

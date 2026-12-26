@@ -93,6 +93,11 @@ name = "简体中文"
 "no name changes" = "没有名称发生变化"
 "not a terminal to ask in; -y renames without asking" = "没有可以询问的终端；-y 不询问直接重命名"
 "the record is damaged" = "记录已损坏"
+"unknown archive type" = "未知的归档类型"
+"matches the sum given" = "与给定的校验和一致"
+"DOES NOT MATCH the sum given" = "与给定的校验和不一致"
+"copied to the clipboard" = "已复制到剪贴板"
+"could not copy to the clipboard" = "无法复制到剪贴板"
 
 [messages]
 "[history] max_entries: not a number above 0: {value}" = "[history] max_entries：不是大于 0 的数：{value}"
@@ -281,6 +286,10 @@ name = "简体中文"
 "{name} holds a line break; use an expression" = "{name} 含有换行符；请使用表达式"
 "{lines} lines for {names} names; nothing renamed" = "{names} 个名称却有 {lines} 行；没有重命名任何文件"
 "rename {count} files? [y/N] " = "重命名 {count} 个文件？[y/N] "
+"{name} needs {programs}, not installed" = "{name} 需要 {programs}，但未安装"
+"{sum} is not a sum of that kind" = "{sum} 不是该类型的校验和"
+"matches {file}" = "与 {file} 一致"
+"DOES NOT MATCH {file}" = "与 {file} 不一致"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -680,6 +689,10 @@ name = "简体中文"
 "Puts back the last mv, rm, mkdir, chmod, chown or cp typed at the prompt; list shows the last 20." = "撤销在提示符下最后输入的 mv、rm、mkdir、chmod、chown 或 cp；list 显示最近 20 条。"
 "Copies a file or folder to FILE.YYYYMMDD-HHMMSS.bak; -r puts the newest copy back." = "把文件或文件夹复制为 FILE.YYYYMMDD-HHMMSS.bak；-r 恢复最新的副本。"
 "Renames many files by an expression or in the editor, showing each change and asking first; undo takes it back." = "用表达式或在编辑器中批量重命名文件，先显示每处更改并询问；undo 可撤销。"
+"Makes an archive (tar.gz, tar.zst, tar.xz, tar.bz2, tar, zip, 7z) chosen by the name, with the programs installed." = "按名称选择格式（tar.gz、tar.zst、tar.xz、tar.bz2、tar、zip、7z）创建归档，使用已安装的程序。"
+"Prints a file's sum and compares it with the one given or listed in SHA256SUMS next to it." = "显示文件的校验和，并与给定的值或旁边 SHA256SUMS 中列出的值比较。"
+"Prints a random UUID (version 4)." = "输出一个随机 UUID（第 4 版）。"
+"Makes a random password, or made-up words with --words; -c copies it instead of printing." = "生成随机密码，或用 --words 生成虚构单词；-c 复制而不显示。"
 
 
 

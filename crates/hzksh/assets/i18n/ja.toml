@@ -93,6 +93,11 @@ name = "日本語"
 "no name changes" = "変わる名前はありません"
 "not a terminal to ask in; -y renames without asking" = "確認できる端末がありません。-y を付けると確認せずに変更します"
 "the record is damaged" = "記録が壊れています"
+"unknown archive type" = "不明なアーカイブ形式"
+"matches the sum given" = "指定したチェックサムと一致します"
+"DOES NOT MATCH the sum given" = "指定したチェックサムと一致しません"
+"copied to the clipboard" = "クリップボードにコピーしました"
+"could not copy to the clipboard" = "クリップボードにコピーできませんでした"
 
 [messages]
 "[history] max_entries: not a number above 0: {value}" = "[history] max_entries: 0 より大きい数ではありません: {value}"
@@ -281,6 +286,10 @@ name = "日本語"
 "{name} holds a line break; use an expression" = "{name} に改行が含まれています。式を使ってください"
 "{lines} lines for {names} names; nothing renamed" = "{names} 個の名前に対して {lines} 行あります。何も名前を変えていません"
 "rename {count} files? [y/N] " = "{count} 個のファイルの名前を変えますか? [y/N] "
+"{name} needs {programs}, not installed" = "{name} には {programs} が必要ですが、インストールされていません"
+"{sum} is not a sum of that kind" = "{sum} はその種類のチェックサムではありません"
+"matches {file}" = "{file} と一致します"
+"DOES NOT MATCH {file}" = "{file} と一致しません"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -680,6 +689,10 @@ name = "日本語"
 "Puts back the last mv, rm, mkdir, chmod, chown or cp typed at the prompt; list shows the last 20." = "プロンプトで最後に実行した mv、rm、mkdir、chmod、chown、cp を元に戻します。list は直近 20 件を表示します。"
 "Copies a file or folder to FILE.YYYYMMDD-HHMMSS.bak; -r puts the newest copy back." = "ファイルやフォルダを FILE.YYYYMMDD-HHMMSS.bak にコピーします。-r は最新のコピーを戻します。"
 "Renames many files by an expression or in the editor, showing each change and asking first; undo takes it back." = "式またはエディタで多数のファイル名を変えます。変更を一つずつ表示して確認します。undo で元に戻せます。"
+"Makes an archive (tar.gz, tar.zst, tar.xz, tar.bz2, tar, zip, 7z) chosen by the name, with the programs installed." = "名前から形式を選んでアーカイブ (tar.gz、tar.zst、tar.xz、tar.bz2、tar、zip、7z) を作ります。インストール済みのプログラムを使います。"
+"Prints a file's sum and compares it with the one given or listed in SHA256SUMS next to it." = "ファイルのチェックサムを表示し、指定した値または隣の SHA256SUMS の値と比べます。"
+"Prints a random UUID (version 4)." = "ランダムな UUID (バージョン 4) を表示します。"
+"Makes a random password, or made-up words with --words; -c copies it instead of printing." = "ランダムなパスワードを作ります。--words で作り語を使います。-c は表示せずにコピーします。"
 
 
 
