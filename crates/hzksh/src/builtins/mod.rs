@@ -39,6 +39,7 @@ mod sshp;
 mod stopwatch;
 mod suggest;
 mod svc;
+mod sysinfo;
 mod task;
 mod tools;
 pub mod trash;
@@ -90,7 +91,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 126] = [
+    let core: [(&'static str, crate::shell::Builtin); 127] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -208,6 +209,7 @@ pub fn install(shell: &mut Shell) {
         ("loc", loc::loc),
         ("hdiff", hdiff::hdiff),
         ("color", color::color),
+        ("sysinfo", sysinfo::sysinfo),
         ("sizes", sizes::sizes),
         ("every", tools::every),
         ("retry", tools::retry),

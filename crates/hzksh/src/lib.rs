@@ -45,6 +45,7 @@ pub mod session;
 pub mod shell;
 pub mod snippets;
 mod startup;
+pub mod sysread;
 pub mod tasks;
 pub mod terminal;
 pub mod theme;

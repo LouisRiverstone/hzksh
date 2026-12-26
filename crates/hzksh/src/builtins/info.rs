@@ -223,6 +223,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Shows a color (#rrggbb, #rgb, rgb(R, G, B) or one of the 256 by number) as a swatch and as hex, rgb, hsl, oklch and the nearest of the 256 terminal colors. color test shows what the terminal draws: the 16 and 256 colors, a truecolor ramp and the underline styles. color theme shows each color of the current theme by its [colors] key.",
     ),
     (
+        "sysinfo",
+        "sysinfo [--json]",
+        "Shows the distribution, kernel, uptime, CPU, memory, the disk of the current folder, the terminal, the shell, the theme and the font, in the theme's colors and with its icons; under WSL also the WSL version and Windows'. Read from /proc, /sys and config files without running programs (Windows' version is asked to the registry once and kept). Memory or disk past 90% is painted as an error. --json prints the same as one JSON object.",
+    ),
+    (
         "envs",
         "envs [QUERY]",
         "Lists the exported variables with their values beside them; values that look like secrets (tokens, passwords, keys) are masked by the patterns that keep them out of the history. Enter edits one with vared, Alt+C copies its value and Del unsets it. Piped, prints NAME=value lines, masked the same way.",
