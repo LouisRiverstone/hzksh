@@ -28,7 +28,7 @@ fn expand(text: &str, home: &Path) -> PathBuf {
 }
 
 /// `[clean] KEY` as paths.
-fn paths(config: &Config, key: &str, home: &Path) -> Vec<PathBuf> {
+pub(crate) fn paths(config: &Config, key: &str, home: &Path) -> Vec<PathBuf> {
     config
         .section("clean")
         .and_then(|table| table.get(key))
@@ -324,7 +324,7 @@ fn confirm(chosen: &[&Item], home: &Path) -> bool {
 
 /// `y`, `yes`, and the first letter of yes in the shell's languages
 /// (`s` for sim/sí, `o` for oui, `j` for ja).
-fn yes(answer: &str) -> bool {
+pub(crate) fn yes(answer: &str) -> bool {
     matches!(
         answer.trim().chars().next().map(|c| c.to_ascii_lowercase()),
         Some('y' | 's' | 'o' | 'j')
@@ -333,7 +333,7 @@ fn yes(answer: &str) -> bool {
 
 /// Removing `path` is allowed: below HOME (never HOME itself) or in one
 /// of `allowed`, and written without `..`.
-fn safe(path: &Path, home: &Path, allowed: &[PathBuf]) -> bool {
+pub(crate) fn safe(path: &Path, home: &Path, allowed: &[PathBuf]) -> bool {
     let plain = path.is_absolute()
         && path
             .components()

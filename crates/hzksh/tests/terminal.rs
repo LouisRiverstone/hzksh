@@ -1133,6 +1133,44 @@ fn recent_files_open_in_the_editor_and_go_in_the_line() {
     term.wait_for("pick2 notes.txt");
 }
 
+/// `sizes` goes into a folder with Enter, back with Backspace, and Del
+/// moves the selected item to the trash after asking.
+#[test]
+fn sizes_walks_folders_and_trashes_after_asking() {
+    let mut term = Term::start_sized("sizes", &[], sized(120, 30));
+    let data = term.home.join("data");
+    std::fs::create_dir_all(data.join("big")).unwrap();
+    std::fs::write(data.join("big/inner.bin"), vec![1u8; 300_000]).unwrap();
+    std::fs::write(data.join("small.txt"), "x").unwrap();
+    let keys = |term: &mut Term, keys: &str| {
+        term.send(keys);
+        term.read(Duration::from_millis(300));
+    };
+    term.send("sizes ~/data\r");
+    term.wait_for("small.txt");
+    keys(&mut term, "\r");
+    term.wait_for("inner.bin");
+    keys(&mut term, "\x7f");
+    term.wait_for("small.txt");
+    // The biggest is selected: big/.
+    keys(&mut term, "\x1b[3~");
+    term.wait_for("to the trash? [y/N]");
+    keys(&mut term, "y\r");
+    term.wait_for("small.txt");
+    keys(&mut term, "\x1b");
+    term.settle();
+    term.run(
+        "ls ~/.local/share/Trash/files; echo listed$((1+1))",
+        "listed2",
+    );
+    assert!(!data.join("big").exists());
+    assert!(
+        term.home
+            .join(".local/share/Trash/files/big/inner.bin")
+            .exists()
+    );
+}
+
 /// Alt+W shows the summary of the command under the cursor and keeps the
 /// line as it was.
 #[test]

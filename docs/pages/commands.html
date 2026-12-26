@@ -91,6 +91,18 @@ found more than 20&nbsp;GB, the next prompt says so in one line, once.
 <code>hzksh doctor</code> warns when the disk with your home folder is over 90%
 full and points to <code>hzksh clean</code>, as does the hint after a command
 fails because the disk is full.</p>
+<h3 id="sizes">What takes the space in a folder</h3>
+<p><code>sizes</code> (or <code>sizes ~/projects</code>) lists the folders
+and files of a folder, biggest first, each with its size and share. They are
+measured as <code>hzksh clean</code> measures, on disk and side by side:
+links are not followed, a file linked twice counts once and a folder on
+another disk is shown but not entered. Enter goes into a folder and
+Backspace back up; what was measured is kept while you move around. Del
+moves the selected item to the trash after asking, with the same limits as
+<code>hzksh clean</code>: only below your home folder, never the home folder
+itself and never what <code>[clean] keep</code> holds (or a folder holding
+it). <code>trash restore</code> brings it back. <code>sizes | head</code>
+prints the list.</p>
 
 <h2>Finding what is slow</h2>
 <p><code>hzksh profile</code> loads your config and rc files and runs each

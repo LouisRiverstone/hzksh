@@ -1126,7 +1126,7 @@ pub fn size_of(path: &Path) -> (u64, Option<SystemTime>) {
 type Size = (u64, Option<SystemTime>);
 
 /// [`size_of`] for each path, measured side by side.
-fn sizes(paths: Vec<PathBuf>) -> Vec<(u64, Option<SystemTime>)> {
+pub fn sizes(paths: Vec<PathBuf>) -> Vec<(u64, Option<SystemTime>)> {
     let mut results = vec![(0, None); paths.len()];
     if paths.is_empty() {
         return results;
