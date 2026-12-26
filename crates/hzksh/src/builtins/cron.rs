@@ -280,7 +280,11 @@ pub fn from_words(text: &str) -> Option<String> {
             },
         }
     }
-    let every = count.filter(|n| *n > 0);
+    // `every 0 minutes` is no schedule, not every minute.
+    if count == Some(0) {
+        return None;
+    }
+    let every = count;
     match unit {
         Some(_) if daily || !weekdays.is_empty() || time.is_some() => None,
         Some("minute") => match every {
@@ -685,7 +689,11 @@ fn add(shell: &Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError
     writeln!(io.stderr, "{line}").map_err(io_error)?;
     let runs = schedule.next_runs(now, 3);
     if runs.is_empty() {
-        writeln!(io.stderr, "  {}", tr("at every startup (@reboot)")).map_err(io_error)?;
+        let never = match schedule.reboot {
+            true => tr("at every startup (@reboot)"),
+            false => tr("no next run"),
+        };
+        writeln!(io.stderr, "  {never}").map_err(io_error)?;
     }
     for run in runs {
         writeln!(io.stderr, "  {}", when(run, now)).map_err(io_error)?;
@@ -849,6 +857,8 @@ mod tests {
         }
         for bad in [
             "every 90 minutes",
+            "every 0 minutes",
+            "every 0 hours",
             "sometimes",
             "every day 25:00",
             "every hour 9:00",
@@ -987,6 +997,11 @@ esac"#,
                 "cron add -y 'now and then' x 2>/dev/null; echo $?"
             ),
             "1\n"
+        );
+        // A date that never comes is shown as such, not as a startup line.
+        assert_eq!(
+            run(&mut shell, "cron add '0 0 30 2 *' x 2>&1 </dev/null"),
+            "0 0 30 2 * x\n  no next run\n"
         );
         let listed = run(&mut shell, "cron list");
         let lines: Vec<&str> = listed.lines().collect();
