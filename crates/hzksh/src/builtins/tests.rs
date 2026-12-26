@@ -90,7 +90,8 @@ fn test_builtin_in_conditions() {
         out(&mut shell, "[ -d / ] && echo dir; test 1 -gt 2 || echo no"),
         "dir\nno\n"
     );
-    assert_eq!(run_line(&mut shell, "[ a = a"), 1);
+    // An expression it cannot read is status 2, as in bash.
+    assert_eq!(run_line(&mut shell, "[ a = a"), 2);
 }
 
 #[test]

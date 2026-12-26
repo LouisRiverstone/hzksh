@@ -513,7 +513,17 @@ fn test_takes_and_or_and_parentheses() {
          [ \\( -z '' -o x = y \\) -a ! -d /nope ] && echo group; [ a -a '' ] || echo empty; \
          x=1; [ -v x -a 1 -eq 1 ] && echo v; [ / -ef /. ] && echo same; [ \\( a = b ]; echo $?",
     );
-    assert_eq!(out, "and\nor\ngroup\nempty\nv\nsame\n1\n");
+    assert_eq!(out, "and\nor\ngroup\nempty\nv\nsame\n2\n");
+}
+
+#[test]
+fn test_exits_2_on_an_expression_it_cannot_read() {
+    let (out, _) = hzksh(
+        "[ 1x -eq 1 ] 2>/dev/null; echo $?; [ a -foo b ] 2>/dev/null; echo $?; \
+         test -z a b 2>/dev/null; echo $?; [ a 2>/dev/null; echo $?; [ 1 -eq 2 ]; echo $?; \
+         [ 1x -eq 1 ] 2>&1 | grep -c 'integer expression expected: 1x'",
+    );
+    assert_eq!(out, "2\n2\n2\n2\n1\n1\n");
 }
 
 #[test]

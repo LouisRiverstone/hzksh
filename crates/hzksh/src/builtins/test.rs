@@ -1,5 +1,6 @@
 //! `test` and `[`: file checks, string and integer comparisons, `!`.
 
+use std::io::Write;
 use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::path::Path;
 
@@ -274,14 +275,23 @@ impl<'a> Parser<'a, '_> {
     }
 }
 
-pub fn test(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, ShellError> {
+/// `test` / `[`: 0 true, 1 false, 2 for an expression it cannot read, so
+/// `[ "$n" -eq 1 ] || ...` tells a bad number from a false one.
+pub fn test(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let mut words: Vec<&str> = args[1..].iter().map(String::as_str).collect();
-    if args[0] == "[" && words.pop() != Some("]") {
-        return Err(syntax("missing ]"));
-    }
     let cwd = shell.cwd.clone();
-    let truth = evaluate(&cwd, &words, &mut |name| crate::exec::is_set(shell, name))?;
-    Ok(i32::from(!truth))
+    let truth = match args[0] == "[" && words.pop() != Some("]") {
+        true => Err(syntax("missing ]")),
+        false => evaluate(&cwd, &words, &mut |name| crate::exec::is_set(shell, name)),
+    };
+    match truth {
+        Ok(truth) => Ok(i32::from(!truth)),
+        Err(error) => {
+            let line = crate::error::line(&error.message, false);
+            io.stderr.write_all(line.as_bytes()).map_err(super::io_error)?;
+            Ok(2)
+        }
+    }
 }
 
 #[cfg(test)]
