@@ -794,6 +794,10 @@ function was called from and `times` prints the CPU time used. Arithmetic takes
 `10#08`). It is integer arithmetic until a number has a decimal point:
 `$((7 / 2))` is 3, `$((7 / 2.))` is 3.5 and `$((1.5 + 1))` is 2.5.
 
+In a pipeline only the last builtin or function runs in the shell itself
+(`echo 1 | read x` sets `x`); one before it runs in a subshell, so output of
+any size flows from one builtin to the next.
+
 `set` changes options and the positional parameters: `-e` stops a script at
 the first failing command, `-u` makes unset variables an error, `-x` prints
 each command before it runs, `-o pipefail` fails a pipeline when any of its

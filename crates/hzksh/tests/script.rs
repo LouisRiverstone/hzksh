@@ -1,6 +1,6 @@
 //! Scripts run by the `hzksh` binary: what ends the shell (`set -e`,
 //! `exit`, `exec`) or needs its own process (signals, traps).
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::panic)]
 
 /// Runs `source` in a fresh `hzksh -c`, for what ends the shell (`set -e`,
 /// `exit` in a trap) or touches signals. Returns stdout and the status.
@@ -1466,4 +1466,49 @@ fn profile_files_of_a_non_utf8_home_run_except_in_safe_mode() {
     assert!(run(&[]).ends_with("[yes]\n"));
     assert!(run(&["--safe"]).ends_with("[]\n"));
     std::fs::remove_dir_all(home).unwrap();
+}
+
+/// Runs `source` like [`hzksh`], but kills the shell and fails after 30
+/// seconds: a pipeline that blocks must not hang the test run.
+fn hzksh_within_time(source: &str) -> String {
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc", "-c", source])
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdout = child.stdout.take().unwrap();
+    let reader = std::thread::spawn(move || {
+        let mut text = String::new();
+        std::io::Read::read_to_string(&mut stdout, &mut text).unwrap();
+        text
+    });
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while child.try_wait().unwrap().is_none() {
+        if std::time::Instant::now() > deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("hzksh did not finish: {source}");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    reader.join().unwrap()
+}
+
+#[test]
+fn builtins_pass_more_than_a_pipe_holds_to_each_other() {
+    // 2 MiB (262144 lines) from one builtin to the next, also through a
+    // program and through a function in the middle.
+    let lines = "s=$'abcdefg\\n'; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18; \\
+                 do s=$s$s; done; printf %s \"$s\"";
+    let direct = format!("{lines} | mapfile -t a; echo ${{#a[@]}} ${{a[-1]}}");
+    assert_eq!(hzksh_within_time(&direct), "262144 abcdefg\n");
+    let program = format!("{lines} | cat | mapfile -t a; echo ${{#a[@]}}");
+    assert_eq!(hzksh_within_time(&program), "262144\n");
+    let function = format!(
+        "f(){{ mapfile -t b; printf '%s\\n' \"${{b[@]}}\"; }}; {lines} | f | mapfile -t a; echo ${{#a[@]}}"
+    );
+    assert_eq!(hzksh_within_time(&function), "262144\n");
+    // The last builtin still runs in the shell; `$PIPESTATUS` sees them all.
+    let status = "true | false | read x; echo ${PIPESTATUS[@]}";
+    assert_eq!(hzksh_within_time(status), "0 1 1\n");
 }
