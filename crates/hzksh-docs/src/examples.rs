@@ -46,6 +46,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("cal", "cal -3"),
     ("rx", "rx -g '(?<key>\\w+)=(\\d+)' 'a=1 b=2'"),
     ("sysinfo", "sysinfo --json"),
+    ("disks", "disks"),
     ("net", "net --public"),
     ("sizes", "sizes ~/projects"),
     ("new", "new deploy.sh Dockerfile"),

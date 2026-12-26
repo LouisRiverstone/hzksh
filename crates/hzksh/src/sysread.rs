@@ -269,6 +269,124 @@ pub fn addresses() -> Vec<(String, std::net::IpAddr, u32)> {
         .collect()
 }
 
+/// A mounted file system, from `/proc/self/mounts`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Mount {
+    pub device: String,
+    pub point: PathBuf,
+    pub kind: String,
+}
+
+/// File systems that hold no files of a disk: memory, kernel views,
+/// layers of containers, snaps.
+const NOT_DISKS: [&str; 30] = [
+    "tmpfs",
+    "devtmpfs",
+    "ramfs",
+    "rootfs",
+    "overlay",
+    "proc",
+    "sysfs",
+    "cgroup",
+    "cgroup2",
+    "devpts",
+    "mqueue",
+    "debugfs",
+    "tracefs",
+    "securityfs",
+    "pstore",
+    "bpf",
+    "fusectl",
+    "configfs",
+    "hugetlbfs",
+    "autofs",
+    "binfmt_misc",
+    "squashfs",
+    "nsfs",
+    "rpc_pipefs",
+    "efivarfs",
+    "selinuxfs",
+    "nfsd",
+    "fuse.lxcfs",
+    "fuse.portal",
+    "fuse.gvfsd-fuse",
+];
+
+/// Folders whose mounts belong to the system: WSL's drivers and its
+/// graphics, the kernel's views, snaps.
+const SYSTEM_POINTS: [&str; 7] = [
+    "/usr/lib/wsl",
+    "/mnt/wslg",
+    "/proc",
+    "/sys",
+    "/dev",
+    "/snap",
+    "/run/credentials",
+];
+
+/// `\040` and the other octal escapes of a mounts line.
+fn unescape(field: &str) -> String {
+    let bytes = field.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let code = bytes
+            .get(at + 1..at + 4)
+            .filter(|_| bytes[at] == b'\\')
+            .and_then(|digits| u8::from_str_radix(std::str::from_utf8(digits).ok()?, 8).ok());
+        match code {
+            Some(byte) => {
+                out.push(byte);
+                at += 4;
+            }
+            None => {
+                out.push(bytes[at]);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+impl Root {
+    /// The mounts that are disks: no memory or kernel file systems, no
+    /// system folders, and each device once (at its first mount).
+    pub fn disks(&self) -> Vec<Mount> {
+        let text = self.read("/proc/self/mounts").unwrap_or_default();
+        let mut seen: Vec<String> = Vec::new();
+        let mut found = Vec::new();
+        for line in text.lines() {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            let [device, point, kind, ..] = fields.as_slice() else {
+                continue;
+            };
+            let point = unescape(point);
+            let system = SYSTEM_POINTS.iter().any(|dir| {
+                point == *dir
+                    || point
+                        .strip_prefix(dir)
+                        .is_some_and(|rest| rest.starts_with('/'))
+            });
+            if NOT_DISKS.contains(kind) || system {
+                continue;
+            }
+            let device = unescape(device);
+            // A device mounted twice (a bind mount, btrfs subvolumes) shares
+            // its space: shown once.
+            if device.starts_with('/') && seen.contains(&device) {
+                continue;
+            }
+            seen.push(device.clone());
+            found.push(Mount {
+                device,
+                point: PathBuf::from(point),
+                kind: (*kind).to_owned(),
+            });
+        }
+        found
+    }
+}
+
 /// The size of the file system holding a path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Space {
