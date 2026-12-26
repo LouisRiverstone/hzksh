@@ -142,6 +142,9 @@ name = "italiano"
 "could not copy to the clipboard" = "impossibile copiare negli appunti"
 
 [messages]
+"rx: no match" = "rx: nessuna corrispondenza"
+"rx: {pattern}: not a valid pattern: {reason}" = "rx: {pattern}: non è un pattern valido: {reason}"
+"rx: not a valid pattern at column {column}: {reason}" = "rx: pattern non valido alla colonna {column}: {reason}"
 "color: not a color: {text}" = "color: non è un colore: {text}"
 "binary files {old} and {new} differ" = "i file binari {old} e {new} sono diversi"
 "hdiff: {path} is a folder" = "hdiff: {path} è una cartella"
@@ -386,6 +389,7 @@ name = "italiano"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: non è un pattern valido: {reason}"
 
 [whole]
+"Tries a regular expression, with the engine of [[ =~ ]] and hl, on TEXT or on each line of the input: each line that matches is shown with the match painted and, under it, where the match is and every group by number and name. -g shows every match, -i ignores case and -r shows the line after the replacement ($1, ${name}). A syntax error points at its column. Exits 1 when nothing matches." = "Prova un'espressione regolare, con il motore di [[ =~ ]] e di hl, su TEXT o su ogni riga dell'input: ogni riga che corrisponde appare con la corrispondenza colorata e, sotto, dove si trova e ogni gruppo per numero e nome. -g mostra tutte le corrispondenze, -i ignora maiuscole e minuscole e -r mostra la riga dopo la sostituzione ($1, ${name}). Un errore di sintassi indica la sua colonna. Esce con 1 quando nulla corrisponde."
 "bold" = "grassetto"
 "dim" = "attenuato"
 "italic" = "corsivo"

@@ -142,6 +142,9 @@ name = "日本語"
 "could not copy to the clipboard" = "クリップボードにコピーできませんでした"
 
 [messages]
+"rx: no match" = "rx: 一致なし"
+"rx: {pattern}: not a valid pattern: {reason}" = "rx: {pattern}: 正しいパターンではありません: {reason}"
+"rx: not a valid pattern at column {column}: {reason}" = "rx: {column} 文字目でパターンが正しくありません: {reason}"
 "color: not a color: {text}" = "color: 色ではありません: {text}"
 "binary files {old} and {new} differ" = "バイナリファイル {old} と {new} は異なります"
 "hdiff: {path} is a folder" = "hdiff: {path} はフォルダです"
@@ -386,6 +389,7 @@ name = "日本語"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: 正しいパターンではありません: {reason}"
 
 [whole]
+"Tries a regular expression, with the engine of [[ =~ ]] and hl, on TEXT or on each line of the input: each line that matches is shown with the match painted and, under it, where the match is and every group by number and name. -g shows every match, -i ignores case and -r shows the line after the replacement ($1, ${name}). A syntax error points at its column. Exits 1 when nothing matches." = "正規表現を [[ =~ ]] や hl と同じエンジンで TEXT または入力の各行に試します。一致した行は一致部分に色を付けて表示し、その下に位置と各グループを番号と名前で示します。-g はすべての一致、-i は大文字と小文字を区別せず、-r は置換後の行を表示します ($1, ${name})。構文エラーは列を示します。何も一致しないと 1 で終了します。"
 "bold" = "太字"
 "dim" = "淡色"
 "italic" = "斜体"

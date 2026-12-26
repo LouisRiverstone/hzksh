@@ -343,3 +343,23 @@ fn color_shows_a_color_in_every_notation() {
     );
     assert!(String::from_utf8_lossy(&output.stderr).contains("color: not a color: nope"));
 }
+
+#[test]
+fn rx_shows_groups_replacements_and_where_a_pattern_breaks() {
+    let dir = scratch("rx");
+    let output = run(
+        &dir,
+        "printf 'k=1\\nnone\\n' | rx -r '<$1>' '(?<key>\\w)=\\d'; rx 'a(b' x; echo \"status $?\"; rx z abc; echo \"status $?\"",
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(
+        stdout,
+        "k=1\n  [0..3] \"k=1\"\n    1 key \"k\"\n  → <k>\nstatus 1\nstatus 1\n"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("rx: not a valid pattern at column 2: unclosed group\n  a(b\n   ^"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("rx: no match"), "{stderr}");
+}

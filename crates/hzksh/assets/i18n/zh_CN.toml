@@ -142,6 +142,9 @@ name = "简体中文"
 "could not copy to the clipboard" = "无法复制到剪贴板"
 
 [messages]
+"rx: no match" = "rx：没有匹配"
+"rx: {pattern}: not a valid pattern: {reason}" = "rx：{pattern}：不是有效的模式：{reason}"
+"rx: not a valid pattern at column {column}: {reason}" = "rx：第 {column} 列的模式无效：{reason}"
 "color: not a color: {text}" = "color：不是颜色：{text}"
 "binary files {old} and {new} differ" = "二进制文件 {old} 和 {new} 不同"
 "hdiff: {path} is a folder" = "hdiff：{path} 是文件夹"
@@ -386,6 +389,7 @@ name = "简体中文"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl：{pattern}：不是有效的模式：{reason}"
 
 [whole]
+"Tries a regular expression, with the engine of [[ =~ ]] and hl, on TEXT or on each line of the input: each line that matches is shown with the match painted and, under it, where the match is and every group by number and name. -g shows every match, -i ignores case and -r shows the line after the replacement ($1, ${name}). A syntax error points at its column. Exits 1 when nothing matches." = "用 [[ =~ ]] 和 hl 的引擎在 TEXT 或输入的每一行上试用正则表达式：匹配的行会以着色的匹配显示，下方列出匹配的位置以及按编号和名称列出的每个分组。-g 显示所有匹配，-i 忽略大小写，-r 显示替换后的行（$1、${name}）。语法错误会指出所在列。没有匹配时以 1 退出。"
 "bold" = "粗体"
 "dim" = "暗淡"
 "italic" = "斜体"

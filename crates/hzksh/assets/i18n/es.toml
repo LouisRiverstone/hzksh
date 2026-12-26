@@ -142,6 +142,9 @@ name = "español"
 "could not copy to the clipboard" = "no se pudo copiar al portapapeles"
 
 [messages]
+"rx: no match" = "rx: ninguna coincidencia"
+"rx: {pattern}: not a valid pattern: {reason}" = "rx: {pattern}: no es un patrón válido: {reason}"
+"rx: not a valid pattern at column {column}: {reason}" = "rx: patrón no válido en la columna {column}: {reason}"
 "color: not a color: {text}" = "color: no es un color: {text}"
 "binary files {old} and {new} differ" = "los archivos binarios {old} y {new} son distintos"
 "hdiff: {path} is a folder" = "hdiff: {path} es una carpeta"
@@ -386,6 +389,7 @@ name = "español"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: no es un patrón válido: {reason}"
 
 [whole]
+"Tries a regular expression, with the engine of [[ =~ ]] and hl, on TEXT or on each line of the input: each line that matches is shown with the match painted and, under it, where the match is and every group by number and name. -g shows every match, -i ignores case and -r shows the line after the replacement ($1, ${name}). A syntax error points at its column. Exits 1 when nothing matches." = "Prueba una expresión regular, con el motor de [[ =~ ]] y de hl, en TEXT o en cada línea de la entrada: cada línea que coincide se muestra con la coincidencia pintada y, debajo, dónde está y cada grupo por número y nombre. -g muestra todas las coincidencias, -i ignora mayúsculas y -r muestra la línea tras el reemplazo ($1, ${name}). Un error de sintaxis señala su columna. Sale con 1 cuando nada coincide."
 "bold" = "negrita"
 "dim" = "atenuado"
 "italic" = "cursiva"

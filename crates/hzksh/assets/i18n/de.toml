@@ -142,6 +142,9 @@ name = "Deutsch"
 "could not copy to the clipboard" = "konnte nicht in die Zwischenablage kopieren"
 
 [messages]
+"rx: no match" = "rx: kein Treffer"
+"rx: {pattern}: not a valid pattern: {reason}" = "rx: {pattern}: kein gültiges Muster: {reason}"
+"rx: not a valid pattern at column {column}: {reason}" = "rx: ungültiges Muster in Spalte {column}: {reason}"
 "color: not a color: {text}" = "color: keine Farbe: {text}"
 "binary files {old} and {new} differ" = "die Binärdateien {old} und {new} unterscheiden sich"
 "hdiff: {path} is a folder" = "hdiff: {path} ist ein Ordner"
@@ -386,6 +389,7 @@ name = "Deutsch"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: kein gültiges Muster: {reason}"
 
 [whole]
+"Tries a regular expression, with the engine of [[ =~ ]] and hl, on TEXT or on each line of the input: each line that matches is shown with the match painted and, under it, where the match is and every group by number and name. -g shows every match, -i ignores case and -r shows the line after the replacement ($1, ${name}). A syntax error points at its column. Exits 1 when nothing matches." = "Probiert einen regulären Ausdruck mit der Engine von [[ =~ ]] und hl an TEXT oder an jeder Zeile der Eingabe aus: Jede passende Zeile erscheint mit dem Treffer eingefärbt und darunter, wo er liegt, und jede Gruppe mit Nummer und Name. -g zeigt alle Treffer, -i ignoriert Groß- und Kleinschreibung und -r zeigt die Zeile nach dem Ersetzen ($1, ${name}). Ein Syntaxfehler zeigt auf seine Spalte. Endet mit 1, wenn nichts passt."
 "bold" = "fett"
 "dim" = "abgeblendet"
 "italic" = "kursiv"

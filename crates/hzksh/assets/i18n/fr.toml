@@ -142,6 +142,9 @@ name = "français"
 "could not copy to the clipboard" = "impossible de copier dans le presse-papiers"
 
 [messages]
+"rx: no match" = "rx : aucune correspondance"
+"rx: {pattern}: not a valid pattern: {reason}" = "rx : {pattern} : motif non valide : {reason}"
+"rx: not a valid pattern at column {column}: {reason}" = "rx : motif non valide à la colonne {column} : {reason}"
 "color: not a color: {text}" = "color : ce n'est pas une couleur : {text}"
 "binary files {old} and {new} differ" = "les fichiers binaires {old} et {new} diffèrent"
 "hdiff: {path} is a folder" = "hdiff : {path} est un dossier"
@@ -386,6 +389,7 @@ name = "français"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl : {pattern} : motif non valide : {reason}"
 
 [whole]
+"Tries a regular expression, with the engine of [[ =~ ]] and hl, on TEXT or on each line of the input: each line that matches is shown with the match painted and, under it, where the match is and every group by number and name. -g shows every match, -i ignores case and -r shows the line after the replacement ($1, ${name}). A syntax error points at its column. Exits 1 when nothing matches." = "Essaie une expression régulière, avec le moteur de [[ =~ ]] et de hl, sur TEXT ou sur chaque ligne de l'entrée : chaque ligne qui correspond s'affiche avec la correspondance colorée et, dessous, sa position et chaque groupe par numéro et par nom. -g montre toutes les correspondances, -i ignore la casse et -r montre la ligne après le remplacement ($1, ${name}). Une erreur de syntaxe indique sa colonne. Sort avec 1 quand rien ne correspond."
 "bold" = "gras"
 "dim" = "atténué"
 "italic" = "italique"

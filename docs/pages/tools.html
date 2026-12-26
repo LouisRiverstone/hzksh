@@ -115,6 +115,23 @@ soon as it comes, so <code>tail -f app.log | hl -l</code> works. Colors are
 only used on a terminal without <code>NO_COLOR</code>; <code>--color</code>
 keeps them for <code>less -R</code>.</p>
 
+<h2 id="rx">Trying a regular expression</h2>
+<p><code>rx PATTERN TEXT</code> (or <code>cmd | rx PATTERN</code> for each
+line) tries a pattern with the same engine as <code>[[ =~ ]]</code> and
+<code>hl</code>. Each line that matches comes with the match painted in the
+theme's colors, a color per group, and under it where the match is (in
+characters, from 0) and each group by number and name; <code>-</code> marks
+a group that took no part:</p>
+<pre><code>$ rx '(?&lt;year&gt;\d{4})-(\d\d)' 'on 2026-12'
+on 2026-12
+  [3..10] "2026-12"
+    1 year "2026"
+    2 "12"</code></pre>
+<p><code>-g</code> shows every match of the line, <code>-i</code> ignores
+case and <code>-r '$2/${year}'</code> adds the line after the replacement.
+A pattern that does not parse says the column, with a <code>^</code> under
+it; nothing matching exits 1.</p>
+
 <h2>Reminders and commands for later</h2>
 <p><code>remind 10m stretch your legs</code> says so at the prompt when the
 time comes, and on the desktop the way <code>[plugins.bgnotify] method</code>
