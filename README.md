@@ -447,6 +447,16 @@ threshold_ms = 3000
 restore = true           # a new terminal opens where the last one was, pushd stack too
 ```
 
+#### Sharing the screen
+
+`present` (or `hzksh present`, which outside hzksh opens a shell in this
+mode) is for demos and calls: the prompt shows only the last folder, never
+the user, host or start of the path; history suggestions stop; `env` and
+`export -p` mask values that look like secrets; and the lines run are not
+saved to the history file. A small `● present` mark shows it is on and
+`present off` ends it. `[present] auto = true` turns it on by itself in a
+shell `hzksh record` is recording.
+
 #### Environment profiles
 
 A profile is a set of variables you switch together. `profile use work`
@@ -739,7 +749,7 @@ fill = "·"
 ## Shell builtins
 
 `cd` (`-L` keeps symbolic links in the path, `CDPATH` is searched for
-plain names), `pwd` (`-P`), `echo`, `export`, `unset`, `envs` (the exported variables in a picker, secrets masked: Enter edits with `vared`, Alt+C copies, Del unsets), `alias`, `unalias`, `abbr`, `bind`, `snip` (saved commands with blanks: Alt+S puts one in the line, Tab goes to its next blank), `recent` (files named by recent commands in this folder that still exist; Enter opens one in the editor, Alt+R puts one in the line), `profile` (`profile use work` exports the variables of `[profiles.work]`, `profile off` puts them back), `with` (API keys read from `pass`, `secret-tool` or `op` only for the command that needs them), `remind` / `later` (a reminder or a command after a delay), `port` (what listens on a port, and an offer to stop it; Tab after `kill` offers processes by name), `mark` / `marks` / `unmark` (`cd @name` goes to a marked directory from anywhere), `explain` (what each option, pipe and redirection of a line does, from the man pages installed; Alt+W shows the summary of the command under the cursor),
+plain names), `pwd` (`-P`), `echo`, `export`, `unset`, `envs` (the exported variables in a picker, secrets masked: Enter edits with `vared`, Alt+C copies, Del unsets), `alias`, `unalias`, `abbr`, `bind`, `snip` (saved commands with blanks: Alt+S puts one in the line, Tab goes to its next blank), `recent` (files named by recent commands in this folder that still exist; Enter opens one in the editor, Alt+R puts one in the line), `profile` (`profile use work` exports the variables of `[profiles.work]`, `profile off` puts them back), `present` (presentation mode for sharing the screen; `present off` ends it), `with` (API keys read from `pass`, `secret-tool` or `op` only for the command that needs them), `remind` / `later` (a reminder or a command after a delay), `port` (what listens on a port, and an offer to stop it; Tab after `kill` offers processes by name), `mark` / `marks` / `unmark` (`cd @name` goes to a marked directory from anywhere), `explain` (what each option, pipe and redirection of a line does, from the man pages installed; Alt+W shows the summary of the command under the cursor),
 `source` / `.`, `test` / `[` (with `-a`, `-o`, `!` and parentheses), `type` (`-a`, `-t`), `command` (`-v`, `-V`),
 `hash`, `rehash`, `reload`, `jobs`, `fg`, `bg`, `wait` (`-n` for the
 first to end), `kill` (`%1`),

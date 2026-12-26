@@ -366,6 +366,10 @@ pub fn export(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
             .collect();
         exported.sort_unstable();
         for (name, value) in exported {
+            let value = match crate::present::on() {
+                true => crate::present::masked(&shell.secrets, name, value),
+                false => value,
+            };
             writeln!(io.stdout, "export {name}={}", quote(value)).map_err(io_error)?;
         }
         return Ok(0);

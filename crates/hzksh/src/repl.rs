@@ -429,6 +429,10 @@ fn separator_line(shell: &Shell) -> String {
 
 /// The working directory for the title, with `~` for home.
 fn title_dir(shell: &Shell) -> String {
+    if crate::present::on() {
+        let home = shell.var("HOME").map(PathBuf::from);
+        return crate::present::short_dir(&shell.cwd, home.as_deref());
+    }
     let cwd = shell.cwd.to_string_lossy().into_owned();
     let Some(home) = shell.var("HOME").filter(|home| !home.is_empty()) else {
         return cwd;
@@ -1285,6 +1289,7 @@ fn interactive(shell: &mut Shell) -> i32 {
     if marks {
         editor = editor.with_semantic_markers(Some(reedline::Osc133Markers::boxed()));
     }
+    crate::present::start(shell);
     let mut watch = ConfigWatch::new(shell);
     let mut first_prompt = true;
     let mut applied: Option<EditorInputs> = None;

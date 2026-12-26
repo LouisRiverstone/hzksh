@@ -79,6 +79,7 @@ commands:
   configure                pick the prompt's look step by step
   keys                     every key that does something: the shell's, the plugins', yours
   record [FILE]            save this session as an asciicast file to replay later
+  present                  a shell in presentation mode, for sharing the screen
   config get|set|unset KEY change one setting (`config set prompt.lines 1`), checked
   config edit|path|reset   open config.toml, print where it is, back to the default
   icons                    every icon in its forms, to check the font
