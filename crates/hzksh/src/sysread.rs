@@ -117,6 +117,158 @@ fn squeeze(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// A network interface as `/sys/class/net` describes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Link {
+    pub name: String,
+    /// Turned on (`IFF_UP`) and not reported down.
+    pub up: bool,
+    /// The hardware address; None for loopback and tunnels.
+    pub mac: Option<String>,
+}
+
+/// What `/etc/resolv.conf` names.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Resolver {
+    pub servers: Vec<String>,
+    pub search: Vec<String>,
+    /// Behind systemd-resolved's stub (`127.0.0.53`): the servers it asks.
+    pub upstream: Vec<String>,
+}
+
+fn resolv_conf(text: &str) -> (Vec<String>, Vec<String>) {
+    let mut servers = Vec::new();
+    let mut search = Vec::new();
+    for line in text.lines() {
+        let mut words = line.split_whitespace();
+        match words.next() {
+            Some("nameserver") => servers.extend(words.next().map(str::to_owned)),
+            Some("search" | "domain") => search.extend(words.map(str::to_owned)),
+            _ => {}
+        }
+    }
+    search.dedup();
+    (servers, search)
+}
+
+impl Root {
+    /// The interfaces in `/sys/class/net`, sorted by name, loopback last.
+    pub fn links(&self) -> Vec<Link> {
+        let dir = self.path("/sys/class/net");
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort_by_key(|name| (name == "lo", name.clone()));
+        names
+            .into_iter()
+            .map(|name| {
+                let field = |file: &str| {
+                    self.read(&format!("/sys/class/net/{name}/{file}"))
+                        .map(|text| text.trim().to_owned())
+                };
+                let flags = field("flags")
+                    .and_then(|hex| u32::from_str_radix(hex.trim_start_matches("0x"), 16).ok())
+                    .unwrap_or(0);
+                let up = flags & 1 == 1 && field("operstate").as_deref() != Some("down");
+                let mac = field("address")
+                    .filter(|mac| !mac.is_empty() && mac.chars().any(|c| c != '0' && c != ':'));
+                Link { name, up, mac }
+            })
+            .collect()
+    }
+
+    /// Each default route: the interface and the gateway, IPv4 from
+    /// `/proc/net/route`, then IPv6 from `/proc/net/ipv6_route`.
+    pub fn gateways(&self) -> Vec<(String, std::net::IpAddr)> {
+        let mut found = Vec::new();
+        let table = self.read("/proc/net/route").unwrap_or_default();
+        for line in table.lines().skip(1) {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            let [iface, destination, gateway, ..] = fields.as_slice() else {
+                continue;
+            };
+            let Ok(raw) = u32::from_str_radix(gateway, 16) else {
+                continue;
+            };
+            if *destination == "00000000" && raw != 0 {
+                let address = std::net::Ipv4Addr::from(raw.to_le_bytes());
+                found.push(((*iface).to_owned(), address.into()));
+            }
+        }
+        let table = self.read("/proc/net/ipv6_route").unwrap_or_default();
+        for line in table.lines() {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            let [destination, prefix, _, _, hop, .., iface] = fields.as_slice() else {
+                continue;
+            };
+            let zero = |hex: &str| hex.bytes().all(|b| b == b'0');
+            if !zero(destination) || *prefix != "00" || zero(hop) || *iface == "lo" {
+                continue;
+            }
+            let Ok(raw) = u128::from_str_radix(hop, 16) else {
+                continue;
+            };
+            let address = std::net::IpAddr::from(std::net::Ipv6Addr::from(raw));
+            if !found.contains(&((*iface).to_owned(), address)) {
+                found.push(((*iface).to_owned(), address));
+            }
+        }
+        found
+    }
+
+    /// The name servers and search domains in use; behind systemd-resolved
+    /// also the servers it forwards to.
+    pub fn resolver(&self) -> Resolver {
+        let (servers, search) = resolv_conf(&self.read("/etc/resolv.conf").unwrap_or_default());
+        let upstream = match servers.iter().any(|server| server == "127.0.0.53") {
+            true => {
+                resolv_conf(
+                    &self
+                        .read("/run/systemd/resolve/resolv.conf")
+                        .unwrap_or_default(),
+                )
+                .0
+            }
+            false => Vec::new(),
+        };
+        Resolver {
+            servers,
+            search,
+            upstream,
+        }
+    }
+}
+
+/// Every address of every interface, with its prefix length (`getifaddrs`,
+/// a call into the C library: nothing runs).
+pub fn addresses() -> Vec<(String, std::net::IpAddr, u32)> {
+    let Ok(found) = nix::ifaddrs::getifaddrs() else {
+        return Vec::new();
+    };
+    found
+        .filter_map(|entry| {
+            let address = entry.address?;
+            let mask = entry.netmask;
+            if let Some(v4) = address.as_sockaddr_in() {
+                let prefix = mask
+                    .as_ref()
+                    .and_then(|mask| mask.as_sockaddr_in())
+                    .map_or(32, |mask| u32::from(mask.ip()).count_ones());
+                return Some((entry.interface_name, v4.ip().into(), prefix));
+            }
+            let v6 = address.as_sockaddr_in6()?;
+            let prefix = mask
+                .as_ref()
+                .and_then(|mask| mask.as_sockaddr_in6())
+                .map_or(128, |mask| u128::from(mask.ip()).count_ones());
+            Some((entry.interface_name, v6.ip().into(), prefix))
+        })
+        .collect()
+}
+
 /// The size of the file system holding a path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Space {

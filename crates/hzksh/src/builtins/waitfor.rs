@@ -121,7 +121,7 @@ fn process_alive(pid: i32) -> bool {
 }
 
 /// `http://host:port/path` as (host, port, path).
-fn http_parts(url: &str) -> Option<(String, u16, String)> {
+pub(super) fn http_parts(url: &str) -> Option<(String, u16, String)> {
     let rest = url.strip_prefix("http://")?;
     let (authority, path) = match rest.find('/') {
         Some(at) => (&rest[..at], &rest[at..]),
@@ -145,7 +145,7 @@ fn http_parts(url: &str) -> Option<(String, u16, String)> {
 }
 
 /// The status of a response's first line, `HTTP/1.1 200 OK`.
-fn http_status(first_line: &str) -> Option<u16> {
+pub(super) fn http_status(first_line: &str) -> Option<u16> {
     let mut words = first_line.split_whitespace();
     words.next().filter(|word| word.starts_with("HTTP/"))?;
     words.next()?.parse().ok()
