@@ -103,6 +103,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Copies a file or folder to FILE.YYYYMMDD-HHMMSS.bak; -r puts the newest copy back.",
     ),
     (
+        "rename",
+        "rename [-n] [-y] 's/OLD/NEW/[gi]' FILE... | rename -e [FILE...]",
+        "Renames many files by an expression or in the editor, showing each change and asking first; undo takes it back.",
+    ),
+    (
         "vared",
         "vared NAME",
         "Edits the value of a variable in the line editor.",

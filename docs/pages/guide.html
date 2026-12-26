@@ -466,6 +466,21 @@ max_size = "500MB"          # copies kept under ~/.local/share/hzksh/undo, 7 day
 newest copy back, and <code>undo</code> takes that back too. A folder being
 replaced goes to the trash first.</p>
 
+<h3 id="rename">Renaming many files</h3>
+<p><code>rename 's/IMG_/photo-/' *.jpg</code> changes the names by an expression
+(<code>g</code> for every match, <code>i</code> to ignore case, <code>\1</code> or
+<code>$1</code> for a group, <code>&amp;</code> for the match); <code>rename -e</code>
+opens the names in <code>$VISUAL</code> or <code>$EDITOR</code>, one per line (with no
+files, those of the current folder). Either way it shows each
+<code>old → new</code> and asks first (<code>-y</code> does not ask, <code>-n</code>
+only shows). Only the last part of each path changes. Two names that would
+become one, or a new name already taken, stop it before anything moves; a cycle
+like <code>a → b</code> with <code>b → a</code> goes through temporary names.
+<code>undo</code> gives all the old names back at once.</p>
+<p>Any other use, such as <code>rename FROM TO FILE…</code>, runs the system's
+<code>rename</code> program, and <code>command -p rename</code> or
+<code>/usr/bin/rename</code> always does.</p>
+
 <h2 id="output">The output of the last command</h2>
 <p>With <code>keep_output = true</code> under <code>[terminal]</code>, the shell
 keeps what each of the last five command lines wrote (up to 128 KB each, the

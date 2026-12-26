@@ -86,6 +86,13 @@ name = "简体中文"
 "is the current directory or holds it, kept" = "是当前目录或包含当前目录，已保留"
 "nothing to undo" = "没有可撤销的操作"
 "is not a file or folder" = "不是文件也不是文件夹"
+"not an expression like s/OLD/NEW/" = "不是 s/OLD/NEW/ 形式的表达式"
+"an empty name" = "空名称"
+"the editor did not finish well; nothing renamed" = "编辑器没有正常结束；没有重命名任何文件"
+"nothing renamed" = "没有重命名任何文件"
+"no name changes" = "没有名称发生变化"
+"not a terminal to ask in; -y renames without asking" = "没有可以询问的终端；-y 不询问直接重命名"
+"the record is damaged" = "记录已损坏"
 
 [messages]
 "[history] max_entries: not a number above 0: {value}" = "[history] max_entries：不是大于 0 的数：{value}"
@@ -267,6 +274,13 @@ name = "简体中文"
 "undone: {command}" = "已撤销：{command}"
 "no backup of {name}" = "没有 {name} 的备份"
 "the old {name} went to the trash" = "旧的 {name} 已移到回收站"
+"unknown flag {flag}" = "未知标志 {flag}"
+"{name} holds a /" = "{name} 含有 /"
+"{first} and {second} would both be {name}" = "{first} 和 {second} 都会变成 {name}"
+"{name} exists already" = "{name} 已存在"
+"{name} holds a line break; use an expression" = "{name} 含有换行符；请使用表达式"
+"{lines} lines for {names} names; nothing renamed" = "{names} 个名称却有 {lines} 行；没有重命名任何文件"
+"rename {count} files? [y/N] " = "重命名 {count} 个文件？[y/N] "
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -665,6 +679,7 @@ name = "简体中文"
 "z: no previous directory" = "z: 没有上一个目录"
 "Puts back the last mv, rm, mkdir, chmod, chown or cp typed at the prompt; list shows the last 20." = "撤销在提示符下最后输入的 mv、rm、mkdir、chmod、chown 或 cp；list 显示最近 20 条。"
 "Copies a file or folder to FILE.YYYYMMDD-HHMMSS.bak; -r puts the newest copy back." = "把文件或文件夹复制为 FILE.YYYYMMDD-HHMMSS.bak；-r 恢复最新的副本。"
+"Renames many files by an expression or in the editor, showing each change and asking first; undo takes it back." = "用表达式或在编辑器中批量重命名文件，先显示每处更改并询问；undo 可撤销。"
 
 
 

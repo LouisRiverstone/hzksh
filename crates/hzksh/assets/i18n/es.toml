@@ -86,6 +86,13 @@ name = "español"
 "is the current directory or holds it, kept" = "es el directorio actual o lo contiene, se conserva"
 "nothing to undo" = "nada que deshacer"
 "is not a file or folder" = "no es un archivo ni una carpeta"
+"not an expression like s/OLD/NEW/" = "no es una expresión como s/VIEJO/NUEVO/"
+"an empty name" = "un nombre vacío"
+"the editor did not finish well; nothing renamed" = "el editor no terminó bien; no se renombró nada"
+"nothing renamed" = "no se renombró nada"
+"no name changes" = "ningún nombre cambia"
+"not a terminal to ask in; -y renames without asking" = "no hay terminal donde preguntar; -y renombra sin preguntar"
+"the record is damaged" = "el registro está dañado"
 
 [messages]
 "[history] max_entries: not a number above 0: {value}" = "[history] max_entries: no es un número mayor que 0: {value}"
@@ -267,6 +274,13 @@ name = "español"
 "undone: {command}" = "deshecho: {command}"
 "no backup of {name}" = "no hay copia de seguridad de {name}"
 "the old {name} went to the trash" = "el {name} anterior fue a la papelera"
+"unknown flag {flag}" = "opción desconocida {flag}"
+"{name} holds a /" = "{name} contiene una /"
+"{first} and {second} would both be {name}" = "{first} y {second} pasarían a ser ambos {name}"
+"{name} exists already" = "{name} ya existe"
+"{name} holds a line break; use an expression" = "{name} contiene un salto de línea; usa una expresión"
+"{lines} lines for {names} names; nothing renamed" = "{lines} líneas para {names} nombres; no se renombró nada"
+"rename {count} files? [y/N] " = "¿renombrar {count} archivos? [y/N] "
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia de directorio: el home sin argumento, el anterior con -, CDPATH para nombres simples. -L conserva los enlaces simbólicos en la ruta."
@@ -665,6 +679,7 @@ name = "español"
 "z: no previous directory" = "z: no hay directorio anterior"
 "Puts back the last mv, rm, mkdir, chmod, chown or cp typed at the prompt; list shows the last 20." = "Deshace el último mv, rm, mkdir, chmod, chown o cp escrito en el prompt; list muestra los últimos 20."
 "Copies a file or folder to FILE.YYYYMMDD-HHMMSS.bak; -r puts the newest copy back." = "Copia un archivo o carpeta a ARCHIVO.AAAAMMDD-HHMMSS.bak; -r restaura la copia más reciente."
+"Renames many files by an expression or in the editor, showing each change and asking first; undo takes it back." = "Renombra muchos archivos con una expresión o en el editor, mostrando cada cambio y preguntando antes; undo lo deshace."
 
 
 

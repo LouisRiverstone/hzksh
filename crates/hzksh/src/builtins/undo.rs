@@ -672,33 +672,93 @@ pub fn after(shell: &mut Shell) {
     let (_, max) = settings(shell);
     for planned in std::mem::take(&mut shell.undo.planned) {
         let actions: Vec<Value> = planned.actions.iter().filter_map(changed).collect();
-        let folder = planned.store.join(&planned.id);
-        if actions.is_empty() {
-            let _ = std::fs::remove_dir_all(&folder);
-            continue;
-        }
-        let bytes = folder_size(&folder);
-        let time = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |since| since.as_secs());
-        let record = json!({
-            "time": time,
-            "cwd": text(&planned.cwd),
-            "line": planned.line,
-            "bytes": bytes,
-            "actions": actions,
-        });
-        let saved = hzksh_api::paths::create_private_dir(&planned.store).and_then(|()| {
-            crate::fsx::write_atomic(
-                &planned.store.join(format!("{}.json", planned.id)),
-                record.to_string().as_bytes(),
-            )
-        });
-        if saved.is_err() {
-            let _ = std::fs::remove_dir_all(&folder);
-        }
+        save(
+            &planned.store,
+            &planned.id,
+            &planned.cwd,
+            &planned.line,
+            actions,
+        );
         prune(&planned.store, max);
     }
+}
+
+/// Writes the record of one command; with no actions, drops its copies.
+fn save(store: &Path, id: &str, cwd: &Path, line: &str, actions: Vec<Value>) {
+    let folder = store.join(id);
+    if actions.is_empty() {
+        let _ = std::fs::remove_dir_all(&folder);
+        return;
+    }
+    let time = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    let record = json!({
+        "time": time,
+        "cwd": text(cwd),
+        "line": line,
+        "bytes": folder_size(&folder),
+        "actions": actions,
+    });
+    let saved = hzksh_api::paths::create_private_dir(store).and_then(|()| {
+        crate::fsx::write_atomic(
+            &store.join(format!("{id}.json")),
+            record.to_string().as_bytes(),
+        )
+    });
+    if saved.is_err() {
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+}
+
+/// Saves names changed together (`rename`): `undo` gives them all back
+/// at once, cycles too.
+pub fn note_renames(shell: &Shell, line: &str, pairs: &[(PathBuf, PathBuf)]) {
+    let (enabled, max) = settings(shell);
+    let Some(store) = store(shell).filter(|_| enabled) else {
+        return;
+    };
+    let pairs: Vec<Value> = pairs
+        .iter()
+        .filter_map(|(from, to)| Some(json!([text(from), text(to), stamp(to)?.json()])))
+        .collect();
+    let action = json!({"kind": "rename", "pairs": pairs});
+    save(&store, &new_id(), &shell.cwd, line, vec![action]);
+    prune(&store, max);
+}
+
+/// `(from, to, after)` of a `rename` record.
+fn renamed(action: &Value) -> Vec<(PathBuf, PathBuf, Option<Stamp>)> {
+    action
+        .get("pairs")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|pair| {
+            let from = crate::bytes::path(pair.get(0)?.as_str()?);
+            let to = crate::bytes::path(pair.get(1)?.as_str()?);
+            Some((from, to, pair.get(2).and_then(Stamp::from_json)))
+        })
+        .collect()
+}
+
+fn rename_refusal(action: &Value) -> Option<String> {
+    let pairs = renamed(action);
+    let names: HashSet<&PathBuf> = pairs.iter().map(|(_, to, _)| to).collect();
+    pairs.iter().find_map(|(from, to, after)| {
+        let same = after
+            .zip(stamp(to))
+            .is_some_and(|(after, now)| after.matches(&now));
+        if !same {
+            let shown = text(to);
+            return Some(
+                tr(&format!("{shown} changed after the command, left as it is")).into_owned(),
+            );
+        }
+        (from.symlink_metadata().is_ok() && !names.contains(from))
+            .then(|| tr(&format!("{} exists again, left as it is", text(from))).into_owned())
+    })
 }
 
 fn folder_size(dir: &Path) -> u64 {
@@ -847,7 +907,12 @@ fn prune(store: &Path, max: u64) {
 /// the folders the same command made.
 fn refusal(action: &Value, folder: &Path, created: &HashSet<PathBuf>) -> Option<String> {
     let kind = action.get("kind").and_then(Value::as_str).unwrap_or("");
-    let path = path_of(action, if kind == "move" { "to" } else { "path" })?;
+    if kind == "rename" {
+        return rename_refusal(action);
+    }
+    let Some(path) = path_of(action, if kind == "move" { "to" } else { "path" }) else {
+        return Some(tr("the record is damaged").into_owned());
+    };
     let shown = text(&path);
     let changed = || {
         let after = action.get("after").and_then(Stamp::from_json);
@@ -960,6 +1025,13 @@ fn apply(action: &Value, folder: &Path) -> std::io::Result<()> {
             None => Ok(()),
         },
         "mkdir" => std::fs::remove_dir(&path),
+        "rename" => {
+            let back: Vec<(PathBuf, PathBuf)> = renamed(action)
+                .into_iter()
+                .map(|(from, to, _)| (to, from))
+                .collect();
+            super::rename::move_all(&back).map_err(std::io::Error::other)
+        }
         "mode" => std::fs::set_permissions(
             &path,
             std::fs::Permissions::from_mode(number("mode").unwrap_or(0o644)),
