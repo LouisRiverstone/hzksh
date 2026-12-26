@@ -141,43 +141,53 @@ pub fn every(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
         return Err(usage(USAGE));
     }
     let typed = interval;
+    // `every 0` would run it again and again with no pause.
     let interval = duration(interval)
+        .filter(|interval| !interval.is_zero())
         .ok_or_else(|| usage(&format!("every: {interval}: not a time like 2s or 500ms")))?;
     let code = code(command);
-    let file = std::env::temp_dir().join(format!("hzksh-every-{}", std::process::id()));
+    // A folder nobody else could have made first: a name in the shared
+    // temporary directory could be a link to one of the user's files.
+    let dir = crate::fsx::private_temp_dir("hzksh-every")
+        .map_err(|error| ShellError::new("EVERY_TEMP", error.to_string()))?;
+    let file = dir.join("output");
     let quoted = super::core::quote(&file.to_string_lossy());
     let screen =
         std::io::IsTerminal::is_terminal(&std::io::stdout()) && crate::error::no_color_unset();
     let mut previous: Option<String> = None;
     let mut runs = 0;
-    let status = loop {
-        let started = jiff::Zoned::now().strftime("%H:%M:%S").to_string();
-        let status = crate::exec::run_line(shell, &format!("{{ {code}\n}} > {quoted} 2>&1"));
-        let output = std::fs::read_to_string(&file).unwrap_or_default();
-        if screen {
-            write!(io.stdout, "\x1b[H\x1b[2J").map_err(io_error)?;
-        }
-        let header = format!("every {typed}: {code}    {started}");
-        writeln!(io.stdout, "{header}\n").map_err(io_error)?;
-        for (changed, line) in mark_changes(previous.as_deref(), &output) {
-            match changed && screen {
-                true => writeln!(io.stdout, "\x1b[7m{line}\x1b[27m"),
-                false => writeln!(io.stdout, "{line}"),
+    // A write that fails ends the loop too: the folder goes either way.
+    let mut run = || -> Result<i32, ShellError> {
+        Ok(loop {
+            let started = jiff::Zoned::now().strftime("%H:%M:%S").to_string();
+            let status = crate::exec::run_line(shell, &format!("{{ {code}\n}} > {quoted} 2>&1"));
+            let output = std::fs::read_to_string(&file).unwrap_or_default();
+            if screen {
+                write!(io.stdout, "\x1b[H\x1b[2J").map_err(io_error)?;
             }
-            .map_err(io_error)?;
-        }
-        io.stdout.flush().map_err(io_error)?;
-        previous = Some(output);
-        runs += 1;
-        if times.is_some_and(|times| runs >= times) {
-            break status;
-        }
-        if !pause(interval) {
-            break jobs::STATUS_INTERRUPTED;
-        }
+            let header = format!("every {typed}: {code}    {started}");
+            writeln!(io.stdout, "{header}\n").map_err(io_error)?;
+            for (changed, line) in mark_changes(previous.as_deref(), &output) {
+                match changed && screen {
+                    true => writeln!(io.stdout, "\x1b[7m{line}\x1b[27m"),
+                    false => writeln!(io.stdout, "{line}"),
+                }
+                .map_err(io_error)?;
+            }
+            io.stdout.flush().map_err(io_error)?;
+            previous = Some(output);
+            runs += 1;
+            if times.is_some_and(|times| runs >= times) {
+                break status;
+            }
+            if !pause(interval) {
+                break jobs::STATUS_INTERRUPTED;
+            }
+        })
     };
-    let _ = std::fs::remove_file(&file);
-    Ok(status)
+    let status = run();
+    let _ = std::fs::remove_dir_all(&dir);
+    status
 }
 
 /// `retry [-n TIMES] [-d DELAY] COMMAND`: runs the command until it works,
