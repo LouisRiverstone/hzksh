@@ -472,3 +472,28 @@ fn otp_keeps_the_secret_in_the_keyring_and_prints_codes() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn net_lists_loopback_and_asks_only_the_configured_address() {
+    let dir = scratch("net");
+    let config = dir.join(".config/hzksh");
+    std::fs::create_dir_all(&config).unwrap();
+    // Port 9 (discard) on this machine: nothing goes out to the network.
+    std::fs::write(
+        config.join("config.toml"),
+        "[net]\npublic_ip_url = \"http://127.0.0.1:9/\"\n",
+    )
+    .unwrap();
+    let output = run(
+        &dir,
+        "net | grep -c '^lo  *up'; net --public >/dev/null; echo \"status $?\"; PATH=/nonexistent net bogus; echo \"status $?\"",
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(stdout, "1\nstatus 1\nstatus 1\n");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("net: http://127.0.0.1:9/ did not answer with an address"),
+        "{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

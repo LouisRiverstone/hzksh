@@ -354,3 +354,32 @@ WSL): no program runs. Windows' version is the exception: it is asked to the
 registry the first time and kept. Memory or disk past 90% is painted in the
 error color. <code>sysinfo --json</code> prints the same as one JSON object,
 with sizes in bytes and the uptime in seconds.</p>
+
+<h2 id="net">Network</h2>
+<p><code>net</code> lists each interface that is up or has an address, with
+its state, hardware address and addresses (IPv4 first), then the default
+gateways, the name servers in use and the search domains:</p>
+<pre><code>eth0  up  00:15:5d:15:b9:88
+      172.28.147.26/20
+      fe80::215:5dff:fe15:b988/64
+lo    up
+      127.0.0.1/8
+      ::1/128
+
+gateway  172.28.144.1 (eth0)
+dns      127.0.0.53 (systemd-resolved, asking 1.1.1.1, 9.9.9.9)
+wsl      NAT networking: Windows is 172.28.144.1 from here</code></pre>
+<p>It reads <code>/sys/class/net</code>, <code>/proc/net/route</code>,
+<code>/proc/net/ipv6_route</code> and <code>/etc/resolv.conf</code> (and,
+behind systemd-resolved, the servers it forwards to); the addresses come
+from the C library's <code>getifaddrs</code>. No program runs and nothing
+goes out to the network. Under WSL the last line says whether the network is
+NAT or mirrored (from <code>networkingMode</code> in
+<code>.wslconfig</code>) and the address Windows has from inside.</p>
+<p><code>net --public</code> also asks for the public address, the only time
+<code>net</code> uses the network. It asks
+<code>[net] public_ip_url</code> (<code>https://api.ipify.org</code> by
+default), which must answer with the address alone: an <code>http://</code>
+address is asked by the shell itself, an <code>https://</code> one through
+<code>curl</code> or <code>wget</code>. When no address comes back in 5
+seconds, <code>net</code> says so and exits 1.</p>

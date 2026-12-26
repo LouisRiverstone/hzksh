@@ -45,6 +45,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("color", "color '#ff8800'"),
     ("rx", "rx -g '(?<key>\\w+)=(\\d+)' 'a=1 b=2'"),
     ("sysinfo", "sysinfo --json"),
+    ("net", "net --public"),
     ("sizes", "sizes ~/projects"),
     ("scratch", "scratch keep ~/projects/demo"),
     ("up", "up src"),
