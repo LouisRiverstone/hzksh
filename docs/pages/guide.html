@@ -374,6 +374,13 @@ env diff                      # exported variables added (+), changed (~), remov
 <code>~/.hzkshrc</code> leaves <code>$PATH</code> as it was. A changed
 <code>*PATH</code> in <code>env diff</code> shows only the directories added and
 removed.</p>
+<p>The usual shell variables are set: <code>$RANDOM</code> and
+<code>$SRANDOM</code>, <code>$SECONDS</code>, <code>$PPID</code>,
+<code>$LINENO</code>, <code>$EPOCHSECONDS</code>, <code>$UID</code>,
+<code>$HOSTNAME</code>, <code>$HOSTTYPE</code>, <code>$OSTYPE</code>,
+<code>$COLUMNS</code> and <code>$LINES</code>. <code>$BASHPID</code> is the
+process running the command, which differs from <code>$$</code> in a
+subshell.</p>
 
 <p>Tab knows a few more corners: <code>chmod &lt;Tab&gt;</code> offers the
 usual modes (<code>+x</code>, <code>644</code>, <code>755</code>…) with what each
