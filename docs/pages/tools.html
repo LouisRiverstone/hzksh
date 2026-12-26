@@ -239,3 +239,19 @@ done and the time left. <code>meter -l</code> counts lines instead
 in pieces, so a file of any size takes the same memory. When stderr is not a
 terminal it only copies, and when the reader stops early
 (<code>meter x | head</code>) it stops too.</p>
+
+<h2 id="loc">Lines of code</h2>
+<p><code>loc</code> (or <code>loc src</code>) counts, for each language,
+the files and their lines of code, of comment and blank, most code first,
+with the total at the end:</p>
+<pre><code>language  files   code  comment  blank
+Rust         96  41210     3120   5034
+TOML         12    310       64     40
+total       108  41520     3184   5074</code></pre>
+<p>In a git repository the files are the ones git lists (tracked, or new and
+not ignored), so <code>.gitignore</code> is followed exactly as git reads it;
+elsewhere every file below, hidden folders left out. Files are read side by
+side, one thread per CPU, and in pieces, so a big file or a very long line
+takes no more memory; binary files are skipped. A line with code and a
+comment counts as code. <code>loc --json</code> prints the same as
+<code>{"languages": [...], "total": {...}}</code> for scripts.</p>

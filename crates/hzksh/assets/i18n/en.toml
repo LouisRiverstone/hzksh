@@ -140,6 +140,8 @@ phrases = [
 ]
 
 messages = [
+  "loc: {path} is not a folder",
+  "loc: no source file in {path}",
   "{count} lines",
   "{count} lines/s",
   "{time} left",
@@ -379,6 +381,13 @@ messages = [
 whole = [
   "Makes a new empty folder in ~/.cache/hzksh/scratch, named by the date and a number, and goes into it. scratch list shows them, the newest first, with size and age; Enter goes into one. scratch keep moves the one you are in to ~/scratch, or to DEST, and follows it. hzksh clean lists the ones untouched for 7 days.",
   "Goes up N folders (one by default), or up to the nearest folder above named NAME; Tab after up offers the names of the folders above.",
+  "language",
+  "files",
+  "code",
+  "comment",
+  "blank",
+  "total",
+  "Counts files and lines of code, of comment and blank by language in FOLDER (the current one by default), most code first, reading the files side by side and in pieces. In a git repository the files are the ones git lists, so .gitignore is followed; elsewhere every file below, hidden folders left out. --json prints the same for scripts.",
   "Lists your crontab's lines and the timers of systemd, the soonest first, each with when it runs next (tomorrow 09:00) and how the last run of a timer went; Del removes a crontab line after asking. cron add shows the line and its next three runs and writes it only after you agree (-y skips the question); the schedule is five fields, @hourly and the like, or words such as 'every day 9:00' or 'every 15 minutes'. cron rm picks a line to remove. Piped, prints the list.",
   "Copies its input (FILE, or standard input) to its output unchanged and shows on stderr how much went through, how fast and for how long; reading a file, also a bar, the share done and the time left. -l counts lines. Away from a terminal it only copies.",
   "Turns on presentation mode, for sharing the screen: the prompt hides the user, the host and the start of paths, history suggestions stop, env and export -p mask values that look like secrets, and the lines run are not saved to the history file. A small mark in the prompt shows it is on; present off ends it. hzksh present does the same, and outside hzksh opens a shell in that mode. [present] auto = true turns it on in a shell hzksh record is recording.",
