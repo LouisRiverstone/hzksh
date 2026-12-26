@@ -2,6 +2,7 @@
 name = "日本語"
 
 [phrases]
+"gconf: not in a git repository" = "gconf: git リポジトリの中ではありません"
 "secret (base32 or otpauth:// URL, not shown): " = "シークレット（base32 または otpauth:// URL、表示されません）: "
 "otp: no place to keep the secret: install pass (with pass init) or secret-tool (libsecret-tools)" = "otp: シークレットの保存先がありません: pass（pass init 済み）か secret-tool（libsecret-tools）をインストールしてください"
 "the secret is not base32 (letters A-Z and digits 2-7)" = "シークレットが base32 ではありません（A-Z の文字と 2-7 の数字）"
@@ -156,6 +157,10 @@ name = "日本語"
 "could not copy to the clipboard" = "クリップボードにコピーできませんでした"
 
 [messages]
+"{count} conflicts" = "{count} 件の衝突"
+"no conflicts left: {command} goes on" = "衝突は残っていません: {command} で続けます"
+"gconf: {path} has a conflict that is not closed; open it with Enter" = "gconf: {path} に閉じていない衝突があります。Enter で開いてください"
+"{path} has no conflicts left: git add it?" = "{path} の衝突はなくなりました。git add しますか?"
 "otp: {name}: a name is letters, digits, -, _ and ." = "otp: {name}: 名前に使えるのは英字、数字、-、_、. です"
 "otp: {program} did not keep the secret; nothing changed" = "otp: {program} がシークレットを保存しませんでした。何も変わっていません"
 "otp: saved {id}; otp {id} shows its code" = "otp: {id} を保存しました。otp {id} でコードを表示します"
@@ -416,6 +421,13 @@ name = "日本語"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: 正しいパターンではありません: {reason}"
 
 [whole]
+"no markers left" = "マーカーなし"
+"1 conflict" = "1 件の衝突"
+"no conflicts left" = "衝突は残っていません"
+"keep ours" = "自分側を採用"
+"keep theirs" = "相手側を採用"
+"conflicts" = "衝突"
+"usage: gconf" = "使い方: gconf"
 "copied" = "コピーしました"
 "Codes of two-factor authentication (TOTP, RFC 6238). otp add NAME asks for the secret, base32 or the otpauth:// URL of the QR code, without showing it, keeps it in pass or the system keyring (secret-tool) and names it under [secrets] as OTP_NAME. otp NAME prints the current code with the seconds it has left; -c also copies it. otp alone opens a picker of the names. SHA-1, SHA-256 and SHA-512, 6 to 10 digits." = "二要素認証のコード（TOTP、RFC 6238）。otp add NAME はシークレット（base32 または QR コードの otpauth:// URL）を表示せずに尋ね、pass かシステムのキーリング（secret-tool）に保存し、[secrets] に OTP_NAME として登録します。otp NAME は現在のコードと残り秒数を表示し、-c でコピーもします。otp だけなら名前のピッカーを開きます。SHA-1、SHA-256、SHA-512、6〜10 桁に対応。"
 "up" = "有効"

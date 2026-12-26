@@ -7,6 +7,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 mod aliases;
+mod conflicts;
 mod picker;
 mod staging;
 
@@ -39,6 +40,7 @@ impl Plugin for Git {
         registry.command("gadd", staging::Add);
         registry.command("grestore", staging::Restore);
         registry.command("gfixup", staging::Fixup);
+        registry.command("gconf", conflicts::Conflicts);
         Ok(())
     }
 }
