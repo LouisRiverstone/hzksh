@@ -379,11 +379,19 @@ path rm ~/old/bin
 path list                     # marks (missing) and (again)
 path clean                    # drops missing and repeated directories
 vared PATH                    # edit a value in the line editor
+envs                          # the exported variables in a list, secrets masked
 env diff                      # exported variables added (+), changed (~), removed (-) since the shell started</code></pre>
 <p>Because <code>path add</code> never writes a directory twice, reloading
 <code>~/.hzkshrc</code> leaves <code>$PATH</code> as it was. A changed
 <code>*PATH</code> in <code>env diff</code> shows only the directories added and
 removed.</p>
+<p><code>envs</code> shows each exported variable with its value beside it,
+and the whole value (a folder a line for <code>PATH</code>) on the right.
+Values that look like secrets, by the same patterns that keep a line out of
+the history (<code>*_TOKEN</code>, <code>*_PASSWORD</code>, <code>ghp_…</code>,
+<code>AKIA…</code>), show as <code>••••••</code>. Enter edits the variable with
+<code>vared</code>, Alt+C copies its real value and Del unsets it.
+<code>envs | grep AWS</code> prints the list, masked the same way.</p>
 <p>The usual shell variables are set: <code>$RANDOM</code> and
 <code>$SRANDOM</code>, <code>$SECONDS</code>, <code>$PPID</code>,
 <code>$LINENO</code>, <code>$EPOCHSECONDS</code>, <code>$UID</code>,
