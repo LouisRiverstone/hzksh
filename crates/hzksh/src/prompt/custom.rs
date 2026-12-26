@@ -239,6 +239,30 @@ impl Segment for HistNumber {
     }
 }
 
+/// `profile`: the environment profile on (`profile use`, `[profiles]
+/// dirs`), from `$HZKSH_PROFILE`.
+pub struct ProfileName;
+
+impl Segment for ProfileName {
+    fn name(&self) -> &'static str {
+        "profile"
+    }
+
+    fn side(&self) -> Side {
+        Side::Right
+    }
+
+    fn applies(&self, ctx: &PromptCtx<'_>) -> bool {
+        (ctx.env)(crate::profiles::VAR).is_some_and(|name| !name.is_empty())
+    }
+
+    fn render(&self, ctx: &PromptCtx<'_>) -> Result<Option<SegmentOut>, PluginError> {
+        Ok((ctx.env)(crate::profiles::VAR)
+            .filter(|name| !name.is_empty())
+            .map(|name| SegmentOut::new(name, 172).icon("\u{25c6}")))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

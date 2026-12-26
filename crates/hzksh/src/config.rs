@@ -323,7 +323,7 @@ impl Config {
         for (key, value) in &self.table {
             // Checked by `custom_problems` and `secret_problems`: their
             // keys are named by the user.
-            if key == "segments" || key == "secrets" {
+            if key == "segments" || key == "secrets" || key == "profiles" {
                 continue;
             }
             let Some(table) = value.as_table() else {

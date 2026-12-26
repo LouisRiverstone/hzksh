@@ -447,6 +447,30 @@ threshold_ms = 3000
 restore = true           # a new terminal opens where the last one was, pushd stack too
 ```
 
+#### Environment profiles
+
+A profile is a set of variables you switch together. `profile use work`
+exports them, `profile off` puts every variable back exactly as it was
+(value and export flag), and `profile` lists the profiles, the one on
+marked with `*`. A profile with `dirs` turns on by itself inside those
+folders and off on leaving them; one turned on by hand stays wherever you
+go. The `profile` segment shows the one on.
+
+```toml
+[profiles.work]
+dirs = ["~/work/**"]               # on by itself in ~/work and below
+AWS_PROFILE = "work"
+KUBECONFIG = "~/.kube/work"        # ~/ is your home
+GIT_AUTHOR_EMAIL = "me@company.example"
+
+[git]
+identity = [{ dir = "~/oss/**", email = "me@example.org" }]
+```
+
+Before `git commit`, the shell asks when the email git would write is not
+the one expected: the profile's `GIT_AUTHOR_EMAIL`, else the first
+`[git] identity` rule whose `dir` takes in the current folder.
+
 ### Terminal integration
 
 hzksh tells the terminal the current directory, so a new tab or split opens
@@ -584,6 +608,7 @@ variables and files. When a segment needs to run a tool, such as
 | `vim_shell`, `mc`, `ranger`, `nnn`, `lf`, `yazi`, `xplr`, `chezmoi` | Shown when the shell runs inside one of these programs. |
 | `notes` | Open notes of the project (`note`, from the `notes` plugin). |
 | `todo`, `taskwarrior`, `timewarrior` | Open todo.txt tasks, pending Taskwarrior tasks, the Timewarrior interval being tracked. |
+| `profile` | The environment profile on (`profile use`, or a profile's `dirs`). |
 | `per_directory_history` | `local` while `Ctrl+G` limits history to the current directory. |
 | `pr` | The number and state of the current branch's pull or merge request: open, approved, CI failing, draft, merged. Asked to `gh` or `glab` in the background and kept 5 minutes; without them, or not logged in, it does not show. Off by default: add it to `[prompt] left` or `right`. |
 
@@ -714,7 +739,7 @@ fill = "·"
 ## Shell builtins
 
 `cd` (`-L` keeps symbolic links in the path, `CDPATH` is searched for
-plain names), `pwd` (`-P`), `echo`, `export`, `unset`, `envs` (the exported variables in a picker, secrets masked: Enter edits with `vared`, Alt+C copies, Del unsets), `alias`, `unalias`, `abbr`, `bind`, `snip` (saved commands with blanks: Alt+S puts one in the line, Tab goes to its next blank), `recent` (files named by recent commands in this folder that still exist; Enter opens one in the editor, Alt+R puts one in the line), `with` (API keys read from `pass`, `secret-tool` or `op` only for the command that needs them), `remind` / `later` (a reminder or a command after a delay), `port` (what listens on a port, and an offer to stop it; Tab after `kill` offers processes by name), `mark` / `marks` / `unmark` (`cd @name` goes to a marked directory from anywhere), `explain` (what each option, pipe and redirection of a line does, from the man pages installed; Alt+W shows the summary of the command under the cursor),
+plain names), `pwd` (`-P`), `echo`, `export`, `unset`, `envs` (the exported variables in a picker, secrets masked: Enter edits with `vared`, Alt+C copies, Del unsets), `alias`, `unalias`, `abbr`, `bind`, `snip` (saved commands with blanks: Alt+S puts one in the line, Tab goes to its next blank), `recent` (files named by recent commands in this folder that still exist; Enter opens one in the editor, Alt+R puts one in the line), `profile` (`profile use work` exports the variables of `[profiles.work]`, `profile off` puts them back), `with` (API keys read from `pass`, `secret-tool` or `op` only for the command that needs them), `remind` / `later` (a reminder or a command after a delay), `port` (what listens on a port, and an offer to stop it; Tab after `kill` offers processes by name), `mark` / `marks` / `unmark` (`cd @name` goes to a marked directory from anywhere), `explain` (what each option, pipe and redirection of a line does, from the man pages installed; Alt+W shows the summary of the command under the cursor),
 `source` / `.`, `test` / `[` (with `-a`, `-o`, `!` and parentheses), `type` (`-a`, `-t`), `command` (`-v`, `-V`),
 `hash`, `rehash`, `reload`, `jobs`, `fg`, `bg`, `wait` (`-n` for the
 first to end), `kill` (`%1`),

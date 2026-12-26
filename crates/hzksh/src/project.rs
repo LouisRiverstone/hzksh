@@ -29,7 +29,7 @@ pub(crate) const PROJECT_CONFIG_INVALID: &str = "PROJECT_CONFIG_INVALID";
 
 /// What was there before the project changed it.
 #[derive(Debug, Clone, PartialEq)]
-enum Before {
+pub(crate) enum Before {
     Alias(String, Option<String>),
     Abbr(String, Option<String>),
     /// The value and whether it was exported.
@@ -222,15 +222,7 @@ fn apply(shell: &mut Shell, settings: Settings) -> Vec<Before> {
         shell.abbreviations.insert(name, value);
     }
     for (name, value) in settings.env {
-        let old = shell
-            .vars
-            .get_var(&name)
-            .map(|var| (var.value.clone(), var.exported));
-        if shell.vars.is_readonly(&name) {
-            continue;
-        }
-        before.push(Before::Var(name.clone(), old));
-        shell.vars.export(&name, Some(&value));
+        before.extend(export(shell, &name, &value));
     }
     shell.projects.left = settings.left;
     shell.projects.right = settings.right;
@@ -238,7 +230,29 @@ fn apply(shell: &mut Shell, settings: Settings) -> Vec<Before> {
     before
 }
 
+/// Exports `name=value`, returning what to put back; `None` when the
+/// variable is read-only and stays as it is.
+pub(crate) fn export(shell: &mut Shell, name: &str, value: &str) -> Option<Before> {
+    if shell.vars.is_readonly(name) {
+        return None;
+    }
+    let old = shell
+        .vars
+        .get_var(name)
+        .map(|var| (var.value.clone(), var.exported));
+    shell.vars.export(name, Some(value));
+    Some(Before::Var(name.to_owned(), old))
+}
+
 fn undo(shell: &mut Shell, before: Vec<Before>) {
+    restore(shell, before);
+    shell.projects.left.clear();
+    shell.projects.right.clear();
+    shell.projects.snippets.clear();
+}
+
+/// Puts back what `before` holds, the last change first.
+pub(crate) fn restore(shell: &mut Shell, before: Vec<Before>) {
     for change in before.into_iter().rev() {
         match change {
             Before::Alias(name, Some(value)) => {
@@ -263,9 +277,6 @@ fn undo(shell: &mut Shell, before: Vec<Before>) {
             }
         }
     }
-    shell.projects.left.clear();
-    shell.projects.right.clear();
-    shell.projects.snippets.clear();
 }
 
 /// Called before each prompt: on entering a project its `.hzksh.toml`

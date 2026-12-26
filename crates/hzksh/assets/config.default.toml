@@ -42,7 +42,8 @@
 #          "ocaml", "r", "cmake", "helm", "aws", "kube",
 #          "gcloud", "azure", "aws_eb", "google_app_cred", "terraform",
 #          "pulumi", "docker_context", "openstack", "sdkman", "vagrant",
-#          "nix_shell", "toolbox", "container", "wsl", "direnv", "vpn_ip", "proxy", "vim_shell",
+#          "nix_shell", "toolbox", "container", "wsl", "direnv", "profile", "vpn_ip", "proxy",
+#          "vim_shell",
 #          "mc", "ranger", "nnn", "lf", "yazi", "xplr", "chezmoi", "todo",
 #          "timewarrior", "per_directory_history", "sudo", "temperature",
 #          "time"]
@@ -107,6 +108,19 @@
 # trash = false               # true: rm sends files to the trash (`trash list`, `trash restore`)
 # production = ["prod"]       # names that mark a production cluster or workspace
 # branches = ["main", "master"]   # a force push to these asks first
+
+[git]
+# identity = [                # `git commit` asks first when the commit email is not the
+#   { dir = "~/work/**", email = "me@company.example" },  # one expected in that folder
+# ]                           # (the GIT_AUTHOR_EMAIL of the profile on wins)
+
+# Environment profiles: `profile use work` exports these variables, `profile off` puts
+# each one back as it was, `profile` lists them; the "profile" segment shows the one on.
+# [profiles.work]
+# dirs = ["~/work/**"]        # on by itself inside these folders, off on leaving them
+# AWS_PROFILE = "work"
+# KUBECONFIG = "~/.kube/work" # ~/ is the home
+# GIT_AUTHOR_EMAIL = "me@company.example"
 
 [undo]                        # `undo` puts back the last mv, rm, mkdir, chmod, chown or cp
 # enabled = true              # false: the shell notes nothing

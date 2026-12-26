@@ -567,6 +567,8 @@ pub struct Shell {
     pub secrets: crate::secrets::Secrets,
     /// The `.hzksh.toml` of the project the shell is in.
     pub projects: crate::project::Projects,
+    /// The environment profile on (`profile use`, `[profiles] dirs`).
+    pub profiles: crate::profiles::Profiles,
     /// Functions read from the config directory on their first call.
     pub autoload: crate::autoload::Functions,
     /// Abbreviations that expand anywhere in the line (`abbr -g`).
@@ -718,6 +720,7 @@ impl Shell {
             last_failed: None,
             history_rewrite: None,
             projects: crate::project::Projects::default(),
+            profiles: crate::profiles::Profiles::default(),
             autoload: crate::autoload::Functions::default(),
             global_abbreviations: std::collections::HashSet::new(),
             abbr_owners: HashMap::new(),

@@ -406,6 +406,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Prints the candidates of each kind that start with word: commands, builtins, aliases, functions, keywords, variables, files, directories or the given words.",
     ),
     (
+        "profile",
+        "profile [use NAME | off]",
+        "Lists the environment profiles of config.toml, the one on marked with *: each [profiles.NAME] holds variables (AWS_PROFILE, KUBECONFIG, GIT_AUTHOR_EMAIL...). use NAME exports them, off puts every variable back as it was. A profile with dirs = [\"~/work/**\"] turns on by itself inside those folders and off on leaving them; one turned on by hand stays. The profile segment shows the one on, and git commit asks first when the commit email is not the one the profile or [git] identity expects.",
+    ),
+    (
         "recent",
         "recent [QUERY]",
         "Lists the files that were arguments of the recent commands run in this folder and still exist (vim src/main.rs, cat .env), newest first, with the start of each beside the list. Enter opens one in $VISUAL or $EDITOR; Alt+R at the prompt picks one and puts it in the line. Piped, prints them.",

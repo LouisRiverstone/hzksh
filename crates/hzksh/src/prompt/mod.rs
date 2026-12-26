@@ -180,6 +180,7 @@ impl PromptConfig {
                     "container",
                     "wsl",
                     "direnv",
+                    "profile",
                     "vpn_ip",
                     "proxy",
                     "vim_shell",
@@ -832,13 +833,19 @@ impl PromptEngine {
         }
     }
 
-    /// The segments the shell makes itself, not a plugin: `histcmd` and the
+    /// The segments the shell makes itself, not a plugin: `histcmd`, `profile` and the
     /// custom ones, each knowing the shell function its command calls.
     fn own_segments(&self, shell: &Shell) -> Vec<Owned<Arc<dyn Segment>>> {
-        let mut own: Vec<Owned<Arc<dyn Segment>>> = vec![Owned {
-            owner: custom::OWNER,
-            item: Arc::new(custom::HistNumber),
-        }];
+        let mut own: Vec<Owned<Arc<dyn Segment>>> = vec![
+            Owned {
+                owner: custom::OWNER,
+                item: Arc::new(custom::HistNumber),
+            },
+            Owned {
+                owner: custom::OWNER,
+                item: Arc::new(custom::ProfileName),
+            },
+        ];
         for segment in &self.config.custom {
             let name = segment.first_word();
             let definition = shell

@@ -1,7 +1,8 @@
 //! Questions asked before a typed line runs, when it looks like an accident:
 //! `rm -rf` on the home or `/`, a force push to the main branch, a change
-//! in a production cluster or workspace, characters that do not show, and
-//! a download piped into a shell. Only at the prompt; `[safety] enabled =
+//! in a production cluster or workspace, characters that do not show, a
+//! download piped into a shell, and a commit whose email is not the one the
+//! profile or `[git] identity` expects. Only at the prompt; `[safety] enabled =
 //! false` turns them off. `[safety] trash = true` also sends `rm` to the
 //! trash (see `builtins::trash`).
 
@@ -399,6 +400,18 @@ pub fn guard<'a>(shell: &mut Shell, line: &'a str) -> Option<Cow<'a, str>> {
                 if !yes(&ask(&question)) {
                     return None;
                 }
+            }
+        }
+        if crate::profiles::is_commit(without_prefix(&words))
+            && let Some((expected, by)) = crate::profiles::expected_email(shell)
+            && let Some(actual) = crate::profiles::commit_email(shell)
+            && !actual.eq_ignore_ascii_case(&expected)
+        {
+            let question = format!(
+                "hzksh: this commit goes out as {actual}, but {by} expects {expected}. Commit anyway? [y/N] "
+            );
+            if !yes(&ask(&question)) {
+                return None;
             }
         }
         if let Some(tool) = changes_infrastructure(&words)
