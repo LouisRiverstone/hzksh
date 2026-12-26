@@ -553,7 +553,7 @@ variables and files. When a segment needs to run a tool, such as
 |---|---|
 | `context` | `user@host`, only over SSH or as root. |
 | `dir` | The current directory, shortened, with the project root highlighted. An icon at home, at the root of a git repository and at `/`, and a lock where you cannot write. |
-| `git` | Branch or tag, ahead/behind, and staged, unstaged, untracked and conflicted counts. |
+| `git` | Branch or tag, ahead/behind, and staged, unstaged, untracked and conflicted counts. In big repositories, `[plugins.git-status]` `untracked = false` skips untracked files and above `max_index` tracked files only the branch shows. |
 | `jj`, `hg`, `svn` | The other version control systems: the Jujutsu bookmarks and change id (read without touching the working copy), the Mercurial branch and bookmark (read from `.hg`), the Subversion branch and revision. |
 | `status` | The exit code of the last command when it failed. |
 | `duration` | How long the last command took, past a threshold. |
@@ -683,7 +683,7 @@ fill = "·"
 | `encode64` | `encode64 text` (`e64`) and `decode64 text` (`d64`), from the arguments or stdin. |
 | `urltools` | `urlencode text` and `urldecode text`, from the arguments or stdin. |
 | `gitignore` | `gi rust,node > .gitignore` writes rules from templates built into the shell, without the network; `gi list` names them. |
-| `git_auto_fetch` | Off by default. Inside a repository, runs `git fetch --all` in the background when the last fetch is older than `interval` minutes (10), so ahead/behind stay current. Never asks for a password. `git-auto-fetch` turns it off or on for one repository. |
+| `git_auto_fetch` | Off by default. Inside a repository, runs `git fetch --all` in the background when the last fetch is older than `interval` minutes (10), so ahead/behind stay current. Never asks for a password. Only repositories you own, that git trusts (`safe.directory`) and whose own config names no program (a credential helper, `core.sshCommand`, a remote's `uploadpack`) are fetched; a fetch runs without hooks, `ext::` remotes or submodules and is stopped after 60 seconds. `git-auto-fetch` turns it off or on for one repository. |
 | `tmux` | Off by default. When the shell opens outside tmux, attaches to the `session` (`main`), creating it; the shell ends with tmux unless `exit_with_tmux = false`. Skipped in editors' terminals. |
 | `you-should-use` | When you type a command that has a shorter alias or abbreviation, shows it once: `tip: gst for git status`. |
 | `tool-aliases` | Short aliases for `kubectl` (`k`, `kgp`, `kctx`, `kns`), `docker` (`dps`, `dex`, `dcup`, `dcdn`), `npm` (`ni`, `nr`, `nrd`), `pnpm` (`pni`, `pnr`), `yarn` (`y`, `yr`), `terraform` (`tf`, `tfp`, `tfa`), `ansible` (`ap`, `apc`), `go` (`gob`, `got`), `cargo` (`cb`, `ct`, `cr`), `rsync` (`rsync-copy`, `rsync-synchronize`), `systemctl` (`scs`, `scr`, `jfu`) and the distro's package manager (`agi` for apt, `dnfi` for dnf, `pacin` for pacman). Each group can be turned off. With no arguments, `dsh` picks a running container (its last log lines beside the list) and opens bash in it, or sh when it has no bash, and `dlogs` follows the logs of the one picked; `kctx` and `kns` pick the kubectl context and namespace with the current one first, and `kpod` picks a pod and then whether to follow its logs, open a shell in it or describe it. With arguments they run `docker exec -it`, `docker logs -f`, `kubectl config use-context`, `kubectl config set-context --current --namespace` and `kubectl get pods`. |
@@ -691,8 +691,8 @@ fill = "·"
 | `aliases` | `als` lists every alias grouped by the plugin that defined it; `als text` shows only the ones that match. |
 | `magic-enter` | Enter on an empty line runs `git status -sb` inside a repository and `ls` elsewhere. |
 | `web-search` | `search text` opens a web search in the browser; `search -e github text` uses another engine. |
-| `dotenv` | Entering a directory with a `.env` exports its variables. The first time it asks: yes, no, always or never for that directory. |
-| `direnv-load` | When `direnv` is installed, applies its environment on `cd`, at startup and after `direnv allow`. |
+| `dotenv` | Entering a directory with a `.env` exports its variables. The first time it asks: yes, no, always or never for that directory. "always" holds while the `.env` stays the same; once it changes, the shell asks again. |
+| `direnv-load` | When `direnv` is installed, applies its environment on `cd`, at startup and after `direnv allow`. A `direnv` that takes over 5 seconds is stopped, and the shell says so once. |
 | `auto-env` | Entering a project activates its `.venv` and puts its `mise` or `asdf` tool versions on `PATH`; leaving takes them off. No shims. |
 | `ssh-agent` | Reuses the running agent or the one it started before, and starts one when `~/.ssh` has keys. Keys listed in `identities` are added to a new agent. |
 | `colored-man-pages` | Colors in `man`. |
