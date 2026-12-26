@@ -27,6 +27,7 @@ pub fn bundled_plugins() -> Vec<Box<dyn Plugin>> {
         Box::new(hzksh_plugin_bat::Bat),
         Box::new(hzksh_plugin_autopair::AutoPair),
         Box::new(hzksh_plugin_bgnotify::BgNotify),
+        Box::new(hzksh_plugin_pr::PullRequests),
         Box::new(hzksh_plugin_jsontools::JsonTools),
         Box::new(hzksh_plugin_encode64::Encode64),
         Box::new(hzksh_plugin_urltools::UrlTools),

@@ -585,6 +585,7 @@ variables and files. When a segment needs to run a tool, such as
 | `notes` | Open notes of the project (`note`, from the `notes` plugin). |
 | `todo`, `taskwarrior`, `timewarrior` | Open todo.txt tasks, pending Taskwarrior tasks, the Timewarrior interval being tracked. |
 | `per_directory_history` | `local` while `Ctrl+G` limits history to the current directory. |
+| `pr` | The number and state of the current branch's pull or merge request: open, approved, CI failing, draft, merged. Asked to `gh` or `glab` in the background and kept 5 minutes; without them, or not logged in, it does not show. Off by default: add it to `[prompt] left` or `right`. |
 
 ### Segments of your own
 
@@ -706,6 +707,7 @@ fill = "·"
 | `colored-man-pages` | Colors in `man`. |
 | `command-not-found` | For a missing command, suggests up to 3 close names (`gti` → `git`), or the package that provides it. |
 | `autopair` | Types `(`, `[`, `{` and quotes in pairs; typing the closer moves past it and `Backspace` deletes an empty pair. Not before a word, after `\`, or for a quote after a letter (`don't`). |
+| `pr` | `gpr` lists the open pull requests (GitHub, with `gh`) or merge requests (GitLab, with `glab`, picked by the `origin` remote) with the state of their CI and the diff beside the list; Enter checks one out, Alt+O opens it in the browser. `gpr 12` checks out #12. Also the `pr` segment. |
 | `bgnotify` | A desktop notification when a command that ran 30 s or more ends, with its status and duration: Windows notifications under WSL, else `notify-send`. Editors, pagers and `ssh` are left out. Set `threshold`, `ignore` and `method` in `[plugins.bgnotify]`. |
 | `completions` | `Tab` completes files and commands, and the arguments of git, docker, npm/bun/pnpm/yarn (with the `package.json` scripts), cargo (`-p`, `--bin`, `--example`...), make targets, ssh/scp/rsync hosts, kill, systemctl units, kubectl resources, gh, helm, apt/dnf/pacman/apk packages, rustup and terraform. Other commands use the bash completion script their package installed, read only when that command is completed, or else their options and subcommands from their man page or `--help` (run only for installed programs), cached in `~/.cache/hzksh/help`. `hzksh <Tab>` offers hzksh's own commands, options, themes and designs. When nothing starts with what was typed, Tab offers what holds it (`out` finds `checkout`), then what holds its letters in order (`chk` finds `checkout`), with the matched letters highlighted. |
 

@@ -9,7 +9,7 @@ use std::path::Path;
 use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use crossterm::{cursor, queue, terminal};
 use hzksh_api::ui::{Colors, Role};
-use hzksh_api::{Pick, PickFilter, PickItem};
+use hzksh_api::{Pick, PickAction, PickActionKey, PickFilter, PickItem, Picked};
 use unicode_width::UnicodeWidthChar;
 
 /// The share of the screen the list takes, like a drawer under the prompt.
@@ -29,7 +29,7 @@ pub fn run(pick: Pick, cwd: &Path) -> Option<Vec<String>> {
 
 /// The lines to show beside the list for a value, given by the caller
 /// (a diff, a log) instead of the start of a file.
-pub type Preview<'a> = &'a dyn Fn(&str) -> Vec<String>;
+pub type Preview<'a> = hzksh_api::PickPreview<'a>;
 
 /// Like [`run`], with `preview` giving what shows beside the list. Lines
 /// starting with `+`, `-` or `@@` are colored as in a diff.
@@ -62,60 +62,24 @@ pub fn at_terminal(io: &crate::exec::redirect::StdIo) -> bool {
         })
 }
 
-/// A key the caller acts on besides Enter: pressing it closes the list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ActionKey {
-    /// Alt and a lower-case letter.
-    Alt(char),
-    /// Del; Shift+Del still takes items out of a removable list.
-    Delete,
-    /// Backspace with nothing typed.
-    BackspaceEmpty,
-}
-
-/// One such key and what it does, for the keys line ("editor", "copy").
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Action {
-    pub key: ActionKey,
-    pub label: String,
-}
-
-impl Action {
-    pub fn new(key: ActionKey, label: impl Into<String>) -> Action {
-        Action {
-            key,
-            label: label.into(),
-        }
-    }
-}
-
-/// What closed the list: Enter (`action` is `None`) or one of the
-/// caller's keys (its index), with the chosen values (none when the list
-/// was empty after filtering).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Chosen {
-    pub action: Option<usize>,
-    pub values: Vec<String>,
-}
-
 /// Like [`run`], with `actions` as more keys that close the list, and an
 /// optional preview as in [`run_with_preview`].
 pub fn run_with_actions(
     pick: Pick,
     cwd: &Path,
     custom: Option<Preview<'_>>,
-    actions: &[Action],
-) -> Option<Chosen> {
+    actions: &[PickAction],
+) -> Option<Picked> {
     let (values, _, action) = run_inner(pick, cwd, custom, actions);
     let values = values?;
-    Some(Chosen { action, values })
+    Some(Picked { action, values })
 }
 
 fn run_inner(
     pick: Pick,
     cwd: &Path,
     custom: Option<Preview<'_>>,
-    actions: &[Action],
+    actions: &[PickAction],
 ) -> (Option<Vec<String>>, Vec<String>, Option<usize>) {
     use std::io::IsTerminal;
     if pick.items.is_empty() || !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal()
@@ -314,7 +278,7 @@ struct State {
     removable: bool,
     removed: Vec<String>,
     /// The caller's keys, and the one that closed the list.
-    actions: Vec<Action>,
+    actions: Vec<PickAction>,
     action: Option<usize>,
 }
 
@@ -443,11 +407,13 @@ impl State {
         let alt = key.modifiers.contains(KeyModifiers::ALT);
         let shift = key.modifiers.contains(KeyModifiers::SHIFT);
         self.actions.iter().position(|action| match action.key {
-            ActionKey::Alt(letter) => {
+            PickActionKey::Alt(letter) => {
                 alt && matches!(key.code, KeyCode::Char(c) if lowercase(c) == letter)
             }
-            ActionKey::Delete => key.code == KeyCode::Delete && !shift,
-            ActionKey::BackspaceEmpty => key.code == KeyCode::Backspace && self.query.is_empty(),
+            PickActionKey::Delete => key.code == KeyCode::Delete && !shift,
+            PickActionKey::BackspaceEmpty => {
+                key.code == KeyCode::Backspace && self.query.is_empty()
+            }
         })
     }
 
@@ -747,9 +713,9 @@ fn draw(
     }
     for action in &state.actions {
         let key = match action.key {
-            ActionKey::Alt(letter) => format!("Alt+{}", letter.to_ascii_uppercase()),
-            ActionKey::Delete => "Del".to_owned(),
-            ActionKey::BackspaceEmpty => "Backspace".to_owned(),
+            PickActionKey::Alt(letter) => format!("Alt+{}", letter.to_ascii_uppercase()),
+            PickActionKey::Delete => "Del".to_owned(),
+            PickActionKey::BackspaceEmpty => "Backspace".to_owned(),
         };
         let _ = write!(help, "  {key} {}", action.label);
     }
@@ -933,9 +899,9 @@ mod tests {
     fn the_callers_keys_close_the_list_and_say_which() {
         let mut picker = state(&["a", "b"]);
         picker.actions = vec![
-            Action::new(ActionKey::Alt('e'), "editor"),
-            Action::new(ActionKey::Delete, "unset"),
-            Action::new(ActionKey::BackspaceEmpty, "up"),
+            PickAction::new(PickActionKey::Alt('e'), "editor"),
+            PickAction::new(PickActionKey::Delete, "unset"),
+            PickAction::new(PickActionKey::BackspaceEmpty, "up"),
         ];
         // Typed text is still a query, and Backspace deletes it first.
         picker.key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::NONE));

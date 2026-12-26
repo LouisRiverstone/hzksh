@@ -14,8 +14,8 @@ use std::time::{Duration, SystemTime};
 use super::io_error;
 use crate::ShellError;
 use crate::exec::redirect::StdIo;
-use crate::picker::{Action, ActionKey};
 use crate::shell::Shell;
+use hzksh_api::{PickAction, PickActionKey};
 
 const USAGE: &str = "usage: proj [QUERY] | proj -l | proj --refresh";
 /// How deep under a root a repository is looked for.
@@ -368,8 +368,8 @@ pub fn proj(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         }
         lines
     };
-    let actions = [Action::new(
-        ActionKey::Alt('e'),
+    let actions = [PickAction::new(
+        PickActionKey::Alt('e'),
         crate::i18n::tr("open in the editor").into_owned(),
     )];
     let cwd = shell.cwd.clone();

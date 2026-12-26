@@ -44,6 +44,7 @@ hzksh-plugin-history = { path = "../plugins/history" }
 hzksh-plugin-autopair = { path = "../plugins/autopair" }
 hzksh-plugin-bat = { path = "../plugins/bat" }
 hzksh-plugin-bgnotify = { path = "../plugins/bgnotify" }
+hzksh-plugin-pr = { path = "../plugins/pr" }
 hzksh-plugin-jsontools = { path = "../plugins/jsontools" }
 hzksh-plugin-encode64 = { path = "../plugins/encode64" }
 hzksh-plugin-urltools = { path = "../plugins/urltools" }

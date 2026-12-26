@@ -13,8 +13,8 @@ use hzksh_plugin_completions::ssh::{self, Host};
 use super::io_error;
 use crate::ShellError;
 use crate::exec::redirect::StdIo;
-use crate::picker::{Action, ActionKey};
 use crate::shell::Shell;
+use hzksh_api::{PickAction, PickActionKey};
 
 const USAGE: &str = "usage: sshp [QUERY]";
 /// History lines looked at for how often each host was used.
@@ -112,7 +112,7 @@ pub fn sshp(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         items,
         ..hzksh_api::Pick::default()
     };
-    let actions = [Action::new(ActionKey::Alt('s'), "hzksh ssh")];
+    let actions = [PickAction::new(PickActionKey::Alt('s'), "hzksh ssh")];
     let cwd = shell.cwd.clone();
     let Some(chosen) = crate::picker::run_with_actions(pick, &cwd, None, &actions) else {
         return Ok(1);

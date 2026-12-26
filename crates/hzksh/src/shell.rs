@@ -1100,6 +1100,15 @@ impl hzksh_api::Shell for Shell {
         crate::picker::run_with_preview(pick, &self.cwd, preview)
     }
 
+    fn pick_with_actions(
+        &mut self,
+        pick: hzksh_api::Pick,
+        preview: Option<hzksh_api::PickPreview<'_>>,
+        actions: &[hzksh_api::PickAction],
+    ) -> Option<hzksh_api::Picked> {
+        crate::picker::run_with_actions(pick, &self.cwd, preview, actions)
+    }
+
     fn pick_removing(&mut self, pick: hzksh_api::Pick) -> (Option<Vec<String>>, Vec<String>) {
         crate::picker::run_removing(pick, &self.cwd)
     }

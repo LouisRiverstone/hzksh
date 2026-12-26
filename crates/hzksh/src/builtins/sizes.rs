@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use super::io_error;
 use crate::ShellError;
 use crate::exec::redirect::StdIo;
-use crate::picker::{Action, ActionKey};
 use crate::shell::Shell;
+use hzksh_api::{PickAction, PickActionKey};
 
 const USAGE: &str = "usage: sizes [FOLDER]";
 
@@ -171,12 +171,12 @@ pub fn sizes(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
     let keep = crate::cli::clean::paths(&shell.config, "keep", &home);
     let trash = crate::builtins::trash::dir_for(&|name| hzksh_api::Shell::var(shell, name));
     let actions = [
-        Action::new(
-            ActionKey::BackspaceEmpty,
+        PickAction::new(
+            PickActionKey::BackspaceEmpty,
             crate::i18n::tr("parent folder").into_owned(),
         ),
-        Action::new(
-            ActionKey::Delete,
+        PickAction::new(
+            PickActionKey::Delete,
             crate::i18n::tr("move to the trash").into_owned(),
         ),
     ];

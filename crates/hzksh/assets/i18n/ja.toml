@@ -730,6 +730,18 @@ name = "日本語"
 "svc: no services found" = "svc: サービスが見つかりません"
 "service" = "サービス"
 "svc: systemd runs, but systemctl is not in PATH" = "svc: systemd は動いていますが、systemctl が PATH にありません"
+"approved" = "承認済み"
+"CI failing" = "CI 失敗"
+"CI passing" = "CI 成功"
+"CI running" = "CI 実行中"
+"draft" = "ドラフト"
+"merged" = "マージ済み"
+"closed" = "クローズ"
+"pull request" = "プルリクエスト"
+"browser" = "ブラウザー"
+"not inside a git repository" = "git リポジトリの中ではありません"
+"needs gh for GitHub or glab for GitLab, installed and logged in" = "GitHub には gh、GitLab には glab が必要です (インストールしてログイン済みのもの)"
+"no open pull requests" = "オープンなプルリクエストはありません"
 
 
 

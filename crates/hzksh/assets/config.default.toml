@@ -52,6 +52,7 @@
 #   "cpu_arch", "battery", "load", "ram", "swap", "disk_usage"
 #   "ip", "public_ip", "wifi", "nordvpn"
 #   "taskwarrior"
+#   "pr"          the branch's pull/merge request and its state (gh or glab)
 #   "media"       the track playing (asked to playerctl)
 #   "uptime"      how long the machine has been up
 # char_ok  = "❯"

@@ -8,8 +8,8 @@ use std::io::Write;
 use super::io_error;
 use crate::ShellError;
 use crate::exec::redirect::StdIo;
-use crate::picker::{Action, ActionKey};
 use crate::shell::Shell;
+use hzksh_api::{PickAction, PickActionKey};
 
 const USAGE: &str = "usage: envs [QUERY]";
 const MASK: &str = "••••••";
@@ -88,11 +88,11 @@ pub fn envs(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         return Ok(0);
     }
     let actions = [
-        Action::new(
-            ActionKey::Alt('c'),
+        PickAction::new(
+            PickActionKey::Alt('c'),
             crate::i18n::tr("copy the value").into_owned(),
         ),
-        Action::new(ActionKey::Delete, "unset"),
+        PickAction::new(PickActionKey::Delete, "unset"),
     ];
     let mut query = query;
     loop {

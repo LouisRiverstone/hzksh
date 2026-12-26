@@ -1171,6 +1171,54 @@ fn sizes_walks_folders_and_trashes_after_asking() {
     );
 }
 
+/// `gpr` lists the open pull requests through gh (a fake one here); Enter
+/// checks one out and Alt+O opens it in the browser.
+#[test]
+fn gpr_checks_out_or_opens_the_request_picked() {
+    let mut term = Term::start_sized("gpr", &[], sized(120, 30));
+    let repo = term.home.join("repo");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    std::fs::write(repo.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    std::fs::write(
+        repo.join(".git/config"),
+        "[remote \"origin\"]\n\turl = https://github.com/me/repo.git\n",
+    )
+    .unwrap();
+    let bin = term.home.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(
+        bin.join("gh"),
+        "#!/bin/sh\ncase \"$1 $2\" in\n\"pr list\") echo '[{\"number\":12,\"title\":\"Fix the login\",\"headRefName\":\"fix\",\"author\":{\"login\":\"al\"},\"isDraft\":false}]';;\n\"pr diff\") echo '+a changed line';;\n*) echo fake-gh \"$@\";;\nesac\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(
+        bin.join("gh"),
+        std::os::unix::fs::PermissionsExt::from_mode(0o755),
+    )
+    .unwrap();
+    term.run(
+        &format!(
+            "export PATH={}:$PATH; cd {}; echo ready$((1+1))",
+            bin.display(),
+            repo.display()
+        ),
+        "ready2",
+    );
+    let keys = |term: &mut Term, keys: &str| {
+        term.send(keys);
+        term.read(Duration::from_millis(300));
+    };
+    term.send("gpr\r");
+    term.wait_for("Alt+O browser");
+    keys(&mut term, "\x1bo");
+    term.wait_for("fake-gh pr view 12 --web");
+    term.settle();
+    term.send("gpr\r");
+    term.wait_for("Alt+O browser");
+    keys(&mut term, "\r");
+    term.wait_for("fake-gh pr checkout 12");
+}
+
 /// Alt+W shows the summary of the command under the cursor and keeps the
 /// line as it was.
 #[test]

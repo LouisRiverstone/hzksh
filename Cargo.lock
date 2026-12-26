@@ -1525,6 +1525,7 @@ dependencies = [
  "hzksh-plugin-notes",
  "hzksh-plugin-nvm",
  "hzksh-plugin-per-directory-history",
+ "hzksh-plugin-pr",
  "hzksh-plugin-ssh-agent",
  "hzksh-plugin-sudo",
  "hzksh-plugin-tmux",
@@ -1877,6 +1878,15 @@ name = "hzksh-plugin-per-directory-history"
 version = "0.10.0"
 dependencies = [
  "hzksh-api",
+]
+
+[[package]]
+name = "hzksh-plugin-pr"
+version = "0.10.0"
+dependencies = [
+ "hzksh-api",
+ "hzksh-seg-common",
+ "serde_json",
 ]
 
 [[package]]

@@ -52,6 +52,51 @@ pub struct Pick {
     pub removable: bool,
 }
 
+/// The lines shown beside the list for a value (a diff, a log).
+pub type PickPreview<'a> = &'a dyn Fn(&str) -> Vec<String>;
+
+/// A key the caller acts on besides Enter: pressing it closes the list;
+/// see [`crate::Shell::pick_with_actions`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PickActionKey {
+    /// Alt and a lower-case letter.
+    Alt(char),
+    /// Del; Shift+Del still takes items out of a removable list.
+    Delete,
+    /// Backspace with nothing typed.
+    BackspaceEmpty,
+}
+
+/// One such key and what it does, for the keys line ("editor", "copy").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PickAction {
+    /// The key.
+    pub key: PickActionKey,
+    /// What it does, in the keys line.
+    pub label: String,
+}
+
+impl PickAction {
+    /// `key` doing `label`.
+    pub fn new(key: PickActionKey, label: impl Into<String>) -> PickAction {
+        PickAction {
+            key,
+            label: label.into(),
+        }
+    }
+}
+
+/// What closed the list: Enter (`action` is `None`) or one of the
+/// caller's keys (its index), with the chosen values (none when the list
+/// was empty after filtering).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Picked {
+    /// The index of the action whose key closed the list; `None` for Enter.
+    pub action: Option<usize>,
+    /// The chosen values.
+    pub values: Vec<String>,
+}
+
 /// One command of the history with what is known about its run.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HistoryEntry {
