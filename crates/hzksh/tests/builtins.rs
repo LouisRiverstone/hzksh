@@ -241,3 +241,45 @@ fn meter_passes_the_data_on_unchanged() {
     assert_eq!(stderr.lines().count(), 1, "{stderr}");
     assert_eq!(output.status.code(), Some(1));
 }
+
+#[test]
+fn loc_counts_by_language_and_follows_gitignore() {
+    let dir = scratch("loc");
+    for (name, text) in [
+        ("src/main.rs", "// hi\nfn main() {}\n\n"),
+        ("src/lib.rs", "/* a\n b */\npub fn f() {}\n"),
+        ("build/out.rs", "fn generated() {}\n"),
+        ("tool.py", "# x\nprint(1)\n"),
+        (".hidden/x.rs", "fn hidden() {}\n"),
+        (".gitignore", "build/\n"),
+    ] {
+        let path = dir.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    // Outside a repository: every file, hidden folders left out.
+    let (json, status) = {
+        let output = run(&dir, "loc --json");
+        (
+            String::from_utf8_lossy(&output.stdout).into_owned(),
+            output.status.code(),
+        )
+    };
+    assert_eq!(status, Some(0));
+    assert!(json.contains(r#""code":3"#), "{json}");
+    let git = Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(&dir)
+        .status();
+    if git.is_ok_and(|status| status.success()) {
+        let output = run(&dir, "loc");
+        let table = String::from_utf8_lossy(&output.stdout);
+        let lines: Vec<&str> = table.lines().collect();
+        assert_eq!(lines[0], "language  files  code  comment  blank", "{table}");
+        // git lists the hidden folder's file too; not what .gitignore names.
+        assert_eq!(lines[1], "Rust          3     3        3      1", "{table}");
+        assert_eq!(lines[2], "Python        1     1        1      0", "{table}");
+        assert_eq!(lines[3], "total         4     4        4      1", "{table}");
+    }
+    assert_eq!(run(&dir, "loc nope").status.code(), Some(1));
+}

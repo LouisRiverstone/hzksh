@@ -44,6 +44,7 @@ mod winpath;
 pub(crate) use envs::{MASK, secret as secret_value};
 pub use vars::env_diff;
 pub(crate) mod limits;
+mod loc;
 pub(crate) mod options;
 mod printf;
 pub mod recent;
@@ -84,7 +85,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 120] = [
+    let core: [(&'static str, crate::shell::Builtin); 121] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -197,6 +198,7 @@ pub fn install(shell: &mut Shell) {
         ("jwt", codec::jwt),
         ("ts", codec::ts),
         ("meter", meter::meter),
+        ("loc", loc::loc),
         ("sizes", sizes::sizes),
         ("every", tools::every),
         ("retry", tools::retry),

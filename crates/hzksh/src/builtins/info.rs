@@ -203,6 +203,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Copies its input (FILE, or standard input) to its output unchanged and shows on stderr how much went through, how fast and for how long; reading a file, also a bar, the share done and the time left. -l counts lines. Away from a terminal it only copies.",
     ),
     (
+        "loc",
+        "loc [FOLDER] [--json]",
+        "Counts files and lines of code, of comment and blank by language in FOLDER (the current one by default), most code first, reading the files side by side and in pieces. In a git repository the files are the ones git lists, so .gitignore is followed; elsewhere every file below, hidden folders left out. --json prints the same for scripts.",
+    ),
+    (
         "envs",
         "envs [QUERY]",
         "Lists the exported variables with their values beside them; values that look like secrets (tokens, passwords, keys) are masked by the patterns that keep them out of the history. Enter edits one with vared, Alt+C copies its value and Del unsets it. Piped, prints NAME=value lines, masked the same way.",
