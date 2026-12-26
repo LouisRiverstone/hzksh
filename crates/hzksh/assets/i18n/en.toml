@@ -132,6 +132,9 @@ phrases = [
 ]
 
 messages = [
+  "{count} lines",
+  "{count} lines/s",
+  "{time} left",
   "expired {span} ago",
   "expires in {span}",
   "not valid for another {span}",
@@ -362,6 +365,7 @@ messages = [
 # Whole lines only: titles, labels and the descriptions of `help`.
 whole = [
   "Lists your crontab's lines and the timers of systemd, the soonest first, each with when it runs next (tomorrow 09:00) and how the last run of a timer went; Del removes a crontab line after asking. cron add shows the line and its next three runs and writes it only after you agree (-y skips the question); the schedule is five fields, @hourly and the like, or words such as 'every day 9:00' or 'every 15 minutes'. cron rm picks a line to remove. Piped, prints the list.",
+  "Copies its input (FILE, or standard input) to its output unchanged and shows on stderr how much went through, how fast and for how long; reading a file, also a bar, the share done and the time left. -l counts lines. Away from a terminal it only copies.",
   "Asks QUESTION on the terminal and prints the answer, for $(ask ...) in scripts; Enter alone gives the DEFAULT, --secret hides what is typed. With no terminal it prints the DEFAULT, or fails with status 2 when there is none.",
   "Asks a yes or no question on the terminal: status 0 for yes, 1 for anything else. With no terminal the answer is no.",
   "Shows the items (the arguments, or one a line of the input) in the picker and prints the one chosen; status 1 when closed with Esc. With no terminal it prints the first.",

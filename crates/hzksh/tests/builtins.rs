@@ -223,3 +223,21 @@ fn codec_jwt_and_ts_need_no_other_program() {
     assert!(shown.starts_with("seconds       1767000000\nmilliseconds  1767000000000\nlocal         2025-12-29 09:20:00 UTC\n"), "{shown}");
     assert_eq!(hzksh("ts 'next week' 2>/dev/null").1, 1);
 }
+
+#[test]
+fn meter_passes_the_data_on_unchanged() {
+    let dir = scratch("meter");
+    let big: Vec<u8> = (0..300_000u32).map(|n| (n % 251) as u8).collect();
+    std::fs::write(dir.join("data"), &big).unwrap();
+    let output = run(
+        &dir,
+        "meter data > copy; cat data | meter -l | cat > piped; meter missing",
+    );
+    assert_eq!(std::fs::read(dir.join("copy")).unwrap(), big);
+    assert_eq!(std::fs::read(dir.join("piped")).unwrap(), big);
+    // Away from a terminal nothing is drawn: only the error of the missing file.
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.starts_with("meter: missing: "), "{stderr}");
+    assert_eq!(stderr.lines().count(), 1, "{stderr}");
+    assert_eq!(output.status.code(), Some(1));
+}

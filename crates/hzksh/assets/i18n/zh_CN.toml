@@ -131,6 +131,9 @@ name = "简体中文"
 "could not copy to the clipboard" = "无法复制到剪贴板"
 
 [messages]
+"{count} lines" = "{count} 行"
+"{count} lines/s" = "{count} 行/秒"
+"{time} left" = "剩余 {time}"
 "expired {span} ago" = "已于 {span} 前过期"
 "expires in {span}" = "{span} 后过期"
 "not valid for another {span}" = "还要 {span} 才生效"
@@ -359,6 +362,7 @@ name = "简体中文"
 
 [whole]
 "Lists your crontab's lines and the timers of systemd, the soonest first, each with when it runs next (tomorrow 09:00) and how the last run of a timer went; Del removes a crontab line after asking. cron add shows the line and its next three runs and writes it only after you agree (-y skips the question); the schedule is five fields, @hourly and the like, or words such as 'every day 9:00' or 'every 15 minutes'. cron rm picks a line to remove. Piped, prints the list." = "列出你的 crontab 行和 systemd 定时器，最近的在前，每项显示下次运行时间（明天 09:00）以及定时器上次运行的结果；Del 在询问后删除一行 crontab。cron add 显示该行及接下来三次运行时间，只有在你同意后才写入（-y 跳过询问）；计划可以是五个字段、@hourly 之类，或 'every day 9:00'、'every 15 minutes' 这样的词。cron rm 选择要删除的行。在管道中输出列表。"
+"Copies its input (FILE, or standard input) to its output unchanged and shows on stderr how much went through, how fast and for how long; reading a file, also a bar, the share done and the time left. -l counts lines. Away from a terminal it only copies." = "把输入（FILE，或标准输入）原样复制到输出，并在 stderr 显示已通过多少、速度和用时；读取文件时还显示进度条、完成比例和剩余时间。-l 统计行数。不在终端时只复制。"
 "Asks QUESTION on the terminal and prints the answer, for $(ask ...) in scripts; Enter alone gives the DEFAULT, --secret hides what is typed. With no terminal it prints the DEFAULT, or fails with status 2 when there is none." = "在终端上提出 QUESTION 并输出回答，供脚本中的 $(ask ...) 使用；直接按 Enter 得到 DEFAULT，--secret 不显示输入内容。没有终端时输出 DEFAULT，没有 DEFAULT 则以状态 2 失败。"
 "Asks a yes or no question on the terminal: status 0 for yes, 1 for anything else. With no terminal the answer is no." = "在终端上提出是或否的问题：是则状态为 0，其他回答为 1。没有终端时回答为否。"
 "Shows the items (the arguments, or one a line of the input) in the picker and prints the one chosen; status 1 when closed with Esc. With no terminal it prints the first." = "在选择器中显示各项（参数，或输入中的每一行）并输出选中的那项；按 Esc 关闭时状态为 1。没有终端时输出第一项。"

@@ -228,3 +228,14 @@ the other way round: a date without an offset is read in the local zone
 (<code>$TZ</code> when set). When another <code>ts</code> is installed (the
 one that puts the time before each line), <code>cmd | ts</code> with no
 argument and <code>ts -s</code> run it.</p>
+
+<h2 id="meter">Progress in a pipe</h2>
+<p><code>cat big.iso | meter | gzip &gt; big.iso.gz</code> passes the data on
+unchanged and shows on stderr how much went through, how fast and for how
+long. Given a file, <code>meter big.iso | gzip &gt; big.iso.gz</code> (or
+<code>meter &lt; big.iso</code>), it knows the size and adds a bar, the share
+done and the time left. <code>meter -l</code> counts lines instead
+(<code>tail -f app.log | meter -l &gt; /dev/null</code>). The data goes through
+in pieces, so a file of any size takes the same memory. When stderr is not a
+terminal it only copies, and when the reader stops early
+(<code>meter x | head</code>) it stops too.</p>

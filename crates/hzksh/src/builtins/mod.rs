@@ -20,6 +20,7 @@ mod imgcat;
 mod info;
 pub mod later;
 mod marks;
+mod meter;
 mod onchange;
 mod out;
 mod pack;
@@ -81,7 +82,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 116] = [
+    let core: [(&'static str, crate::shell::Builtin); 117] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -192,6 +193,7 @@ pub fn install(shell: &mut Shell) {
         ("codec", codec::codec),
         ("jwt", codec::jwt),
         ("ts", codec::ts),
+        ("meter", meter::meter),
         ("sizes", sizes::sizes),
         ("every", tools::every),
         ("retry", tools::retry),
