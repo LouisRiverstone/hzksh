@@ -259,7 +259,7 @@ fn shown(path: &Path) -> String {
 }
 
 /// Writes `text` over `path`, keeping the old file as `config.toml.bak`.
-pub(super) fn save(path: &Path, text: &str) -> Result<(), ShellError> {
+pub(crate) fn save(path: &Path, text: &str) -> Result<(), ShellError> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(io)?;
     }

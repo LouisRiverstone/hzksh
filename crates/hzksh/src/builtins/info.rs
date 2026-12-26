@@ -193,6 +193,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Encodes TEXT (the arguments, or standard input) as base64, base64url, hex or URL percent-encoding; -d decodes. Binary input stays whole.",
     ),
     (
+        "otp",
+        "otp [NAME] [-c] | otp add NAME",
+        "Codes of two-factor authentication (TOTP, RFC 6238). otp add NAME asks for the secret, base32 or the otpauth:// URL of the QR code, without showing it, keeps it in pass or the system keyring (secret-tool) and names it under [secrets] as OTP_NAME. otp NAME prints the current code with the seconds it has left; -c also copies it. otp alone opens a picker of the names. SHA-1, SHA-256 and SHA-512, 6 to 10 digits.",
+    ),
+    (
         "jwt",
         "jwt [TOKEN]",
         "Shows the header and the payload of a JSON Web Token (an argument or standard input), with exp, iat and nbf as local dates, how far they are from now and whether it expired. The signature is not verified, and every output says so.",

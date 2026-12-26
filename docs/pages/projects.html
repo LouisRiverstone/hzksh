@@ -109,6 +109,25 @@ reads it every time). It never becomes a variable of the session, so
 <code>env</code>, <code>set</code>, <code>set -x</code> and the history
 never show it.</p>
 
+<h3 id="otp">Two-factor codes</h3>
+<p><code>otp add github</code> asks for the secret a site shows when you turn
+on two-factor authentication: the base32 text, or the
+<code>otpauth://</code> URL inside its QR code. What you type does not show,
+and since it is asked for, not given as an argument, it never reaches the
+history. It is kept in <code>pass</code> (when <code>~/.password-store</code>
+exists) or in the system keyring through <code>secret-tool</code>, and named
+under <code>[secrets]</code> like any other key:</p>
+<pre><code>[secrets]
+OTP_GITHUB = "secret-tool lookup hzksh-otp github"</code></pre>
+<p><code>otp github</code> prints the code and how long it lasts,
+<code>482 913  (17s left)</code>; piped, only <code>482913</code>.
+<code>otp github -c</code> also copies it (with the <code>clipboard</code>
+plugin on). <code>otp</code> alone opens a picker of the names. The codes are
+TOTP (RFC 6238) with SHA-1, SHA-256 or SHA-512 and 6 to 10 digits, as the URL
+says; the hashing is done in the shell. Any <code>[secrets]</code> entry named
+<code>OTP_...</code> that prints a secret works, so one kept elsewhere
+(<code>OTP_BANK = "pass show 2fa/bank"</code>) needs no <code>otp add</code>.</p>
+
 <h2 id="sync">The same config on every computer</h2>
 <p><code>hzksh sync init URL</code> takes a new, empty git repository (a private
 one on any host) and keeps in it <code>config.toml</code>,

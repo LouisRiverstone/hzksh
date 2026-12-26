@@ -2,6 +2,18 @@
 name = "français"
 
 [phrases]
+"secret (base32 or otpauth:// URL, not shown): " = "secret (base32 ou URL otpauth://, non affiché) : "
+"otp: no place to keep the secret: install pass (with pass init) or secret-tool (libsecret-tools)" = "otp : aucun endroit où garder le secret : installez pass (avec pass init) ou secret-tool (libsecret-tools)"
+"the secret is not base32 (letters A-Z and digits 2-7)" = "le secret n'est pas en base32 (lettres A-Z et chiffres 2-7)"
+"only otpauth://totp/ URLs with a secret are codes of this kind" = "seules les URL otpauth://totp/ avec un secret sont des codes de ce type"
+"the algorithm is not SHA1, SHA256 or SHA512" = "l'algorithme n'est ni SHA1, ni SHA256, ni SHA512"
+"digits is a number from 6 to 10" = "digits est un nombre de 6 à 10"
+"period is a number of seconds" = "period est un nombre de secondes"
+"the URL has no secret" = "l'URL n'a pas de secret"
+"otp: HOME is not set" = "otp : HOME n'est pas défini"
+"otp: could not copy: the clipboard plugin is off" = "otp : copie impossible : le plugin clipboard est désactivé"
+"usage: otp add NAME (the secret is asked for, so it stays out of the history)" = "usage : otp add NOM (le secret est demandé, pour rester hors de l'historique)"
+"otp: no codes yet: otp add NAME keeps one" = "otp : pas encore de codes : otp add NOM en garde un"
 "nothing saved" = "rien n'a été enregistré"
 "abbr: HOME is not set" = "abbr: HOME n'est pas défini"
 "timer: no timer is running" = "timer : aucun minuteur en cours"
@@ -144,6 +156,10 @@ name = "français"
 "could not copy to the clipboard" = "impossible de copier dans le presse-papiers"
 
 [messages]
+"otp: {name}: a name is letters, digits, -, _ and ." = "otp : {name} : un nom se compose de lettres, chiffres, -, _ et ."
+"otp: {program} did not keep the secret; nothing changed" = "otp : {program} n'a pas gardé le secret ; rien n'a changé"
+"otp: saved {id}; otp {id} shows its code" = "otp : {id} enregistré ; otp {id} affiche son code"
+"otp: no code named {name}: otp add {name} keeps one" = "otp : aucun code nommé {name} : otp add {name} en garde un"
 "rx: no match" = "rx : aucune correspondance"
 "rx: {pattern}: not a valid pattern: {reason}" = "rx : {pattern} : motif non valide : {reason}"
 "rx: not a valid pattern at column {column}: {reason}" = "rx : motif non valide à la colonne {column} : {reason}"
@@ -397,6 +413,8 @@ name = "français"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl : {pattern} : motif non valide : {reason}"
 
 [whole]
+"copied" = "copié"
+"Codes of two-factor authentication (TOTP, RFC 6238). otp add NAME asks for the secret, base32 or the otpauth:// URL of the QR code, without showing it, keeps it in pass or the system keyring (secret-tool) and names it under [secrets] as OTP_NAME. otp NAME prints the current code with the seconds it has left; -c also copies it. otp alone opens a picker of the names. SHA-1, SHA-256 and SHA-512, 6 to 10 digits." = "Codes d'authentification à deux facteurs (TOTP, RFC 6238). otp add NOM demande le secret, en base32 ou l'URL otpauth:// du QR code, sans l'afficher, le garde dans pass ou le trousseau du système (secret-tool) et l'inscrit dans [secrets] sous OTP_NOM. otp NOM affiche le code actuel avec les secondes qui restent ; -c le copie aussi. otp seul ouvre un sélecteur des noms. SHA-1, SHA-256 et SHA-512, de 6 à 10 chiffres."
 "Tries a regular expression, with the engine of [[ =~ ]] and hl, on TEXT or on each line of the input: each line that matches is shown with the match painted and, under it, where the match is and every group by number and name. -g shows every match, -i ignores case and -r shows the line after the replacement ($1, ${name}). A syntax error points at its column. Exits 1 when nothing matches." = "Essaie une expression régulière, avec le moteur de [[ =~ ]] et de hl, sur TEXT ou sur chaque ligne de l'entrée : chaque ligne qui correspond s'affiche avec la correspondance colorée et, dessous, sa position et chaque groupe par numéro et par nom. -g montre toutes les correspondances, -i ignore la casse et -r montre la ligne après le remplacement ($1, ${name}). Une erreur de syntaxe indique sa colonne. Sort avec 1 quand rien ne correspond."
 "abbreviation" = "abréviation"
 "kernel" = "noyau"

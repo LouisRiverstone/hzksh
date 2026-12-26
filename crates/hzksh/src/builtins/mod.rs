@@ -24,6 +24,7 @@ pub mod later;
 mod marks;
 mod meter;
 mod onchange;
+mod otp;
 mod out;
 mod pack;
 mod port;
@@ -91,7 +92,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 127] = [
+    let core: [(&'static str, crate::shell::Builtin); 128] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -204,6 +205,7 @@ pub fn install(shell: &mut Shell) {
         ("genpass", pack::genpass),
         ("codec", codec::codec),
         ("jwt", codec::jwt),
+        ("otp", otp::otp),
         ("ts", codec::ts),
         ("meter", meter::meter),
         ("loc", loc::loc),

@@ -2,6 +2,18 @@
 name = "Deutsch"
 
 [phrases]
+"secret (base32 or otpauth:// URL, not shown): " = "Geheimnis (Base32 oder otpauth://-URL, wird nicht angezeigt): "
+"otp: no place to keep the secret: install pass (with pass init) or secret-tool (libsecret-tools)" = "otp: kein Ort für das Geheimnis: installiere pass (mit pass init) oder secret-tool (libsecret-tools)"
+"the secret is not base32 (letters A-Z and digits 2-7)" = "das Geheimnis ist kein Base32 (Buchstaben A-Z und Ziffern 2-7)"
+"only otpauth://totp/ URLs with a secret are codes of this kind" = "nur otpauth://totp/-URLs mit einem Geheimnis sind Codes dieser Art"
+"the algorithm is not SHA1, SHA256 or SHA512" = "der Algorithmus ist weder SHA1, SHA256 noch SHA512"
+"digits is a number from 6 to 10" = "digits ist eine Zahl von 6 bis 10"
+"period is a number of seconds" = "period ist eine Anzahl Sekunden"
+"the URL has no secret" = "die URL hat kein Geheimnis"
+"otp: HOME is not set" = "otp: HOME ist nicht gesetzt"
+"otp: could not copy: the clipboard plugin is off" = "otp: Kopieren nicht möglich: das clipboard-Plugin ist aus"
+"usage: otp add NAME (the secret is asked for, so it stays out of the history)" = "Verwendung: otp add NAME (das Geheimnis wird abgefragt, damit es nicht in den Verlauf kommt)"
+"otp: no codes yet: otp add NAME keeps one" = "otp: noch keine Codes: otp add NAME speichert einen"
 "nothing saved" = "nichts gespeichert"
 "abbr: HOME is not set" = "abbr: HOME ist nicht gesetzt"
 "timer: no timer is running" = "timer: kein Timer läuft"
@@ -144,6 +156,10 @@ name = "Deutsch"
 "could not copy to the clipboard" = "konnte nicht in die Zwischenablage kopieren"
 
 [messages]
+"otp: {name}: a name is letters, digits, -, _ and ." = "otp: {name}: ein Name besteht aus Buchstaben, Ziffern, -, _ und ."
+"otp: {program} did not keep the secret; nothing changed" = "otp: {program} hat das Geheimnis nicht gespeichert; nichts geändert"
+"otp: saved {id}; otp {id} shows its code" = "otp: {id} gespeichert; otp {id} zeigt den Code"
+"otp: no code named {name}: otp add {name} keeps one" = "otp: kein Code namens {name}: otp add {name} speichert einen"
 "rx: no match" = "rx: kein Treffer"
 "rx: {pattern}: not a valid pattern: {reason}" = "rx: {pattern}: kein gültiges Muster: {reason}"
 "rx: not a valid pattern at column {column}: {reason}" = "rx: ungültiges Muster in Spalte {column}: {reason}"
@@ -397,6 +413,8 @@ name = "Deutsch"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: kein gültiges Muster: {reason}"
 
 [whole]
+"copied" = "kopiert"
+"Codes of two-factor authentication (TOTP, RFC 6238). otp add NAME asks for the secret, base32 or the otpauth:// URL of the QR code, without showing it, keeps it in pass or the system keyring (secret-tool) and names it under [secrets] as OTP_NAME. otp NAME prints the current code with the seconds it has left; -c also copies it. otp alone opens a picker of the names. SHA-1, SHA-256 and SHA-512, 6 to 10 digits." = "Codes der Zwei-Faktor-Authentifizierung (TOTP, RFC 6238). otp add NAME fragt das Geheimnis ab, Base32 oder die otpauth://-URL des QR-Codes, ohne es anzuzeigen, speichert es in pass oder im Schlüsselbund des Systems (secret-tool) und trägt es unter [secrets] als OTP_NAME ein. otp NAME zeigt den aktuellen Code mit den verbleibenden Sekunden; -c kopiert ihn auch. otp allein öffnet eine Auswahl der Namen. SHA-1, SHA-256 und SHA-512, 6 bis 10 Ziffern."
 "Tries a regular expression, with the engine of [[ =~ ]] and hl, on TEXT or on each line of the input: each line that matches is shown with the match painted and, under it, where the match is and every group by number and name. -g shows every match, -i ignores case and -r shows the line after the replacement ($1, ${name}). A syntax error points at its column. Exits 1 when nothing matches." = "Probiert einen regulären Ausdruck mit der Engine von [[ =~ ]] und hl an TEXT oder an jeder Zeile der Eingabe aus: Jede passende Zeile erscheint mit dem Treffer eingefärbt und darunter, wo er liegt, und jede Gruppe mit Nummer und Name. -g zeigt alle Treffer, -i ignoriert Groß- und Kleinschreibung und -r zeigt die Zeile nach dem Ersetzen ($1, ${name}). Ein Syntaxfehler zeigt auf seine Spalte. Endet mit 1, wenn nichts passt."
 "abbreviation" = "Abkürzung"
 "kernel" = "Kernel"

@@ -2,6 +2,18 @@
 name = "português (Brasil)"
 
 [phrases]
+"secret (base32 or otpauth:// URL, not shown): " = "segredo (base32 ou URL otpauth://, não aparece): "
+"otp: no place to keep the secret: install pass (with pass init) or secret-tool (libsecret-tools)" = "otp: não há onde guardar o segredo: instale o pass (com pass init) ou o secret-tool (libsecret-tools)"
+"the secret is not base32 (letters A-Z and digits 2-7)" = "o segredo não está em base32 (letras A-Z e dígitos 2-7)"
+"only otpauth://totp/ URLs with a secret are codes of this kind" = "só URLs otpauth://totp/ com um segredo são códigos desse tipo"
+"the algorithm is not SHA1, SHA256 or SHA512" = "o algoritmo não é SHA1, SHA256 nem SHA512"
+"digits is a number from 6 to 10" = "digits é um número de 6 a 10"
+"period is a number of seconds" = "period é um número de segundos"
+"the URL has no secret" = "a URL não tem segredo"
+"otp: HOME is not set" = "otp: HOME não está definida"
+"otp: could not copy: the clipboard plugin is off" = "otp: não foi possível copiar: o plugin clipboard está desligado"
+"usage: otp add NAME (the secret is asked for, so it stays out of the history)" = "uso: otp add NOME (o segredo é pedido, para ficar fora do histórico)"
+"otp: no codes yet: otp add NAME keeps one" = "otp: ainda não há códigos: otp add NOME guarda um"
 "nothing saved" = "nada foi gravado"
 "abbr: HOME is not set" = "abbr: HOME não está definida"
 "timer: no timer is running" = "timer: nenhum timer rodando"
@@ -144,6 +156,10 @@ name = "português (Brasil)"
 "could not copy to the clipboard" = "não foi possível copiar para a área de transferência"
 
 [messages]
+"otp: {name}: a name is letters, digits, -, _ and ." = "otp: {name}: um nome tem letras, dígitos, -, _ e ."
+"otp: {program} did not keep the secret; nothing changed" = "otp: {program} não guardou o segredo; nada mudou"
+"otp: saved {id}; otp {id} shows its code" = "otp: {id} gravado; otp {id} mostra o código"
+"otp: no code named {name}: otp add {name} keeps one" = "otp: não há código chamado {name}: otp add {name} guarda um"
 "rx: no match" = "rx: nada casou"
 "rx: {pattern}: not a valid pattern: {reason}" = "rx: {pattern}: não é um padrão válido: {reason}"
 "rx: not a valid pattern at column {column}: {reason}" = "rx: padrão inválido na coluna {column}: {reason}"
@@ -397,6 +413,8 @@ name = "português (Brasil)"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: não é um padrão válido: {reason}"
 
 [whole]
+"copied" = "copiado"
+"Codes of two-factor authentication (TOTP, RFC 6238). otp add NAME asks for the secret, base32 or the otpauth:// URL of the QR code, without showing it, keeps it in pass or the system keyring (secret-tool) and names it under [secrets] as OTP_NAME. otp NAME prints the current code with the seconds it has left; -c also copies it. otp alone opens a picker of the names. SHA-1, SHA-256 and SHA-512, 6 to 10 digits." = "Códigos de autenticação de dois fatores (TOTP, RFC 6238). otp add NOME pede o segredo, em base32 ou a URL otpauth:// do QR code, sem mostrá-lo, guarda no pass ou no chaveiro do sistema (secret-tool) e o registra em [secrets] como OTP_NOME. otp NOME mostra o código atual com os segundos que faltam; -c também o copia. otp sozinho abre um picker com os nomes. SHA-1, SHA-256 e SHA-512, de 6 a 10 dígitos."
 "Tries a regular expression, with the engine of [[ =~ ]] and hl, on TEXT or on each line of the input: each line that matches is shown with the match painted and, under it, where the match is and every group by number and name. -g shows every match, -i ignores case and -r shows the line after the replacement ($1, ${name}). A syntax error points at its column. Exits 1 when nothing matches." = "Testa uma expressão regular, com o motor de [[ =~ ]] e do hl, em TEXT ou em cada linha da entrada: cada linha que casa aparece com o casamento pintado e, embaixo, onde ele está e cada grupo pelo número e pelo nome. -g mostra todos os casamentos, -i ignora maiúsculas e -r mostra a linha depois da troca ($1, ${name}). Um erro de sintaxe aponta a coluna. Sai com 1 quando nada casa."
 "abbreviation" = "abreviação"
 "kernel" = "kernel"

@@ -10,7 +10,7 @@ pub use plugin::TEMPLATE as PLUGIN_TEMPLATE;
 mod bug_report;
 pub mod clean;
 pub mod complete;
-mod config;
+pub(crate) mod config;
 mod configure;
 mod design;
 mod docs;
