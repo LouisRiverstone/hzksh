@@ -673,7 +673,7 @@ fill = "·"
 | `sudo` | `Esc Esc` adds or removes `sudo` at the start of the line. |
 | `dirhistory` | `Alt+←` / `Alt+→` move back and forward through visited directories, and `Alt+↑` goes to the parent directory. |
 | `history-substring-search` | `↑` / `↓` search history for what is typed. |
-| `history` | `history [n]` lists numbered entries, `history -d N` deletes one, `history -c` clears it; `hl` pages through all of it, `hs <text>` searches it, `hsi <text>` ignores case. |
+| `history` | `history [n]` lists numbered entries, `history -d N` deletes one, `history -c` clears it; `hl` alone at the terminal pages through all of it, `hs <text>` searches it, `hsi <text>` ignores case. |
 | `per_directory_history` | `Ctrl+G` switches `↑` / `↓` and `Ctrl+R` between all commands and the ones run in this directory. |
 | `nvm` | `nvm use`, `nvm ls` and `nvm current` run natively. Other `nvm` commands run through `nvm.sh`. |
 | `clipboard` | `copypath`, `copyfile` and `clipcopy` put things on the clipboard; `clippaste` prints it (Windows line endings made Unix ones), Alt+V puts it in the line, and `pasteimg FILE.png` saves the image on it. Under WSL it reads through `win32yank.exe` when installed, else one `powershell.exe` kept open for the session; Alt+Shift+C copies the current folder as Windows writes it. The last 50 texts the shell copied are kept in `~/.local/share/hzksh/cliphist` (readable only by you; anything that looks like a token or password is left out): `cliphist` picks one and copies it again, Alt+Shift+V puts one in the line, `cliphist -l` lists them, `cliphist N` prints one and `cliphist --clear` forgets them. |

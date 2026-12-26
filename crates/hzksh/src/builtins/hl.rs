@@ -3,7 +3,7 @@
 //! come, so `tail -f log | hl error` shows each line at once. `-l` paints
 //! the log levels (ERROR, WARN, INFO, DEBUG) and dates.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, IsTerminal, Write};
 
 use hzksh_api::ui::{Colors, Role};
 use regex::bytes::{Regex, RegexBuilder};
@@ -133,6 +133,21 @@ pub fn hl(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, She
         }
     }
     if patterns.is_empty() && !logs {
+        // `hl` alone at the terminal pages through the history, as it did
+        // before it painted output.
+        if std::io::stdin().is_terminal()
+            && shell
+                .plugins
+                .registry
+                .commands
+                .get("history")
+                .is_some_and(|entry| !shell.plugins.is_disabled(entry.owner))
+        {
+            return Ok(crate::exec::run_line(
+                shell,
+                &format!("history {} | less", 1_000_000),
+            ));
+        }
         return Err(ShellError::new("BUILTIN_USAGE", USAGE));
     }
     let mut compiled = Vec::new();
