@@ -294,6 +294,7 @@ name = "简体中文"
 "{what}: ready after {time}" = "{what}：{time} 后就绪"
 "{what}: not ready after {time}, giving up" = "{what}：{time} 后仍未就绪，放弃"
 "waitfor: {url} needs curl or wget to be checked; install one, or wait for its port with `waitfor port N`" = "waitfor：检查 {url} 需要 curl 或 wget；请安装其一，或用 `waitfor port N` 等待其端口"
+"hl: {pattern}: not a valid pattern: {reason}" = "hl：{pattern}：不是有效的模式：{reason}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "切换目录：不带参数时到主目录，用 - 回到上一个目录，普通名称使用 CDPATH。-L 保留路径中的符号链接。"
@@ -698,6 +699,7 @@ name = "简体中文"
 "Prints a random UUID (version 4)." = "输出一个随机 UUID（第 4 版）。"
 "Makes a random password, or made-up words with --words; -c copies it instead of printing." = "生成随机密码，或用 --words 生成虚构单词；-c 复制而不显示。"
 "Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1." = "等待端口打开、文件出现、URL 响应、进程结束或命令成功，然后运行 -- 之后的命令。-t 超时后以状态 1 放弃。"
+"Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates." = "用主题颜色标出与每个模式匹配的内容，逐行即时输出；-l 标出日志级别和日期。"
 
 
 

@@ -295,6 +295,7 @@ messages = [
   "{what}: ready after {time}",
   "{what}: not ready after {time}, giving up",
   "waitfor: {url} needs curl or wget to be checked; install one, or wait for its port with `waitfor port N`",
+  "hl: {pattern}: not a valid pattern: {reason}",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -701,4 +702,5 @@ whole = [
   "Prints a random UUID (version 4).",
   "Makes a random password, or made-up words with --words; -c copies it instead of printing.",
   "Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1.",
+  "Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates.",
 ]

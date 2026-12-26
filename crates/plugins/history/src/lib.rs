@@ -2,8 +2,9 @@
 //! oldest first, each with its number, when it started, how long it took
 //! and its status when it failed. `-t` sets the time format (`%H:%M`; empty
 //! leaves the time out). `history -d N` deletes entry `N`, `history -c`
-//! clears the history. Aliases: `hl` pages through the whole history, `hs <text>` searches it,
-//! `hsi <text>` searches ignoring case.
+//! clears the history. Aliases: `hs <text>` searches it, `hsi <text>`
+//! searches ignoring case. (`hl` alone at the terminal, the shell's
+//! builtin, pages through the whole history.)
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
@@ -25,7 +26,6 @@ impl Plugin for History {
     }
     fn init(&self, registry: &mut Registry, _: &PluginConfig) -> Result<(), PluginError> {
         registry.command("history", PrintHistory);
-        registry.alias("hl", &format!("history {ALL} | less"));
         registry.alias("hs", &format!("history {ALL} | grep"));
         registry.alias("hsi", &format!("history {ALL} | grep -i"));
         Ok(())

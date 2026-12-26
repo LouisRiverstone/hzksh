@@ -93,6 +93,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1.",
     ),
     (
+        "hl",
+        "hl [-l] [--color] PATTERN...",
+        "Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates.",
+    ),
+    (
         "trash",
         "trash FILE... | list | restore NAME... | empty",
         "Moves files to the desktop's trash, lists it, puts them back or empties it.",
