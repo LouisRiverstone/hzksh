@@ -273,11 +273,13 @@ fn up_target(cwd: &Path, arg: Option<&str>) -> Result<PathBuf, ShellError> {
         Some(text) => text.parse::<usize>().ok().filter(|n| *n > 0),
     };
     if let Some(steps) = steps {
-        let mut dir = cwd;
-        for _ in 0..steps {
-            dir = dir.parent().unwrap_or(dir);
-        }
-        return Ok(dir.to_path_buf());
+        // More levels than there are stops at the root, without counting
+        // each one: `up 99999999999` must not spin.
+        let dir = cwd
+            .ancestors()
+            .nth(steps)
+            .or_else(|| cwd.ancestors().last());
+        return Ok(dir.unwrap_or(cwd).to_path_buf());
     }
     let name = arg.unwrap_or_default();
     ancestors(cwd)
@@ -316,6 +318,14 @@ mod tests {
             Path::new("/home/me/src")
         );
         assert_eq!(up_target(cwd, Some("99")).unwrap(), Path::new("/"));
+        assert_eq!(
+            up_target(cwd, Some("99999999999999")).unwrap(),
+            Path::new("/")
+        );
+        assert_eq!(
+            up_target(Path::new("/"), Some("1")).unwrap(),
+            Path::new("/")
+        );
         // The nearest one of that name.
         assert_eq!(
             up_target(cwd, Some("src")).unwrap(),
