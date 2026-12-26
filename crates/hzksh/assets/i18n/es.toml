@@ -2,6 +2,7 @@
 name = "español"
 
 [phrases]
+"gconf: not in a git repository" = "gconf: no estás en un repositorio git"
 "secret (base32 or otpauth:// URL, not shown): " = "secreto (base32 o URL otpauth://, no se muestra): "
 "otp: no place to keep the secret: install pass (with pass init) or secret-tool (libsecret-tools)" = "otp: no hay dónde guardar el secreto: instala pass (con pass init) o secret-tool (libsecret-tools)"
 "the secret is not base32 (letters A-Z and digits 2-7)" = "el secreto no está en base32 (letras A-Z y dígitos 2-7)"
@@ -156,6 +157,10 @@ name = "español"
 "could not copy to the clipboard" = "no se pudo copiar al portapapeles"
 
 [messages]
+"{count} conflicts" = "{count} conflictos"
+"no conflicts left: {command} goes on" = "no quedan conflictos: {command} continúa"
+"gconf: {path} has a conflict that is not closed; open it with Enter" = "gconf: {path} tiene un conflicto sin cerrar; ábrelo con Enter"
+"{path} has no conflicts left: git add it?" = "{path} ya no tiene conflictos: ¿hacer git add?"
 "otp: {name}: a name is letters, digits, -, _ and ." = "otp: {name}: un nombre tiene letras, dígitos, -, _ y ."
 "otp: {program} did not keep the secret; nothing changed" = "otp: {program} no guardó el secreto; nada cambió"
 "otp: saved {id}; otp {id} shows its code" = "otp: {id} guardado; otp {id} muestra su código"
@@ -416,6 +421,13 @@ name = "español"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: no es un patrón válido: {reason}"
 
 [whole]
+"no markers left" = "sin marcas"
+"1 conflict" = "1 conflicto"
+"no conflicts left" = "no quedan conflictos"
+"keep ours" = "quedarse con el nuestro"
+"keep theirs" = "quedarse con el suyo"
+"conflicts" = "conflictos"
+"usage: gconf" = "uso: gconf"
 "copied" = "copiado"
 "Codes of two-factor authentication (TOTP, RFC 6238). otp add NAME asks for the secret, base32 or the otpauth:// URL of the QR code, without showing it, keeps it in pass or the system keyring (secret-tool) and names it under [secrets] as OTP_NAME. otp NAME prints the current code with the seconds it has left; -c also copies it. otp alone opens a picker of the names. SHA-1, SHA-256 and SHA-512, 6 to 10 digits." = "Códigos de autenticación de dos factores (TOTP, RFC 6238). otp add NOMBRE pide el secreto, en base32 o la URL otpauth:// del código QR, sin mostrarlo, lo guarda en pass o en el llavero del sistema (secret-tool) y lo registra en [secrets] como OTP_NOMBRE. otp NOMBRE muestra el código actual con los segundos que le quedan; -c también lo copia. otp solo abre un selector con los nombres. SHA-1, SHA-256 y SHA-512, de 6 a 10 dígitos."
 "up" = "activa"

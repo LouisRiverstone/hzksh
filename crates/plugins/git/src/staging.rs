@@ -10,7 +10,7 @@ use hzksh_api::{Command, Io, Pick, PickItem, PluginError, Shell};
 
 use crate::quote;
 
-fn io_error(error: std::io::Error) -> PluginError {
+pub(crate) fn io_error(error: std::io::Error) -> PluginError {
     PluginError::new("IO_ERROR", error.to_string())
 }
 
@@ -23,7 +23,7 @@ fn git_output(cwd: &Path, args: &[&str]) -> Option<std::process::Output> {
         .ok()
 }
 
-fn git(cwd: &Path, args: &[&str]) -> Option<String> {
+pub(crate) fn git(cwd: &Path, args: &[&str]) -> Option<String> {
     let output = git_output(cwd, args)?;
     output
         .status
@@ -31,7 +31,7 @@ fn git(cwd: &Path, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-fn interactive(io: &Io<'_>) -> bool {
+pub(crate) fn interactive(io: &Io<'_>) -> bool {
     let no_color = std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty());
     std::io::stdin().is_terminal() && (io.color || (no_color && std::io::stdout().is_terminal()))
 }
@@ -74,7 +74,7 @@ pub fn changes(porcelain: &str) -> Vec<Change> {
 
 /// A path from [`changes`] as git takes it from any folder of the
 /// repository, `*` and `[` taken literally.
-fn pathspec(path: &str) -> String {
+pub(crate) fn pathspec(path: &str) -> String {
     format!(":(top,literal){path}")
 }
 

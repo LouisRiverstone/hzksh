@@ -2,6 +2,7 @@
 name = "简体中文"
 
 [phrases]
+"gconf: not in a git repository" = "gconf: 不在 git 仓库中"
 "secret (base32 or otpauth:// URL, not shown): " = "密钥（base32 或 otpauth:// URL，不会显示）："
 "otp: no place to keep the secret: install pass (with pass init) or secret-tool (libsecret-tools)" = "otp: 没有地方保存密钥：请安装 pass（并执行 pass init）或 secret-tool（libsecret-tools）"
 "the secret is not base32 (letters A-Z and digits 2-7)" = "密钥不是 base32（字母 A-Z 和数字 2-7）"
@@ -156,6 +157,10 @@ name = "简体中文"
 "could not copy to the clipboard" = "无法复制到剪贴板"
 
 [messages]
+"{count} conflicts" = "{count} 处冲突"
+"no conflicts left: {command} goes on" = "没有剩余冲突：{command} 继续"
+"gconf: {path} has a conflict that is not closed; open it with Enter" = "gconf: {path} 有未闭合的冲突；用 Enter 打开它"
+"{path} has no conflicts left: git add it?" = "{path} 已没有冲突：要 git add 吗？"
 "otp: {name}: a name is letters, digits, -, _ and ." = "otp: {name}：名称由字母、数字、-、_ 和 . 组成"
 "otp: {program} did not keep the secret; nothing changed" = "otp: {program} 没有保存密钥；未做任何更改"
 "otp: saved {id}; otp {id} shows its code" = "otp: 已保存 {id}；otp {id} 显示其验证码"
@@ -416,6 +421,13 @@ name = "简体中文"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl：{pattern}：不是有效的模式：{reason}"
 
 [whole]
+"no markers left" = "没有标记了"
+"1 conflict" = "1 处冲突"
+"no conflicts left" = "没有剩余冲突"
+"keep ours" = "保留我们的"
+"keep theirs" = "保留他们的"
+"conflicts" = "冲突"
+"usage: gconf" = "用法：gconf"
 "copied" = "已复制"
 "Codes of two-factor authentication (TOTP, RFC 6238). otp add NAME asks for the secret, base32 or the otpauth:// URL of the QR code, without showing it, keeps it in pass or the system keyring (secret-tool) and names it under [secrets] as OTP_NAME. otp NAME prints the current code with the seconds it has left; -c also copies it. otp alone opens a picker of the names. SHA-1, SHA-256 and SHA-512, 6 to 10 digits." = "双因素认证验证码（TOTP，RFC 6238）。otp add NAME 会在不显示的情况下询问密钥（base32 或二维码的 otpauth:// URL），保存到 pass 或系统钥匙串（secret-tool），并在 [secrets] 中登记为 OTP_NAME。otp NAME 显示当前验证码及剩余秒数；-c 同时复制。只输入 otp 会打开名称选择器。支持 SHA-1、SHA-256 和 SHA-512，6 到 10 位。"
 "up" = "启用"

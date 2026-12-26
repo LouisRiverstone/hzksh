@@ -2,6 +2,7 @@
 # `phrases` are replaced wherever they appear; `messages` are whole lines with {fields}.
 
 phrases = [
+  "gconf: not in a git repository",
   "secret (base32 or otpauth:// URL, not shown): ",
   "otp: no place to keep the secret: install pass (with pass init) or secret-tool (libsecret-tools)",
   "the secret is not base32 (letters A-Z and digits 2-7)",
@@ -157,6 +158,10 @@ phrases = [
 ]
 
 messages = [
+  "{count} conflicts",
+  "no conflicts left: {command} goes on",
+  "gconf: {path} has a conflict that is not closed; open it with Enter",
+  "{path} has no conflicts left: git add it?",
   "otp: {name}: a name is letters, digits, -, _ and .",
   "otp: {program} did not keep the secret; nothing changed",
   "otp: saved {id}; otp {id} shows its code",
@@ -419,6 +424,13 @@ messages = [
 
 # Whole lines only: titles, labels and the descriptions of `help`.
 whole = [
+  "no markers left",
+  "1 conflict",
+  "no conflicts left",
+  "keep ours",
+  "keep theirs",
+  "conflicts",
+  "usage: gconf",
   "copied",
   "Codes of two-factor authentication (TOTP, RFC 6238). otp add NAME asks for the secret, base32 or the otpauth:// URL of the QR code, without showing it, keeps it in pass or the system keyring (secret-tool) and names it under [secrets] as OTP_NAME. otp NAME prints the current code with the seconds it has left; -c also copies it. otp alone opens a picker of the names. SHA-1, SHA-256 and SHA-512, 6 to 10 digits.",
   "up",

@@ -10,6 +10,7 @@
   <li><code>gstash</code> picks a stash and offers to apply, pop, show or drop it.</li>
   <li><code>gadd</code> picks files to stage and <code>grestore</code> files whose changes to throw away (after asking), with each file's diff beside the list; <kbd>Tab</kbd> marks several.</li>
   <li><code>gfixup</code> picks the commit the staged changes belong to, then runs <code>git commit --fixup</code> and an autosquash rebase, asking first when that commit is already pushed.</li>
+  <li><code>gconf</code> lists the files a merge, rebase, cherry-pick or revert left in conflict, each with its <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code> &hellip; <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code> parts and their line numbers beside the list. <kbd>Enter</kbd> opens the file in <code>$VISUAL</code> or <code>$EDITOR</code> at its first marker; <kbd>Alt</kbd>+<kbd>O</kbd> keeps our side of every conflict in it and <kbd>Alt</kbd>+<kbd>T</kbd> theirs, leaving the parts git merged on its own. A file with no markers left is staged with <code>git add</code> after asking, and when none is left it says how to go on: <code>git merge --continue</code>, <code>git rebase --continue</code>, <code>git cherry-pick --continue</code> or <code>git revert --continue</code>. During a rebase, ours is the branch being rebased onto, as git names it.</li>
 </ul>
 <p>With arguments they run <code>git switch</code>, <code>git log --oneline --decorate --graph</code>, <code>git stash</code>, <code>git add</code>, <code>git restore</code> and <code>git commit --fixup</code>.</p>
 

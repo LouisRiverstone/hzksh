@@ -288,7 +288,9 @@ pub fn test(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         Ok(truth) => Ok(i32::from(!truth)),
         Err(error) => {
             let line = crate::error::line(&error.message, false);
-            io.stderr.write_all(line.as_bytes()).map_err(super::io_error)?;
+            io.stderr
+                .write_all(line.as_bytes())
+                .map_err(super::io_error)?;
             Ok(2)
         }
     }
