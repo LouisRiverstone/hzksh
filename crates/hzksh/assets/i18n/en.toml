@@ -2,6 +2,16 @@
 # `phrases` are replaced wherever they appear; `messages` are whole lines with {fields}.
 
 phrases = [
+  "at every startup (@reboot)",
+  "no next run",
+  "cron: crontab did not take the new table; nothing changed",
+  "cron: crontab is not installed: install cron (apt install cron, dnf install cronie, pacman -S cronie, apk add cronie)",
+  "cron: the crontab changed meanwhile; run cron again",
+  "add it to the crontab?",
+  "cron: could not read the crontab; nothing changed",
+  "added to the crontab",
+  "cron rm: picks the line on a terminal",
+  "cron: nothing scheduled: cron add 'every day 9:00' COMMAND adds a line",
   "ask: no terminal to answer on and no -d DEFAULT",
   "choose: nothing to choose from: give the items as arguments or one a line on the input",
   "[y/N]",
@@ -135,6 +145,14 @@ messages = [
   "`profiles.{name}.{key}` is not a list of folder patterns",
   "`profiles.{name}.{key}` is not a variable name",
   "`profiles.{name}.{key}` is not a text, a number or true/false",
+  "today {time}",
+  "tomorrow {time}",
+  "last run {when}: failed, status {status}",
+  "last run {when}: ok",
+  "last run {when}",
+  "cron: {timer} is a systemd timer: svc disable {unit} turns it off",
+  "remove {line} from the crontab?",
+  "cron: {schedule}: not a schedule like '*/15 * * * *', @hourly or 'every day 9:00'",
   "proj: no git repository under {roots}; set [projects] roots in config.toml",
   "copied the value of {name}",
   "masked: it looks like a secret ({count} characters)",
@@ -343,6 +361,7 @@ messages = [
 
 # Whole lines only: titles, labels and the descriptions of `help`.
 whole = [
+  "Lists your crontab's lines and the timers of systemd, the soonest first, each with when it runs next (tomorrow 09:00) and how the last run of a timer went; Del removes a crontab line after asking. cron add shows the line and its next three runs and writes it only after you agree (-y skips the question); the schedule is five fields, @hourly and the like, or words such as 'every day 9:00' or 'every 15 minutes'. cron rm picks a line to remove. Piped, prints the list.",
   "Asks QUESTION on the terminal and prints the answer, for $(ask ...) in scripts; Enter alone gives the DEFAULT, --secret hides what is typed. With no terminal it prints the DEFAULT, or fails with status 2 when there is none.",
   "Asks a yes or no question on the terminal: status 0 for yes, 1 for anything else. With no terminal the answer is no.",
   "Shows the items (the arguments, or one a line of the input) in the picker and prints the one chosen; status 1 when closed with Esc. With no terminal it prints the first.",

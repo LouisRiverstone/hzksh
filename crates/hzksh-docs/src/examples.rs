@@ -39,6 +39,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("jwt", "jwt \"$TOKEN\""),
     ("ts", "ts 1767000000"),
     ("sizes", "sizes ~/projects"),
+    ("cron", "cron add 'every day 9:00' ~/bin/backup.sh"),
     ("ask", "name=$(ask 'Your name?' -d guest)"),
     ("confirm", "confirm 'Delete the build?' && rm -r build"),
     ("choose", "git branch --format='%(refname:short)' | choose"),

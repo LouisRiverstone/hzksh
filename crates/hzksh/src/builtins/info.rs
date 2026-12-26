@@ -123,6 +123,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Runs the command with a spinner and LABEL until it ends, then a check mark or a cross; what the command printed shows only when it fails. The status is the command's. With no terminal it only runs the command.",
     ),
     (
+        "cron",
+        "cron [add [-y] SCHEDULE COMMAND... | rm | list]",
+        "Lists your crontab's lines and the timers of systemd, the soonest first, each with when it runs next (tomorrow 09:00) and how the last run of a timer went; Del removes a crontab line after asking. cron add shows the line and its next three runs and writes it only after you agree (-y skips the question); the schedule is five fields, @hourly and the like, or words such as 'every day 9:00' or 'every 15 minutes'. cron rm picks a line to remove. Piped, prints the list.",
+    ),
+    (
         "sizes",
         "sizes [FOLDER]",
         "Shows what takes the space in FOLDER (the current one by default), biggest first, measured on disk in parallel as hzksh clean measures: links are not followed and another disk is not entered. Enter goes into a folder, Backspace back up, Del moves the selected item to the trash after asking: only below HOME, and never what [clean] keep holds. Piped, prints the sizes.",

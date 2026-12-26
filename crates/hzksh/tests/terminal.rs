@@ -1163,6 +1163,54 @@ fn script_questions_answer_on_the_terminal() {
     assert!(shown.contains("hidden"), "{shown:?}");
 }
 
+/// `cron add` asks before writing, and Del in `cron` takes the line out
+/// after asking. `crontab` is a fake first in PATH, the table a file.
+#[test]
+fn cron_adds_and_removes_after_asking() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = Term::home_for("cron");
+    let bin = home.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let table = home.join("table");
+    let crontab = bin.join("crontab");
+    std::fs::write(
+        &crontab,
+        format!(
+            "#!/bin/sh\nT={}\ncase \"$1\" in\n  -l) [ -f \"$T\" ] || {{ echo \"no crontab for me\" >&2; exit 1; }}; exec /bin/cat \"$T\";;\n  -) exec /bin/cat > \"$T\";;\nesac\n",
+            table.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&crontab, std::fs::Permissions::from_mode(0o755)).unwrap();
+    // A systemctl that knows no timer: only the crontab is listed, and
+    // the real one is never run.
+    let systemctl = bin.join("systemctl");
+    std::fs::write(&systemctl, "#!/bin/sh\nexit 1\n").unwrap();
+    std::fs::set_permissions(&systemctl, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:/bin", bin.display());
+    let mut term = Term::start_with("cron", &[("PATH", &path)]);
+    term.wait_for("❯");
+    term.settle();
+    term.send("cron add 'every day 9:00' echo hi\r");
+    term.wait_for("add it to the crontab?");
+    term.send("y\r");
+    term.wait_for("added to the crontab");
+    assert_eq!(
+        std::fs::read_to_string(&table).unwrap(),
+        "0 9 * * * echo hi\n"
+    );
+    term.settle();
+    term.send("cron\r");
+    term.wait_for("09:00");
+    term.read(Duration::from_millis(300));
+    term.send("\x1b[3~");
+    term.wait_for("from the crontab?");
+    term.send("y\r");
+    term.settle();
+    term.run("echo gone$((1+1))", "gone2");
+    assert_eq!(std::fs::read_to_string(&table).unwrap(), "");
+}
+
 /// `sizes` goes into a folder with Enter, back with Backspace, and Del
 /// moves the selected item to the trash after asking.
 #[test]
