@@ -139,6 +139,9 @@ name = "português (Brasil)"
 "could not copy to the clipboard" = "não foi possível copiar para a área de transferência"
 
 [messages]
+"binary files {old} and {new} differ" = "os arquivos binários {old} e {new} são diferentes"
+"hdiff: {path} is a folder" = "hdiff: {path} é uma pasta"
+"hdiff: {path} is too big to compare here; diff can" = "hdiff: {path} é grande demais para comparar aqui; o diff consegue"
 "loc: {path} is not a folder" = "loc: {path} não é uma pasta"
 "loc: no source file in {path}" = "loc: nenhum arquivo de código em {path}"
 "{count} lines" = "{count} linhas"
@@ -376,6 +379,7 @@ name = "português (Brasil)"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: não é um padrão válido: {reason}"
 
 [whole]
+"Shows the differences between two files side by side (one above the other when the screen has fewer than 100 columns), with the part of each changed line that changed in reverse, in the theme's colors. -u reads a unified diff from standard input instead (git diff | hdiff -u); lines that are not part of one pass through. Exits 0 when the files are the same, 1 when they differ. With [diff] git_pager = true, git diff and git show page through it." = "Mostra as diferenças entre dois arquivos lado a lado (um em cima do outro quando a tela tem menos de 100 colunas), com o trecho de cada linha alterada que mudou em destaque, nas cores do tema. -u lê um diff unificado da entrada padrão (git diff | hdiff -u); as linhas que não fazem parte de um passam direto. Sai com 0 quando os arquivos são iguais e 1 quando diferem. Com [diff] git_pager = true, git diff e git show passam por ele."
 "Makes a new empty folder in ~/.cache/hzksh/scratch, named by the date and a number, and goes into it. scratch list shows them, the newest first, with size and age; Enter goes into one. scratch keep moves the one you are in to ~/scratch, or to DEST, and follows it. hzksh clean lists the ones untouched for 7 days." = "Cria uma pasta vazia nova em ~/.cache/hzksh/scratch, com a data e um número no nome, e entra nela. scratch list mostra as que existem, a mais nova primeiro, com tamanho e idade; Enter entra numa. scratch keep move a pasta em que você está para ~/scratch, ou para DEST, e vai junto. O hzksh clean lista as paradas há 7 dias."
 "Goes up N folders (one by default), or up to the nearest folder above named NAME; Tab after up offers the names of the folders above." = "Sobe N pastas (uma por padrão), ou até a pasta acima mais próxima chamada NAME; Tab depois de up oferece os nomes das pastas acima."
 "language" = "linguagem"

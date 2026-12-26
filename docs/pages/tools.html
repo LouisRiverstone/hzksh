@@ -255,3 +255,25 @@ side, one thread per CPU, and in pieces, so a big file or a very long line
 takes no more memory; binary files are skipped. A line with code and a
 comment counts as code. <code>loc --json</code> prints the same as
 <code>{"languages": [...], "total": {...}}</code> for scripts.</p>
+
+<h2 id="hdiff">Reading a diff</h2>
+<p><code>hdiff old.conf new.conf</code> shows the two files side by side,
+line numbers on each side, with three lines around each change and a
+<code>⋯</code> where lines were left out. Removed lines are in the error
+color, added ones in the success color, and in a line that changed only the
+part that changed is in reverse (<code>let x = <b>42</b>;</code> beside
+<code>let x = <b>1</b>;</code>). On a screen narrower than 100 columns the
+old line goes above the new one instead; <code>-w COLUMNS</code> picks the
+width. It exits 0 when the files are the same and 1 when they differ, as
+<code>diff</code> does. The comparison is the one <code>diff</code> and git
+make (Myers'), written into the shell.</p>
+<p><code>git diff | hdiff -u</code> draws a unified diff from any tool the
+same way, one file after another; lines that are not part of a diff (the
+header of a commit in <code>git show</code>) pass through, and colors the
+tool added are dropped first.</p>
+<p>With <code>[diff] git_pager = true</code> in <code>config.toml</code>,
+<code>git diff</code> and <code>git show</code> typed in the shell page
+through <code>hdiff</code> (then <code>less</code>). It is set only for the
+git run from this shell, through git's <code>GIT_CONFIG_COUNT</code>
+variables: <code>~/.gitconfig</code> is not touched, and a pager set there
+for other commands still works.</p>

@@ -114,6 +114,14 @@ GitLab, Bitbucket or another with the same paths). The tab progress shows in
 Windows Terminal, WezTerm, ConEmu and Ghostty; the shell sends it only
 there. On the Linux console the shell sends none of these.</p>
 
+<h3>Diffs</h3>
+<p><code>[diff] git_pager = true</code> makes <code>git diff</code> and
+<code>git show</code> page through <code>hdiff</code>, side by side, for the
+git run from this shell only (through git's own <code>GIT_CONFIG_COUNT</code>
+variables): <code>~/.gitconfig</code> stays as it is.</p>
+<pre><code>[diff]
+git_pager = true</code></pre>
+
 <h3>Icons and fonts</h3>
 <p>The prompt and the completion menu use
 <a href="https://www.nerdfonts.com/font-downloads">Nerd Font</a> icons.

@@ -139,6 +139,9 @@ name = "简体中文"
 "could not copy to the clipboard" = "无法复制到剪贴板"
 
 [messages]
+"binary files {old} and {new} differ" = "二进制文件 {old} 和 {new} 不同"
+"hdiff: {path} is a folder" = "hdiff：{path} 是文件夹"
+"hdiff: {path} is too big to compare here; diff can" = "hdiff：{path} 太大，无法在这里比较；diff 可以"
 "loc: {path} is not a folder" = "loc：{path} 不是文件夹"
 "loc: no source file in {path}" = "loc：{path} 中没有源文件"
 "{count} lines" = "{count} 行"
@@ -376,6 +379,7 @@ name = "简体中文"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl：{pattern}：不是有效的模式：{reason}"
 
 [whole]
+"Shows the differences between two files side by side (one above the other when the screen has fewer than 100 columns), with the part of each changed line that changed in reverse, in the theme's colors. -u reads a unified diff from standard input instead (git diff | hdiff -u); lines that are not part of one pass through. Exits 0 when the files are the same, 1 when they differ. With [diff] git_pager = true, git diff and git show page through it." = "并排显示两个文件的差异（屏幕不足 100 列时上下显示），每个修改行中改变的部分反色显示，使用主题的颜色。-u 改为从标准输入读取 unified diff（git diff | hdiff -u）；不属于 diff 的行原样输出。文件相同时退出码为 0，不同时为 1。设置 [diff] git_pager = true 后，git diff 和 git show 会经过它分页。"
 "Makes a new empty folder in ~/.cache/hzksh/scratch, named by the date and a number, and goes into it. scratch list shows them, the newest first, with size and age; Enter goes into one. scratch keep moves the one you are in to ~/scratch, or to DEST, and follows it. hzksh clean lists the ones untouched for 7 days." = "在 ~/.cache/hzksh/scratch 中新建一个以日期和编号命名的空文件夹并进入。scratch list 按从新到旧列出，显示大小和时间；Enter 进入其中一个。scratch keep 把当前所在的文件夹移到 ~/scratch（或 DEST）并跟过去。7 天未改动的会出现在 hzksh clean 中。"
 "Goes up N folders (one by default), or up to the nearest folder above named NAME; Tab after up offers the names of the folders above." = "向上移动 N 层文件夹（默认一层），或移动到上层中最近的名为 NAME 的文件夹；在 up 后按 Tab 会提示上层文件夹的名字。"
 "language" = "语言"

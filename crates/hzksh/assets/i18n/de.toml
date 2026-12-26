@@ -139,6 +139,9 @@ name = "Deutsch"
 "could not copy to the clipboard" = "konnte nicht in die Zwischenablage kopieren"
 
 [messages]
+"binary files {old} and {new} differ" = "die Binärdateien {old} und {new} unterscheiden sich"
+"hdiff: {path} is a folder" = "hdiff: {path} ist ein Ordner"
+"hdiff: {path} is too big to compare here; diff can" = "hdiff: {path} ist zu groß, um hier verglichen zu werden; diff kann es"
 "loc: {path} is not a folder" = "loc: {path} ist kein Ordner"
 "loc: no source file in {path}" = "loc: keine Quelldatei in {path}"
 "{count} lines" = "{count} Zeilen"
@@ -376,6 +379,7 @@ name = "Deutsch"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: kein gültiges Muster: {reason}"
 
 [whole]
+"Shows the differences between two files side by side (one above the other when the screen has fewer than 100 columns), with the part of each changed line that changed in reverse, in the theme's colors. -u reads a unified diff from standard input instead (git diff | hdiff -u); lines that are not part of one pass through. Exits 0 when the files are the same, 1 when they differ. With [diff] git_pager = true, git diff and git show page through it." = "Zeigt die Unterschiede zwischen zwei Dateien nebeneinander (untereinander, wenn der Bildschirm weniger als 100 Spalten hat), den geänderten Teil jeder geänderten Zeile invertiert, in den Farben des Themas. -u liest stattdessen einen Unified-Diff von der Standardeingabe (git diff | hdiff -u); Zeilen, die nicht dazugehören, gehen unverändert durch. Endet mit 0, wenn die Dateien gleich sind, mit 1, wenn sie sich unterscheiden. Mit [diff] git_pager = true laufen git diff und git show durch hdiff."
 "Makes a new empty folder in ~/.cache/hzksh/scratch, named by the date and a number, and goes into it. scratch list shows them, the newest first, with size and age; Enter goes into one. scratch keep moves the one you are in to ~/scratch, or to DEST, and follows it. hzksh clean lists the ones untouched for 7 days." = "Legt einen neuen leeren Ordner in ~/.cache/hzksh/scratch an, benannt nach Datum und Nummer, und wechselt hinein. scratch list zeigt sie, den neuesten zuerst, mit Größe und Alter; Enter wechselt in einen. scratch keep verschiebt den aktuellen nach ~/scratch oder nach DEST und folgt ihm. hzksh clean listet die seit 7 Tagen unveränderten."
 "Goes up N folders (one by default), or up to the nearest folder above named NAME; Tab after up offers the names of the folders above." = "Geht N Ordner nach oben (standardmäßig einen) oder bis zum nächsten Ordner darüber namens NAME; Tab nach up bietet die Namen der Ordner darüber an."
 "language" = "Sprache"

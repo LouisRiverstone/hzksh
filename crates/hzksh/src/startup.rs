@@ -586,6 +586,10 @@ fn run_shell(raw: &[String], plugins: &'static [Box<dyn Plugin>]) -> ExitCode {
             warn_config_problems(&shell, &shell.config, config_file);
         }
     }
+    // Git run from an interactive shell pages diffs through `hdiff`.
+    if !script {
+        crate::builtins::hdiff::apply_git_pager(&mut shell);
+    }
 
     shell.import_functions();
     shell.positional = std::mem::take(&mut args.positional);

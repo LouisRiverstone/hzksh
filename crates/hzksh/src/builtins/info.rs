@@ -208,6 +208,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Counts files and lines of code, of comment and blank by language in FOLDER (the current one by default), most code first, reading the files side by side and in pieces. In a git repository the files are the ones git lists, so .gitignore is followed; elsewhere every file below, hidden folders left out. --json prints the same for scripts.",
     ),
     (
+        "hdiff",
+        "hdiff [--color] [-w COLUMNS] OLD NEW | hdiff -u",
+        "Shows the differences between two files side by side (one above the other when the screen has fewer than 100 columns), with the part of each changed line that changed in reverse, in the theme's colors. -u reads a unified diff from standard input instead (git diff | hdiff -u); lines that are not part of one pass through. Exits 0 when the files are the same, 1 when they differ. With [diff] git_pager = true, git diff and git show page through it.",
+    ),
+    (
         "envs",
         "envs [QUERY]",
         "Lists the exported variables with their values beside them; values that look like secrets (tokens, passwords, keys) are masked by the patterns that keep them out of the history. Enter edits one with vared, Alt+C copies its value and Del unsets it. Piped, prints NAME=value lines, masked the same way.",
