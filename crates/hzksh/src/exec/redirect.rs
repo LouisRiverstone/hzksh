@@ -428,4 +428,12 @@ impl StdIo {
             Io::Fd(fd) => fd.is_terminal(),
         }
     }
+
+    /// Whether stderr is a terminal, for progress lines.
+    pub fn stderr_tty(&self) -> bool {
+        match &self.streams.0[2] {
+            Io::Inherit => io::stderr().is_terminal(),
+            Io::Fd(fd) => fd.is_terminal(),
+        }
+    }
 }

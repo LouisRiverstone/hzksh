@@ -290,6 +290,10 @@ name = "português (Brasil)"
 "{sum} is not a sum of that kind" = "{sum} não é uma soma desse tipo"
 "matches {file}" = "confere com {file}"
 "DOES NOT MATCH {file}" = "NÃO CONFERE com {file}"
+"waiting for {what}: {time}" = "esperando {what}: {time}"
+"{what}: ready after {time}" = "{what}: pronto depois de {time}"
+"{what}: not ready after {time}, giving up" = "{what}: não ficou pronto em {time}, desistindo"
+"waitfor: {url} needs curl or wget to be checked; install one, or wait for its port with `waitfor port N`" = "waitfor: {url} precisa de curl ou wget para ser verificada; instale um deles, ou espere pela porta com `waitfor port N`"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Muda o diretório: a home sem argumento, o anterior com -, CDPATH para nomes simples. -L mantém os links simbólicos no caminho."
@@ -693,6 +697,7 @@ name = "português (Brasil)"
 "Prints a file's sum and compares it with the one given or listed in SHA256SUMS next to it." = "Mostra a soma de um arquivo e compara com a dada ou com a listada no SHA256SUMS ao lado."
 "Prints a random UUID (version 4)." = "Mostra um UUID aleatório (versão 4)."
 "Makes a random password, or made-up words with --words; -c copies it instead of printing." = "Gera uma senha aleatória, ou palavras inventadas com --words; -c copia em vez de mostrar."
+"Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1." = "Espera até uma porta abrir, um arquivo aparecer, uma URL responder, um processo terminar ou um comando dar certo, e então roda o comando depois de --. -t desiste com status 1."
 
 
 

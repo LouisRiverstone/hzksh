@@ -24,6 +24,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
         "retry -n 5 -d 2 curl -fsS https://example.com/health",
     ),
     ("bench", "bench -n 20 'git status'"),
+    ("waitfor", "waitfor -t 60s port 5432 -- npm run migrate"),
     ("trash", "trash old.log && trash restore old.log"),
     ("undo", "mv report.pdf old/ && undo"),
     ("bak", "bak nginx.conf && bak -r nginx.conf"),

@@ -99,6 +99,21 @@ waiting, with the time it is due; <code>later cancel 2</code> stops one. Both
 end with the shell: for something that must outlive it, use <code>at</code>
 or a timer of the system.</p>
 
+<h2>Waiting for something</h2>
+<p><code>waitfor port 5432</code> waits until something listens on the port
+(<code>db:5432</code> for another host), <code>waitfor file build/ok</code>
+until the file is there, <code>waitfor url http://localhost:3000</code> until
+the address answers with a status below 400, <code>waitfor pid 1234</code>
+until the process ends and <code>waitfor cmd 'pg_isready'</code> until the
+command works. On a terminal it shows for how long it has been waiting.
+What follows <code>--</code> runs when it happens:
+<code>waitfor port 5432 -- npm run migrate</code>. <code>-t 60s</code> gives up
+after a minute with status 1. A wait of more than 10 seconds ends with a
+desktop notice, sent like the ones of <code>bgnotify</code>. Plain
+<code>http://</code> addresses are checked by the shell itself;
+<code>https://</code> ones need <code>curl</code> or <code>wget</code>, and
+without them it says so: wait for the port instead.</p>
+
 <h2>Ports and processes</h2>
 <p><code>port 3000</code> says what listens on the port: the command, its pid
 and the folder it runs in, and asks whether to stop it.

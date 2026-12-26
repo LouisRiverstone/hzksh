@@ -291,6 +291,10 @@ messages = [
   "{sum} is not a sum of that kind",
   "matches {file}",
   "DOES NOT MATCH {file}",
+  "waiting for {what}: {time}",
+  "{what}: ready after {time}",
+  "{what}: not ready after {time}, giving up",
+  "waitfor: {url} needs curl or wget to be checked; install one, or wait for its port with `waitfor port N`",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -696,4 +700,5 @@ whole = [
   "Prints a file's sum and compares it with the one given or listed in SHA256SUMS next to it.",
   "Prints a random UUID (version 4).",
   "Makes a random password, or made-up words with --words; -c copies it instead of printing.",
+  "Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1.",
 ]
