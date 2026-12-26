@@ -542,6 +542,10 @@ impl reedline::Hinter for CalcHinter {
                 false => text,
             };
         }
+        // Presentation mode shows nothing from the history.
+        if crate::present::on() {
+            return String::new();
+        }
         if !line.trim().is_empty() && pos == line.len() {
             self.follows.refresh(history);
             if let Some(hint) = self.follows.hint(line, cwd) {

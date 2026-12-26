@@ -473,6 +473,25 @@ code for pipes: <code>every 2s 'ps aux | grep node'</code>. Ctrl+C stops them.</
   It is the asciicast v2 format, which terminal players replay.</li>
 </ul>
 
+<h2 id="present">Sharing the screen</h2>
+<p><code>present</code> (or <code>hzksh present</code>) turns on presentation
+mode before a demo or a call:</p>
+<ul>
+  <li>The prompt shows only the last folder (<code>…/app</code>), never the user,
+  the host or the start of the path, and the window title does the same.</li>
+  <li>History suggestions stop, so nothing you ran before appears as you type.</li>
+  <li><code>env</code> and <code>export -p</code> mask values that look like
+  secrets (tokens, passwords, keys) with <code>••••••</code>, as
+  <code>envs</code> always does.</li>
+  <li>The lines you run are not saved to the history file.</li>
+</ul>
+<p>A small <code>● present</code> at the start of the prompt shows it is on;
+<code>present off</code> ends it. Run outside hzksh, <code>hzksh present</code>
+opens a shell that starts in this mode. To have it on by itself while
+<code>hzksh record</code> records:</p>
+<pre><code>[present]
+auto = true</code></pre>
+
 <h2>Questions before accidents</h2>
 <p>At the prompt, a line that looks like an accident asks first, and only
 <code>y</code> runs it:</p>

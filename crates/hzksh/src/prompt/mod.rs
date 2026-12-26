@@ -704,6 +704,19 @@ impl PromptEngine {
         let mut layout = |names: &[String], is_left: bool| -> Vec<Slot> {
             let mut slots = Vec::new();
             for name in names {
+                if name == "dir" && crate::present::on() {
+                    // Only the last folder, and no link to the whole path.
+                    let short = crate::present::short_dir(&shell.cwd, home.as_deref());
+                    slots.push(Slot::Fixed {
+                        text: format!("\x1b[1;{}m{short}\x1b[0m", self.config.dir.anchor.sgr()),
+                        color: self.config.dir.normal,
+                    });
+                    continue;
+                }
+                // `user@host` stays hidden in presentation mode.
+                if name == "context" && crate::present::on() {
+                    continue;
+                }
                 if name == "dir" {
                     let text = render_dir(&shell.cwd, home.as_deref(), width / 2, &self.config.dir);
                     let text = self.dir_icons(&shell.cwd, home.as_deref(), &dir, text);
@@ -753,7 +766,11 @@ impl PromptEngine {
                 .cloned()
                 .collect()
         };
-        let left = layout(&with_project(&self.config.left, &shell.projects.left), true);
+        let mut left_names = with_project(&self.config.left, &shell.projects.left);
+        if crate::present::on() {
+            left_names.insert(0, "present".to_owned());
+        }
+        let left = layout(&left_names, true);
         let right = layout(
             &with_project(&self.config.right, &shell.projects.right),
             false,
@@ -833,7 +850,8 @@ impl PromptEngine {
         }
     }
 
-    /// The segments the shell makes itself, not a plugin: `histcmd`, `profile` and the
+    /// The segments the shell makes itself, not a plugin: `histcmd`, `profile`,
+    /// `present` and the
     /// custom ones, each knowing the shell function its command calls.
     fn own_segments(&self, shell: &Shell) -> Vec<Owned<Arc<dyn Segment>>> {
         let mut own: Vec<Owned<Arc<dyn Segment>>> = vec![
@@ -844,6 +862,10 @@ impl PromptEngine {
             Owned {
                 owner: custom::OWNER,
                 item: Arc::new(custom::ProfileName),
+            },
+            Owned {
+                owner: custom::OWNER,
+                item: Arc::new(custom::PresentMark),
             },
         ];
         for segment in &self.config.custom {

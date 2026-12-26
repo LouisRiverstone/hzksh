@@ -104,7 +104,7 @@ fn env() -> Result<Env, ShellError> {
 
 /// What `hzksh <command> --help` prints. Part of the stable surface: the
 /// snapshot in `tests/fixtures/cli-help.txt` changes only on purpose.
-pub const USAGES: [(&str, &str); 26] = [
+pub const USAGES: [(&str, &str); 27] = [
     (
         "clean",
         "usage: hzksh clean [--dry-run] [DIR...]\n\
@@ -164,6 +164,10 @@ pub const USAGES: [(&str, &str); 26] = [
     (
         "profile",
         "usage: hzksh profile [--all]\ntimes plugins, rc files and prompt segments in this directory",
+    ),
+    (
+        "present",
+        "usage: hzksh present\nopens a shell in presentation mode (`present off` ends it); typed in hzksh, turns it on there",
     ),
     (
         "rebuild",
@@ -237,7 +241,7 @@ pub const USAGES: [(&str, &str); 26] = [
 /// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
 /// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
-    const COMMANDS: [&str; 26] = [
+    const COMMANDS: [&str; 27] = [
         "bug-report",
         "clean",
         "keys",
@@ -249,6 +253,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "configure",
         "icons",
         "profile",
+        "present",
         "set-default",
         "uninstall",
         "doctor",
@@ -290,6 +295,19 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
     }
     // The keys of a session: ~/.hzkshrc and the plugins loaded, as at the
     // prompt.
+    // Typed in hzksh, `hzksh present` is the `present` builtin; anywhere
+    // else it opens a shell that starts in presentation mode.
+    if command == "present" {
+        let me = std::env::current_exe().unwrap_or_else(|_| "hzksh".into());
+        let status = std::process::Command::new(me)
+            .arg("-i")
+            .env(crate::present::START_VAR, "1")
+            .status()
+            .ok()
+            .and_then(|status| status.code())
+            .unwrap_or(1);
+        return Some(ExitCode::from(u8::try_from(status).unwrap_or(1)));
+    }
     if command == "keys" {
         let me = std::env::current_exe().unwrap_or_else(|_| "hzksh".into());
         let status = std::process::Command::new(me)

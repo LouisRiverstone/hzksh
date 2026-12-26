@@ -12,7 +12,7 @@ use crate::shell::Shell;
 use hzksh_api::{PickAction, PickActionKey};
 
 const USAGE: &str = "usage: envs [QUERY]";
-const MASK: &str = "••••••";
+pub(crate) const MASK: &str = "••••••";
 /// Variables whose value is a list of folders, shown one a line.
 const LISTS: [&str; 6] = [
     "PATH",

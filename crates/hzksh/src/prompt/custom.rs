@@ -263,6 +263,28 @@ impl Segment for ProfileName {
     }
 }
 
+/// `present`: a small mark while presentation mode is on, put first on the
+/// left by the shell.
+pub struct PresentMark;
+
+impl Segment for PresentMark {
+    fn name(&self) -> &'static str {
+        "present"
+    }
+
+    fn side(&self) -> Side {
+        Side::Left
+    }
+
+    fn applies(&self, _: &PromptCtx<'_>) -> bool {
+        crate::present::on()
+    }
+
+    fn render(&self, _: &PromptCtx<'_>) -> Result<Option<SegmentOut>, PluginError> {
+        Ok(crate::present::on().then(|| SegmentOut::new("present", 244).icon("\u{25cf}")))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

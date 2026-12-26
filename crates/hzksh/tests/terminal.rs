@@ -1816,3 +1816,42 @@ fn profiles_follow_folders_and_check_the_commit_email() {
     term.run("echo d=$AWS_PROFILE", "d=oss");
     term.run("profile off; echo e=$AWS_PROFILE", "e=mine");
 }
+
+/// `present` hides the start of the path and the user, masks secrets in
+/// `env` and `export -p`, and keeps its lines out of the history file;
+/// `present off` brings it all back.
+#[test]
+fn present_mode_hides_paths_and_secrets_and_keeps_no_history() {
+    let mut term = Term::start("present");
+    term.run(
+        "mkdir -p ~/acme/app; cd ~/acme/app; export DEMO_TOKEN=s3cr3tvalue; echo ready$((1+1))",
+        "ready2",
+    );
+    term.run("hzksh present", "presentation mode on");
+    term.run("echo one$((1+1))", "one2");
+    term.wait_for("present");
+    term.wait_for("…/app");
+    term.run("env | grep DEMO_ | cat", "DEMO_TOKEN=••••••");
+    term.run(
+        "env | grep -q s3cr3t || export -p | grep DEMO_ | grep -q s3cr3t || echo masked$((1+1))",
+        "masked2",
+    );
+    term.run("echo hiddenline$((40+2))", "hiddenline42");
+    term.run("present off", "presentation mode off");
+    term.run("echo shown$((1+1))", "shown2");
+    term.run("env | grep DEMO_ | cat", "DEMO_TOKEN=s3cr3tvalue");
+    let data = term.home.join(".local/share/hzksh");
+    let kept: String = ["history.db", "history.db-wal"]
+        .iter()
+        .filter_map(|file| std::fs::read(data.join(file)).ok())
+        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+        .collect();
+    assert!(
+        kept.contains("echo shown"),
+        "the history is written after off"
+    );
+    assert!(
+        !kept.contains("hiddenline"),
+        "a line run while presenting was kept"
+    );
+}

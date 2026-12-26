@@ -933,6 +933,14 @@ fn resolve(shell: &mut Shell, args: &mut Vec<String>) -> Result<Target, ShellErr
     if name == "env" && args.len() == 2 && args[1] == "diff" {
         return Ok(Target::Builtin(crate::builtins::env_diff));
     }
+    // In presentation mode a bare `env` masks secrets.
+    if name == "env" && args.len() == 1 && crate::present::on() {
+        return Ok(Target::Builtin(crate::present::env));
+    }
+    // `hzksh present` changes this shell, not a new one.
+    if name == "hzksh" && args.get(1).is_some_and(|word| word == "present") {
+        return Ok(Target::Builtin(crate::present::present));
+    }
     if let Some(target) = plugin_command(shell, name) {
         return Ok(target);
     }

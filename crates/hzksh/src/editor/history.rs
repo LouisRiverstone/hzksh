@@ -88,7 +88,8 @@ impl<H: History> History for NoSecrets<H> {
             .read()
             .is_ok_and(|secrets| secrets.found_in(&item.command_line));
         // The editor treats a refused line like one with a leading space.
-        if secret {
+        // Presentation mode keeps the whole session out of the file.
+        if secret || crate::present::on() {
             return Err(ReedlineError(ReedlineErrorVariants::HistoryDatabaseError(
                 "line with a secret".to_owned(),
             )));

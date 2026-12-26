@@ -122,6 +122,9 @@
 # KUBECONFIG = "~/.kube/work" # ~/ is the home
 # GIT_AUTHOR_EMAIL = "me@company.example"
 
+[present]                     # `present` (or `hzksh present`): for sharing the screen
+# auto = false                # true: on by itself in a shell `hzksh record` records
+
 [undo]                        # `undo` puts back the last mv, rm, mkdir, chmod, chown or cp
 # enabled = true              # false: the shell notes nothing
 # max_size = "500MB"          # copies of removed or overwritten files; a file over a

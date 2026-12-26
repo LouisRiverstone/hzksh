@@ -41,6 +41,7 @@ pub mod undo;
 mod vars;
 mod waitfor;
 mod winpath;
+pub(crate) use envs::{MASK, secret as secret_value};
 pub use vars::env_diff;
 pub(crate) mod limits;
 pub(crate) mod options;
@@ -83,7 +84,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 119] = [
+    let core: [(&'static str, crate::shell::Builtin); 120] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -148,6 +149,7 @@ pub fn install(shell: &mut Shell) {
         ("snip", snip::snip),
         ("recent", recent::recent),
         ("profile", profile::profile),
+        ("present", crate::present::present),
         ("explain", explain::explain),
         ("mark", marks::mark),
         ("marks", marks::list),

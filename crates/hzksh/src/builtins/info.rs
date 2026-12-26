@@ -426,6 +426,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Prints the candidates of each kind that start with word: commands, builtins, aliases, functions, keywords, variables, files, directories or the given words.",
     ),
     (
+        "present",
+        "present [off]",
+        "Turns on presentation mode, for sharing the screen: the prompt hides the user, the host and the start of paths, history suggestions stop, env and export -p mask values that look like secrets, and the lines run are not saved to the history file. A small mark in the prompt shows it is on; present off ends it. hzksh present does the same, and outside hzksh opens a shell in that mode. [present] auto = true turns it on in a shell hzksh record is recording.",
+    ),
+    (
         "profile",
         "profile [use NAME | off]",
         "Lists the environment profiles of config.toml, the one on marked with *: each [profiles.NAME] holds variables (AWS_PROFILE, KUBECONFIG, GIT_AUTHOR_EMAIL...). use NAME exports them, off puts every variable back as it was. A profile with dirs = [\"~/work/**\"] turns on by itself inside those folders and off on leaving them; one turned on by hand stays. The profile segment shows the one on, and git commit asks first when the commit email is not the one the profile or [git] identity expects.",
