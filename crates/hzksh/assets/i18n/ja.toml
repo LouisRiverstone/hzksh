@@ -2,6 +2,9 @@
 name = "日本語"
 
 [phrases]
+"ask: no terminal to answer on and no -d DEFAULT" = "ask: 答える端末がなく、-d DEFAULT もありません"
+"choose: nothing to choose from: give the items as arguments or one a line on the input" = "choose: 選ぶものがありません: 項目を引数で渡すか、入力に 1 行ずつ渡してください"
+"[y/N]" = "[y/N]"
 "open in the editor" = "エディタで開く"
 "envs: could not copy: the clipboard plugin is off" = "envs: コピーできません: clipboard プラグインがオフです"
 "copy the value" = "値をコピー"
@@ -317,6 +320,10 @@ name = "日本語"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: 正しいパターンではありません: {reason}"
 
 [whole]
+"Asks QUESTION on the terminal and prints the answer, for $(ask ...) in scripts; Enter alone gives the DEFAULT, --secret hides what is typed. With no terminal it prints the DEFAULT, or fails with status 2 when there is none." = "端末で QUESTION を尋ねて答えを出力します (スクリプトの $(ask ...) 用)。Enter だけなら DEFAULT、--secret は入力を表示しません。端末がないときは DEFAULT を出力し、なければ状態 2 で失敗します。"
+"Asks a yes or no question on the terminal: status 0 for yes, 1 for anything else. With no terminal the answer is no." = "端末ではい/いいえを尋ねます: はいなら状態 0、それ以外は 1。端末がないときの答えはいいえです。"
+"Shows the items (the arguments, or one a line of the input) in the picker and prints the one chosen; status 1 when closed with Esc. With no terminal it prints the first." = "項目 (引数、または入力の 1 行ずつ) をピッカーに表示し、選んだものを出力します。Esc で閉じると状態 1。端末がないときは最初の項目を出力します。"
+"Runs the command with a spinner and LABEL until it ends, then a check mark or a cross; what the command printed shows only when it fails. The status is the command's. With no terminal it only runs the command." = "コマンドが終わるまでスピナーと LABEL を表示し、終わるとチェックかバツを表示します。コマンドの出力は失敗したときだけ表示します。状態はコマンドのものです。端末がないときはコマンドを実行するだけです。"
 "Lists the git repositories under [projects] roots (~/projects by default), most used first, with their branch, a * when they have changes, and their last commit. Enter goes into one, Alt+E opens it in $VISUAL or $EDITOR. The list comes from a cache refreshed in the background; --refresh walks the folders now and -l prints the list." = "[projects] roots（既定は ~/projects）の下にある git リポジトリを、よく使うものから順に、ブランチ、変更があるときの *、最後のコミットとともに一覧します。Enter でそこへ移動し、Alt+E で $VISUAL か $EDITOR で開きます。一覧はバックグラウンドで更新されるキャッシュから表示します。--refresh は今すぐフォルダーを調べ、-l は一覧を出力します。"
 "Lists the exported variables with their values beside them; values that look like secrets (tokens, passwords, keys) are masked by the patterns that keep them out of the history. Enter edits one with vared, Alt+C copies its value and Del unsets it. Piped, prints NAME=value lines, masked the same way." = "エクスポートされた変数を値と並べて一覧します。秘密情報に見える値（トークン、パスワード、キー）は、履歴に残さないのと同じパターンでマスクします。Enter で vared により編集し、Alt+C で値をコピーし、Del で unset します。パイプでは、同じようにマスクした NAME=value の行を出力します。"
 "Lists the ssh hosts, the ones connected to most first: Host lines of ~/.ssh/config and the files its Include lines name, the names in ~/.ssh/known_hosts (hashed ones have none) and the hosts the history connected to. Enter runs ssh HOST, Alt+S runs hzksh ssh HOST. Tab after ssh, scp and rsync offers the same hosts. Piped, prints them." = "ssh ホストを、接続回数の多い順に一覧します: ~/.ssh/config とその Include 行が指すファイルの Host 行、~/.ssh/known_hosts の名前（ハッシュ化されたものには名前がありません）、履歴で接続したホスト。Enter で ssh HOST、Alt+S で hzksh ssh HOST を実行します。ssh、scp、rsync の後の Tab も同じホストを出します。パイプでは一覧を出力します。"

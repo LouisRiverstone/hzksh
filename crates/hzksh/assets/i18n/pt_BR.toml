@@ -2,6 +2,9 @@
 name = "português (Brasil)"
 
 [phrases]
+"ask: no terminal to answer on and no -d DEFAULT" = "ask: não há terminal para responder e nenhum -d DEFAULT"
+"choose: nothing to choose from: give the items as arguments or one a line on the input" = "choose: nada para escolher: passe os itens como argumentos ou um por linha na entrada"
+"[y/N]" = "[s/N]"
 "open in the editor" = "abrir no editor"
 "envs: could not copy: the clipboard plugin is off" = "envs: não foi possível copiar: o plugin clipboard está desligado"
 "copy the value" = "copiar o valor"
@@ -317,6 +320,10 @@ name = "português (Brasil)"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: não é um padrão válido: {reason}"
 
 [whole]
+"Asks QUESTION on the terminal and prints the answer, for $(ask ...) in scripts; Enter alone gives the DEFAULT, --secret hides what is typed. With no terminal it prints the DEFAULT, or fails with status 2 when there is none." = "Faz a pergunta QUESTION no terminal e mostra a resposta, para $(ask ...) em scripts; Enter sozinho dá o DEFAULT, --secret esconde o que é digitado. Sem terminal, mostra o DEFAULT, ou falha com status 2 quando não há um."
+"Asks a yes or no question on the terminal: status 0 for yes, 1 for anything else. With no terminal the answer is no." = "Faz uma pergunta de sim ou não no terminal: status 0 para sim, 1 para qualquer outra resposta. Sem terminal, a resposta é não."
+"Shows the items (the arguments, or one a line of the input) in the picker and prints the one chosen; status 1 when closed with Esc. With no terminal it prints the first." = "Mostra os itens (os argumentos, ou um por linha da entrada) no seletor e imprime o escolhido; status 1 quando fechado com Esc. Sem terminal, imprime o primeiro."
+"Runs the command with a spinner and LABEL until it ends, then a check mark or a cross; what the command printed shows only when it fails. The status is the command's. With no terminal it only runs the command." = "Roda o comando com um spinner e LABEL até ele terminar, depois um visto ou um x; o que o comando mostrou só aparece quando ele falha. O status é o do comando. Sem terminal, só roda o comando."
 "Lists the git repositories under [projects] roots (~/projects by default), most used first, with their branch, a * when they have changes, and their last commit. Enter goes into one, Alt+E opens it in $VISUAL or $EDITOR. The list comes from a cache refreshed in the background; --refresh walks the folders now and -l prints the list." = "Lista os repositórios git em [projects] roots (~/projects por padrão), do mais usado ao menos usado, com a branch, um * quando há mudanças e o último commit. Enter entra em um, Alt+E abre no $VISUAL ou $EDITOR. A lista vem de um cache atualizado em segundo plano; --refresh percorre as pastas agora e -l mostra a lista."
 "Lists the exported variables with their values beside them; values that look like secrets (tokens, passwords, keys) are masked by the patterns that keep them out of the history. Enter edits one with vared, Alt+C copies its value and Del unsets it. Piped, prints NAME=value lines, masked the same way." = "Lista as variáveis exportadas com os valores ao lado; valores que parecem segredos (tokens, senhas, chaves) são mascarados pelos mesmos padrões que os deixam fora do histórico. Enter edita uma com vared, Alt+C copia o valor e Del faz unset. Num pipe, mostra linhas NOME=valor, mascaradas do mesmo jeito."
 "Lists the ssh hosts, the ones connected to most first: Host lines of ~/.ssh/config and the files its Include lines name, the names in ~/.ssh/known_hosts (hashed ones have none) and the hosts the history connected to. Enter runs ssh HOST, Alt+S runs hzksh ssh HOST. Tab after ssh, scp and rsync offers the same hosts. Piped, prints them." = "Lista os hosts ssh, os mais conectados primeiro: as linhas Host do ~/.ssh/config e dos arquivos que suas linhas Include citam, os nomes do ~/.ssh/known_hosts (os hasheados não têm nome) e os hosts a que o histórico se conectou. Enter roda ssh HOST, Alt+S roda hzksh ssh HOST. Tab depois de ssh, scp e rsync oferece os mesmos hosts. Num pipe, mostra a lista."

@@ -103,6 +103,26 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Lists the system's services and yours in a picker, the log beside; Enter shows the status and offers start, stop, restart, enable, disable and the log, with sudo only when needed.",
     ),
     (
+        "ask",
+        "ask QUESTION [-d DEFAULT] [--secret]",
+        "Asks QUESTION on the terminal and prints the answer, for $(ask ...) in scripts; Enter alone gives the DEFAULT, --secret hides what is typed. With no terminal it prints the DEFAULT, or fails with status 2 when there is none.",
+    ),
+    (
+        "confirm",
+        "confirm QUESTION",
+        "Asks a yes or no question on the terminal: status 0 for yes, 1 for anything else. With no terminal the answer is no.",
+    ),
+    (
+        "choose",
+        "choose ITEM... | COMMAND | choose",
+        "Shows the items (the arguments, or one a line of the input) in the picker and prints the one chosen; status 1 when closed with Esc. With no terminal it prints the first.",
+    ),
+    (
+        "spin",
+        "spin LABEL -- COMMAND...",
+        "Runs the command with a spinner and LABEL until it ends, then a check mark or a cross; what the command printed shows only when it fails. The status is the command's. With no terminal it only runs the command.",
+    ),
+    (
         "sizes",
         "sizes [FOLDER]",
         "Shows what takes the space in FOLDER (the current one by default), biggest first, measured on disk in parallel as hzksh clean measures: links are not followed and another disk is not entered. Enter goes into a folder, Backspace back up, Del moves the selected item to the trash after asking: only below HOME, and never what [clean] keep holds. Piped, prints the sizes.",

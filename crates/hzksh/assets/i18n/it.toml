@@ -2,6 +2,9 @@
 name = "italiano"
 
 [phrases]
+"ask: no terminal to answer on and no -d DEFAULT" = "ask: nessun terminale su cui rispondere e nessun -d DEFAULT"
+"choose: nothing to choose from: give the items as arguments or one a line on the input" = "choose: niente da scegliere: passa gli elementi come argomenti o uno per riga nell'input"
+"[y/N]" = "[s/N]"
 "open in the editor" = "apri nell'editor"
 "envs: could not copy: the clipboard plugin is off" = "envs: impossibile copiare: il plugin clipboard è disattivato"
 "copy the value" = "copia il valore"
@@ -317,6 +320,10 @@ name = "italiano"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: non è un pattern valido: {reason}"
 
 [whole]
+"Asks QUESTION on the terminal and prints the answer, for $(ask ...) in scripts; Enter alone gives the DEFAULT, --secret hides what is typed. With no terminal it prints the DEFAULT, or fails with status 2 when there is none." = "Fa la domanda QUESTION nel terminale e stampa la risposta, per $(ask ...) negli script; Invio da solo dà il DEFAULT, --secret nasconde ciò che si digita. Senza terminale stampa il DEFAULT, o fallisce con stato 2 se non c'è."
+"Asks a yes or no question on the terminal: status 0 for yes, 1 for anything else. With no terminal the answer is no." = "Fa una domanda sì o no nel terminale: stato 0 per sì, 1 per tutto il resto. Senza terminale la risposta è no."
+"Shows the items (the arguments, or one a line of the input) in the picker and prints the one chosen; status 1 when closed with Esc. With no terminal it prints the first." = "Mostra gli elementi (gli argomenti, o uno per riga dell'input) nel selettore e stampa quello scelto; stato 1 se chiuso con Esc. Senza terminale stampa il primo."
+"Runs the command with a spinner and LABEL until it ends, then a check mark or a cross; what the command printed shows only when it fails. The status is the command's. With no terminal it only runs the command." = "Esegue il comando con uno spinner e LABEL finché termina, poi una spunta o una croce; ciò che il comando ha stampato appare solo se fallisce. Lo stato è quello del comando. Senza terminale esegue solo il comando."
 "Lists the git repositories under [projects] roots (~/projects by default), most used first, with their branch, a * when they have changes, and their last commit. Enter goes into one, Alt+E opens it in $VISUAL or $EDITOR. The list comes from a cache refreshed in the background; --refresh walks the folders now and -l prints the list." = "Elenca i repository git in [projects] roots (~/projects per impostazione predefinita), dai più usati, con il branch, un * quando hanno modifiche e l'ultimo commit. Invio ci entra, Alt+E lo apre in $VISUAL o $EDITOR. L'elenco viene da una cache aggiornata in background; --refresh scorre le cartelle subito e -l stampa l'elenco."
 "Lists the exported variables with their values beside them; values that look like secrets (tokens, passwords, keys) are masked by the patterns that keep them out of the history. Enter edits one with vared, Alt+C copies its value and Del unsets it. Piped, prints NAME=value lines, masked the same way." = "Elenca le variabili esportate con il valore accanto; i valori che sembrano segreti (token, password, chiavi) sono nascosti dagli stessi schemi che li tengono fuori dalla cronologia. Invio ne modifica una con vared, Alt+C copia il valore e Canc la elimina con unset. In una pipe, stampa righe NOME=valore, nascoste allo stesso modo."
 "Lists the ssh hosts, the ones connected to most first: Host lines of ~/.ssh/config and the files its Include lines name, the names in ~/.ssh/known_hosts (hashed ones have none) and the hosts the history connected to. Enter runs ssh HOST, Alt+S runs hzksh ssh HOST. Tab after ssh, scp and rsync offers the same hosts. Piped, prints them." = "Elenca gli host ssh, i più usati prima: le righe Host di ~/.ssh/config e dei file che le sue righe Include nominano, i nomi in ~/.ssh/known_hosts (quelli con hash non ne hanno) e gli host a cui la cronologia si è collegata. Invio esegue ssh HOST, Alt+S esegue hzksh ssh HOST. Tab dopo ssh, scp e rsync propone gli stessi host. In una pipe, li stampa."

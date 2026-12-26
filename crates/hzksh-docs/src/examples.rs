@@ -36,6 +36,13 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("uuid", "uuid -n 3"),
     ("genpass", "genpass -n 32 -c"),
     ("sizes", "sizes ~/projects"),
+    ("ask", "name=$(ask 'Your name?' -d guest)"),
+    ("confirm", "confirm 'Delete the build?' && rm -r build"),
+    ("choose", "git branch --format='%(refname:short)' | choose"),
+    (
+        "spin",
+        "spin 'Downloading' -- curl -sO https://example.com/big.iso",
+    ),
     ("vared", "vared PATH"),
     ("envs", "envs aws"),
     ("alias", "alias ll='ls -lh'"),
