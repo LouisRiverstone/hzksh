@@ -43,6 +43,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("loc", "loc src --json"),
     ("hdiff", "git diff | hdiff -u"),
     ("color", "color '#ff8800'"),
+    ("cal", "cal -3"),
     ("rx", "rx -g '(?<key>\\w+)=(\\d+)' 'a=1 b=2'"),
     ("sysinfo", "sysinfo --json"),
     ("net", "net --public"),

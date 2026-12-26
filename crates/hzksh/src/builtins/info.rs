@@ -98,6 +98,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates.",
     ),
     (
+        "cal",
+        "cal [-1|-3|-y] [-m|-s] [--color[=WHEN]] [[MONTH] YEAR]",
+        "Shows this month with today in the theme's colors, the week starting on the day the locale (LC_TIME) starts it; -m starts it on Monday, -s on Sunday. cal -3 shows the month before and the one after too, cal 2027 or cal -y a whole year, cal 3 2027 one month. Other options, and years before 1753, go to the system's cal.",
+    ),
+    (
         "rx",
         "rx [-i] [-g] [-r REPLACEMENT] [--color] PATTERN [TEXT...]",
         "Tries a regular expression, with the engine of [[ =~ ]] and hl, on TEXT or on each line of the input: each line that matches is shown with the match painted and, under it, where the match is and every group by number and name. -g shows every match, -i ignores case and -r shows the line after the replacement ($1, ${name}). A syntax error points at its column. Exits 1 when nothing matches.",
