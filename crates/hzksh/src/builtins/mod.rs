@@ -6,6 +6,7 @@ mod cal;
 mod codec;
 mod color;
 mod complete;
+mod conv;
 mod core;
 mod cron;
 mod declare;
@@ -96,7 +97,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 132] = [
+    let core: [(&'static str, crate::shell::Builtin); 133] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -215,6 +216,7 @@ pub fn install(shell: &mut Shell) {
         ("loc", loc::loc),
         ("hdiff", hdiff::hdiff),
         ("color", color::color),
+        ("conv", conv::conv),
         ("sysinfo", sysinfo::sysinfo),
         ("disks", disks::disks),
         ("net", net::net),

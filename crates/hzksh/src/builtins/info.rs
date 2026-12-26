@@ -233,6 +233,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Shows the differences between two files side by side (one above the other when the screen has fewer than 100 columns), with the part of each changed line that changed in reverse, in the theme's colors. -u reads a unified diff from standard input instead (git diff | hdiff -u); lines that are not part of one pass through. Exits 0 when the files are the same, 1 when they differ. With [diff] git_pager = true, git diff and git show page through it.",
     ),
     (
+        "conv",
+        "conv [-f json|toml|yaml|env] -t json|toml|yaml|env [FILE]",
+        "Converts data between JSON, TOML, YAML and .env, read from FILE or from standard input: conv config.toml -t json, conv -f json -t toml. The input's format comes from -f or the file's name. YAML is the kind configuration files use: mappings, lists, scalars, comments and | or > blocks, without anchors, aliases or tags. A text that does not parse says the line and column. JSON goes out in the theme's colors on a terminal.",
+    ),
+    (
         "color",
         "color COLOR | test | theme",
         "Shows a color (#rrggbb, #rgb, rgb(R, G, B) or one of the 256 by number) as a swatch and as hex, rgb, hsl, oklch and the nearest of the 256 terminal colors. color test shows what the terminal draws: the 16 and 256 colors, a truecolor ramp and the underline styles. color theme shows each color of the current theme by its [colors] key.",

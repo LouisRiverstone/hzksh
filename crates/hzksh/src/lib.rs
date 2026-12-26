@@ -53,6 +53,7 @@ pub mod tips;
 pub mod ui;
 pub mod vault;
 pub mod wsl_path;
+pub mod yaml;
 
 /// Source of the `src/lib.rs` that `hzksh plugin new` writes (`{name}` and
 /// `{command}` are filled in).

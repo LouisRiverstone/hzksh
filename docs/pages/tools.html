@@ -152,6 +152,25 @@ case and <code>-r '$2/${year}'</code> adds the line after the replacement.
 A pattern that does not parse says the column, with a <code>^</code> under
 it; nothing matching exits 1.</p>
 
+<h2 id="conv">Converting data</h2>
+<p><code>conv config.toml -t json</code> reads a file and writes the same
+data in another format: JSON, TOML, YAML or <code>.env</code>.
+<code>-f</code> names the input's format when the file's name does not say it
+or the data comes from a pipe: <code>curl -s URL | conv -f json -t toml</code>.
+Keys keep their order. JSON goes out indented, in the theme's colors on a
+terminal.</p>
+<p>YAML is read the way configuration files write it: mappings, lists,
+plain and quoted scalars, comments, <code>|</code> and <code>&gt;</code>
+blocks and one-line <code>[a, b]</code> and <code>{a: 1}</code>. Anchors,
+aliases, tags and several documents in one file are refused. A text that
+does not parse says where:</p>
+<pre><code>$ conv deploy.yaml -t json
+hzksh: conv: deploy.yaml:12:9: anchors and aliases are not supported</code></pre>
+<p>What a format cannot hold is an error too: TOML has no null
+(<code>conv: TOML has no null: server.proxy</code>) and <code>.env</code>
+holds only names with plain values. Reading a <code>.env</code> follows
+the same rules as the <code>dotenv</code> plugin.</p>
+
 <h2 id="cal">Calendar</h2>
 <p><code>cal</code> shows this month with today in the theme's accent color;
 <code>cal -3</code> adds the month before and the one after, <code>cal 2027</code>
