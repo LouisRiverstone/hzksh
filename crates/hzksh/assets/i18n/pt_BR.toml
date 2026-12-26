@@ -700,6 +700,11 @@ name = "português (Brasil)"
 "Makes a random password, or made-up words with --words; -c copies it instead of printing." = "Gera uma senha aleatória, ou palavras inventadas com --words; -c copia em vez de mostrar."
 "Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1." = "Espera até uma porta abrir, um arquivo aparecer, uma URL responder, um processo terminar ou um comando dar certo, e então roda o comando depois de --. -t desiste com status 1."
 "Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates." = "Pinta o que casa com cada padrão numa cor do tema, linha a linha conforme chega; -l pinta níveis de log e datas."
+"Lists the system's services and yours in a picker, the log beside; Enter shows the status and offers start, stop, restart, enable, disable and the log, with sudo only when needed." = "Lista os serviços do sistema e os seus num picker, com o log ao lado; Enter mostra o status e oferece start, stop, restart, enable, disable e o log, com sudo só quando precisa."
+"svc: no service manager here: neither systemd nor OpenRC (rc-service) was found" = "svc: não há gerenciador de serviços aqui: nem o systemd nem o OpenRC (rc-service) foram encontrados"
+"svc: no services found" = "svc: nenhum serviço encontrado"
+"service" = "serviço"
+"svc: systemd runs, but systemctl is not in PATH" = "svc: o systemd está rodando, mas o systemctl não está no PATH"
 
 
 
