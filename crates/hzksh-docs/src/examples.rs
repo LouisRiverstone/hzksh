@@ -42,6 +42,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("meter", "meter ubuntu.iso | gzip > ubuntu.iso.gz"),
     ("loc", "loc src --json"),
     ("hdiff", "git diff | hdiff -u"),
+    ("conv", "conv config.toml -t json"),
     ("color", "color '#ff8800'"),
     ("cal", "cal -3"),
     ("rx", "rx -g '(?<key>\\w+)=(\\d+)' 'a=1 b=2'"),

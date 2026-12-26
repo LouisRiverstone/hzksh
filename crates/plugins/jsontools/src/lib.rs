@@ -90,10 +90,15 @@ pub fn pretty(input: &str, colors: &Colors) -> Result<String, PluginError> {
     let value: Value = serde_json::from_str(input).map_err(|error| {
         PluginError::new(JSON_INVALID, format!("pp_json: invalid JSON: {error}"))
     })?;
+    Ok(pretty_value(&value, colors))
+}
+
+/// `value` indented by two spaces, in the theme's colors.
+pub fn pretty_value(value: &Value, colors: &Colors) -> String {
     let mut out = String::new();
-    write_value(&mut out, &value, 0, colors);
+    write_value(&mut out, value, 0, colors);
     out.push('\n');
-    Ok(out)
+    out
 }
 
 /// Percent-encoding as `encodeURIComponent`: letters, digits and

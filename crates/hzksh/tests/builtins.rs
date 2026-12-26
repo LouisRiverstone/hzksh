@@ -588,3 +588,28 @@ fn disks_runs_and_takes_no_argument() {
     assert_eq!(stdout, "status 0\nstatus 1\n");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn conv_turns_toml_yaml_json_and_env_into_each_other() {
+    let dir = scratch("conv");
+    std::fs::write(
+        dir.join("config.toml"),
+        "name = \"web\"\n[server]\nport = 80\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("bad.yaml"), "a: 1\nb: &x 2\n").unwrap();
+    let output = run(
+        &dir,
+        "conv config.toml -t yaml; printf '{\"a\": [1, 2]}' | conv -f json -t toml; printf 'K=v\\n' | conv -f env -t json; conv bad.yaml -t json; echo \"status $?\"",
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(
+        stdout,
+        "name: web\nserver:\n  port: 80\na = [1, 2]\n{\n  \"K\": \"v\"\n}\nstatus 1\n"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("conv: bad.yaml:2:4: anchors and aliases are not supported"),
+        "{stderr}"
+    );
+}
