@@ -7,7 +7,7 @@
 //! never walks the disk. A stale cache is shown as it is and refreshed in
 //! the background; only the first run, with no cache yet, waits for it.
 
-use std::io::{IsTerminal, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -296,9 +296,8 @@ pub fn proj(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         .filter(|repo| repo.path.is_dir())
         .collect();
     let repos = ranked(repos, &visits(shell), now());
-    let interactive = std::io::stdin().is_terminal() && std::io::stderr().is_terminal();
     let home = shell.var("HOME").map(PathBuf::from);
-    if list || !interactive {
+    if list || !crate::picker::at_terminal(io) {
         for repo in &repos {
             writeln!(
                 io.stdout,
