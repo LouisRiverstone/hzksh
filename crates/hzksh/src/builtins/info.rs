@@ -98,6 +98,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates.",
     ),
     (
+        "rx",
+        "rx [-i] [-g] [-r REPLACEMENT] [--color] PATTERN [TEXT...]",
+        "Tries a regular expression, with the engine of [[ =~ ]] and hl, on TEXT or on each line of the input: each line that matches is shown with the match painted and, under it, where the match is and every group by number and name. -g shows every match, -i ignores case and -r shows the line after the replacement ($1, ${name}). A syntax error points at its column. Exits 1 when nothing matches.",
+    ),
+    (
         "svc",
         "svc [ACTION NAME [--user] | list]",
         "Lists the system's services and yours in a picker, the log beside; Enter shows the status and offers start, stop, restart, enable, disable and the log, with sudo only when needed.",

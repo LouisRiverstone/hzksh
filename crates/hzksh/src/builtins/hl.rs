@@ -96,6 +96,11 @@ pub fn paint_line(line: &[u8], patterns: &[(Regex, Role)], colors: &Colors) -> V
             }
         }
     }
+    paint_roles(line, &roles, colors)
+}
+
+/// `line` with each run of bytes of the same role in that role's color.
+pub fn paint_roles(line: &[u8], roles: &[Option<Role>], colors: &Colors) -> Vec<u8> {
     let mut out = Vec::with_capacity(line.len() + 16);
     let mut at = 0;
     while at < line.len() {

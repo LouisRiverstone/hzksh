@@ -143,6 +143,9 @@ phrases = [
 ]
 
 messages = [
+  "rx: no match",
+  "rx: {pattern}: not a valid pattern: {reason}",
+  "rx: not a valid pattern at column {column}: {reason}",
   "color: not a color: {text}",
   "binary files {old} and {new} differ",
   "hdiff: {path} is a folder",
@@ -389,6 +392,7 @@ messages = [
 
 # Whole lines only: titles, labels and the descriptions of `help`.
 whole = [
+  "Tries a regular expression, with the engine of [[ =~ ]] and hl, on TEXT or on each line of the input: each line that matches is shown with the match painted and, under it, where the match is and every group by number and name. -g shows every match, -i ignores case and -r shows the line after the replacement ($1, ${name}). A syntax error points at its column. Exits 1 when nothing matches.",
   "bold",
   "dim",
   "italic",
