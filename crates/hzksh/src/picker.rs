@@ -43,6 +43,25 @@ pub fn run_removing(pick: Pick, cwd: &Path) -> (Option<Vec<String>>, Vec<String>
     (chosen, removed)
 }
 
+/// Whether a builtin with these streams can open the picker: its input,
+/// output and errors are the terminal. Piped or redirected, it prints.
+pub fn at_terminal(io: &crate::exec::redirect::StdIo) -> bool {
+    use crate::exec::redirect::Io;
+    use std::io::IsTerminal;
+    io.streams
+        .0
+        .iter()
+        .enumerate()
+        .all(|(at, stream)| match stream {
+            Io::Fd(fd) => fd.is_terminal(),
+            Io::Inherit => match at {
+                0 => std::io::stdin().is_terminal(),
+                1 => std::io::stdout().is_terminal(),
+                _ => std::io::stderr().is_terminal(),
+            },
+        })
+}
+
 /// A key the caller acts on besides Enter: pressing it closes the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActionKey {
