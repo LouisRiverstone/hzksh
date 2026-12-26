@@ -103,6 +103,11 @@
 # production = ["prod"]       # names that mark a production cluster or workspace
 # branches = ["main", "master"]   # a force push to these asks first
 
+[undo]                        # `undo` puts back the last mv, rm, mkdir, chmod, chown or cp
+# enabled = true              # false: the shell notes nothing
+# max_size = "500MB"          # copies of removed or overwritten files; a file over a
+#                             # tenth of it is not kept. Records leave after 7 days.
+
 [colors]                      # 0-255 or "#rrggbb"
 # theme = "dark"              # "light", "auto" (light or dark, as the terminal's
 #                             # background), a built-in theme (catppuccin, dracula,

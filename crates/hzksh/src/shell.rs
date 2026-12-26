@@ -549,6 +549,8 @@ pub struct Shell {
     pub vault: crate::vault::Cache,
     /// What `remind` and `later` left waiting.
     pub later: Vec<crate::builtins::later::Pending>,
+    /// File operations noted before they run, for `undo`.
+    pub undo: crate::builtins::undo::Recorder,
     /// Set by `exit`: the REPL stops after the current line.
     pub exit_requested: Option<i32>,
     pub jobs: JobTable,
@@ -768,6 +770,7 @@ impl Shell {
             fds: Default::default(),
             calls: Vec::new(),
             sources: Vec::new(),
+            undo: crate::builtins::undo::Recorder::default(),
             subshell: 0,
             substitution: None,
             login: false,

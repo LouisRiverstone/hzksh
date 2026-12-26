@@ -84,6 +84,8 @@ name = "日本語"
 "invalid timeout specification" = "タイムアウトの指定が無効です"
 "Numerical result out of range" = "数値の結果が範囲外です"
 "is the current directory or holds it, kept" = "は現在のディレクトリか、その親ディレクトリのため残しました"
+"nothing to undo" = "元に戻す操作はありません"
+"is not a file or folder" = "はファイルでもフォルダでもありません"
 
 [messages]
 "[history] max_entries: not a number above 0: {value}" = "[history] max_entries: 0 より大きい数ではありません: {value}"
@@ -255,6 +257,16 @@ name = "日本語"
 "the locale is UTF-8 ({locale})" = "ロケールは UTF-8 です ({locale})"
 "the locale is not UTF-8 ({locale}): accents and icons may show wrong" = "ロケールが UTF-8 ではありません ({locale}): アクセント記号やアイコンが崩れる可能性があります"
 "startup takes {ms} ms" = "起動に {ms} ms かかります"
+"{path} changed after the command, left as it is" = "{path} はコマンドの後に変更されたため、そのままにします"
+"{path} exists again, left as it is" = "{path} が再び存在するため、そのままにします"
+"{path} is gone" = "{path} はもうありません"
+"{path} is not empty" = "{path} は空ではありません"
+"{path} is on another disk now" = "{path} は今は別のディスクにあります"
+"the kept copy of {path} is gone" = "{path} の保存したコピーがありません"
+"nothing was undone: {command}" = "何も元に戻していません: {command}"
+"undone: {command}" = "元に戻しました: {command}"
+"no backup of {name}" = "{name} のバックアップがありません"
+"the old {name} went to the trash" = "古い {name} はごみ箱に移しました"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -651,6 +663,8 @@ name = "日本語"
 "add `export LANG=C.UTF-8` to ~/.profile, and unset LC_ALL and LC_CTYPE if they differ" = "~/.profile に `export LANG=C.UTF-8` を追加し、LC_ALL と LC_CTYPE が異なる場合は unset してください"
 "`hzksh profile` shows where the time goes" = "`hzksh profile` で時間のかかる箇所がわかります"
 "z: no previous directory" = "z: 前のディレクトリがありません"
+"Puts back the last mv, rm, mkdir, chmod, chown or cp typed at the prompt; list shows the last 20." = "プロンプトで最後に実行した mv、rm、mkdir、chmod、chown、cp を元に戻します。list は直近 20 件を表示します。"
+"Copies a file or folder to FILE.YYYYMMDD-HHMMSS.bak; -r puts the newest copy back." = "ファイルやフォルダを FILE.YYYYMMDD-HHMMSS.bak にコピーします。-r は最新のコピーを戻します。"
 
 
 

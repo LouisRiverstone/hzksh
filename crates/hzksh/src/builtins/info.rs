@@ -93,6 +93,16 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Moves files to the desktop's trash, lists it, puts them back or empties it.",
     ),
     (
+        "undo",
+        "undo | undo list",
+        "Puts back the last mv, rm, mkdir, chmod, chown or cp typed at the prompt; list shows the last 20.",
+    ),
+    (
+        "bak",
+        "bak FILE... | bak -r FILE...",
+        "Copies a file or folder to FILE.YYYYMMDD-HHMMSS.bak; -r puts the newest copy back.",
+    ),
+    (
         "vared",
         "vared NAME",
         "Edits the value of a variable in the line editor.",

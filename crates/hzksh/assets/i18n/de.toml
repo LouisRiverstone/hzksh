@@ -84,6 +84,8 @@ name = "Deutsch"
 "invalid timeout specification" = "ungültige Angabe der Zeitüberschreitung"
 "Numerical result out of range" = "Numerisches Ergebnis außerhalb des gültigen Bereichs"
 "is the current directory or holds it, kept" = "ist das aktuelle Verzeichnis oder enthält es, bleibt erhalten"
+"nothing to undo" = "nichts rückgängig zu machen"
+"is not a file or folder" = "ist weder Datei noch Ordner"
 
 [messages]
 "[history] max_entries: not a number above 0: {value}" = "[history] max_entries: keine Zahl über 0: {value}"
@@ -255,6 +257,16 @@ name = "Deutsch"
 "the locale is UTF-8 ({locale})" = "das Gebietsschema ist UTF-8 ({locale})"
 "the locale is not UTF-8 ({locale}): accents and icons may show wrong" = "das Gebietsschema ist nicht UTF-8 ({locale}): Akzente und Symbole werden evtl. falsch angezeigt"
 "startup takes {ms} ms" = "der Start dauert {ms} ms"
+"{path} changed after the command, left as it is" = "{path} hat sich nach dem Befehl geändert, bleibt wie es ist"
+"{path} exists again, left as it is" = "{path} existiert wieder, bleibt wie es ist"
+"{path} is gone" = "{path} gibt es nicht mehr"
+"{path} is not empty" = "{path} ist nicht leer"
+"{path} is on another disk now" = "{path} liegt jetzt auf einem anderen Datenträger"
+"the kept copy of {path} is gone" = "die aufbewahrte Kopie von {path} fehlt"
+"nothing was undone: {command}" = "nichts wurde rückgängig gemacht: {command}"
+"undone: {command}" = "rückgängig gemacht: {command}"
+"no backup of {name}" = "keine Sicherung von {name}"
+"the old {name} went to the trash" = "das alte {name} liegt jetzt im Papierkorb"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Wechselt das Verzeichnis: ohne Argument ins Home-Verzeichnis, mit - ins vorherige, CDPATH für einfache Namen. -L behält symbolische Links im Pfad."
@@ -651,6 +663,8 @@ name = "Deutsch"
 "add `export LANG=C.UTF-8` to ~/.profile, and unset LC_ALL and LC_CTYPE if they differ" = "fügen Sie `export LANG=C.UTF-8` in ~/.profile ein und entfernen Sie LC_ALL und LC_CTYPE, falls sie abweichen"
 "`hzksh profile` shows where the time goes" = "`hzksh profile` zeigt, wo die Zeit bleibt"
 "z: no previous directory" = "z: kein vorheriges Verzeichnis"
+"Puts back the last mv, rm, mkdir, chmod, chown or cp typed at the prompt; list shows the last 20." = "Macht das letzte an der Eingabe getippte mv, rm, mkdir, chmod, chown oder cp rückgängig; list zeigt die letzten 20."
+"Copies a file or folder to FILE.YYYYMMDD-HHMMSS.bak; -r puts the newest copy back." = "Kopiert eine Datei oder einen Ordner nach DATEI.JJJJMMTT-HHMMSS.bak; -r stellt die neueste Kopie wieder her."
 
 
 

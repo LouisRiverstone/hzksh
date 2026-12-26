@@ -84,6 +84,8 @@ name = "português (Brasil)"
 "invalid timeout specification" = "especificação de tempo limite inválida"
 "Numerical result out of range" = "Resultado numérico fora do intervalo"
 "is the current directory or holds it, kept" = "é o diretório atual ou o contém, mantido"
+"nothing to undo" = "nada para desfazer"
+"is not a file or folder" = "não é arquivo nem pasta"
 
 [messages]
 "[history] max_entries: not a number above 0: {value}" = "[history] max_entries: não é um número maior que 0: {value}"
@@ -255,6 +257,16 @@ name = "português (Brasil)"
 "the locale is UTF-8 ({locale})" = "o locale é UTF-8 ({locale})"
 "the locale is not UTF-8 ({locale}): accents and icons may show wrong" = "o locale não é UTF-8 ({locale}): acentos e ícones podem aparecer errados"
 "startup takes {ms} ms" = "a inicialização leva {ms} ms"
+"{path} changed after the command, left as it is" = "{path} mudou depois do comando, fica como está"
+"{path} exists again, left as it is" = "{path} existe de novo, fica como está"
+"{path} is gone" = "{path} não existe mais"
+"{path} is not empty" = "{path} não está vazia"
+"{path} is on another disk now" = "{path} agora está em outro disco"
+"the kept copy of {path} is gone" = "a cópia guardada de {path} sumiu"
+"nothing was undone: {command}" = "nada foi desfeito: {command}"
+"undone: {command}" = "desfeito: {command}"
+"no backup of {name}" = "nenhuma cópia de segurança de {name}"
+"the old {name} went to the trash" = "o {name} antigo foi para a lixeira"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Muda o diretório: a home sem argumento, o anterior com -, CDPATH para nomes simples. -L mantém os links simbólicos no caminho."
@@ -651,6 +663,8 @@ name = "português (Brasil)"
 "add `export LANG=C.UTF-8` to ~/.profile, and unset LC_ALL and LC_CTYPE if they differ" = "adicione `export LANG=C.UTF-8` ao ~/.profile e remova LC_ALL e LC_CTYPE se forem diferentes"
 "`hzksh profile` shows where the time goes" = "`hzksh profile` mostra para onde vai o tempo"
 "z: no previous directory" = "z: não há diretório anterior"
+"Puts back the last mv, rm, mkdir, chmod, chown or cp typed at the prompt; list shows the last 20." = "Desfaz o último mv, rm, mkdir, chmod, chown ou cp digitado no prompt; list mostra os últimos 20."
+"Copies a file or folder to FILE.YYYYMMDD-HHMMSS.bak; -r puts the newest copy back." = "Copia um arquivo ou pasta para ARQUIVO.AAAAMMDD-HHMMSS.bak; -r volta a cópia mais recente."
 
 
 
