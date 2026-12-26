@@ -521,6 +521,50 @@ pub fn kept_windows_language(data: Option<&std::path::Path>, refresh: bool) -> O
     kept(data, "windows-language", refresh, windows_language)
 }
 
+/// The Windows user's folder, only when it is already kept in
+/// `<data>/hzksh/windows-home` (nothing runs to find it).
+pub fn kept_windows_home(data: Option<&std::path::Path>) -> Option<std::path::PathBuf> {
+    let text = std::fs::read_to_string(data?.join("hzksh/windows-home")).ok()?;
+    let home = text.trim();
+    (!home.is_empty()).then(|| std::path::PathBuf::from(home))
+}
+
+/// `Windows 11 Pro 24H2 (build 26100)` from the lines of `reg.exe query`
+/// of `CurrentVersion`. Windows 11 still calls itself "Windows 10" there:
+/// the build tells them apart.
+pub fn windows_version_from(lines: &[String]) -> Option<String> {
+    let field = |key: &str| {
+        lines.iter().find_map(|line| {
+            let (name, value) = line.split_once("REG_SZ")?;
+            (name.trim() == key).then(|| value.trim().to_owned())
+        })
+    };
+    let mut name = field("ProductName")?;
+    let build = field("CurrentBuild").unwrap_or_default();
+    if build.parse::<u32>().is_ok_and(|build| build >= 22000) {
+        name = name.replace("Windows 10", "Windows 11");
+    }
+    let mut text = name;
+    if let Some(release) = field("DisplayVersion") {
+        text.push_str(&format!(" {release}"));
+    }
+    if !build.is_empty() {
+        text.push_str(&format!(" (build {build})"));
+    }
+    Some(text)
+}
+
+/// The Windows version kept in `<data>/hzksh/windows-version`, asked to
+/// the registry once and then read from there.
+pub fn kept_windows_version(data: Option<&std::path::Path>, refresh: bool) -> Option<String> {
+    kept(data, "windows-version", refresh, || {
+        windows_version_from(&registry(
+            r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion",
+            &[],
+        ))
+    })
+}
+
 /// Windows' offset from UTC right now, in minutes (`-180` in Brasília),
 /// and the name of its time zone.
 pub fn windows_utc_offset() -> Option<(i64, String)> {

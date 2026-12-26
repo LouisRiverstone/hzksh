@@ -397,3 +397,27 @@ fn suggest_prints_free_abbreviations_for_repeated_lines_and_writes_nothing_piped
     assert_eq!(std::fs::read_to_string(dir.join(".hzkshrc")).unwrap(), rc);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn sysinfo_prints_a_card_and_json() {
+    let dir = scratch("sysinfo");
+    let output = Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args([
+            "--norc",
+            "-c",
+            "sysinfo | sed -n 2p; sysinfo | grep -c '^shell  *hzksh'; sysinfo --json | grep -c '\"memory_total\"'; sysinfo -x; echo \"status $?\"",
+        ])
+        .current_dir(&dir)
+        .env("HOME", &dir)
+        .env("LC_ALL", "C")
+        .env("USER", "me")
+        .env_remove("XDG_DATA_HOME")
+        .env_remove("WSL_DISTRO_NAME")
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert!(lines[0].starts_with("────────"), "{stdout}");
+    assert_eq!(lines[1..], ["1", "1", "status 1"], "{stdout}");
+    let _ = std::fs::remove_dir_all(dir);
+}
