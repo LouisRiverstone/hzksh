@@ -388,6 +388,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Runs the command with the secrets named in [secrets] of config.toml, read when needed and kept in memory only: the session's variables, env, set and the history never see them.",
     ),
     (
+        "sshp",
+        "sshp [QUERY]",
+        "Lists the ssh hosts, the ones connected to most first: Host lines of ~/.ssh/config and the files its Include lines name, the names in ~/.ssh/known_hosts (hashed ones have none) and the hosts the history connected to. Enter runs ssh HOST, Alt+S runs hzksh ssh HOST. Tab after ssh, scp and rsync offers the same hosts. Piped, prints them.",
+    ),
+    (
         "port",
         "port number [--kill] [--udp]",
         "Shows what listens on the port: command, pid and folder, and asks whether to stop it; --kill stops it without asking.",

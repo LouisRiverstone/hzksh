@@ -17,7 +17,7 @@ mod kubectl;
 pub mod make;
 pub mod node;
 mod process;
-mod ssh;
+pub mod ssh;
 mod systemctl;
 pub mod tasks;
 mod tools;

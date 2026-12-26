@@ -1057,6 +1057,41 @@ fn envs_masks_secrets_and_unsets_with_del() {
     term.run("echo plain=${HZ_PLAIN:-gone}", "plain=gone");
 }
 
+/// `sshp` lists the hosts of the ssh config and its includes, the most
+/// used first, and Enter runs ssh with the one picked.
+#[test]
+fn sshp_connects_to_the_host_picked() {
+    let mut term = Term::start_sized("sshp", &[], sized(120, 30));
+    let ssh = term.home.join(".ssh");
+    std::fs::create_dir_all(ssh.join("conf.d")).unwrap();
+    std::fs::write(
+        ssh.join("config"),
+        "Include conf.d/*\nHost work\n  User me\n",
+    )
+    .unwrap();
+    std::fs::write(ssh.join("conf.d/pi"), "Host pi\n  HostName pi.local\n").unwrap();
+    // A fake ssh: it says where it would go.
+    let bin = term.home.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(bin.join("ssh"), "#!/bin/sh\necho fake-ssh-to \"$@\"\n").unwrap();
+    std::fs::set_permissions(
+        bin.join("ssh"),
+        std::os::unix::fs::PermissionsExt::from_mode(0o755),
+    )
+    .unwrap();
+    term.run(
+        &format!("export PATH={}:$PATH; echo ready$((1+1))", bin.display()),
+        "ready2",
+    );
+    term.run("ssh work; echo once$((1+1))", "once2");
+    term.settle();
+    term.send("sshp\r");
+    term.wait_for("pi.local");
+    term.send("\r");
+    // The host used before is first and selected.
+    term.wait_for("fake-ssh-to -- work\r\n");
+}
+
 /// Alt+W shows the summary of the command under the cursor and keeps the
 /// line as it was.
 #[test]

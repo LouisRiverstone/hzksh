@@ -25,6 +25,7 @@ mod proj;
 pub mod rename;
 mod serve;
 pub mod snip;
+mod sshp;
 mod svc;
 mod task;
 mod tools;
@@ -74,7 +75,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 104] = [
+    let core: [(&'static str, crate::shell::Builtin); 105] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -142,6 +143,7 @@ pub fn install(shell: &mut Shell) {
         ("marks", marks::list),
         ("unmark", marks::unmark),
         ("port", port::port),
+        ("sshp", sshp::sshp),
         ("remind", later::remind),
         ("later", later::later),
         ("winpath", winpath::winpath),
