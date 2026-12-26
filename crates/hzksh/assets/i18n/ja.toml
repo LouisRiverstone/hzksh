@@ -86,6 +86,13 @@ name = "日本語"
 "is the current directory or holds it, kept" = "は現在のディレクトリか、その親ディレクトリのため残しました"
 "nothing to undo" = "元に戻す操作はありません"
 "is not a file or folder" = "はファイルでもフォルダでもありません"
+"not an expression like s/OLD/NEW/" = "s/OLD/NEW/ の形の式ではありません"
+"an empty name" = "空の名前"
+"the editor did not finish well; nothing renamed" = "エディタが正常に終了しませんでした。何も名前を変えていません"
+"nothing renamed" = "何も名前を変えていません"
+"no name changes" = "変わる名前はありません"
+"not a terminal to ask in; -y renames without asking" = "確認できる端末がありません。-y を付けると確認せずに変更します"
+"the record is damaged" = "記録が壊れています"
 
 [messages]
 "[history] max_entries: not a number above 0: {value}" = "[history] max_entries: 0 より大きい数ではありません: {value}"
@@ -267,6 +274,13 @@ name = "日本語"
 "undone: {command}" = "元に戻しました: {command}"
 "no backup of {name}" = "{name} のバックアップがありません"
 "the old {name} went to the trash" = "古い {name} はごみ箱に移しました"
+"unknown flag {flag}" = "不明なフラグ {flag}"
+"{name} holds a /" = "{name} に / が含まれています"
+"{first} and {second} would both be {name}" = "{first} と {second} がどちらも {name} になります"
+"{name} exists already" = "{name} はすでに存在します"
+"{name} holds a line break; use an expression" = "{name} に改行が含まれています。式を使ってください"
+"{lines} lines for {names} names; nothing renamed" = "{names} 個の名前に対して {lines} 行あります。何も名前を変えていません"
+"rename {count} files? [y/N] " = "{count} 個のファイルの名前を変えますか? [y/N] "
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
@@ -665,6 +679,7 @@ name = "日本語"
 "z: no previous directory" = "z: 前のディレクトリがありません"
 "Puts back the last mv, rm, mkdir, chmod, chown or cp typed at the prompt; list shows the last 20." = "プロンプトで最後に実行した mv、rm、mkdir、chmod、chown、cp を元に戻します。list は直近 20 件を表示します。"
 "Copies a file or folder to FILE.YYYYMMDD-HHMMSS.bak; -r puts the newest copy back." = "ファイルやフォルダを FILE.YYYYMMDD-HHMMSS.bak にコピーします。-r は最新のコピーを戻します。"
+"Renames many files by an expression or in the editor, showing each change and asking first; undo takes it back." = "式またはエディタで多数のファイル名を変えます。変更を一つずつ表示して確認します。undo で元に戻せます。"
 
 
 

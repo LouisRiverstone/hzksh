@@ -27,6 +27,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("trash", "trash old.log && trash restore old.log"),
     ("undo", "mv report.pdf old/ && undo"),
     ("bak", "bak nginx.conf && bak -r nginx.conf"),
+    ("rename", "rename 's/IMG_/photo-/' *.jpg"),
     ("vared", "vared PATH"),
     ("alias", "alias ll='ls -lh'"),
     ("unalias", "unalias ll"),

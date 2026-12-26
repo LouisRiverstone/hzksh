@@ -18,6 +18,7 @@ mod marks;
 mod onchange;
 mod out;
 mod port;
+pub mod rename;
 mod serve;
 pub mod snip;
 mod task;
@@ -67,7 +68,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 94] = [
+    let core: [(&'static str, crate::shell::Builtin); 95] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -165,6 +166,7 @@ pub fn install(shell: &mut Shell) {
         ("trash", trash::trash),
         ("undo", undo::undo),
         ("bak", undo::bak),
+        ("rename", rename::rename),
         ("every", tools::every),
         ("retry", tools::retry),
         ("bench", tools::bench),

@@ -86,6 +86,13 @@ phrases = [
   "is the current directory or holds it, kept",
   "nothing to undo",
   "is not a file or folder",
+  "not an expression like s/OLD/NEW/",
+  "an empty name",
+  "the editor did not finish well; nothing renamed",
+  "nothing renamed",
+  "no name changes",
+  "not a terminal to ask in; -y renames without asking",
+  "the record is damaged",
 ]
 
 messages = [
@@ -268,6 +275,13 @@ messages = [
   "undone: {command}",
   "no backup of {name}",
   "the old {name} went to the trash",
+  "unknown flag {flag}",
+  "{name} holds a /",
+  "{first} and {second} would both be {name}",
+  "{name} exists already",
+  "{name} holds a line break; use an expression",
+  "{lines} lines for {names} names; nothing renamed",
+  "rename {count} files? [y/N] ",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -668,4 +682,5 @@ whole = [
   "z: no previous directory",
   "Puts back the last mv, rm, mkdir, chmod, chown or cp typed at the prompt; list shows the last 20.",
   "Copies a file or folder to FILE.YYYYMMDD-HHMMSS.bak; -r puts the newest copy back.",
+  "Renames many files by an expression or in the editor, showing each change and asking first; undo takes it back.",
 ]
