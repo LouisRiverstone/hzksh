@@ -121,6 +121,8 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("port", "port 3000 --kill"),
     ("remind", "remind 10m 'coffee'"),
     ("later", "later 5m make deploy"),
+    ("timer", "timer 25m 'take a break'"),
+    ("stopwatch", "stopwatch"),
     ("winpath", "winpath ~/notes.txt"),
     ("linpath", "linpath 'C:\\Users\\me\\Downloads'"),
     ("wtsplit", "wtsplit -V"),

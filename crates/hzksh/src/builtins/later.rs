@@ -1,7 +1,10 @@
-//! `remind 10m TEXT` and `later 5m CMD`: a reminder in the terminal and on
-//! the desktop, or a command run after a while. Each is a background job
-//! of this shell (`jobs` shows it, functions and aliases work in it);
-//! `later list` shows what is waiting and `later cancel N` stops it.
+//! `remind 10m TEXT`, `timer 25m TEXT` and `later 5m CMD`: a reminder in
+//! the terminal and on the desktop, a timer that also rings the bell, or a
+//! command run after a while. Each is a background job of this shell
+//! (`jobs` shows it, functions and aliases work in it); `later list` shows
+//! what is waiting and `later cancel N` stops it, `timer list` and `timer
+//! cancel` the timers. `$HZKSH_TIMER` holds when the nearest timer ends,
+//! for the `timer` segment.
 
 use std::io::Write;
 use std::time::{Duration, SystemTime};
@@ -24,8 +27,30 @@ pub struct Pending {
     pub due: SystemTime,
     /// The reminder's text, or the command.
     pub what: String,
-    pub reminder: bool,
+    pub kind: Kind,
 }
+
+/// What a [`Pending`] does when it is due.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Command,
+    Reminder,
+    Timer,
+}
+
+impl Kind {
+    fn label(self) -> String {
+        let label = match self {
+            Kind::Command => "command",
+            Kind::Reminder => "reminder",
+            Kind::Timer => "timer",
+        };
+        tr(label).into_owned()
+    }
+}
+
+/// The variable holding when the nearest timer ends (Unix seconds).
+pub const TIMER_VAR: &str = "HZKSH_TIMER";
 
 /// `10m`, `90s`, `1h`, `2d`, or plain seconds.
 fn delay(text: &str) -> Option<Duration> {
@@ -121,9 +146,11 @@ fn add(
     delay: Duration,
     body: &str,
     what: String,
-    reminder: bool,
+    kind: Kind,
 ) -> (usize, SystemTime) {
     prune(shell);
+    // Taken before the job starts, so it is never later than the job.
+    let due = SystemTime::now() + delay;
     let pid = schedule(shell, delay, body);
     let id = shell
         .later
@@ -132,13 +159,12 @@ fn add(
         .max()
         .unwrap_or(0)
         + 1;
-    let due = SystemTime::now() + delay;
     shell.later.push(Pending {
         id,
         pid,
         due,
         what,
-        reminder,
+        kind,
     });
     (id, due)
 }
@@ -172,7 +198,7 @@ pub fn remind(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
     };
     let text = args[2..].join(" ");
     let body = format!("builtin remind --now {}", crate::builtins::quote(&text));
-    let (id, due) = add(shell, when, &body, text, true);
+    let (id, due) = add(shell, when, &body, text, Kind::Reminder);
     writeln!(
         io.stdout,
         "{}",
@@ -180,6 +206,136 @@ pub fn remind(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
     )
     .map_err(io_error)?;
     Ok(0)
+}
+
+/// One line per pending item `keep` takes: its number, when, what is left.
+fn list(shell: &Shell, io: &mut StdIo, keep: impl Fn(&Pending) -> bool) -> Result<i32, ShellError> {
+    let now = SystemTime::now();
+    for pending in shell.later.iter().filter(|pending| keep(pending)) {
+        let left = pending.due.duration_since(now).unwrap_or_default();
+        let left = hzksh_seg_duration::format_duration(Duration::from_secs(left.as_secs()));
+        writeln!(
+            io.stdout,
+            "{:>3}  {}  {left:>6}  {}: {}",
+            pending.id,
+            clock(pending.due),
+            pending.kind.label(),
+            pending.what
+        )
+        .map_err(io_error)?;
+    }
+    Ok(0)
+}
+
+/// `timer DELAY [TEXT...]`, `timer list`, `timer cancel [N...]`
+pub fn timer(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    let usage = || {
+        ShellError::new(
+            LATER_USAGE,
+            "usage: timer DELAY [TEXT...] (25m, 1h, 90s) | timer list | timer cancel [N...]",
+        )
+    };
+    // Run by the job when it is due: the bell, a line and the desktop.
+    if args.get(1).is_some_and(|flag| flag == "--now") {
+        let text = args[2..].join(" ");
+        let title = tr("timer").into_owned();
+        writeln!(io.stderr, "\x07\n\u{23f2} {title}: {text}").map_err(io_error)?;
+        hzksh_plugin_bgnotify::notify(&notify_method(shell), &title, &text, &*shell);
+        return Ok(0);
+    }
+    prune(shell);
+    match args.get(1).map(String::as_str) {
+        None => Err(usage()),
+        Some("list") => list(shell, io, |pending| pending.kind == Kind::Timer),
+        Some("cancel") => {
+            let timers: Vec<&Pending> = shell
+                .later
+                .iter()
+                .filter(|pending| pending.kind == Kind::Timer)
+                .collect();
+            // No number: the one that ends first (one ending right now is
+            // already ringing).
+            let now = SystemTime::now();
+            let ids: Vec<usize> = match args.len() {
+                2 => timers
+                    .iter()
+                    .filter(|pending| pending.due > now)
+                    .min_by_key(|pending| pending.due)
+                    .map(|pending| pending.id)
+                    .into_iter()
+                    .collect(),
+                _ => {
+                    let mut ids = Vec::new();
+                    for id in &args[2..] {
+                        let Some(found) =
+                            timers.iter().find(|pending| pending.id.to_string() == *id)
+                        else {
+                            return Err(ShellError::new(
+                                LATER_NOT_FOUND,
+                                format!("timer: no timer {id}; `timer list` shows them"),
+                            ));
+                        };
+                        ids.push(found.id);
+                    }
+                    ids
+                }
+            };
+            if ids.is_empty() {
+                return Err(ShellError::new(
+                    LATER_NOT_FOUND,
+                    "timer: no timer is running",
+                ));
+            }
+            for id in ids {
+                if let Some(at) = shell.later.iter().position(|pending| pending.id == id) {
+                    stop(shell.later.remove(at).pid);
+                }
+            }
+            publish(shell);
+            Ok(0)
+        }
+        Some(text) => {
+            let Some(when) = delay(text) else {
+                return Err(usage());
+            };
+            let what = match args.len() {
+                2 => tr("time is up").into_owned(),
+                _ => args[2..].join(" "),
+            };
+            let body = format!("builtin timer --now {}", crate::builtins::quote(&what));
+            let (id, due) = add(shell, when, &body, what.clone(), Kind::Timer);
+            publish(shell);
+            writeln!(
+                io.stdout,
+                "{}",
+                tr(&format!("timer {id} ends at {}: {what}", clock(due)))
+            )
+            .map_err(io_error)?;
+            Ok(0)
+        }
+    }
+}
+
+/// Before each prompt: `$HZKSH_TIMER` is when the nearest timer ends, or
+/// unset when none runs.
+pub fn publish(shell: &mut Shell) {
+    if shell.later.is_empty() && shell.vars.get_var(TIMER_VAR).is_none() {
+        return;
+    }
+    prune(shell);
+    let nearest = shell
+        .later
+        .iter()
+        .filter(|pending| pending.kind == Kind::Timer)
+        .map(|pending| pending.due)
+        .min()
+        .and_then(|due| due.duration_since(SystemTime::UNIX_EPOCH).ok());
+    match nearest {
+        Some(due) => shell.vars.set(TIMER_VAR, &due.as_secs().to_string()),
+        None => {
+            shell.vars.unset(TIMER_VAR);
+        }
+    }
 }
 
 /// `later DELAY CMD...`, `later list`, `later cancel N...`
@@ -192,26 +348,7 @@ pub fn later(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
     };
     prune(shell);
     match args.get(1).map(String::as_str) {
-        None | Some("list") => {
-            let now = SystemTime::now();
-            for pending in &shell.later {
-                let left = pending.due.duration_since(now).unwrap_or_default();
-                let left = hzksh_seg_duration::format_duration(Duration::from_secs(left.as_secs()));
-                let kind = match pending.reminder {
-                    true => tr("reminder").into_owned(),
-                    false => tr("command").into_owned(),
-                };
-                writeln!(
-                    io.stdout,
-                    "{:>3}  {}  {left:>6}  {kind}: {}",
-                    pending.id,
-                    clock(pending.due),
-                    pending.what
-                )
-                .map_err(io_error)?;
-            }
-            Ok(0)
-        }
+        None | Some("list") => list(shell, io, |_| true),
         Some("cancel") => {
             if args.len() < 3 {
                 return Err(usage());
@@ -237,7 +374,7 @@ pub fn later(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
                 return Err(usage());
             };
             let command = args[2..].join(" ");
-            let (id, due) = add(shell, when, &command, command.clone(), false);
+            let (id, due) = add(shell, when, &command, command.clone(), Kind::Command);
             writeln!(
                 io.stdout,
                 "{}",
