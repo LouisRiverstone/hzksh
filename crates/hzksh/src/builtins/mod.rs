@@ -20,6 +20,7 @@ mod onchange;
 mod out;
 mod pack;
 mod port;
+mod proj;
 pub mod rename;
 mod serve;
 pub mod snip;
@@ -72,7 +73,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 102] = [
+    let core: [(&'static str, crate::shell::Builtin); 103] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -151,6 +152,7 @@ pub fn install(shell: &mut Shell) {
         ("out", out::out),
         ("imgcat", imgcat::imgcat),
         ("t", task::t),
+        ("proj", proj::proj),
         ("onchange", onchange::onchange),
         ("each", each::each),
         ("serve", serve::serve),

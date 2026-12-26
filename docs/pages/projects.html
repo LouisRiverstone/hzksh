@@ -36,6 +36,23 @@ Arguments after the name are passed on: <code>t test --watch</code>.</p>
   <li><code>t -l</code> prints them, with the file each comes from.</li>
 </ul>
 
+<h2 id="proj">Jumping to a project</h2>
+<p><code>proj</code> lists the git repositories under <code>[projects]
+roots</code> (<code>~/projects</code> when unset), the ones you go into most
+first, each with its branch (a <code>*</code> when it has changes), the day
+of its last commit and its subject; the status and the latest commits show
+beside the list. Enter goes into the project and Alt+E opens it in
+<code>$VISUAL</code> or <code>$EDITOR</code>. <code>proj api</code> starts
+with <code>api</code> typed.</p>
+<pre><code>[projects]
+roots = ["~/projects", "~/work"]</code></pre>
+<p>The list comes from a cache, so opening it does not walk the disk: when
+the cache is more than a minute old it is shown as it is and refreshed in
+the background. <code>proj --refresh</code> walks the folders now and
+<code>proj -l</code> prints the list. The roots are looked through four
+folders deep, skipping hidden folders, <code>node_modules</code> and
+<code>target</code>; this list is apart from <code>[clean] roots</code>.</p>
+
 <h2>Functions and plugins in files</h2>
 <p>A function kept in <code>~/.config/hzksh/functions/&lt;name&gt;.sh</code>
 is read the first time <code>&lt;name&gt;</code> runs, so a long list of
