@@ -6,6 +6,7 @@ mod core;
 mod declare;
 mod dirs;
 mod each;
+mod envs;
 mod explain;
 mod fc;
 mod fix;
@@ -73,7 +74,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 103] = [
+    let core: [(&'static str, crate::shell::Builtin); 104] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -169,6 +170,7 @@ pub fn install(shell: &mut Shell) {
         ("logout", core::logout),
         ("path", vars::path),
         ("vared", vars::vared),
+        ("envs", envs::envs),
         ("trash", trash::trash),
         ("undo", undo::undo),
         ("bak", undo::bak),

@@ -3,6 +3,8 @@ name = "italiano"
 
 [phrases]
 "open in the editor" = "apri nell'editor"
+"envs: could not copy: the clipboard plugin is off" = "envs: impossibile copiare: il plugin clipboard è disattivato"
+"copy the value" = "copia il valore"
 "history pruning is off: set [history] max_entries or max_age" = "la pulizia della cronologia è disattivata: imposta [history] max_entries o max_age"
 "Docker's data in /var/lib/docker" = "dati di Docker in /var/lib/docker"
 "rootless Docker's data in ~/.local/share/docker" = "dati di Docker rootless in ~/.local/share/docker"
@@ -102,6 +104,8 @@ name = "italiano"
 
 [messages]
 "proj: no git repository under {roots}; set [projects] roots in config.toml" = "proj: nessun repository git in {roots}; imposta [projects] roots in config.toml"
+"copied the value of {name}" = "valore di {name} copiato"
+"masked: it looks like a secret ({count} characters)" = "nascosto: sembra un segreto ({count} caratteri)"
 "[history] max_entries: not a number above 0: {value}" = "[history] max_entries: non è un numero maggiore di 0: {value}"
 "{path} is a link to a missing file; left as it is" = "{path} è un collegamento a un file mancante; resta com'è"
 "the history was corrupt; it is now {path} and a new one started" = "la cronologia era danneggiata; ora è in {path} e ne è stata avviata una nuova"
@@ -300,6 +304,7 @@ name = "italiano"
 
 [whole]
 "Lists the git repositories under [projects] roots (~/projects by default), most used first, with their branch, a * when they have changes, and their last commit. Enter goes into one, Alt+E opens it in $VISUAL or $EDITOR. The list comes from a cache refreshed in the background; --refresh walks the folders now and -l prints the list." = "Elenca i repository git in [projects] roots (~/projects per impostazione predefinita), dai più usati, con il branch, un * quando hanno modifiche e l'ultimo commit. Invio ci entra, Alt+E lo apre in $VISUAL o $EDITOR. L'elenco viene da una cache aggiornata in background; --refresh scorre le cartelle subito e -l stampa l'elenco."
+"Lists the exported variables with their values beside them; values that look like secrets (tokens, passwords, keys) are masked by the patterns that keep them out of the history. Enter edits one with vared, Alt+C copies its value and Del unsets it. Piped, prints NAME=value lines, masked the same way." = "Elenca le variabili esportate con il valore accanto; i valori che sembrano segreti (token, password, chiavi) sono nascosti dagli stessi schemi che li tengono fuori dalla cronologia. Invio ne modifica una con vared, Alt+C copia il valore e Canc la elimina con unset. In una pipe, stampa righe NOME=valore, nascoste allo stesso modo."
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Cambia directory: la home senza argomenti, la precedente con -, CDPATH per i nomi semplici. -L mantiene i link simbolici nel percorso."
 "Prints the current directory; -P resolves symbolic links." = "Mostra la directory corrente; -P risolve i link simbolici."
 "Prints its arguments. -n leaves out the newline, -e decodes backslash escapes." = "Stampa i suoi argomenti. -n omette il ritorno a capo, -e decodifica le sequenze con barra rovesciata."

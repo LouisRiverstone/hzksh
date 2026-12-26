@@ -3,6 +3,8 @@ name = "日本語"
 
 [phrases]
 "open in the editor" = "エディタで開く"
+"envs: could not copy: the clipboard plugin is off" = "envs: コピーできません: clipboard プラグインがオフです"
+"copy the value" = "値をコピー"
 "history pruning is off: set [history] max_entries or max_age" = "履歴の削除は無効です: [history] max_entries か max_age を設定してください"
 "Docker's data in /var/lib/docker" = "/var/lib/docker の Docker データ"
 "rootless Docker's data in ~/.local/share/docker" = "~/.local/share/docker の rootless Docker データ"
@@ -102,6 +104,8 @@ name = "日本語"
 
 [messages]
 "proj: no git repository under {roots}; set [projects] roots in config.toml" = "proj: {roots} に git リポジトリがありません。config.toml の [projects] roots を設定してください"
+"copied the value of {name}" = "{name} の値をコピーしました"
+"masked: it looks like a secret ({count} characters)" = "マスク済み: 秘密情報のようです（{count} 文字）"
 "[history] max_entries: not a number above 0: {value}" = "[history] max_entries: 0 より大きい数ではありません: {value}"
 "{path} is a link to a missing file; left as it is" = "{path} は存在しないファイルへのリンクです。そのままにします"
 "the history was corrupt; it is now {path} and a new one started" = "履歴が壊れていました。{path} に移動し、新しい履歴を開始しました"
@@ -300,6 +304,7 @@ name = "日本語"
 
 [whole]
 "Lists the git repositories under [projects] roots (~/projects by default), most used first, with their branch, a * when they have changes, and their last commit. Enter goes into one, Alt+E opens it in $VISUAL or $EDITOR. The list comes from a cache refreshed in the background; --refresh walks the folders now and -l prints the list." = "[projects] roots（既定は ~/projects）の下にある git リポジトリを、よく使うものから順に、ブランチ、変更があるときの *、最後のコミットとともに一覧します。Enter でそこへ移動し、Alt+E で $VISUAL か $EDITOR で開きます。一覧はバックグラウンドで更新されるキャッシュから表示します。--refresh は今すぐフォルダーを調べ、-l は一覧を出力します。"
+"Lists the exported variables with their values beside them; values that look like secrets (tokens, passwords, keys) are masked by the patterns that keep them out of the history. Enter edits one with vared, Alt+C copies its value and Del unsets it. Piped, prints NAME=value lines, masked the same way." = "エクスポートされた変数を値と並べて一覧します。秘密情報に見える値（トークン、パスワード、キー）は、履歴に残さないのと同じパターンでマスクします。Enter で vared により編集し、Alt+C で値をコピーし、Del で unset します。パイプでは、同じようにマスクした NAME=value の行を出力します。"
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "ディレクトリを移動する。引数なしならホーム、- なら直前のディレクトリ、単純な名前には CDPATH を使う。-L はパス中のシンボリックリンクを保つ。"
 "Prints the current directory; -P resolves symbolic links." = "現在のディレクトリを表示する。-P はシンボリックリンクを解決する。"
 "Prints its arguments. -n leaves out the newline, -e decodes backslash escapes." = "引数を表示する。-n は改行を付けず、-e はバックスラッシュのエスケープを解釈する。"

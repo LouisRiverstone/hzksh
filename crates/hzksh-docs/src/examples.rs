@@ -36,6 +36,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("uuid", "uuid -n 3"),
     ("genpass", "genpass -n 32 -c"),
     ("vared", "vared PATH"),
+    ("envs", "envs aws"),
     ("alias", "alias ll='ls -lh'"),
     ("unalias", "unalias ll"),
     ("abbr", "abbr gco='git checkout'"),

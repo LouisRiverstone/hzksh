@@ -143,6 +143,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Makes a random password, or made-up words with --words; -c copies it instead of printing.",
     ),
     (
+        "envs",
+        "envs [QUERY]",
+        "Lists the exported variables with their values beside them; values that look like secrets (tokens, passwords, keys) are masked by the patterns that keep them out of the history. Enter edits one with vared, Alt+C copies its value and Del unsets it. Piped, prints NAME=value lines, masked the same way.",
+    ),
+    (
         "vared",
         "vared NAME",
         "Edits the value of a variable in the line editor.",
