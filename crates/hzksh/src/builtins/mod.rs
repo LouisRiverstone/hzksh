@@ -38,6 +38,7 @@ pub use vars::env_diff;
 pub(crate) mod limits;
 pub(crate) mod options;
 mod printf;
+pub mod recent;
 mod run;
 pub mod trap;
 
@@ -75,7 +76,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 105] = [
+    let core: [(&'static str, crate::shell::Builtin); 106] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -138,6 +139,7 @@ pub fn install(shell: &mut Shell) {
         ("caller", info::caller),
         ("times", info::times),
         ("snip", snip::snip),
+        ("recent", recent::recent),
         ("explain", explain::explain),
         ("mark", marks::mark),
         ("marks", marks::list),

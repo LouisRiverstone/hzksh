@@ -1092,6 +1092,47 @@ fn sshp_connects_to_the_host_picked() {
     term.wait_for("fake-ssh-to -- work\r\n");
 }
 
+/// `recent` lists the files named by commands run here; Enter opens one in
+/// the editor and Alt+R puts one in the line.
+#[test]
+fn recent_files_open_in_the_editor_and_go_in_the_line() {
+    let mut term = Term::start("recent");
+    let dir = term.home.join("work");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("notes.txt"), "first line of notes\n").unwrap();
+    let editor = term.home.join("editor");
+    std::fs::write(&editor, "#!/bin/sh\necho opened \"$@\"\n").unwrap();
+    std::fs::set_permissions(&editor, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    term.run(
+        &format!(
+            "export EDITOR={}; cd {}; echo in$((1+1))",
+            editor.display(),
+            dir.display()
+        ),
+        "in2",
+    );
+    term.run(
+        "cat notes.txt gone.txt 2>/dev/null; echo read$((1+1))",
+        "read2",
+    );
+    term.settle();
+    term.send("recent\r");
+    // The command that named it last beside it.
+    term.wait_for("cat notes.txt gone.txt");
+    term.send("\r");
+    term.wait_for("opened -- notes.txt");
+    term.settle();
+    term.send("echo pick$((1+1))");
+    term.read(Duration::from_millis(300));
+    term.send("\x1br");
+    term.wait_for("notes.txt");
+    term.read(Duration::from_millis(300));
+    term.send("\r");
+    term.read(Duration::from_millis(300));
+    term.send("\r");
+    term.wait_for("pick2 notes.txt");
+}
+
 /// Alt+W shows the summary of the command under the cursor and keeps the
 /// line as it was.
 #[test]

@@ -91,6 +91,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("caller", "trace() { caller 0; }"),
     ("complete", "complete -W 'start stop status' svc"),
     ("compgen", "compgen -c git"),
+    ("recent", "recent main"),
     ("snip", "snip add dps 'docker ps --filter name={{name}}'"),
     ("explain", "explain tar -xzf"),
     ("mark", "mark work"),

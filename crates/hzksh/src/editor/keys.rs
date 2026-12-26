@@ -48,6 +48,10 @@ pub const SHELL_KEYS: &[(&str, &str)] = &[
         "pick a snippet (`snip`); Tab goes to its next blank",
     ),
     (
+        "alt-r",
+        "pick a file used in a recent command here (`recent`) and put it in the line",
+    ),
+    (
         "alt-w",
         "the one-line summary of the command under the cursor",
     ),
