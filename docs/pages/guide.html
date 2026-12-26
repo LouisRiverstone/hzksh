@@ -442,6 +442,30 @@ NAME</code> puts a file back (by its name or its old path) and <code>trash
 empty</code> removes everything for good. <code>command rm</code> still removes
 for real, and so does <code>rm -i</code>.</p>
 
+<h2 id="undo">Undoing a file operation</h2>
+<p><code>undo</code> puts back the last <code>mv</code>, <code>rm</code>,
+<code>mkdir</code>, <code>chmod</code>, <code>chown</code>/<code>chgrp</code> or
+<code>cp</code> typed at the prompt: a moved file gets its name back (and the file it
+replaced comes back too), a removed file returns with its mode and time, a new
+empty folder leaves, a mode or owner goes back to what it was, and a file
+<code>cp</code> overwrote is the old one again. <code>undo list</code> shows the
+last 20, with the folder and the time.</p>
+<p>Before one of those programs starts, the shell notes what it will change and
+keeps a copy of each file it removes or overwrites; only what really changed is
+saved. It only does what it can promise: a command with an option it does not
+know (<code>mv -t</code>, <code>cp -l</code>), <code>-R</code>, <code>rm -r</code>
+of a folder with files inside, a file over a tenth of <code>max_size</code> or a
+line run through <code>sudo</code> is not noted, and a file that changed after the
+command is left as it is, with the reason. Scripts and the rc file are never
+noted.</p>
+<pre><code>[undo]
+enabled = true
+max_size = "500MB"          # copies kept under ~/.local/share/hzksh/undo, 7 days</code></pre>
+<p><code>bak nginx.conf</code> copies it (or a folder) to
+<code>nginx.conf.20261226-103000.bak</code>; <code>bak -r nginx.conf</code> puts the
+newest copy back, and <code>undo</code> takes that back too. A folder being
+replaced goes to the trash first.</p>
+
 <h2 id="output">The output of the last command</h2>
 <p>With <code>keep_output = true</code> under <code>[terminal]</code>, the shell
 keeps what each of the last five command lines wrote (up to 128 KB each, the

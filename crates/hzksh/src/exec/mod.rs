@@ -1508,6 +1508,13 @@ fn runs_in_process(shell: &Shell, simple: &SimpleCommand) -> bool {
 // writing more than that to another builtin would block. Use a thread per
 // builtin if that ever matters.
 pub fn run_commands(shell: &mut Shell, commands: &[Command], base: &Streams) -> i32 {
+    let status = run_stages(shell, commands, base);
+    // What the `mv`, `rm`... of these commands really changed, for `undo`.
+    crate::builtins::undo::after(shell);
+    status
+}
+
+fn run_stages(shell: &mut Shell, commands: &[Command], base: &Streams) -> i32 {
     if let [command] = commands
         && compound::runs_in_shell(command)
     {
@@ -1581,6 +1588,7 @@ pub fn run_commands(shell: &mut Shell, commands: &[Command], base: &Streams) -> 
             }
             Ok(stage) if matches!(stage.target, Target::External(_)) => {
                 group.describe(&stage.args);
+                crate::builtins::undo::before(shell, &stage.args);
                 match spawn(shell, stage, group.pgid) {
                     Ok(child) => {
                         group.join(&child);

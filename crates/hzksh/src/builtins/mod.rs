@@ -23,6 +23,7 @@ pub mod snip;
 mod task;
 mod tools;
 pub mod trash;
+pub mod undo;
 mod vars;
 mod winpath;
 pub use vars::env_diff;
@@ -66,7 +67,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 92] = [
+    let core: [(&'static str, crate::shell::Builtin); 94] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -162,6 +163,8 @@ pub fn install(shell: &mut Shell) {
         ("path", vars::path),
         ("vared", vars::vared),
         ("trash", trash::trash),
+        ("undo", undo::undo),
+        ("bak", undo::bak),
         ("every", tools::every),
         ("retry", tools::retry),
         ("bench", tools::bench),

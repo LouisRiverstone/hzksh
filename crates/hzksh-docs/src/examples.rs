@@ -25,6 +25,8 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ),
     ("bench", "bench -n 20 'git status'"),
     ("trash", "trash old.log && trash restore old.log"),
+    ("undo", "mv report.pdf old/ && undo"),
+    ("bak", "bak nginx.conf && bak -r nginx.conf"),
     ("vared", "vared PATH"),
     ("alias", "alias ll='ls -lh'"),
     ("unalias", "unalias ll"),

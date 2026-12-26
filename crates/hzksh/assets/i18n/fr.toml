@@ -84,6 +84,8 @@ name = "français"
 "invalid timeout specification" = "spécification de délai non valide"
 "Numerical result out of range" = "Résultat numérique hors limites"
 "is the current directory or holds it, kept" = "est le répertoire courant ou le contient, conservé"
+"nothing to undo" = "rien à annuler"
+"is not a file or folder" = "n'est ni un fichier ni un dossier"
 
 [messages]
 "[history] max_entries: not a number above 0: {value}" = "[history] max_entries : ce n'est pas un nombre supérieur à 0 : {value}"
@@ -255,6 +257,16 @@ name = "français"
 "the locale is UTF-8 ({locale})" = "les paramètres régionaux sont en UTF-8 ({locale})"
 "the locale is not UTF-8 ({locale}): accents and icons may show wrong" = "les paramètres régionaux ne sont pas en UTF-8 ({locale}) : accents et icônes peuvent mal s'afficher"
 "startup takes {ms} ms" = "le démarrage prend {ms} ms"
+"{path} changed after the command, left as it is" = "{path} a changé après la commande, laissé tel quel"
+"{path} exists again, left as it is" = "{path} existe de nouveau, laissé tel quel"
+"{path} is gone" = "{path} n'existe plus"
+"{path} is not empty" = "{path} n'est pas vide"
+"{path} is on another disk now" = "{path} est maintenant sur un autre disque"
+"the kept copy of {path} is gone" = "la copie gardée de {path} a disparu"
+"nothing was undone: {command}" = "rien n'a été annulé : {command}"
+"undone: {command}" = "annulé : {command}"
+"no backup of {name}" = "aucune sauvegarde de {name}"
+"the old {name} went to the trash" = "l'ancien {name} est allé à la corbeille"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Change de dossier : le dossier personnel sans argument, le précédent avec -, CDPATH pour les noms simples. -L garde les liens symboliques dans le chemin."
@@ -651,6 +663,8 @@ name = "français"
 "add `export LANG=C.UTF-8` to ~/.profile, and unset LC_ALL and LC_CTYPE if they differ" = "ajoutez `export LANG=C.UTF-8` à ~/.profile et retirez LC_ALL et LC_CTYPE s'ils diffèrent"
 "`hzksh profile` shows where the time goes" = "`hzksh profile` montre où passe le temps"
 "z: no previous directory" = "z : aucun répertoire précédent"
+"Puts back the last mv, rm, mkdir, chmod, chown or cp typed at the prompt; list shows the last 20." = "Annule le dernier mv, rm, mkdir, chmod, chown ou cp tapé à l'invite ; list montre les 20 derniers."
+"Copies a file or folder to FILE.YYYYMMDD-HHMMSS.bak; -r puts the newest copy back." = "Copie un fichier ou un dossier vers FICHIER.AAAAMMJJ-HHMMSS.bak ; -r remet la copie la plus récente."
 
 
 
