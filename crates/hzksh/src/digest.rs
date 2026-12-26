@@ -219,7 +219,15 @@ impl Hasher {
     }
 
     pub fn hex(self) -> String {
-        let bytes: Vec<u8> = match self.0 {
+        self.bytes()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
+
+    /// The sum as bytes.
+    pub fn bytes(self) -> Vec<u8> {
+        match self.0 {
             State::Md5(mut state, blocks) => {
                 blocks.finish(false, &mut |block| md5_block(&mut state, block));
                 state.iter().flat_map(|word| word.to_le_bytes()).collect()
@@ -230,8 +238,7 @@ impl Hasher {
             }
             State::Sha256(hasher) => hasher.finalize().to_vec(),
             State::Sha512(hasher) => hasher.finalize().to_vec(),
-        };
-        bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+        }
     }
 }
 

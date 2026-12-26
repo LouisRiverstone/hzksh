@@ -27,7 +27,7 @@ fn usage(text: &str) -> ShellError {
     ShellError::new("BUILTIN_USAGE", text.to_owned())
 }
 
-fn fd_of(io: &Io, own: RawFd) -> RawFd {
+pub(super) fn fd_of(io: &Io, own: RawFd) -> RawFd {
     match io {
         Io::Inherit => own,
         Io::Fd(fd) => fd.as_raw_fd(),
@@ -53,7 +53,7 @@ fn colors(io: &StdIo) -> Colors {
 
 /// One line from the input without its newline; `None` at the end of the
 /// input or on Ctrl+C (then [`jobs::interrupted`] says which).
-fn answer_line(input: &mut dyn Read) -> Option<String> {
+pub(super) fn answer_line(input: &mut dyn Read) -> Option<String> {
     let mut line = Vec::new();
     let mut byte = [0u8];
     loop {

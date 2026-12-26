@@ -421,3 +421,54 @@ fn sysinfo_prints_a_card_and_json() {
     assert_eq!(lines[1..], ["1", "1", "status 1"], "{stdout}");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn otp_keeps_the_secret_in_the_keyring_and_prints_codes() {
+    let dir = scratch("otp");
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    // A keyring that keeps each value in a file; only shell builtins, so
+    // PATH needs nothing else.
+    let tool = bin.join("secret-tool");
+    std::fs::write(
+        &tool,
+        "#!/bin/sh\ncase \"$1\" in\n  store) IFS= read -r v; printf '%s' \"$v\" > \"$HOME/kept-$5\" ;;\n  lookup) IFS= read -r v < \"$HOME/kept-$3\"; printf '%s\\n' \"$v\" ;;\nesac\n",
+    )
+    .unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args([
+            "--norc",
+            "-c",
+            "printf 'JBSWY3DPEHPK3PXP\\n' | otp add GitHub; otp github; otp; otp nope; echo \"status $?\"",
+        ])
+        .current_dir(&dir)
+        .env("HOME", &dir)
+        .env("PATH", &bin)
+        .env("LC_ALL", "C")
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("XDG_DATA_HOME")
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert_eq!(lines.len(), 4, "{stdout}{stderr}");
+    assert_eq!(lines[0], "otp: saved github; otp github shows its code");
+    assert!(
+        lines[1].len() == 6 && lines[1].chars().all(|c| c.is_ascii_digit()),
+        "{stdout}"
+    );
+    assert_eq!(lines[2..], ["github", "status 1"]);
+    assert!(stderr.contains("otp: no code named nope"), "{stderr}");
+    let config = std::fs::read_to_string(dir.join(".config/hzksh/config.toml")).unwrap();
+    assert!(config.contains("OTP_GITHUB = \"secret-tool lookup hzksh-otp github\""));
+    assert!(!config.contains("JBSWY3DPEHPK3PXP") && !stderr.contains("JBSWY3DPEHPK3PXP"));
+    assert!(
+        std::fs::read_to_string(dir.join("kept-github"))
+            .unwrap()
+            .starts_with("otpauth://totp/github?secret=JBSWY3DPEHPK3PXP&")
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

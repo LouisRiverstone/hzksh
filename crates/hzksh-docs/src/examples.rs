@@ -36,6 +36,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("uuid", "uuid -n 3"),
     ("genpass", "genpass -n 32 -c"),
     ("codec", "codec -d b64 aGVsbG8="),
+    ("otp", "otp github -c"),
     ("jwt", "jwt \"$TOKEN\""),
     ("ts", "ts 1767000000"),
     ("meter", "meter ubuntu.iso | gzip > ubuntu.iso.gz"),

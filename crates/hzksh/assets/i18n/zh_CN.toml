@@ -2,6 +2,18 @@
 name = "简体中文"
 
 [phrases]
+"secret (base32 or otpauth:// URL, not shown): " = "密钥（base32 或 otpauth:// URL，不会显示）："
+"otp: no place to keep the secret: install pass (with pass init) or secret-tool (libsecret-tools)" = "otp: 没有地方保存密钥：请安装 pass（并执行 pass init）或 secret-tool（libsecret-tools）"
+"the secret is not base32 (letters A-Z and digits 2-7)" = "密钥不是 base32（字母 A-Z 和数字 2-7）"
+"only otpauth://totp/ URLs with a secret are codes of this kind" = "只有带密钥的 otpauth://totp/ URL 才是这种验证码"
+"the algorithm is not SHA1, SHA256 or SHA512" = "算法不是 SHA1、SHA256 或 SHA512"
+"digits is a number from 6 to 10" = "digits 是 6 到 10 的数字"
+"period is a number of seconds" = "period 是秒数"
+"the URL has no secret" = "URL 中没有密钥"
+"otp: HOME is not set" = "otp: 未设置 HOME"
+"otp: could not copy: the clipboard plugin is off" = "otp: 无法复制：clipboard 插件已关闭"
+"usage: otp add NAME (the secret is asked for, so it stays out of the history)" = "用法：otp add NAME（密钥会单独询问，因此不会进入历史）"
+"otp: no codes yet: otp add NAME keeps one" = "otp: 还没有验证码：otp add NAME 可保存一个"
 "nothing saved" = "没有保存任何内容"
 "abbr: HOME is not set" = "abbr: 未设置 HOME"
 "timer: no timer is running" = "timer：没有正在运行的计时器"
@@ -144,6 +156,10 @@ name = "简体中文"
 "could not copy to the clipboard" = "无法复制到剪贴板"
 
 [messages]
+"otp: {name}: a name is letters, digits, -, _ and ." = "otp: {name}：名称由字母、数字、-、_ 和 . 组成"
+"otp: {program} did not keep the secret; nothing changed" = "otp: {program} 没有保存密钥；未做任何更改"
+"otp: saved {id}; otp {id} shows its code" = "otp: 已保存 {id}；otp {id} 显示其验证码"
+"otp: no code named {name}: otp add {name} keeps one" = "otp: 没有名为 {name} 的验证码：otp add {name} 可保存一个"
 "rx: no match" = "rx：没有匹配"
 "rx: {pattern}: not a valid pattern: {reason}" = "rx：{pattern}：不是有效的模式：{reason}"
 "rx: not a valid pattern at column {column}: {reason}" = "rx：第 {column} 列的模式无效：{reason}"
@@ -397,6 +413,8 @@ name = "简体中文"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl：{pattern}：不是有效的模式：{reason}"
 
 [whole]
+"copied" = "已复制"
+"Codes of two-factor authentication (TOTP, RFC 6238). otp add NAME asks for the secret, base32 or the otpauth:// URL of the QR code, without showing it, keeps it in pass or the system keyring (secret-tool) and names it under [secrets] as OTP_NAME. otp NAME prints the current code with the seconds it has left; -c also copies it. otp alone opens a picker of the names. SHA-1, SHA-256 and SHA-512, 6 to 10 digits." = "双因素认证验证码（TOTP，RFC 6238）。otp add NAME 会在不显示的情况下询问密钥（base32 或二维码的 otpauth:// URL），保存到 pass 或系统钥匙串（secret-tool），并在 [secrets] 中登记为 OTP_NAME。otp NAME 显示当前验证码及剩余秒数；-c 同时复制。只输入 otp 会打开名称选择器。支持 SHA-1、SHA-256 和 SHA-512，6 到 10 位。"
 "Tries a regular expression, with the engine of [[ =~ ]] and hl, on TEXT or on each line of the input: each line that matches is shown with the match painted and, under it, where the match is and every group by number and name. -g shows every match, -i ignores case and -r shows the line after the replacement ($1, ${name}). A syntax error points at its column. Exits 1 when nothing matches." = "用 [[ =~ ]] 和 hl 的引擎在 TEXT 或输入的每一行上试用正则表达式：匹配的行会以着色的匹配显示，下方列出匹配的位置以及按编号和名称列出的每个分组。-g 显示所有匹配，-i 忽略大小写，-r 显示替换后的行（$1、${name}）。语法错误会指出所在列。没有匹配时以 1 退出。"
 "abbreviation" = "缩写"
 "kernel" = "内核"

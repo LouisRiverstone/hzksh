@@ -2,6 +2,18 @@
 name = "日本語"
 
 [phrases]
+"secret (base32 or otpauth:// URL, not shown): " = "シークレット（base32 または otpauth:// URL、表示されません）: "
+"otp: no place to keep the secret: install pass (with pass init) or secret-tool (libsecret-tools)" = "otp: シークレットの保存先がありません: pass（pass init 済み）か secret-tool（libsecret-tools）をインストールしてください"
+"the secret is not base32 (letters A-Z and digits 2-7)" = "シークレットが base32 ではありません（A-Z の文字と 2-7 の数字）"
+"only otpauth://totp/ URLs with a secret are codes of this kind" = "この種類のコードは secret を含む otpauth://totp/ URL だけです"
+"the algorithm is not SHA1, SHA256 or SHA512" = "アルゴリズムが SHA1、SHA256、SHA512 のどれでもありません"
+"digits is a number from 6 to 10" = "digits は 6 から 10 の数です"
+"period is a number of seconds" = "period は秒数です"
+"the URL has no secret" = "URL に secret がありません"
+"otp: HOME is not set" = "otp: HOME が設定されていません"
+"otp: could not copy: the clipboard plugin is off" = "otp: コピーできません: clipboard プラグインがオフです"
+"usage: otp add NAME (the secret is asked for, so it stays out of the history)" = "使い方: otp add NAME（履歴に残らないようシークレットは入力で尋ねます）"
+"otp: no codes yet: otp add NAME keeps one" = "otp: まだコードがありません: otp add NAME で保存します"
 "nothing saved" = "何も保存していません"
 "abbr: HOME is not set" = "abbr: HOME が設定されていません"
 "timer: no timer is running" = "timer: 動いているタイマーはありません"
@@ -144,6 +156,10 @@ name = "日本語"
 "could not copy to the clipboard" = "クリップボードにコピーできませんでした"
 
 [messages]
+"otp: {name}: a name is letters, digits, -, _ and ." = "otp: {name}: 名前に使えるのは英字、数字、-、_、. です"
+"otp: {program} did not keep the secret; nothing changed" = "otp: {program} がシークレットを保存しませんでした。何も変わっていません"
+"otp: saved {id}; otp {id} shows its code" = "otp: {id} を保存しました。otp {id} でコードを表示します"
+"otp: no code named {name}: otp add {name} keeps one" = "otp: {name} という名前のコードはありません: otp add {name} で保存します"
 "rx: no match" = "rx: 一致なし"
 "rx: {pattern}: not a valid pattern: {reason}" = "rx: {pattern}: 正しいパターンではありません: {reason}"
 "rx: not a valid pattern at column {column}: {reason}" = "rx: {column} 文字目でパターンが正しくありません: {reason}"
@@ -397,6 +413,8 @@ name = "日本語"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: 正しいパターンではありません: {reason}"
 
 [whole]
+"copied" = "コピーしました"
+"Codes of two-factor authentication (TOTP, RFC 6238). otp add NAME asks for the secret, base32 or the otpauth:// URL of the QR code, without showing it, keeps it in pass or the system keyring (secret-tool) and names it under [secrets] as OTP_NAME. otp NAME prints the current code with the seconds it has left; -c also copies it. otp alone opens a picker of the names. SHA-1, SHA-256 and SHA-512, 6 to 10 digits." = "二要素認証のコード（TOTP、RFC 6238）。otp add NAME はシークレット（base32 または QR コードの otpauth:// URL）を表示せずに尋ね、pass かシステムのキーリング（secret-tool）に保存し、[secrets] に OTP_NAME として登録します。otp NAME は現在のコードと残り秒数を表示し、-c でコピーもします。otp だけなら名前のピッカーを開きます。SHA-1、SHA-256、SHA-512、6〜10 桁に対応。"
 "Tries a regular expression, with the engine of [[ =~ ]] and hl, on TEXT or on each line of the input: each line that matches is shown with the match painted and, under it, where the match is and every group by number and name. -g shows every match, -i ignores case and -r shows the line after the replacement ($1, ${name}). A syntax error points at its column. Exits 1 when nothing matches." = "正規表現を [[ =~ ]] や hl と同じエンジンで TEXT または入力の各行に試します。一致した行は一致部分に色を付けて表示し、その下に位置と各グループを番号と名前で示します。-g はすべての一致、-i は大文字と小文字を区別せず、-r は置換後の行を表示します ($1, ${name})。構文エラーは列を示します。何も一致しないと 1 で終了します。"
 "abbreviation" = "略語"
 "kernel" = "カーネル"

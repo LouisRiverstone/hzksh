@@ -37,6 +37,11 @@ impl Cache {
     pub fn clear(&mut self) {
         self.0.clear();
     }
+
+    /// Forgets one value: its next use reads it again.
+    pub fn forget(&mut self, name: &str) {
+        self.0.remove(name);
+    }
 }
 
 /// One `[secrets]` entry.
