@@ -33,8 +33,9 @@ bash scripts/gate.sh --slower-ok  # reports the speed without failing, for a cha
 <p>It must end with <code>GATE OK</code>. Do not pipe it into
 <code>tail</code> without <code>pipefail</code>: that hides a failure.</p>
 <p>The speed check builds the last release once in
-<code>target/bench-base/&lt;tag&gt;</code> and keeps it, then runs both binaries
-in turns. It fails when startup or a benchmark is more than 30% slower, or a
+<code>target/bench-base/&lt;tag&gt;</code> and keeps it, then runs fresh copies
+of both binaries in turns (a binary the linker just wrote starts up to 0.3 ms
+slower than a copy of it, which made every new build look slower). It fails when startup or a benchmark is more than 30% slower, or a
 script or the memory of <code>hzksh -c true</code> more than 10%. Say in the PR
 when you used <code>--slower-ok</code>, and why.</p>
 <p>The same change also carries:</p>

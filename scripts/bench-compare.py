@@ -12,6 +12,11 @@ more times. Compared:
 - scripts: `hzksh -c true` and two loops, timed in turns, and the memory
   (peak RSS) of `hzksh -c true`.
 
+Startup and scripts run copies of both binaries made side by side: the
+binary the linker just wrote started up to 0.3 ms slower than a
+byte-identical copy of it (how the file sits in the page cache), which made
+a fresh build look slower than an old one.
+
 Exits 1 when the new checkout is more than THRESHOLD slower in any of them
 (SCRIPT_THRESHOLD for the scripts, which vary less; startups by more than
 STARTUP_FLOOR_MS, below which it is noise), unless --report-only. Writes a
@@ -20,6 +25,7 @@ Markdown table to $GITHUB_STEP_SUMMARY.
 
 import json
 import os
+import shutil
 import statistics
 import subprocess
 import sys
@@ -59,6 +65,8 @@ def startup_ms(binaries):
             elapsed = (time.perf_counter() - start) * 1000
             if run >= 5:  # the first runs write the history and caches
                 times[index].append(elapsed)
+    for home in homes:
+        shutil.rmtree(home, ignore_errors=True)
     return [statistics.median(side) for side in times]
 
 
@@ -98,6 +106,7 @@ def script_rows(binaries):
         if all(memory):
             base_kib, new_kib = (min(side) for side in memory)
             rows.append(("memory: -c true", base_kib * 1024, new_kib * 1024, 0, SCRIPT_THRESHOLD))
+    shutil.rmtree(home, ignore_errors=True)
     return rows
 
 
@@ -146,11 +155,19 @@ def main(args):
         return 2
     base, new = args
     rows = []  # (name, base ns, new ns, floor ns, threshold)
-    binaries = [str(Path(side, "target", "release", "hzksh")) for side in (base, new)]
-    base_ms, new_ms = startup_ms(binaries)
-    rows.append(("startup (-i -c exit)", base_ms * 1e6, new_ms * 1e6, STARTUP_FLOOR_MS * 1e6,
-                 THRESHOLD))
-    rows.extend(script_rows(binaries))
+    copies = tempfile.mkdtemp()
+    binaries = []
+    for index, side in enumerate((base, new)):
+        copy = Path(copies, f"hzksh-{index}")
+        shutil.copy2(Path(side, "target", "release", "hzksh"), copy)
+        binaries.append(str(copy))
+    try:
+        base_ms, new_ms = startup_ms(binaries)
+        rows.append(("startup (-i -c exit)", base_ms * 1e6, new_ms * 1e6,
+                     STARTUP_FLOOR_MS * 1e6, THRESHOLD))
+        rows.extend(script_rows(binaries))
+    finally:
+        shutil.rmtree(copies, ignore_errors=True)
     base_benches, new_benches = criterion_medians(base), criterion_medians(new)
     for name in sorted(new_benches):
         if name in base_benches:
