@@ -419,3 +419,26 @@ default), which must answer with the address alone: an <code>http://</code>
 address is asked by the shell itself, an <code>https://</code> one through
 <code>curl</code> or <code>wget</code>. When no address comes back in 5
 seconds, <code>net</code> says so and exits 1.</p>
+
+<h2 id="disks">Disks</h2>
+<p><code>disks</code> lists the mounted disks, each device once, with a bar of
+its use in the theme's colors:</p>
+<pre><code>/       ext4  ██░░░░░░░░░░░░░░░░░░  70.0 GB of 955.0 GB (8%)  /dev/sdd
+/mnt/c  9p    ███████████████████░  460.0 GB of 476.0 GB (97%)  C:\
+
+Windows C:, where ext4.vhdx lives: 16.0 GB free of 476.0 GB
+
+! /mnt/c is 97% full: 16.0 GB left
+! the WSL disk has room for 885.0 GB more, but C: has only 16.0 GB: ...</code></pre>
+<p>The mounts come from <code>/proc/self/mounts</code>, leaving out memory
+and kernel file systems (<code>tmpfs</code>, <code>proc</code>,
+<code>cgroup</code>...), container layers (<code>overlay</code>), snaps and
+WSL's own mounts under <code>/usr/lib/wsl</code> and
+<code>/mnt/wslg</code>. Past 90% the bar and the size turn to the error
+color and a warning says how much is left. The bar is drawn in
+<code>#</code> and <code>-</code> when icons are ASCII.</p>
+<p>Under WSL, the distribution's virtual disk (<code>ext4.vhdx</code>) grows
+inside a Windows drive: the drive of the Windows user's folder the shell
+already knows, <code>C:</code> otherwise. <code>disks</code> shows its free
+space and, once that drive is past 90%, warns when the virtual disk could
+still grow past it, since then writes fail on both sides. Nothing runs on Windows for it.</p>

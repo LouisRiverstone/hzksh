@@ -574,3 +574,17 @@ fn new_makes_files_from_templates_and_never_overwrites() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn disks_runs_and_takes_no_argument() {
+    let dir = scratch("disks");
+    // What is mounted depends on the machine (a container's / is an
+    // overlay, left out): the listing itself is tested on a fake root.
+    let output = run(
+        &dir,
+        "disks >/dev/null; echo \"status $?\"; disks x; echo \"status $?\"",
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(stdout, "status 0\nstatus 1\n");
+    let _ = std::fs::remove_dir_all(dir);
+}
