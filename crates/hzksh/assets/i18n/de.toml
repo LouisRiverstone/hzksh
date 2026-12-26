@@ -2,6 +2,7 @@
 name = "Deutsch"
 
 [phrases]
+"open in the editor" = "im Editor öffnen"
 "history pruning is off: set [history] max_entries or max_age" = "das Kürzen des Verlaufs ist aus: setze [history] max_entries oder max_age"
 "Docker's data in /var/lib/docker" = "Docker-Daten in /var/lib/docker"
 "rootless Docker's data in ~/.local/share/docker" = "Daten von Rootless-Docker in ~/.local/share/docker"
@@ -100,6 +101,7 @@ name = "Deutsch"
 "could not copy to the clipboard" = "konnte nicht in die Zwischenablage kopieren"
 
 [messages]
+"proj: no git repository under {roots}; set [projects] roots in config.toml" = "proj: kein Git-Repository unter {roots}; setze [projects] roots in config.toml"
 "[history] max_entries: not a number above 0: {value}" = "[history] max_entries: keine Zahl über 0: {value}"
 "{path} is a link to a missing file; left as it is" = "{path} ist ein Link auf eine fehlende Datei; bleibt unverändert"
 "the history was corrupt; it is now {path} and a new one started" = "der Verlauf war beschädigt; er liegt jetzt in {path} und ein neuer wurde begonnen"
@@ -297,6 +299,7 @@ name = "Deutsch"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: kein gültiges Muster: {reason}"
 
 [whole]
+"Lists the git repositories under [projects] roots (~/projects by default), most used first, with their branch, a * when they have changes, and their last commit. Enter goes into one, Alt+E opens it in $VISUAL or $EDITOR. The list comes from a cache refreshed in the background; --refresh walks the folders now and -l prints the list." = "Listet die Git-Repositories unter [projects] roots (standardmäßig ~/projects), die meistgenutzten zuerst, mit Branch, einem * bei Änderungen und dem letzten Commit. Enter wechselt hinein, Alt+E öffnet es in $VISUAL oder $EDITOR. Die Liste kommt aus einem Cache, der im Hintergrund erneuert wird; --refresh durchsucht die Ordner sofort und -l gibt die Liste aus."
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Wechselt das Verzeichnis: ohne Argument ins Home-Verzeichnis, mit - ins vorherige, CDPATH für einfache Namen. -L behält symbolische Links im Pfad."
 "Prints the current directory; -P resolves symbolic links." = "Zeigt das aktuelle Verzeichnis; -P löst symbolische Links auf."
 "Prints its arguments. -n leaves out the newline, -e decodes backslash escapes." = "Gibt seine Argumente aus. -n lässt den Zeilenumbruch weg, -e dekodiert Backslash-Escapes."

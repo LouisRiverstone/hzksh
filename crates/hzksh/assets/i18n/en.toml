@@ -2,6 +2,7 @@
 # `phrases` are replaced wherever they appear; `messages` are whole lines with {fields}.
 
 phrases = [
+  "open in the editor",
   "history pruning is off: set [history] max_entries or max_age",
   "Docker's data in /var/lib/docker",
   "rootless Docker's data in ~/.local/share/docker",
@@ -101,6 +102,7 @@ phrases = [
 ]
 
 messages = [
+  "proj: no git repository under {roots}; set [projects] roots in config.toml",
   "[history] max_entries: not a number above 0: {value}",
   "{path} is a link to a missing file; left as it is",
   "the history was corrupt; it is now {path} and a new one started",
@@ -300,6 +302,7 @@ messages = [
 
 # Whole lines only: titles, labels and the descriptions of `help`.
 whole = [
+  "Lists the git repositories under [projects] roots (~/projects by default), most used first, with their branch, a * when they have changes, and their last commit. Enter goes into one, Alt+E opens it in $VISUAL or $EDITOR. The list comes from a cache refreshed in the background; --refresh walks the folders now and -l prints the list.",
   "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path.",
   "Prints the current directory; -P resolves symbolic links.",
   "Prints its arguments. -n leaves out the newline, -e decodes backslash escapes.",

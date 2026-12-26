@@ -110,6 +110,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("each", "each -j4 'cwebp {} -o {.}.webp' *.png"),
     ("onchange", "onchange 'src/**/*.rs' -- cargo test"),
     ("t", "t test"),
+    ("proj", "proj api"),
     ("imgcat", "imgcat logo.png --width 40"),
     ("wslenv", "wslenv add GOPATH/p"),
     ("times", "times"),
