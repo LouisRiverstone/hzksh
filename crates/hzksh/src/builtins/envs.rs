@@ -156,7 +156,7 @@ pub fn envs(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
                 if status != 0 {
                     return Ok(status);
                 }
-                // Back to the list, at the same place in the search.
+                // Back to the whole list, without the one just unset.
                 query = String::new();
             }
         }
