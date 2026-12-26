@@ -640,6 +640,10 @@ impl Lexer {
                 Some(c) => text.push(c),
             }
         }
+        // `\0` ends the text, as in bash: no word can hold a NUL.
+        if let Some(at) = text.find('\0') {
+            text.truncate(at);
+        }
         word.push(Part::Quoted(text));
         Ok(())
     }
@@ -1277,6 +1281,9 @@ pub fn decode_escapes(text: &str) -> String {
                 }
             }
         }
+    }
+    if let Some(at) = out.find('\0') {
+        out.truncate(at);
     }
     out
 }

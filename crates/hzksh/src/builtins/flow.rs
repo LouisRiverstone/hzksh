@@ -136,6 +136,8 @@ fn read_record(input: &mut dyn Read, delimiter: u8) -> std::io::Result<Option<(V
         match input.read(&mut byte) {
             Ok(0) => return Ok((!line.is_empty()).then_some((line, false))),
             Ok(_) if byte[0] == delimiter => return Ok(Some((line, true))),
+            // No NUL in a variable: a program would refuse it.
+            Ok(_) if byte[0] == 0 => {}
             Ok(_) => line.push(byte[0]),
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
             Err(error) => return Err(error),
@@ -210,6 +212,7 @@ fn read_limited(input: &mut dyn Read, limits: &Limits) -> std::io::Result<ReadEn
             Ok(_) if byte[0] == limits.delimiter && !limits.exact && !escaped => {
                 return Ok(ReadEnd::Line(line));
             }
+            Ok(_) if byte[0] == 0 => {}
             // The backslash is not one of the characters `-n` counts.
             Ok(_) if byte[0] == b'\\' && !limits.raw && !escaped => {
                 escaped = true;
