@@ -340,7 +340,17 @@ or, with no near one, the best directory <code>z</code> knows by that name
 a script gets the error).
 In <code>config.toml</code>, <code>[cd] list = true</code> lists each directory
 you enter (<code>list_lines</code> lines at most) and <code>restore = true</code>
-opens new shells in the last directory you used.</p>
+opens new shells in the last directory you used.
+<code>[session] restore = true</code> goes further: a new terminal opens where
+the last one was, with its <code>pushd</code> stack (folders that are gone are
+left out). Each Windows Terminal tab, tmux pane or kitty window keeps its own
+place, by the id the terminal gives it (<code>WT_SESSION</code>,
+<code>TMUX_PANE</code>, <code>KITTY_WINDOW_ID</code>); without one, or for a
+tab seen for the first time, the place is the last terminal's. Only a shell
+that starts in your home directory moves, so a split that opens in a folder
+stays there. The places are kept under
+<code>~/.local/state/hzksh/session</code>, readable by you alone. It is off by
+default.</p>
 
 <h2>Marks</h2>
 <p>A mark is a name for a directory you go back to often.</p>

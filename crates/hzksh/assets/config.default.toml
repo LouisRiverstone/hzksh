@@ -96,6 +96,10 @@
 # list_lines = 10             # at most this many lines of that list
 # restore = false             # a new shell opens in the last directory used
 
+[session]
+# restore = false             # a new terminal opens where the last one was, with the pushd stack;
+#                             # each Windows Terminal tab, tmux pane or kitty window keeps its own
+
 [safety]                      # questions before a typed line that looks like an accident
 # enabled = true              # rm -rf on ~ or /, force push to main, production changes,
 #                             # hidden characters, curl ... | sh

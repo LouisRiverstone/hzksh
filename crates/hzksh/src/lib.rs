@@ -39,6 +39,7 @@ pub mod rc;
 pub mod repl;
 pub mod safety;
 pub mod secrets;
+pub mod session;
 pub mod shell;
 pub mod snippets;
 mod startup;
