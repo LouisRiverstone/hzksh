@@ -993,6 +993,43 @@ fn a_snippet_is_filled_in_blank_by_blank() {
     term.wait_for("tab4");
 }
 
+/// `proj` lists the repositories under the projects folder; Enter goes
+/// into one and Alt+E opens it in the editor.
+#[test]
+fn proj_goes_into_a_project_or_opens_it_in_the_editor() {
+    let mut term = Term::start_sized("proj", &[], sized(120, 30));
+    for name in ["api", "web"] {
+        let repo = term.home.join("projects").join(name);
+        std::fs::create_dir_all(repo.join(".git")).unwrap();
+    }
+    let editor = term.home.join("editor");
+    std::fs::write(
+        &editor,
+        "#!/bin/sh\necho editing-in \"$(basename \"$PWD\")\" \"$@\"\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&editor, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    term.run(
+        &format!("export EDITOR={}; echo ready$((1+1))", editor.display()),
+        "ready2",
+    );
+    let keys = |term: &mut Term, keys: &str| {
+        term.send(keys);
+        term.read(Duration::from_millis(300));
+    };
+    term.send("proj web\r");
+    // The typed letters are highlighted in the name: wait for the keys line.
+    term.wait_for("Alt+E open in the editor");
+    keys(&mut term, "\r");
+    term.settle();
+    term.run("echo in-$(basename $PWD)", "in-web");
+    term.settle();
+    term.send("proj api\r");
+    term.wait_for("Alt+E open in the editor");
+    keys(&mut term, "\x1be");
+    term.wait_for("editing-in api .");
+}
+
 /// Alt+W shows the summary of the command under the cursor and keeps the
 /// line as it was.
 #[test]

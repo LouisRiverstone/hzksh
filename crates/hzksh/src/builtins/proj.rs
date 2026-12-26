@@ -381,8 +381,8 @@ pub fn proj(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     };
     let quoted = super::quote(&path.to_string_lossy());
     let line = match chosen.action {
-        Some(_) => format!("cd -- {quoted} && ${{VISUAL:-${{EDITOR:-vi}}}} ."),
-        None => format!("cd -- {quoted}"),
+        Some(_) => format!("cd {quoted} && ${{VISUAL:-${{EDITOR:-vi}}}} ."),
+        None => format!("cd {quoted}"),
     };
     io.stdout.flush().map_err(io_error)?;
     Ok(crate::exec::run_line(shell, &line))
