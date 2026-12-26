@@ -1030,6 +1030,33 @@ fn proj_goes_into_a_project_or_opens_it_in_the_editor() {
     term.wait_for("editing-in api .");
 }
 
+/// `envs` masks secrets and Del unsets the selected variable.
+#[test]
+fn envs_masks_secrets_and_unsets_with_del() {
+    let mut term = Term::start_sized("envs", &[], sized(120, 30));
+    let keys = |term: &mut Term, keys: &str| {
+        term.send(keys);
+        term.read(Duration::from_millis(300));
+    };
+    term.run(
+        "export HZ_PLAIN=visible HZ_TOKEN=hunter2; echo set$((1+1))",
+        "set2",
+    );
+    term.settle();
+    term.send("envs HZ_TOKEN\r");
+    let seen = term.wait_for("••••••");
+    assert!(!seen.contains("hunter2"), "{seen}");
+    keys(&mut term, "\x1b");
+    term.settle();
+    term.send("envs HZ_PLAIN\r");
+    term.wait_for("visible");
+    keys(&mut term, "\x1b[3~");
+    // The list comes back without it.
+    keys(&mut term, "\x1b");
+    term.settle();
+    term.run("echo plain=${HZ_PLAIN:-gone}", "plain=gone");
+}
+
 /// Alt+W shows the summary of the command under the cursor and keeps the
 /// line as it was.
 #[test]
