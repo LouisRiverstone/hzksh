@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/hzksh", "crates/hzksh-api", "crates/hzksh-docs", "crates/plugins/*"]
 
 [workspace.package]
-version = "0.9.1"
+version = "0.10.0"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"
