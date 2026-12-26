@@ -841,7 +841,10 @@ fn expand_parts(
                 }
             }
             Part::Cmd { source, quoted } => {
-                let output = env.command_output(source)?;
+                let mut output = env.command_output(source)?;
+                // A NUL in a word would make every program run with it
+                // fail ("nul byte found"): dropped, as bash does.
+                output.retain(|c| c != '\0');
                 let output = output.trim_end_matches('\n');
                 if *quoted || !split {
                     expansion.keep_empty |= *quoted;

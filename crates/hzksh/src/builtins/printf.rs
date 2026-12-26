@@ -520,7 +520,9 @@ pub fn printf(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
         io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
     }
     match target {
-        Some(name) => crate::exec::assign(shell, &name, &out)?,
+        // A variable cannot hold a NUL (a program would refuse it in its
+        // arguments or environment): the value ends there.
+        Some(name) => crate::exec::assign(shell, &name, out.split('\0').next().unwrap_or(""))?,
         None => io.stdout.write_all(out.as_bytes()).map_err(io_error)?,
     }
     Ok(i32::from(!errors.is_empty()))

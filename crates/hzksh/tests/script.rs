@@ -337,6 +337,15 @@ fn ansi_c_quotes_decode_escapes() {
 }
 
 #[test]
+fn no_variable_holds_a_nul_byte() {
+    // With a NUL in an exported variable every program would fail to start.
+    let script = r#"export Y="$(printf 'a\0b')"; /bin/echo "$Y"; x=$'c\0d'; echo "${#x}";
+                    printf 'e\0f\n' | { read v; echo "$v"; }; printf -v w 'g\0h'; echo "$w";
+                    printf 'i\0j\n' | { mapfile -t m; echo "${m[0]}"; }"#;
+    assert_eq!(hzksh(script).0, "ab\n1\nef\ng\nij\n");
+}
+
+#[test]
 fn posix_classes_in_case_conditions_and_trims() {
     let script = "case a1 in [[:alpha:]][[:digit:]]) echo case;; esac; \
                   [[ X == [[:upper:]] ]] && echo cond; v=abc123; echo ${v%%[[:digit:]]*}";
