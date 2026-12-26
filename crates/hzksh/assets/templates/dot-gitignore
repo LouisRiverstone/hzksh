@@ -1,0 +1,14 @@
+# Build output
+/target/
+/dist/
+/build/
+node_modules/
+
+# Editors and systems
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Local settings
+.env

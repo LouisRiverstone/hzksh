@@ -14,6 +14,25 @@
 </ul>
 <p>With arguments they run <code>git switch</code>, <code>git log --oneline --decorate --graph</code>, <code>git stash</code>, <code>git add</code>, <code>git restore</code> and <code>git commit --fixup</code>.</p>
 
+<h2 id="new">New files from templates</h2>
+<p><code>new deploy.sh</code> makes the file with <code>#!/bin/sh</code> and
+<code>set -eu</code> and lets it run; <code>new main.rs</code>,
+<code>new index.html</code>, <code>new Dockerfile</code>,
+<code>new .editorconfig</code> and the others start from a template of their
+kind. A template is chosen by the file's whole name first, then by its
+extension; the built-in ones are <code>*.sh</code>, <code>*.bash</code>,
+<code>*.py</code>, <code>*.rs</code>, <code>*.go</code>, <code>*.html</code>,
+<code>Dockerfile</code>, <code>Makefile</code>, <code>.editorconfig</code> and
+<code>.gitignore</code> (<code>new --list</code> shows them). A template that
+starts with <code>#!</code> makes the file executable, and
+<code>&#123;&#123;name}}</code> in it becomes the file's name without the extension.</p>
+<p>Files in <code>~/.config/hzksh/templates/</code> add templates or replace
+the built-in ones, by the same names: <code>templates/sh</code> for every
+<code>.sh</code>, <code>templates/Dockerfile</code> for files called so,
+<code>templates/txt</code> for a kind with none. <code>new</code> never
+overwrites: a file that already exists is left as it is, and it says so. A
+file with no template is made empty. Folders on the way are made.</p>
+
 <h2 id="each">Running a command for many items</h2>
 <p><code>each -j4 'cwebp {} -o {.}.webp' *.png</code> runs the command once
 per item, four at a time (without <code>-j</code>, as many as there are

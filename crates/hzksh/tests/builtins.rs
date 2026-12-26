@@ -519,3 +519,36 @@ fn cal_shows_a_month_and_hands_other_options_to_the_system_cal() {
     assert!(stdout.contains("system cal -j 2027\n"), "{stdout}");
     assert!(stdout.ends_with("status 1\n"), "{stdout}");
 }
+
+#[test]
+fn new_makes_files_from_templates_and_never_overwrites() {
+    let dir = scratch("new");
+    let output = run(
+        &dir,
+        "new run.sh index.html notes.txt; echo \"status $?\"; echo changed >> run.sh; new run.sh; echo \"status $?\"",
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "created run.sh from the sh template\ncreated index.html from the html template\ncreated notes.txt, empty: no template for it\nstatus 0\nstatus 1\n"
+    );
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("new: run.sh already exists; it was left as it is")
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("run.sh")).unwrap(),
+        "#!/bin/sh\nset -eu\n\nchanged\n"
+    );
+    use std::os::unix::fs::PermissionsExt;
+    let mode = std::fs::metadata(dir.join("run.sh"))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o100, 0o100);
+    assert!(
+        std::fs::read_to_string(dir.join("index.html"))
+            .unwrap()
+            .contains("<title>index</title>")
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

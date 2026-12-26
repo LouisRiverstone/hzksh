@@ -157,6 +157,9 @@ name = "日本語"
 "could not copy to the clipboard" = "クリップボードにコピーできませんでした"
 
 [messages]
+"new: {name} already exists; it was left as it is" = "new: {name} はすでにあります。そのままにしました"
+"created {name} from the {key} template" = "{key} テンプレートから {name} を作成しました"
+"created {name}, empty: no template for it" = "{name} を空で作成しました: 対応するテンプレートがありません"
 "{count} conflicts" = "{count} 件の衝突"
 "no conflicts left: {command} goes on" = "衝突は残っていません: {command} で続けます"
 "gconf: {path} has a conflict that is not closed; open it with Enter" = "gconf: {path} に閉じていない衝突があります。Enter で開いてください"
@@ -422,6 +425,8 @@ name = "日本語"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: 正しいパターンではありません: {reason}"
 
 [whole]
+"yours" = "自分のもの"
+"Makes each FILE from a template chosen by its name (Dockerfile, Makefile, .editorconfig, .gitignore) or its extension (.sh, .bash, .py, .rs, .go, .html); a script starts with its shebang and set -eu and can run, {{name}} becomes the file's name. Templates in ~/.config/hzksh/templates add to these or replace them: templates/Dockerfile for files named so, templates/sh for every .sh. A file that exists is never touched. new --list shows the templates." = "各 FILE を、名前（Dockerfile、Makefile、.editorconfig、.gitignore）または拡張子（.sh、.bash、.py、.rs、.go、.html）で選んだテンプレートから作成します。スクリプトは shebang と set -eu で始まり実行可能になり、{{name}} はファイル名になります。~/.config/hzksh/templates のテンプレートはこれらに追加または置き換えます: その名前のファイルには templates/Dockerfile、すべての .sh には templates/sh。既存のファイルには決して触れません。new --list でテンプレートを表示します。"
 "no markers left" = "マーカーなし"
 "1 conflict" = "1 件の衝突"
 "no conflicts left" = "衝突は残っていません"
