@@ -328,23 +328,38 @@ fn parse_signal(text: &str) -> Result<Signal, ShellError> {
     name.parse::<Signal>().map_err(|_| bad())
 }
 
-/// `kill -l [n]`: signal names, or the name of number `n` (or of `128 + n`
-/// as a status shows it).
+/// `kill -l [n|NAME]...`: signal names; for each number its name (of
+/// `n - 128` for a status above 128) and for each name its number.
 fn list_signals(args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let name = |signal: Signal| signal.as_str().trim_start_matches("SIG").to_owned();
-    if let Some(text) = args.first() {
-        let signal = match text.parse::<i32>() {
-            Ok(status) if status > 128 => parse_signal(&(status - 128).to_string())?,
-            _ => parse_signal(text)?,
-        };
-        writeln!(io.stdout, "{}", name(signal)).map_err(io_error)?;
+    if args.is_empty() {
+        let all: Vec<String> = Signal::iterator()
+            .map(|signal| format!("{}) {}", signal as i32, name(signal)))
+            .collect();
+        writeln!(io.stdout, "{}", all.join(" ")).map_err(io_error)?;
         return Ok(0);
     }
-    let all: Vec<String> = Signal::iterator()
-        .map(|signal| format!("{}) {}", signal as i32, name(signal)))
-        .collect();
-    writeln!(io.stdout, "{}", all.join(" ")).map_err(io_error)?;
-    Ok(0)
+    let mut status = 0;
+    for text in args {
+        let shown = match text.parse::<i32>() {
+            Ok(number) => {
+                let number = if number > 128 { number - 128 } else { number };
+                Signal::try_from(number).map(name).ok()
+            }
+            Err(_) => parse_signal(text)
+                .ok()
+                .map(|signal| (signal as i32).to_string()),
+        };
+        let Some(shown) = shown else {
+            let message = format!("kill: {text}: invalid signal");
+            let line = crate::error::line(&message, false);
+            io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
+            status = 1;
+            continue;
+        };
+        writeln!(io.stdout, "{shown}").map_err(io_error)?;
+    }
+    Ok(status)
 }
 
 /// `kill [-s SIG | -SIG] %n|pid...` sends a signal (TERM by default) to

@@ -90,6 +90,12 @@ fn kill_signals_jobs_and_pids() {
         hzksh("kill -l 9; kill -l 130; kill -BOGUS 1 2>/dev/null; echo $?").0,
         "KILL\nINT\n1\n"
     );
+    // Several at once, a name gives its number, and a number past the
+    // statuses is not taken as one.
+    assert_eq!(
+        hzksh("kill -l 2 15 9 INT sigterm; kill -l 999 2>&1; echo $?").0,
+        "INT\nTERM\nKILL\n2\n15\nhzksh: kill: 999: invalid signal\n1\n"
+    );
 }
 
 #[test]

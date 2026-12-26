@@ -281,7 +281,7 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
     ),
     (
         "kill",
-        "kill [-s sig | -sig] %n|pid... / kill -l",
+        "kill [-s sig | -sig] %n|pid... / kill -l [n|name...]",
         "Sends a signal (TERM by default) to jobs or processes; -0 only checks that they exist; -l lists the signals.",
     ),
     (
