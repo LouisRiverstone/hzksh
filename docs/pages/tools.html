@@ -106,3 +106,23 @@ and the folder it runs in, and asks whether to stop it.
 user's process says so, with the command that names it. Tab after
 <code>kill</code> offers your processes, busiest first, by their command
 line, with pid, CPU and memory; picking one puts in its pid.</p>
+
+<h2 id="pack">Archives, checksums and passwords</h2>
+<p><code>pack site.tar.zst public/</code> is the other way from
+<code>extract</code>: the name picks the format (<code>.tar.gz</code>,
+<code>.tar.zst</code>, <code>.tar.xz</code>, <code>.tar.bz2</code>, <code>.tar</code>,
+<code>.zip</code>, <code>.7z</code>) and it runs the programs that make it
+(<code>tar</code> with <code>gzip</code>, <code>zstd</code>, <code>xz</code> or
+<code>bzip2</code>, <code>zip</code>, <code>7z</code>). One that is not installed is
+named before anything is written, and an archive already there is never
+overwritten.</p>
+<p><code>checksum ubuntu.iso</code> prints the SHA-256 and compares it with
+<code>SHA256SUMS</code> (or <code>ubuntu.iso.sha256</code>) next to the file, if there
+is one; <code>checksum ubuntu.iso 5e3b…</code> compares with the sum given, whose
+length picks the algorithm. <code>-a md5|sha1|sha256|sha512</code> chooses it. A
+sum that differs sets the status to 1.</p>
+<p><code>uuid</code> prints a random UUID (<code>-n 5</code> for five).
+<code>genpass</code> makes a 24-character password from the system's random
+source (<code>-n 40</code> for another length); <code>--words</code> makes
+made-up words instead, easy to read out; <code>-c</code> copies it to the
+clipboard without showing it.</p>

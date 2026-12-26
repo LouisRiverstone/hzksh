@@ -93,6 +93,11 @@ name = "português (Brasil)"
 "no name changes" = "nenhum nome muda"
 "not a terminal to ask in; -y renames without asking" = "não há terminal para perguntar; -y renomeia sem perguntar"
 "the record is damaged" = "o registro está danificado"
+"unknown archive type" = "tipo de arquivo compactado desconhecido"
+"matches the sum given" = "confere com a soma dada"
+"DOES NOT MATCH the sum given" = "NÃO CONFERE com a soma dada"
+"copied to the clipboard" = "copiada para a área de transferência"
+"could not copy to the clipboard" = "não foi possível copiar para a área de transferência"
 
 [messages]
 "[history] max_entries: not a number above 0: {value}" = "[history] max_entries: não é um número maior que 0: {value}"
@@ -281,6 +286,10 @@ name = "português (Brasil)"
 "{name} holds a line break; use an expression" = "{name} tem uma quebra de linha; use uma expressão"
 "{lines} lines for {names} names; nothing renamed" = "{lines} linhas para {names} nomes; nada foi renomeado"
 "rename {count} files? [y/N] " = "renomear {count} arquivos? [s/N] "
+"{name} needs {programs}, not installed" = "{name} precisa de {programs}, que não está instalado"
+"{sum} is not a sum of that kind" = "{sum} não é uma soma desse tipo"
+"matches {file}" = "confere com {file}"
+"DOES NOT MATCH {file}" = "NÃO CONFERE com {file}"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Muda o diretório: a home sem argumento, o anterior com -, CDPATH para nomes simples. -L mantém os links simbólicos no caminho."
@@ -680,6 +689,10 @@ name = "português (Brasil)"
 "Puts back the last mv, rm, mkdir, chmod, chown or cp typed at the prompt; list shows the last 20." = "Desfaz o último mv, rm, mkdir, chmod, chown ou cp digitado no prompt; list mostra os últimos 20."
 "Copies a file or folder to FILE.YYYYMMDD-HHMMSS.bak; -r puts the newest copy back." = "Copia um arquivo ou pasta para ARQUIVO.AAAAMMDD-HHMMSS.bak; -r volta a cópia mais recente."
 "Renames many files by an expression or in the editor, showing each change and asking first; undo takes it back." = "Renomeia muitos arquivos por uma expressão ou no editor, mostrando cada mudança e perguntando antes; undo desfaz."
+"Makes an archive (tar.gz, tar.zst, tar.xz, tar.bz2, tar, zip, 7z) chosen by the name, with the programs installed." = "Cria um arquivo compactado (tar.gz, tar.zst, tar.xz, tar.bz2, tar, zip, 7z) escolhido pelo nome, com os programas instalados."
+"Prints a file's sum and compares it with the one given or listed in SHA256SUMS next to it." = "Mostra a soma de um arquivo e compara com a dada ou com a listada no SHA256SUMS ao lado."
+"Prints a random UUID (version 4)." = "Mostra um UUID aleatório (versão 4)."
+"Makes a random password, or made-up words with --words; -c copies it instead of printing." = "Gera uma senha aleatória, ou palavras inventadas com --words; -c copia em vez de mostrar."
 
 
 

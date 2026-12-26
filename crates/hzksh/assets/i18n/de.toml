@@ -93,6 +93,11 @@ name = "Deutsch"
 "no name changes" = "kein Name ändert sich"
 "not a terminal to ask in; -y renames without asking" = "kein Terminal zum Fragen; -y benennt ohne Nachfrage um"
 "the record is damaged" = "der Eintrag ist beschädigt"
+"unknown archive type" = "unbekannter Archivtyp"
+"matches the sum given" = "stimmt mit der angegebenen Summe überein"
+"DOES NOT MATCH the sum given" = "STIMMT NICHT mit der angegebenen Summe überein"
+"copied to the clipboard" = "in die Zwischenablage kopiert"
+"could not copy to the clipboard" = "konnte nicht in die Zwischenablage kopieren"
 
 [messages]
 "[history] max_entries: not a number above 0: {value}" = "[history] max_entries: keine Zahl über 0: {value}"
@@ -281,6 +286,10 @@ name = "Deutsch"
 "{name} holds a line break; use an expression" = "{name} enthält einen Zeilenumbruch; nimm einen Ausdruck"
 "{lines} lines for {names} names; nothing renamed" = "{lines} Zeilen für {names} Namen; nichts umbenannt"
 "rename {count} files? [y/N] " = "{count} Dateien umbenennen? [y/N] "
+"{name} needs {programs}, not installed" = "{name} braucht {programs}, nicht installiert"
+"{sum} is not a sum of that kind" = "{sum} ist keine Summe dieser Art"
+"matches {file}" = "stimmt mit {file} überein"
+"DOES NOT MATCH {file}" = "STIMMT NICHT mit {file} überein"
 
 [whole]
 "Changes the directory: home without an argument, the previous one with -, CDPATH for plain names. -L keeps symbolic links in the path." = "Wechselt das Verzeichnis: ohne Argument ins Home-Verzeichnis, mit - ins vorherige, CDPATH für einfache Namen. -L behält symbolische Links im Pfad."
@@ -680,6 +689,10 @@ name = "Deutsch"
 "Puts back the last mv, rm, mkdir, chmod, chown or cp typed at the prompt; list shows the last 20." = "Macht das letzte an der Eingabe getippte mv, rm, mkdir, chmod, chown oder cp rückgängig; list zeigt die letzten 20."
 "Copies a file or folder to FILE.YYYYMMDD-HHMMSS.bak; -r puts the newest copy back." = "Kopiert eine Datei oder einen Ordner nach DATEI.JJJJMMTT-HHMMSS.bak; -r stellt die neueste Kopie wieder her."
 "Renames many files by an expression or in the editor, showing each change and asking first; undo takes it back." = "Benennt viele Dateien per Ausdruck oder im Editor um, zeigt jede Änderung und fragt vorher; undo nimmt es zurück."
+"Makes an archive (tar.gz, tar.zst, tar.xz, tar.bz2, tar, zip, 7z) chosen by the name, with the programs installed." = "Erstellt ein Archiv (tar.gz, tar.zst, tar.xz, tar.bz2, tar, zip, 7z) passend zum Namen, mit den installierten Programmen."
+"Prints a file's sum and compares it with the one given or listed in SHA256SUMS next to it." = "Zeigt die Prüfsumme einer Datei und vergleicht sie mit der angegebenen oder der aus SHA256SUMS daneben."
+"Prints a random UUID (version 4)." = "Gibt eine zufällige UUID (Version 4) aus."
+"Makes a random password, or made-up words with --words; -c copies it instead of printing." = "Erzeugt ein zufälliges Passwort oder mit --words erfundene Wörter; -c kopiert es, statt es anzuzeigen."
 
 
 
