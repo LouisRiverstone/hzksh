@@ -708,6 +708,35 @@ impl ShellCompleter {
                 })
                 .collect();
         }
+        // `up <Tab>`: the names of the folders above, the nearest first.
+        if words[0] == "up" && words.len() == 2 && !word.starts_with('-') {
+            let mut above = crate::builtins::scratch::ancestors(&state.cwd);
+            let mut seen = std::collections::HashSet::new();
+            above.retain(|dir| seen.insert(dir.file_name().map(ToOwned::to_owned)));
+            let home = state.home.as_deref();
+            return best(above, word, |dir| {
+                dir.file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or_default()
+            })
+            .into_iter()
+            .map(|(dir, matched)| {
+                let name = dir
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                Item {
+                    value: name.clone(),
+                    display: name,
+                    description: Some(crate::config_check::tilde(&dir, home)),
+                    complete: true,
+                    verbatim: false,
+                    style: None,
+                    matched,
+                }
+            })
+            .collect();
+        }
         if let Some(items) = self.plugin(&words, &state.cwd, &state.glyphs) {
             return items;
         }

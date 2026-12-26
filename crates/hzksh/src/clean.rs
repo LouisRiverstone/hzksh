@@ -205,6 +205,7 @@ impl Scan<'_> {
         let builds = self.build_folders(&mut nvmrc);
         items.extend(builds);
         items.extend(self.caches(&nvmrc));
+        items.extend(self.scratch_folders());
         let mut hints = Vec::new();
         items.extend(self.containers(&mut hints));
         items.extend(self.system());
@@ -218,7 +219,7 @@ impl Scan<'_> {
                 .any(|path| self.keep.iter().any(|keep| path.starts_with(keep)))
         });
         let kept = before - items.len();
-        items.retain(|item| item.bytes >= MIN_BYTES);
+        items.retain(|item| item.bytes >= MIN_BYTES || self.is_scratch(item));
         sort(&mut items);
         Found { items, kept, hints }
     }
@@ -757,6 +758,62 @@ impl Scan<'_> {
             note: Some(format!("untouched for {STALE_DAYS} days")),
             current: false,
         }])
+    }
+
+    fn scratch_root(&self) -> Option<PathBuf> {
+        let home = self.home.to_string_lossy().into_owned();
+        crate::builtins::scratch::root(&|name| match name {
+            "HOME" => Some(home.clone()),
+            _ => (self.var)(name),
+        })
+    }
+
+    /// `scratch` folders untouched for a week, listed whatever their size:
+    /// they were made to be thrown away.
+    fn scratch_folders(&self) -> Option<Item> {
+        use crate::builtins::scratch::STALE_DAYS as SCRATCH_DAYS;
+        let root = self.scratch_root()?;
+        let folders: Vec<PathBuf> = std::fs::read_dir(&root)
+            .ok()?
+            .flatten()
+            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+            .map(|entry| entry.path())
+            .collect();
+        let measured = sizes(folders.clone());
+        let stale: Vec<(PathBuf, u64)> = folders
+            .into_iter()
+            .zip(measured)
+            .filter(|(_, (_, newest))| {
+                self.idle_days(*newest)
+                    .is_some_and(|days| days >= SCRATCH_DAYS)
+            })
+            .map(|(path, (bytes, _))| (path, bytes))
+            .collect();
+        if stale.is_empty() {
+            return None;
+        }
+        Some(Item {
+            group: Group::Cache,
+            what: format!(
+                "{} scratch folders in {}",
+                stale.len(),
+                tilde(&root, &self.home)
+            ),
+            bytes: stale.iter().map(|(_, bytes)| bytes).sum(),
+            idle_days: None,
+            action: Action::Remove(stale.into_iter().map(|(path, _)| path).collect()),
+            note: Some(format!("untouched for {SCRATCH_DAYS} days")),
+            current: false,
+        })
+    }
+
+    /// The item of [`Scan::scratch_folders`].
+    fn is_scratch(&self, item: &Item) -> bool {
+        let Some(root) = self.scratch_root() else {
+            return false;
+        };
+        matches!(&item.action, Action::Remove(paths)
+            if !paths.is_empty() && paths.iter().all(|path| path.starts_with(&root)))
     }
 
     fn system(&self) -> Vec<Item> {
@@ -1378,6 +1435,39 @@ mod tests {
         assert_eq!(found.items.len(), 1);
         assert_eq!(found.items[0].what, "~/b/target");
         assert!(found.items[0].current);
+    }
+
+    #[test]
+    fn scratch_folders_untouched_for_a_week_are_listed_whatever_their_size() {
+        let home = Home::new("scratch");
+        let old = home.file(".cache/hzksh/scratch/2026-12-01-1/notes.txt", 10);
+        home.file(".cache/hzksh/scratch/2026-12-26-1/new.txt", 10);
+        let week_ago = SystemTime::now() - std::time::Duration::from_secs(8 * DAY);
+        for path in [old.clone(), old.parent().unwrap().to_path_buf()] {
+            std::fs::File::open(&path)
+                .unwrap()
+                .set_modified(week_ago)
+                .unwrap();
+        }
+        let no = |_: &str| None;
+        let none = |_: &str| false;
+        let quiet = |_: &[&str]| None;
+        let ignored = |_: &Path| true;
+        let found = scan(&home.0, &no, &none, &quiet, &ignored).run();
+        let scratch: Vec<&Item> = found
+            .items
+            .iter()
+            .filter(|item| item.what.contains("scratch"))
+            .collect();
+        assert_eq!(scratch.len(), 1, "{:?}", found.items);
+        assert_eq!(
+            scratch[0].what,
+            "1 scratch folders in ~/.cache/hzksh/scratch"
+        );
+        assert_eq!(
+            scratch[0].action,
+            Action::Remove(vec![old.parent().unwrap().to_path_buf()])
+        );
     }
 
     #[test]

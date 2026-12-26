@@ -28,6 +28,7 @@ mod port;
 mod profile;
 mod proj;
 pub mod rename;
+pub mod scratch;
 mod serve;
 mod sizes;
 pub mod snip;
@@ -82,7 +83,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 117] = [
+    let core: [(&'static str, crate::shell::Builtin); 119] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -206,6 +207,8 @@ pub fn install(shell: &mut Shell) {
         ("choose", ask::choose),
         ("spin", ask::spin),
         ("cron", cron::cron),
+        ("scratch", scratch::scratch),
+        ("up", scratch::up),
     ];
     shell.builtins.extend(core);
 }

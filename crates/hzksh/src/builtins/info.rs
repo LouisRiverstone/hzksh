@@ -128,6 +128,16 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Lists your crontab's lines and the timers of systemd, the soonest first, each with when it runs next (tomorrow 09:00) and how the last run of a timer went; Del removes a crontab line after asking. cron add shows the line and its next three runs and writes it only after you agree (-y skips the question); the schedule is five fields, @hourly and the like, or words such as 'every day 9:00' or 'every 15 minutes'. cron rm picks a line to remove. Piped, prints the list.",
     ),
     (
+        "scratch",
+        "scratch [list | keep [DEST]]",
+        "Makes a new empty folder in ~/.cache/hzksh/scratch, named by the date and a number, and goes into it. scratch list shows them, the newest first, with size and age; Enter goes into one. scratch keep moves the one you are in to ~/scratch, or to DEST, and follows it. hzksh clean lists the ones untouched for 7 days.",
+    ),
+    (
+        "up",
+        "up [N | NAME]",
+        "Goes up N folders (one by default), or up to the nearest folder above named NAME; Tab after up offers the names of the folders above.",
+    ),
+    (
         "sizes",
         "sizes [FOLDER]",
         "Shows what takes the space in FOLDER (the current one by default), biggest first, measured on disk in parallel as hzksh clean measures: links are not followed and another disk is not entered. Enter goes into a folder, Backspace back up, Del moves the selected item to the trash after asking: only below HOME, and never what [clean] keep holds. Piped, prints the sizes.",

@@ -1211,6 +1211,22 @@ fn cron_adds_and_removes_after_asking() {
     assert_eq!(std::fs::read_to_string(&table).unwrap(), "");
 }
 
+/// Tab after `up` completes the name of a folder above, and `up NAME`
+/// goes there.
+#[test]
+fn up_completes_the_folders_above() {
+    let mut term = Term::start("up");
+    std::fs::create_dir_all(term.home.join("w/sources/app/lib")).unwrap();
+    term.run("cd ~/w/sources/app/lib; echo in$((1+1))", "in2");
+    term.settle();
+    term.send("up sour\t");
+    term.wait_for("sources");
+    term.read(Duration::from_millis(300));
+    term.send("\r");
+    term.settle();
+    term.run("echo \"at:${PWD##*/}:$((2+2))\"", "at:sources:4");
+}
+
 /// `sizes` goes into a folder with Enter, back with Backspace, and Del
 /// moves the selected item to the trash after asking.
 #[test]
