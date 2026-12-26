@@ -133,6 +133,22 @@ case and <code>-r '$2/${year}'</code> adds the line after the replacement.
 A pattern that does not parse says the column, with a <code>^</code> under
 it; nothing matching exits 1.</p>
 
+<h2 id="cal">Calendar</h2>
+<p><code>cal</code> shows this month with today in the theme's accent color;
+<code>cal -3</code> adds the month before and the one after, <code>cal 2027</code>
+(or <code>cal -y</code>) shows a whole year and <code>cal 3 2027</code> one
+month. The week starts on the day your locale starts it, read from
+<code>LC_ALL</code>, <code>LC_TIME</code> or <code>LANG</code>: Sunday for
+<code>pt_BR</code> and <code>en_US</code>, Monday for <code>de_DE</code> and
+<code>en_GB</code>, Sunday when there is no region (<code>C.UTF-8</code>).
+<code>-m</code> and <code>-s</code> pick Monday or Sunday. Month and day
+names follow the language of the messages.</p>
+<p>The builtin takes the place of the system's <code>cal</code> only for
+these forms. Any other option (<code>-j</code>, <code>-w</code>,
+<code>-n 6</code>...) and years before 1753, when much of the world still
+used the Julian calendar, go to the installed <code>cal</code> program,
+unchanged. <code>command cal</code> always runs that program.</p>
+
 <h2>Reminders and commands for later</h2>
 <p><code>remind 10m stretch your legs</code> says so at the prompt when the
 time comes, and on the desktop the way <code>[plugins.bgnotify] method</code>

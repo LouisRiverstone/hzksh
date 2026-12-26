@@ -338,17 +338,21 @@ fn zero_extend(digits: &str, precision: usize) -> String {
     "0".repeat(precision.saturating_sub(digits.len())) + digits
 }
 
-/// `strftime` of `seconds` since 1970, in the zone named by `$TZ` (the
-/// system's when unset or unknown).
-fn local_time(format: &str, seconds: i64, tz: Option<&str>) -> String {
-    let zone = tz
-        .filter(|name| !name.is_empty())
+/// The zone named by `$TZ`, the system's when unset or unknown.
+pub(crate) fn zone(tz: Option<&str>) -> jiff::tz::TimeZone {
+    tz.filter(|name| !name.is_empty())
         .and_then(|name| {
             jiff::tz::TimeZone::get(name.trim_start_matches(':'))
                 .or_else(|_| jiff::tz::TimeZone::posix(name))
                 .ok()
         })
-        .unwrap_or_else(jiff::tz::TimeZone::system);
+        .unwrap_or_else(jiff::tz::TimeZone::system)
+}
+
+/// `strftime` of `seconds` since 1970, in the zone named by `$TZ` (the
+/// system's when unset or unknown).
+fn local_time(format: &str, seconds: i64, tz: Option<&str>) -> String {
+    let zone = zone(tz);
     let Ok(stamp) = jiff::Timestamp::from_second(seconds) else {
         return String::new();
     };

@@ -497,3 +497,25 @@ fn net_lists_loopback_and_asks_only_the_configured_address() {
     );
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn cal_shows_a_month_and_hands_other_options_to_the_system_cal() {
+    let dir = scratch("cal");
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let fake = bin.join("cal");
+    std::fs::write(&fake, "#!/bin/sh\necho \"system cal $*\"\n").unwrap();
+    std::fs::set_permissions(&fake, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let source = format!(
+        "LC_ALL= LC_TIME=de_DE.UTF-8 cal 3 2027; PATH={}; cal -j 2027; cal 13 2027; echo \"status $?\"",
+        bin.display()
+    );
+    let output = run(&dir, &source);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.starts_with("     March 2027\nMo Tu We Th Fr Sa Su\n 1  2  3  4  5  6  7\n"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("system cal -j 2027\n"), "{stdout}");
+    assert!(stdout.ends_with("status 1\n"), "{stdout}");
+}
