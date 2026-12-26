@@ -819,6 +819,10 @@ fn run_host_command(
         insert_snippet(shell, editor, snippet);
         return HostOutcome::Continue;
     }
+    if kind == "recent" {
+        insert_recent_file(shell, editor);
+        return HostOutcome::Continue;
+    }
     if kind == "pathback" {
         let line = editor.current_buffer_contents().to_owned();
         let cursor = editor.current_insertion_point();
@@ -998,6 +1002,25 @@ fn insert_snippet(shell: &Shell, editor: &mut Reedline, slot: &editor::snippet::
     }
 }
 
+/// Alt+R: a file of a recent command here, quoted, at the cursor; a space
+/// first when the cursor is right after a word.
+fn insert_recent_file(shell: &Shell, editor: &mut Reedline) {
+    let Some(file) = crate::builtins::recent::pick(shell, "") else {
+        return;
+    };
+    let line = editor.current_buffer_contents().to_owned();
+    let cursor = editor.current_insertion_point();
+    let after_word = line[..cursor]
+        .chars()
+        .next_back()
+        .is_some_and(|c| !c.is_whitespace());
+    let mut text = crate::builtins::quote(&file);
+    if after_word {
+        text.insert(0, ' ');
+    }
+    editor.run_edit_commands(&[EditCommand::InsertString(text)]);
+}
+
 /// Alt+.: types the last argument of the previous command at the cursor;
 /// pressed again right away, it replaces it with the one before.
 fn insert_last_argument(shell: &Shell, editor: &mut Reedline) {
@@ -1138,7 +1161,7 @@ fn help_command(shell: &mut Shell, name: &str) -> String {
 /// then
 /// plugin bindings, then user bindings (later ones win).
 /// The shell's keys run by the host, and the host command of each.
-const HOST_KEYS: [(&str, &str); 10] = [
+const HOST_KEYS: [(&str, &str); 11] = [
     ("alt-e", "edit"),
     ("alt-h", "help"),
     ("alt-.", "lastarg"),
@@ -1146,6 +1169,7 @@ const HOST_KEYS: [(&str, &str); 10] = [
     ("alt-backspace", "pathback"),
     ("alt-enter", "indent"),
     ("alt-s", "snippet"),
+    ("alt-r", "recent"),
     ("alt-w", "whatis"),
     ("alt-p", "palette"),
     ("alt-o", "lastoutput"),

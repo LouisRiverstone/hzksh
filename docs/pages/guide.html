@@ -252,6 +252,14 @@ under the cursor.</p>
 <pre><code>explain tar -xzf a.tgz -C /tmp
 explain 'grep -rn TODO . 2&gt;/dev/null | sort -u &gt; todo.txt'</code></pre>
 
+<h3 id="recent">Files used here</h3>
+<p><code>recent</code> lists the files that recent commands run in this
+folder named (<code>vim src/main.rs</code>, <code>cat .env</code>) and that
+still exist, the newest first, with the start of each beside the list and the
+command that used it last. Enter opens the file in <code>$VISUAL</code> or
+<code>$EDITOR</code>. At the prompt, Alt+R opens the same list and puts the
+file you pick in the line, quoted when it needs it.</p>
+
 <h3>Snippets</h3>
 <p>A snippet is a saved command with blanks. Alt+S lists them; the one you
 pick goes in the line with its first blank selected, so what you type

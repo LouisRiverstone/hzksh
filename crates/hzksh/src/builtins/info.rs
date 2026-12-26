@@ -366,6 +366,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Prints the candidates of each kind that start with word: commands, builtins, aliases, functions, keywords, variables, files, directories or the given words.",
     ),
     (
+        "recent",
+        "recent [QUERY]",
+        "Lists the files that were arguments of the recent commands run in this folder and still exist (vim src/main.rs, cat .env), newest first, with the start of each beside the list. Enter opens one in $VISUAL or $EDITOR; Alt+R at the prompt picks one and puts it in the line. Piped, prints them.",
+    ),
+    (
         "snip",
         "snip add NAME TEMPLATE | snip list | snip rm NAME...",
         "Saves commands with blanks ({{name}} or {{name:default}}), lists them with the project's, or removes them. Alt+S puts one in the line; Tab goes to its next blank.",
