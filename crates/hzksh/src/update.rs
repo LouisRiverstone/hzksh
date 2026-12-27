@@ -611,7 +611,9 @@ mod tests {
 
     #[test]
     fn rollback_swaps_the_binary_with_the_kept_one_and_back() {
-        let root = std::env::temp_dir().join(format!("hzksh-rollback-{}", std::process::id()));
+        let root = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-rollback-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&root);
         let (bin, kept) = (root.join("bin"), root.join("state/previous"));
         std::fs::create_dir_all(&bin).unwrap();
@@ -752,7 +754,9 @@ mod tests {
 
     #[test]
     fn state_writes_atomically() {
-        let dir = std::env::temp_dir().join(format!("hzksh-update-test-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-update-test-{}", std::process::id())),
+        );
         let path = dir.join("nested/update");
         let state = State {
             checked_at: 7,

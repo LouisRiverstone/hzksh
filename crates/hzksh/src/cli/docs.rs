@@ -265,7 +265,9 @@ mod tests {
 
     #[test]
     fn the_docs_are_found_in_the_first_folder_that_has_them() {
-        let dir = std::env::temp_dir().join(format!("hzksh-docs-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-docs-{}", std::process::id())),
+        );
         let html = dir.join("custom");
         std::fs::create_dir_all(&html).unwrap();
         let var = |name: &str| match name {

@@ -198,7 +198,9 @@ mod tests {
     #[test]
     fn removes_only_the_line_that_is_the_path() {
         use std::os::unix::fs::PermissionsExt;
-        let file = std::env::temp_dir().join(format!("hzksh-shells-{}", std::process::id()));
+        let file = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-shells-{}", std::process::id())),
+        );
         for path in ["/o.p/a|b/hzksh", "/o/[x]*/hzksh"] {
             let others = "/bin/sh\n/oxp/a|b/hzksh\n/o/x/hzksh\n";
             std::fs::write(&file, format!("{path}\n{others}")).unwrap();

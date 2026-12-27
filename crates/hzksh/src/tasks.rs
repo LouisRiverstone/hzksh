@@ -201,7 +201,9 @@ mod tests {
 
     #[test]
     fn tasks_come_from_every_file_and_the_nearest_wins() {
-        let root = std::env::temp_dir().join(format!("hzksh-tasks-{}", std::process::id()));
+        let root = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-tasks-{}", std::process::id())),
+        );
         let sub = root.join("web");
         std::fs::create_dir_all(sub.join("src")).unwrap();
         std::fs::create_dir_all(root.join(".cargo")).unwrap();

@@ -1630,6 +1630,7 @@ dependencies = [
  "hzksh-seg-xplr",
  "hzksh-seg-yazi",
  "hzksh-seg-zig",
+ "hzksh-testdir",
  "jiff 0.2.46",
  "lscolors",
  "minisign-verify",
@@ -1671,6 +1672,7 @@ version = "0.10.0"
 dependencies = [
  "hzksh-api",
  "hzksh-seg-common",
+ "hzksh-testdir",
  "serde_json",
 ]
 
@@ -1687,6 +1689,7 @@ version = "0.10.0"
 dependencies = [
  "hzksh-api",
  "hzksh-seg-common",
+ "hzksh-testdir",
  "serde_json",
 ]
 
@@ -1702,6 +1705,7 @@ name = "hzksh-plugin-bat"
 version = "0.10.0"
 dependencies = [
  "hzksh-api",
+ "hzksh-testdir",
 ]
 
 [[package]]
@@ -1732,6 +1736,7 @@ name = "hzksh-plugin-command-not-found"
 version = "0.10.0"
 dependencies = [
  "hzksh-api",
+ "hzksh-testdir",
 ]
 
 [[package]]
@@ -1747,6 +1752,7 @@ version = "0.10.0"
 dependencies = [
  "gix",
  "hzksh-api",
+ "hzksh-testdir",
  "nix",
  "serde_json",
  "toml",
@@ -1758,6 +1764,7 @@ version = "0.10.0"
 dependencies = [
  "hzksh-api",
  "hzksh-seg-common",
+ "hzksh-testdir",
  "serde_json",
 ]
 
@@ -1773,6 +1780,7 @@ name = "hzksh-plugin-dotenv"
 version = "0.10.0"
 dependencies = [
  "hzksh-api",
+ "hzksh-testdir",
  "sha2",
 ]
 
@@ -1790,6 +1798,7 @@ dependencies = [
  "bzip2",
  "flate2",
  "hzksh-api",
+ "hzksh-testdir",
  "lzma-rust2 0.26.1",
  "tar",
  "zip",
@@ -1810,6 +1819,7 @@ version = "0.10.0"
 dependencies = [
  "gix",
  "hzksh-api",
+ "hzksh-testdir",
 ]
 
 [[package]]
@@ -1818,6 +1828,7 @@ version = "0.10.0"
 dependencies = [
  "hzksh-api",
  "hzksh-seg-common",
+ "hzksh-testdir",
  "nix",
 ]
 
@@ -1857,6 +1868,7 @@ name = "hzksh-plugin-magic-enter"
 version = "0.10.0"
 dependencies = [
  "hzksh-api",
+ "hzksh-testdir",
 ]
 
 [[package]]
@@ -1864,6 +1876,7 @@ name = "hzksh-plugin-notes"
 version = "0.10.0"
 dependencies = [
  "hzksh-api",
+ "hzksh-testdir",
 ]
 
 [[package]]
@@ -1871,6 +1884,7 @@ name = "hzksh-plugin-nvm"
 version = "0.10.0"
 dependencies = [
  "hzksh-api",
+ "hzksh-testdir",
 ]
 
 [[package]]
@@ -1894,6 +1908,7 @@ name = "hzksh-plugin-ssh-agent"
 version = "0.10.0"
 dependencies = [
  "hzksh-api",
+ "hzksh-testdir",
 ]
 
 [[package]]
@@ -1915,6 +1930,7 @@ name = "hzksh-plugin-tool-aliases"
 version = "0.10.0"
 dependencies = [
  "hzksh-api",
+ "hzksh-testdir",
  "toml",
 ]
 
@@ -1938,6 +1954,7 @@ name = "hzksh-plugin-web-search"
 version = "0.10.0"
 dependencies = [
  "hzksh-api",
+ "hzksh-testdir",
 ]
 
 [[package]]
@@ -1953,6 +1970,7 @@ name = "hzksh-plugin-z"
 version = "0.10.0"
 dependencies = [
  "hzksh-api",
+ "hzksh-testdir",
 ]
 
 [[package]]
@@ -2028,6 +2046,7 @@ name = "hzksh-seg-common"
 version = "0.10.0"
 dependencies = [
  "hzksh-api",
+ "hzksh-testdir",
  "nix",
 ]
 
@@ -2158,6 +2177,7 @@ version = "0.10.0"
 dependencies = [
  "gix",
  "hzksh-api",
+ "hzksh-testdir",
 ]
 
 [[package]]
@@ -2681,6 +2701,10 @@ dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
 ]
+
+[[package]]
+name = "hzksh-testdir"
+version = "0.10.0"
 
 [[package]]
 name = "indexmap"

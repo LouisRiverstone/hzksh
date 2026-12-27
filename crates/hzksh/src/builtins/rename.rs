@@ -458,8 +458,10 @@ mod tests {
     use crate::exec::{capture, run_line};
     use crate::shell::Vars;
 
-    fn shell(name: &str) -> (Shell, PathBuf) {
-        let root = std::env::temp_dir().join(format!("hzksh-rename-{name}-{}", std::process::id()));
+    fn shell(name: &str) -> (Shell, PathBuf, hzksh_testdir::TempDir) {
+        let root = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-rename-{name}-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&root);
         let work = root.join("work");
         std::fs::create_dir_all(&work).unwrap();
@@ -468,7 +470,7 @@ mod tests {
         shell
             .vars
             .set("HZKSH_DATA_HOME", &root.join("data").to_string_lossy());
-        (shell, work)
+        (shell, work, root)
     }
 
     fn touch(work: &Path, names: &[&str]) {
@@ -507,7 +509,7 @@ mod tests {
 
     #[test]
     fn renames_after_showing_and_undo_gives_names_back() {
-        let (mut shell, work) = shell("basic");
+        let (mut shell, work, _root) = shell("basic");
         touch(&work, &["IMG_1.jpg", "IMG_2.jpg", "keep.txt"]);
         let shown = capture(&mut shell, "rename -y 's/IMG_/foto-/' IMG_1.jpg IMG_2.jpg").unwrap();
         assert_eq!(shown, "IMG_1.jpg → foto-1.jpg\nIMG_2.jpg → foto-2.jpg\n");
@@ -524,7 +526,7 @@ mod tests {
 
     #[test]
     fn collisions_stop_it_and_cycles_swap() {
-        let (mut shell, work) = shell("collide");
+        let (mut shell, work, _root) = shell("collide");
         touch(&work, &["a1", "a2", "b", "x"]);
         assert_eq!(
             run_line(&mut shell, "rename -y 's/a.*/same/' a1 a2 2>/dev/null"),
@@ -548,7 +550,7 @@ mod tests {
 
     #[test]
     fn a_swap_by_the_editor_is_undone_at_once() {
-        let (mut shell, work) = shell("editor");
+        let (mut shell, work, _root) = shell("editor");
         touch(&work, &["one", "two"]);
         // An "editor" that swaps the two lines.
         let script = work.parent().unwrap().join("swap.sh");

@@ -3,15 +3,16 @@
 #![allow(clippy::unwrap_used)]
 
 use std::os::unix::ffi::OsStrExt;
-use std::path::PathBuf;
 use std::process::{Command, Output};
 
 /// An empty directory, also the `HOME` of the shells run in it.
-fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("hzksh-builtins-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+fn scratch(name: &str) -> hzksh_testdir::TempDir {
+    let temp = std::env::temp_dir().canonicalize().unwrap();
+    let dir = hzksh_testdir::TempDir::at(
+        temp.join(format!("hzksh-builtins-{name}-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
-    dir.canonicalize().unwrap()
+    dir
 }
 
 fn run(dir: &std::path::Path, source: &str) -> Output {

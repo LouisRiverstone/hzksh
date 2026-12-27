@@ -506,7 +506,9 @@ mod tests {
 
     #[test]
     fn freeing_trashes_project_folders_and_empties_caches() {
-        let home = std::env::temp_dir().join(format!("hzksh-free-{}", std::process::id()));
+        let home = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-free-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&home);
         let target = home.join("p/target");
         std::fs::create_dir_all(target.join("debug")).unwrap();

@@ -11,6 +11,7 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+hzksh-testdir = { path = "../../hzksh-testdir" }
 hzksh-api = { path = "../../hzksh-api" }
 hzksh-seg-common = { path = "../seg-common" }
 serde_json = "1"

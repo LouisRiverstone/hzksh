@@ -5,7 +5,7 @@
 
 use std::collections::HashSet;
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use hzksh_api::{DirCtx, PromptCtx, Segment, VersionCache};
 
@@ -25,11 +25,10 @@ impl VersionCache for NoCache {
     }
 }
 
-/// A fresh directory under the system temp dir, unique per process.
-pub fn temp(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("hzksh-lang-{name}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+/// A fresh directory under the system temp dir, unique per process,
+/// removed when the value is dropped.
+pub fn temp(name: &str) -> hzksh_testdir::TempDir {
+    hzksh_testdir::TempDir::new(format!("lang-{name}"))
 }
 
 /// Directory levels from the cwd up, each with the names it holds.

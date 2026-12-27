@@ -48,9 +48,19 @@ when you used <code>--slower-ok</code>, and why.</p>
   they did not start. What a test starts it also stops, from a guard whose
   <code>Drop</code> runs even when an assertion fails: the terminal tests'
   <code>Term</code> kills the shell and whatever is left in its session
-  (background jobs, timers) and removes its <code>HOME</code>; a folder made
-  under <code>std::env::temp_dir()</code> is removed by a guard the same way,
-  not by a last line the failed assertion skips.</li>
+  (background jobs, timers) and removes its <code>HOME</code>. A folder or
+  file under <code>std::env::temp_dir()</code> comes from
+  <code>hzksh_testdir::TempDir</code> (the <code>crates/hzksh-testdir</code>
+  dev-dependency, also behind <code>temp()</code> in the
+  <code>seg-common</code> and <code>lang-common</code> testing helpers):
+  <code>TempDir::new("name")</code> makes an empty
+  <code>hzksh-name-&lt;pid&gt;</code>, <code>TempDir::at(path)</code> only
+  guards a path the test creates itself, and both remove it on
+  <code>Drop</code>, not on a last line the failed assertion skips. It derefs
+  to <code>Path</code>; a helper returns the guard, not a
+  <code>PathBuf</code> of it, or the folder is gone when the helper returns.
+  The gate fails when the tests leave a new <code>hzksh-*</code> in
+  <code>TMPDIR</code>.</li>
   <li><strong>Translations.</strong> Text the user reads goes in
   <code>crates/hzksh/assets/i18n/en.toml</code> and in the seven other
   catalogs, with the same <code>{fields}</code>. The descriptions of

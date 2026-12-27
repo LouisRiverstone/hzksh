@@ -1326,7 +1326,9 @@ mod tests {
 
     #[test]
     fn globs_match_sorted_and_keep_or_fail_without_match() {
-        let dir = std::env::temp_dir().join(format!("hzksh-glob-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-glob-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         for name in ["b.rs", "a.rs", ".hidden.rs", "c.txt"] {
             std::fs::write(dir.join(name), "").unwrap();

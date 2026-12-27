@@ -296,7 +296,9 @@ mod tests {
 
     #[test]
     fn another_systems_installer_points_at_this_one() {
-        let root = std::env::temp_dir().join(format!("hzksh-hints-{}", std::process::id()));
+        let root = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-hints-{}", std::process::id())),
+        );
         std::fs::create_dir_all(root.join("usr/bin")).unwrap();
         std::fs::write(root.join("usr/bin/apt"), "").unwrap();
         let found = hint_for("brew install ripgrep", 127, None, &root).unwrap();

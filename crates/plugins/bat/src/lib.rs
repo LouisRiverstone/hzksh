@@ -41,7 +41,9 @@ mod tests {
 
     #[test]
     fn prefers_bat_then_batcat() {
-        let dir = std::env::temp_dir().join(format!("hzksh-bat-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-bat-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.display().to_string();
         assert_eq!(cat_alias(&path), None);

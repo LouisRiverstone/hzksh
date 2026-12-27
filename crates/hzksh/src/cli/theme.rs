@@ -311,7 +311,9 @@ mod tests {
         assert!((contrast(white, white) - 1.0).abs() < 0.01);
         // #767676 on white is the classic 4.54:1.
         assert!((contrast(Paint::Rgb(0x76, 0x76, 0x76), white) - 4.54).abs() < 0.01);
-        let dir = std::env::temp_dir().join(format!("hzksh-theme-check-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-theme-check-{}", std::process::id())),
+        );
         let (text, low) = check(&load("dracula", &dir).unwrap(), None);
         assert!(text.starts_with("on #282a36\n"));
         assert_eq!(
@@ -324,7 +326,9 @@ mod tests {
 
     #[test]
     fn samples_use_the_theme_palette() {
-        let dir = std::env::temp_dir().join(format!("hzksh-theme-cli-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-theme-cli-{}", std::process::id())),
+        );
         let dracula = load("dracula", &dir).unwrap();
         let text = sample(&dracula);
         assert!(

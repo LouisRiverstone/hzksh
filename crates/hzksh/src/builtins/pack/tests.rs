@@ -7,8 +7,10 @@ use crate::shell::Vars;
 
 /// A shell in a folder of its own whose `PATH` holds only `programs`,
 /// each a script that writes its arguments into the archive it is given.
-fn shell(name: &str, programs: &[&str]) -> (Shell, PathBuf) {
-    let root = std::env::temp_dir().join(format!("hzksh-pack-{name}-{}", std::process::id()));
+fn shell(name: &str, programs: &[&str]) -> (Shell, PathBuf, hzksh_testdir::TempDir) {
+    let root = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-pack-{name}-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&root);
     let work = root.join("work");
     let bin = root.join("bin");
@@ -27,7 +29,7 @@ fn shell(name: &str, programs: &[&str]) -> (Shell, PathBuf) {
     let mut shell = Shell::new(Vars::from_env(), work.clone());
     crate::builtins::install(&mut shell);
     shell.vars.set("PATH", &bin.to_string_lossy());
-    (shell, work)
+    (shell, work, root)
 }
 
 fn done(work: &Path) {
@@ -36,7 +38,7 @@ fn done(work: &Path) {
 
 #[test]
 fn pack_runs_the_program_for_the_extension() {
-    let (mut shell, work) = shell("formats", &["tar", "gzip", "zstd", "zip"]);
+    let (mut shell, work, _root) = shell("formats", &["tar", "gzip", "zstd", "zip"]);
     std::fs::create_dir_all(work.join("src")).unwrap();
     assert_eq!(run_line(&mut shell, "pack out.tar.gz src >/dev/null"), 0);
     let made = std::fs::read_to_string(work.join("out.tar.gz")).unwrap();
@@ -56,7 +58,7 @@ fn pack_runs_the_program_for_the_extension() {
 
 #[test]
 fn pack_names_the_programs_missing() {
-    let (mut shell, work) = shell("missing", &["tar"]);
+    let (mut shell, work, _root) = shell("missing", &["tar"]);
     std::fs::create_dir_all(work.join("src")).unwrap();
     let said = capture(&mut shell, "pack out.tar.xz src 2>&1; echo $?").unwrap();
     assert!(said.contains("xz") && said.ends_with("127\n"), "{said}");
@@ -68,7 +70,7 @@ fn pack_names_the_programs_missing() {
 
 #[test]
 fn checksum_compares_with_a_sum_given_or_listed() {
-    let (mut shell, work) = shell("sums", &[]);
+    let (mut shell, work, _root) = shell("sums", &[]);
     std::fs::write(work.join("file.iso"), "abc").unwrap();
     let sha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     assert_eq!(
@@ -118,7 +120,7 @@ fn checksum_compares_with_a_sum_given_or_listed() {
 
 #[test]
 fn uuids_and_passwords_are_random_and_well_formed() {
-    let (mut shell, work) = shell("random", &[]);
+    let (mut shell, work, _root) = shell("random", &[]);
     let ids = capture(&mut shell, "uuid -n 2").unwrap();
     let ids: Vec<&str> = ids.lines().collect();
     assert_eq!(ids.len(), 2);

@@ -8,7 +8,7 @@ use hzksh_seg_common::testing::{render_in, temp};
 use super::*;
 
 /// A repository on branch `feat` whose origin is `url`.
-fn repo(name: &str, url: &str) -> PathBuf {
+fn repo(name: &str, url: &str) -> hzksh_seg_common::testing::TempDir {
     let root = temp(name);
     std::fs::create_dir_all(root.join(".git")).unwrap();
     std::fs::write(root.join(".git/HEAD"), "ref: refs/heads/feat\n").unwrap();
@@ -122,7 +122,7 @@ fn the_segment_asks_in_the_background_and_keeps_the_answer() {
         ),
     );
     let dir = DirCtx {
-        levels: vec![(root.clone(), HashSet::from([".git".into()]))],
+        levels: vec![(root.to_path_buf(), HashSet::from([".git".into()]))],
     };
     let segment = PrSegment::new();
     let (path, cache) = (bin.display().to_string(), root.join("cache"));
@@ -153,7 +153,7 @@ fn without_a_login_the_segment_hides() {
         "echo 'To get started with GitHub CLI, please run:  gh auth login' >&2\nexit 4",
     );
     let dir = DirCtx {
-        levels: vec![(root.clone(), HashSet::from([".git".into()]))],
+        levels: vec![(root.to_path_buf(), HashSet::from([".git".into()]))],
     };
     let segment = PrSegment::new();
     let (path, cache) = (bin.display().to_string(), root.join("cache"));

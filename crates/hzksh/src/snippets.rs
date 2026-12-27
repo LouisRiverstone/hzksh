@@ -337,7 +337,9 @@ mod tests {
 
     #[test]
     fn snippets_are_saved_without_losing_the_rest_of_the_file() {
-        let dir = std::env::temp_dir().join(format!("hzksh-snip-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-snip-{}", std::process::id())),
+        );
         let path = file(&dir);
         assert_eq!(load(&path).unwrap(), []);
         put(&path, "dr", Some("docker run {{image}}")).unwrap();

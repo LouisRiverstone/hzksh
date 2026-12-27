@@ -290,7 +290,9 @@ mod tests {
 
     #[test]
     fn lists_are_reused_for_a_while() {
-        let dir = std::env::temp_dir().join(format!("hzksh-lists-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-lists-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         // Counts its runs in `runs`, prints the count.
         let script = ["-c", "echo x >> runs; wc -l < runs"];

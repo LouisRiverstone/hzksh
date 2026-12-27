@@ -327,7 +327,9 @@ mod tests {
 
     #[test]
     fn a_merge_in_conflict_is_listed_solved_and_continued() {
-        let top = std::env::temp_dir().join(format!("hzksh-gconf-{}", std::process::id()));
+        let top = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-gconf-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&top);
         std::fs::create_dir_all(&top).unwrap();
         let run = |args: &[&str]| {

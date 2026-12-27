@@ -28,8 +28,10 @@ impl Shell for NoShell {
     }
 }
 
-fn workdir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("hzksh-extract-{name}-{}", std::process::id()));
+fn workdir(name: &str) -> hzksh_testdir::TempDir {
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-extract-{name}-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -78,7 +80,7 @@ fn single_top_level_folder_lands_as_is() {
         &dir.join("proj.tar.gz"),
         &[("proj-1.0/a.txt", "a"), ("proj-1.0/b/c.txt", "c")],
     );
-    let target = extract(&dir.join("proj.tar.gz"), &dir, &NoShell(dir.clone())).unwrap();
+    let target = extract(&dir.join("proj.tar.gz"), &dir, &NoShell(dir.to_path_buf())).unwrap();
     assert_eq!(target, dir.join("proj-1.0"));
     assert_eq!(
         std::fs::read_to_string(dir.join("proj-1.0/b/c.txt")).unwrap(),
@@ -97,7 +99,7 @@ fn single_top_level_folder_lands_as_is() {
 fn loose_files_get_their_own_folder() {
     let dir = workdir("loose");
     tar_gz(&dir.join("bundle.tgz"), &[("a.txt", "a"), ("b.txt", "b")]);
-    let shell = NoShell(dir.clone());
+    let shell = NoShell(dir.to_path_buf());
     assert_eq!(
         extract(&dir.join("bundle.tgz"), &dir, &shell).unwrap(),
         dir.join("bundle")
@@ -142,7 +144,7 @@ fn single_compressed_file_and_bad_input() {
     );
     gz.write_all(b"hello").unwrap();
     gz.finish().unwrap();
-    let shell = NoShell(dir.clone());
+    let shell = NoShell(dir.to_path_buf());
     assert_eq!(
         extract(&dir.join("n.txt.gz"), &dir, &shell).unwrap(),
         dir.join("n.txt")
@@ -176,7 +178,7 @@ fn set_id_and_world_writable_modes_are_not_kept() {
     tar.append_data(&mut header, "tool", std::io::empty())
         .unwrap();
     tar.into_inner().unwrap();
-    let target = extract(&dir.join("m.tar"), &dir, &NoShell(dir.clone())).unwrap();
+    let target = extract(&dir.join("m.tar"), &dir, &NoShell(dir.to_path_buf())).unwrap();
     // A new file gets 0666 less the umask.
     let probe = dir.join("probe");
     File::create(&probe).unwrap();
@@ -196,14 +198,14 @@ fn planted_links_are_never_written_through() {
     gz.write_all(b"hello").unwrap();
     gz.finish().unwrap();
     symlink(victim.join("file"), dir.join("notes.txt")).unwrap();
-    let target = extract(&dir.join("notes.txt.gz"), &dir, &NoShell(dir.clone())).unwrap();
+    let target = extract(&dir.join("notes.txt.gz"), &dir, &NoShell(dir.to_path_buf())).unwrap();
     assert_eq!(target, dir.join("notes.txt-1"));
     assert!(!victim.join("file").exists());
 
     tar_gz(&dir.join("app.tar.gz"), &[("a", "1"), ("b", "2")]);
     let planted = dir.join(format!(".app.extracting-{}", std::process::id()));
     symlink(&victim, &planted).unwrap();
-    let target = extract(&dir.join("app.tar.gz"), &dir, &NoShell(dir.clone())).unwrap();
+    let target = extract(&dir.join("app.tar.gz"), &dir, &NoShell(dir.to_path_buf())).unwrap();
     assert_eq!(target, dir.join("app"));
     assert_eq!(std::fs::read_dir(&victim).unwrap().count(), 0);
     assert_ne!(

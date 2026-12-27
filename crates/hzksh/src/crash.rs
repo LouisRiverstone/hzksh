@@ -217,7 +217,9 @@ mod tests {
 
     #[test]
     fn reports_are_saved_newest_first_and_pruned() {
-        let dir = std::env::temp_dir().join(format!("hzksh-crash-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-crash-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         for n in 0..(KEEP + 3) {
             let text = report(&format!("boom {n}"), "a.rs:1", "echo hi", "frames");
@@ -250,7 +252,9 @@ mod tests {
     #[test]
     fn reports_are_private_named_in_utc_and_pruned_by_age() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("hzksh-crash-old-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-crash-old-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         // A name that sorts last, written long ago.

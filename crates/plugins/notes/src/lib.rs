@@ -390,11 +390,13 @@ mod tests {
 
     #[test]
     fn a_project_is_the_nearest_folder_with_a_marker() {
-        let root = std::env::temp_dir().join(format!("hzksh-notes-{}", std::process::id()));
+        let root = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-notes-{}", std::process::id())),
+        );
         std::fs::create_dir_all(root.join("repo/.git")).unwrap();
         std::fs::create_dir_all(root.join("repo/src/deep")).unwrap();
         assert_eq!(project_of(&root.join("repo/src/deep")), root.join("repo"));
-        assert_eq!(project_of(&root), root);
+        assert_eq!(project_of(&root), *root);
         let data = Path::new("/data");
         let one = notes_file(data, &root.join("repo"));
         assert!(
@@ -410,7 +412,9 @@ mod tests {
     #[test]
     fn notes_written_at_once_are_all_kept_and_private() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("hzksh-notes-race-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-notes-race-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("project/.git")).unwrap();
         let (cwd, data) = (dir.join("project"), dir.join("data"));

@@ -181,7 +181,9 @@ mod tests {
 
     #[test]
     fn marks_are_saved_and_read_back() {
-        let dir = std::env::temp_dir().join(format!("hzksh-marks-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-marks-{}", std::process::id())),
+        );
         let path = dir.join("marks.toml");
         assert_eq!(load(&path).unwrap(), []);
         let marks = vec![

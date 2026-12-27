@@ -438,8 +438,10 @@ impl Hook for Activate {
 mod tests {
     use super::*;
 
-    fn fake_nvm() -> NvmDir {
-        let dir = std::env::temp_dir().join(format!("hzksh-nvm-{}", std::process::id()));
+    fn fake_nvm() -> (NvmDir, hzksh_testdir::TempDir) {
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-nvm-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         for v in ["v18.20.4", "v22.1.0", "v22.12.0", "v26.13.0"] {
             std::fs::create_dir_all(dir.join("versions/node").join(v).join("bin")).unwrap();
@@ -449,7 +451,7 @@ mod tests {
         std::fs::write(dir.join("alias/lts/*"), "lts/jod\n").unwrap();
         std::fs::write(dir.join("alias/lts/jod"), "v22.12.0\n").unwrap();
         std::fs::write(dir.join("alias/loop"), "loop\n").unwrap();
-        NvmDir(dir)
+        (NvmDir(dir.to_path_buf()), dir)
     }
 
     fn node(v: &str) -> Option<Target> {
@@ -458,7 +460,7 @@ mod tests {
 
     #[test]
     fn resolves_versions_aliases_and_chains() {
-        let nvm = fake_nvm();
+        let (nvm, _dir) = fake_nvm();
         assert_eq!(nvm.resolve("22"), node("22.12.0"), "newest of the major");
         assert_eq!(nvm.resolve("v22.1"), node("22.1.0"));
         assert_eq!(nvm.resolve("22.1.0"), node("22.1.0"));
@@ -510,8 +512,10 @@ mod tests {
 
     /// A temp nvm with a `nvm.sh` whose `install` makes `installs`, and a
     /// shell in a project inside it.
-    fn install_setup(name: &str, installs: &str) -> (PathBuf, FakeShell) {
-        let dir = std::env::temp_dir().join(format!("hzksh-nvm-{name}-{}", std::process::id()));
+    fn install_setup(name: &str, installs: &str) -> (hzksh_testdir::TempDir, FakeShell) {
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-nvm-{name}-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         for v in ["v18.20.4", "v26.13.0"] {
             std::fs::create_dir_all(dir.join("versions/node").join(v).join("bin")).unwrap();

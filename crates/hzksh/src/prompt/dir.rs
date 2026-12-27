@@ -173,7 +173,9 @@ mod tests {
 
     #[test]
     fn the_index_forgets_old_directories() {
-        let base = std::env::temp_dir().join(format!("hzksh-dirs-{}", std::process::id()));
+        let base = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-dirs-{}", std::process::id())),
+        );
         let mut index = DirIndex::default();
         for n in 0..MAX_CACHED_DIRS + 10 {
             let dir = base.join(n.to_string());
@@ -192,7 +194,9 @@ mod tests {
 
     #[test]
     fn index_stops_at_home_and_sees_files() {
-        let base = std::env::temp_dir().join(format!("hzksh-dir-{}", std::process::id()));
+        let base = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-dir-{}", std::process::id())),
+        );
         let inner = base.join("project/src");
         std::fs::create_dir_all(&inner).unwrap();
         std::fs::write(base.join("project/Cargo.toml"), "").unwrap();

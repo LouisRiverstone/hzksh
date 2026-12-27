@@ -68,7 +68,9 @@ mod tests {
 
     #[test]
     fn git_repositories_get_their_own_command() {
-        let root = std::env::temp_dir().join(format!("hzksh-magic-{}", std::process::id()));
+        let root = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-magic-{}", std::process::id())),
+        );
         let inner = root.join("repo/src");
         std::fs::create_dir_all(&inner).unwrap();
         let run = Run {

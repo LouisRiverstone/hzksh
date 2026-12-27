@@ -124,7 +124,9 @@ fn ssh_session(root: &std::path::Path, args: &[&str], input: &str) -> (String, S
 
 #[test]
 fn ssh_takes_the_shell_and_config_to_the_host_cache() {
-    let root = std::env::temp_dir().join(format!("hzksh-ssh-{}", std::process::id()));
+    let root = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-ssh-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("local/.config/hzksh")).unwrap();
     std::fs::create_dir_all(root.join("remote")).unwrap();
@@ -206,7 +208,9 @@ fn windows_console_output_comes_back_as_utf8() {
 /// with a secret never reaches it.
 #[test]
 fn sync_carries_the_config_between_two_homes() {
-    let root = std::env::temp_dir().join(format!("hzksh-sync-{}", std::process::id()));
+    let root = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-sync-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&root);
     let remote = root.join("remote.git");
     let git = |args: &[&str]| {
@@ -265,7 +269,9 @@ fn sync_carries_the_config_between_two_homes() {
 /// the repository's older copy of it.
 #[test]
 fn sync_leaves_a_file_with_a_secret_alone() {
-    let root = std::env::temp_dir().join(format!("hzksh-sync-secret-{}", std::process::id()));
+    let root = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-sync-secret-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&root);
     let remote = root.join("remote.git");
     std::process::Command::new("git")
@@ -302,7 +308,9 @@ fn sync_leaves_a_file_with_a_secret_alone() {
 
 #[test]
 fn history_prune_counts_then_removes() {
-    let home = std::env::temp_dir().join(format!("hzksh-cli-prune-{}", std::process::id()));
+    let home = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-cli-prune-{}", std::process::id())),
+    );
     let config = home.join(".config/hzksh");
     std::fs::create_dir_all(&config).unwrap();
     std::fs::write(config.join("config.toml"), "[history]\nmax_entries = 1\n").unwrap();

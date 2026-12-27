@@ -251,7 +251,9 @@ mod tests {
 
     #[test]
     fn what_selects_a_version_is_part_of_the_key() {
-        let root = std::env::temp_dir().join(format!("hzksh-sel-{}", std::process::id()));
+        let root = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-sel-{}", std::process::id())),
+        );
         let shim = root.join("shims/python3");
         std::fs::create_dir_all(root.join("shims")).unwrap();
         std::fs::create_dir_all(root.join(".pyenv")).unwrap();
@@ -279,7 +281,7 @@ mod tests {
         assert_eq!(ask("python", &shim, &bare, &env), "2", "variable");
         std::fs::write(root.join("go.mod"), "toolchain go1.22.0\n").unwrap();
         let module = DirCtx {
-            levels: vec![(root.clone(), ["go.mod".into()].into())],
+            levels: vec![(root.to_path_buf(), ["go.mod".into()].into())],
         };
         assert_eq!(ask("go", &go, &bare, &env), "3");
         assert_eq!(ask("go", &go, &module, &env), "4", "go.mod");
@@ -289,7 +291,9 @@ mod tests {
 
     #[test]
     fn computes_once_per_binary_mtime_and_persists() {
-        let dir = std::env::temp_dir().join(format!("hzksh-ver-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-ver-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("versions");
         let calls = AtomicUsize::new(0);

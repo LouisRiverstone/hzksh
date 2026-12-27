@@ -13,3 +13,6 @@ workspace = true
 [dependencies]
 hzksh-api = { path = "../../hzksh-api" }
 toml = "1"
+
+[dev-dependencies]
+hzksh-testdir = { path = "../../hzksh-testdir" }

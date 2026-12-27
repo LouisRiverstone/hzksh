@@ -191,8 +191,10 @@ mod tests {
 
     use super::*;
 
-    fn history(name: &str) -> (PathBuf, PathBuf) {
-        let dir = std::env::temp_dir().join(format!("hzksh-prune-{name}-{}", std::process::id()));
+    fn history(name: &str) -> (hzksh_testdir::TempDir, PathBuf) {
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-prune-{name}-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("history.db");

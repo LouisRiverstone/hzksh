@@ -532,7 +532,9 @@ mod tests {
 
     #[test]
     fn requests_stay_inside_the_folder() {
-        let root = std::env::temp_dir().join(format!("hzksh-serve-{}", std::process::id()));
+        let root = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-serve-{}", std::process::id())),
+        );
         std::fs::create_dir_all(root.join("sub dir")).unwrap();
         std::fs::write(root.join("sub dir/a.txt"), "a").unwrap();
         let root = root.canonicalize().unwrap();

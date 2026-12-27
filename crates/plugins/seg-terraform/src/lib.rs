@@ -111,7 +111,7 @@ mod tests {
             .map(OsString::from)
             .collect();
         let ctx = DirCtx {
-            levels: vec![(dir.clone(), names)],
+            levels: vec![(dir.to_path_buf(), names)],
         };
         assert_eq!(
             render_in(&Terraform, &ctx, &[]).as_deref(),

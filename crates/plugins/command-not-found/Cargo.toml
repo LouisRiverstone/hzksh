@@ -12,3 +12,6 @@ workspace = true
 
 [dependencies]
 hzksh-api = { path = "../../hzksh-api" }
+
+[dev-dependencies]
+hzksh-testdir = { path = "../../hzksh-testdir" }
