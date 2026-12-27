@@ -320,6 +320,39 @@ impl Segment for TimerLeft {
     }
 }
 
+/// `pomodoro`: the running pomodoro's phase and the time left in it, from
+/// `$HZKSH_POMODORO`.
+pub struct PomodoroPhase;
+
+fn pomodoro_text(ctx: &PromptCtx<'_>) -> Option<String> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs();
+    crate::builtins::pomodoro::segment_text(
+        &(ctx.env)(crate::builtins::pomodoro::POMODORO_VAR)?,
+        now,
+    )
+}
+
+impl Segment for PomodoroPhase {
+    fn name(&self) -> &'static str {
+        "pomodoro"
+    }
+
+    fn side(&self) -> Side {
+        Side::Right
+    }
+
+    fn applies(&self, ctx: &PromptCtx<'_>) -> bool {
+        (ctx.env)(crate::builtins::pomodoro::POMODORO_VAR).is_some()
+    }
+
+    fn render(&self, ctx: &PromptCtx<'_>) -> Result<Option<SegmentOut>, PluginError> {
+        Ok(pomodoro_text(ctx).map(|text| SegmentOut::new(text, 167).icon("\u{25d4}")))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

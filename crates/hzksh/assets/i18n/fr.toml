@@ -165,6 +165,9 @@ name = "français"
 "stop the process" = "arrêter le processus"
 "whouses: no process of yours holds a deleted file" = "whouses : aucun de vos processus ne garde un fichier supprimé"
 "logs: no journald here and no log files in /var/log" = "logs : pas de journald ici ni de fichiers journaux dans /var/log"
+"usage: pomodoro [FOCUS/BREAK[/LONG]] (25m/5m) | pomodoro stop | pomodoro stats" = "usage : pomodoro [CONCENTRATION/PAUSE[/LONGUE]] (25m/5m) | pomodoro stop | pomodoro stats"
+"pomodoro: none is running" = "pomodoro : aucun n'est en cours"
+"pomodoro: one is already running; pomodoro stop ends it" = "pomodoro : un est déjà en cours ; pomodoro stop l'arrête"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel : le port {port} est pris, utilisation de {local}"
@@ -470,6 +473,12 @@ name = "français"
 "gwt: {shown} already exists" = "gwt : {shown} existe déjà"
 "gwt: {path} has changes not committed; it stays" = "gwt : {path} a des changements non commités ; il reste"
 "remove the worktree {path}?" = "supprimer le worktree {path} ?"
+"focus {cycle} of 4 for {time}" = "concentration {cycle} sur 4 pendant {time}"
+"break for {time}" = "pause de {time}"
+"long break for {time}" = "longue pause de {time}"
+"pomodoro {id}: focus {focus}, break {rest}, a long break of {long} after every 4; pomodoro stop ends it" = "pomodoro {id} : concentration {focus}, pause {rest}, une longue pause de {long} toutes les 4 ; pomodoro stop l'arrête"
+"{phase}, {left} left (cycle {cycle} of 4)" = "{phase}, reste {left} (cycle {cycle} sur 4)"
+"{count} cycles, {time} of focus" = "{count} cycles, {time} de concentration"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "usage : tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -1019,6 +1028,13 @@ name = "français"
 
 
 
+"pomodoro" = "pomodoro"
+"focus" = "concentration"
+"break" = "pause"
+"long break" = "longue pause"
+"today" = "aujourd'hui"
+"this week" = "cette semaine"
+"Focus and break in turn (25m/5m by default) in the background, with a long break after every fourth focus (three breaks long unless given); each change rings the bell and says the new phase at the prompt and on the desktop. Run again, it shows the phase and the time left; stop ends it, stats shows the cycles of today and of this week. The pomodoro segment shows the phase and the time left." = "Concentration et pause à tour de rôle (25m/5m par défaut) en arrière-plan, avec une longue pause après chaque quatrième concentration (trois pauses sauf si elle est donnée) ; chaque changement fait sonner la cloche et annonce la nouvelle phase à l'invite et sur le bureau. Relancé, il montre la phase et le temps restant ; stop l'arrête, stats montre les cycles d'aujourd'hui et de cette semaine. Le segment pomodoro montre la phase et le temps restant."
 
 
 

@@ -135,6 +135,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("remind", "remind 10m 'coffee'"),
     ("later", "later 5m make deploy"),
     ("timer", "timer 25m 'take a break'"),
+    ("pomodoro", "pomodoro 50m/10m"),
     ("stopwatch", "stopwatch"),
     ("winpath", "winpath ~/notes.txt"),
     ("linpath", "linpath 'C:\\Users\\me\\Downloads'"),

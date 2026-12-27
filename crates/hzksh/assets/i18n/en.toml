@@ -165,6 +165,9 @@ phrases = [
   "stop the process",
   "whouses: no process of yours holds a deleted file",
   "logs: no journald here and no log files in /var/log",
+  "usage: pomodoro [FOCUS/BREAK[/LONG]] (25m/5m) | pomodoro stop | pomodoro stats",
+  "pomodoro: none is running",
+  "pomodoro: one is already running; pomodoro stop ends it",
 ]
 
 messages = [
@@ -471,6 +474,12 @@ messages = [
   "gwt: {shown} already exists",
   "gwt: {path} has changes not committed; it stays",
   "remove the worktree {path}?",
+  "focus {cycle} of 4 for {time}",
+  "break for {time}",
+  "long break for {time}",
+  "pomodoro {id}: focus {focus}, break {rest}, a long break of {long} after every 4; pomodoro stop ends it",
+  "{phase}, {left} left (cycle {cycle} of 4)",
+  "{count} cycles, {time} of focus",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -1017,4 +1026,11 @@ whole = [
   "remove",
   "gwt: every branch is already in a worktree",
   "gwt: the main worktree stays",
+  "pomodoro",
+  "focus",
+  "break",
+  "long break",
+  "today",
+  "this week",
+  "Focus and break in turn (25m/5m by default) in the background, with a long break after every fourth focus (three breaks long unless given); each change rings the bell and says the new phase at the prompt and on the desktop. Run again, it shows the phase and the time left; stop ends it, stats shows the cycles of today and of this week. The pomodoro segment shows the phase and the time left.",
 ]

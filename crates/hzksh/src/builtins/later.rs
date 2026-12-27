@@ -36,6 +36,7 @@ pub enum Kind {
     Command,
     Reminder,
     Timer,
+    Pomodoro,
 }
 
 impl Kind {
@@ -44,6 +45,7 @@ impl Kind {
             Kind::Command => "command",
             Kind::Reminder => "reminder",
             Kind::Timer => "timer",
+            Kind::Pomodoro => "pomodoro",
         };
         tr(label).into_owned()
     }
@@ -89,7 +91,7 @@ fn alive(shell: &mut Shell, pid: i32) -> bool {
 
 /// Stops the job of `pid` and the `sleep` it waits in: the whole group
 /// when the job leads its own, else the job and its children.
-fn stop(pid: i32) {
+pub(super) fn stop(pid: i32) {
     use nix::sys::signal::{Signal, kill};
     use nix::unistd::{Pid, getpgid};
     let job = Pid::from_raw(pid);
@@ -109,7 +111,7 @@ fn stop(pid: i32) {
 }
 
 /// Drops what already happened.
-fn prune(shell: &mut Shell) {
+pub(super) fn prune(shell: &mut Shell) {
     let waiting: Vec<Pending> = std::mem::take(&mut shell.later);
     shell.later = waiting
         .into_iter()
@@ -118,7 +120,7 @@ fn prune(shell: &mut Shell) {
 }
 
 /// `10:42`, in local time.
-fn clock(at: SystemTime) -> String {
+pub(super) fn clock(at: SystemTime) -> String {
     let seconds = at
         .duration_since(SystemTime::UNIX_EPOCH)
         .unwrap_or_default()
@@ -132,15 +134,6 @@ fn clock(at: SystemTime) -> String {
         .unwrap_or_default()
 }
 
-/// Starts `body` after `delay` as a background job; returns its pid.
-fn schedule(shell: &mut Shell, delay: Duration, body: &str) -> i32 {
-    let seconds = delay.as_secs();
-    // Background jobs say `[1] running` when they start; this one says
-    // when it is due instead.
-    crate::exec::run_line(shell, &format!("{{ command sleep {seconds}; {body}; }} &"));
-    shell.var("!").and_then(|pid| pid.parse().ok()).unwrap_or(0)
-}
-
 fn add(
     shell: &mut Shell,
     delay: Duration,
@@ -148,10 +141,25 @@ fn add(
     what: String,
     kind: Kind,
 ) -> (usize, SystemTime) {
-    prune(shell);
     // Taken before the job starts, so it is never later than the job.
     let due = SystemTime::now() + delay;
-    let pid = schedule(shell, delay, body);
+    let line = format!("{{ command sleep {}; {body}; }} &", delay.as_secs());
+    (add_job(shell, due, &line, what, kind), due)
+}
+
+/// Starts `line`, which ends in `&`, as a background job and keeps it in
+/// the queue as due at `due`; returns its number. Background jobs say
+/// `[1] running` when they start; these say when they are due instead.
+pub(super) fn add_job(
+    shell: &mut Shell,
+    due: SystemTime,
+    line: &str,
+    what: String,
+    kind: Kind,
+) -> usize {
+    prune(shell);
+    crate::exec::run_line(shell, line);
+    let pid = shell.var("!").and_then(|pid| pid.parse().ok()).unwrap_or(0);
     let id = shell
         .later
         .iter()
@@ -166,7 +174,7 @@ fn add(
         what,
         kind,
     });
-    (id, due)
+    id
 }
 
 /// The desktop method `[plugins.bgnotify] method` names.
@@ -214,13 +222,24 @@ fn list(shell: &Shell, io: &mut StdIo, keep: impl Fn(&Pending) -> bool) -> Resul
     for pending in shell.later.iter().filter(|pending| keep(pending)) {
         let left = pending.due.duration_since(now).unwrap_or_default();
         let left = hzksh_seg_duration::format_duration(Duration::from_secs(left.as_secs()));
+        // A pomodoro keeps its plan as numbers; it shows its phase.
+        let what = match pending.kind {
+            Kind::Pomodoro => {
+                let now = now
+                    .duration_since(SystemTime::UNIX_EPOCH)
+                    .unwrap_or_default();
+                super::pomodoro::segment_text(&pending.what, now.as_secs())
+                    .unwrap_or_else(|| pending.what.clone())
+            }
+            _ => pending.what.clone(),
+        };
         writeln!(
             io.stdout,
             "{:>3}  {}  {left:>6}  {}: {}",
             pending.id,
             clock(pending.due),
             pending.kind.label(),
-            pending.what
+            what
         )
         .map_err(io_error)?;
     }
@@ -317,12 +336,16 @@ pub fn timer(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
 }
 
 /// Before each prompt: `$HZKSH_TIMER` is when the nearest timer ends, or
-/// unset when none runs.
+/// unset when none runs; `$HZKSH_POMODORO` is the running pomodoro's plan.
 pub fn publish(shell: &mut Shell) {
-    if shell.later.is_empty() && shell.vars.get_var(TIMER_VAR).is_none() {
+    if shell.later.is_empty()
+        && shell.vars.get_var(TIMER_VAR).is_none()
+        && shell.vars.get_var(super::pomodoro::POMODORO_VAR).is_none()
+    {
         return;
     }
     prune(shell);
+    super::pomodoro::publish(shell);
     let nearest = shell
         .later
         .iter()

@@ -165,6 +165,9 @@ name = "español"
 "stop the process" = "detener el proceso"
 "whouses: no process of yours holds a deleted file" = "whouses: ningún proceso tuyo mantiene un archivo borrado"
 "logs: no journald here and no log files in /var/log" = "logs: aquí no hay journald ni archivos de registro en /var/log"
+"usage: pomodoro [FOCUS/BREAK[/LONG]] (25m/5m) | pomodoro stop | pomodoro stats" = "uso: pomodoro [FOCO/PAUSA[/LARGA]] (25m/5m) | pomodoro stop | pomodoro stats"
+"pomodoro: none is running" = "pomodoro: no hay ninguno en marcha"
+"pomodoro: one is already running; pomodoro stop ends it" = "pomodoro: ya hay uno en marcha; pomodoro stop lo termina"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel: el puerto {port} está ocupado, usando {local}"
@@ -470,6 +473,12 @@ name = "español"
 "gwt: {shown} already exists" = "gwt: {shown} ya existe"
 "gwt: {path} has changes not committed; it stays" = "gwt: {path} tiene cambios sin commit; se queda"
 "remove the worktree {path}?" = "¿quitar el worktree {path}?"
+"focus {cycle} of 4 for {time}" = "foco {cycle} de 4 durante {time}"
+"break for {time}" = "pausa de {time}"
+"long break for {time}" = "pausa larga de {time}"
+"pomodoro {id}: focus {focus}, break {rest}, a long break of {long} after every 4; pomodoro stop ends it" = "pomodoro {id}: foco {focus}, pausa {rest}, una pausa larga de {long} cada 4; pomodoro stop lo termina"
+"{phase}, {left} left (cycle {cycle} of 4)" = "{phase}, quedan {left} (ciclo {cycle} de 4)"
+"{count} cycles, {time} of focus" = "{count} ciclos, {time} de foco"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "uso: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -1019,6 +1028,13 @@ name = "español"
 
 
 
+"pomodoro" = "pomodoro"
+"focus" = "foco"
+"break" = "pausa"
+"long break" = "pausa larga"
+"today" = "hoy"
+"this week" = "esta semana"
+"Focus and break in turn (25m/5m by default) in the background, with a long break after every fourth focus (three breaks long unless given); each change rings the bell and says the new phase at the prompt and on the desktop. Run again, it shows the phase and the time left; stop ends it, stats shows the cycles of today and of this week. The pomodoro segment shows the phase and the time left." = "Foco y pausa por turnos (25m/5m por defecto) en segundo plano, con una pausa larga tras cada cuarto foco (tres pausas si no se da); cada cambio hace sonar la campana y dice la nueva fase en el prompt y en el escritorio. Ejecutado de nuevo, muestra la fase y el tiempo que queda; stop lo termina, stats muestra los ciclos de hoy y de esta semana. El segmento pomodoro muestra la fase y el tiempo que queda."
 
 
 

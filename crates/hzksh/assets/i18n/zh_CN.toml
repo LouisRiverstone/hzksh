@@ -165,6 +165,9 @@ name = "简体中文"
 "stop the process" = "停止进程"
 "whouses: no process of yours holds a deleted file" = "whouses：你的进程都没有持有已删除的文件"
 "logs: no journald here and no log files in /var/log" = "logs：这里没有 journald，/var/log 中也没有日志文件"
+"usage: pomodoro [FOCUS/BREAK[/LONG]] (25m/5m) | pomodoro stop | pomodoro stats" = "用法：pomodoro [专注/休息[/长休息]] (25m/5m) | pomodoro stop | pomodoro stats"
+"pomodoro: none is running" = "pomodoro：没有正在运行的"
+"pomodoro: one is already running; pomodoro stop ends it" = "pomodoro：已有一个在运行；pomodoro stop 可结束它"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel：端口 {port} 已被占用，改用 {local}"
@@ -470,6 +473,12 @@ name = "简体中文"
 "gwt: {shown} already exists" = "gwt: {shown} 已存在"
 "gwt: {path} has changes not committed; it stays" = "gwt: {path} 有未提交的改动；保留"
 "remove the worktree {path}?" = "删除 worktree {path}？"
+"focus {cycle} of 4 for {time}" = "专注 {cycle}/4，{time}"
+"break for {time}" = "休息 {time}"
+"long break for {time}" = "长休息 {time}"
+"pomodoro {id}: focus {focus}, break {rest}, a long break of {long} after every 4; pomodoro stop ends it" = "pomodoro {id}：专注 {focus}，休息 {rest}，每 4 次后长休息 {long}；pomodoro stop 可结束它"
+"{phase}, {left} left (cycle {cycle} of 4)" = "{phase}，剩余 {left}（第 {cycle}/4 轮）"
+"{count} cycles, {time} of focus" = "{count} 轮，专注 {time}"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "用法：tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -1019,6 +1028,13 @@ name = "简体中文"
 
 
 
+"pomodoro" = "番茄钟"
+"focus" = "专注"
+"break" = "休息"
+"long break" = "长休息"
+"today" = "今天"
+"this week" = "本周"
+"Focus and break in turn (25m/5m by default) in the background, with a long break after every fourth focus (three breaks long unless given); each change rings the bell and says the new phase at the prompt and on the desktop. Run again, it shows the phase and the time left; stop ends it, stats shows the cycles of today and of this week. The pomodoro segment shows the phase and the time left." = "在后台交替进行专注和休息（默认 25m/5m），每第四次专注后有一次长休息（未指定时为三次休息的长度）；每次切换都会响铃，并在提示符和桌面上显示新阶段。再次运行会显示当前阶段和剩余时间；stop 结束它，stats 显示今天和本周的轮数。pomodoro 段显示阶段和剩余时间。"
 
 
 
