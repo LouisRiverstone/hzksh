@@ -543,6 +543,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Says which process holds FILE open, listens on PORT (a number that names no file here, or :N) or keeps FOLDER from being unmounted (an open file, its current folder, its program or a mapped file below it), with pid, name and how, read from /proc/*/fd and /proc/net. Other users' processes need root to be read. --deleted lists the deleted files still held open, biggest first, and the space they keep taking until those processes close them or end; disks and hzksh clean mention it too.",
     ),
     (
+        "logs",
+        "logs [UNIT] [-p LEVEL] [--since TIME] [-n LINES] [-f] [PATTERN]",
+        "Searches the system's logs: journald where systemd runs, else the files of /var/log (the unit's own, or syslog, messages and the others), as on Alpine or WSL without systemd. UNIT is a systemd unit or a program that logs to syslog; a single word that names no unit is the PATTERN, a regular expression that ignores case when it has no capital letter. -p LEVEL keeps that level and the more severe ones (emerg, alert, crit, err, warning, notice, info, debug), --since 10m only what is newer (s, m, h, d), -n the last LINES (200 without --since). Lines are painted as hl -l paints them, with the pattern in the error color; -f follows the logs until Ctrl+C.",
+    ),
+    (
         "remind",
         "remind delay text...",
         "Reminds you after the delay (10m, 1h, 90s), in the terminal and on the desktop; later list shows the reminders waiting.",

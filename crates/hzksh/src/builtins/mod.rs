@@ -60,6 +60,7 @@ pub(crate) use envs::{MASK, secret as secret_value};
 pub use vars::env_diff;
 pub(crate) mod limits;
 mod loc;
+mod logs;
 pub(crate) mod options;
 mod printf;
 pub mod recent;
@@ -100,7 +101,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 136] = [
+    let core: [(&'static str, crate::shell::Builtin); 137] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -173,6 +174,7 @@ pub fn install(shell: &mut Shell) {
         ("port", port::port),
         ("ptree", ptree::ptree),
         ("whouses", whouses::whouses),
+        ("logs", logs::logs),
         ("sshp", sshp::sshp),
         ("tunnel", tunnel::tunnel),
         ("remind", later::remind),

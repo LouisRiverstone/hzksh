@@ -162,6 +162,7 @@ name = "português (Brasil)"
 "(this shell)" = "(este shell)"
 "stop the process" = "encerrar o processo"
 "whouses: no process of yours holds a deleted file" = "whouses: nenhum processo seu segura um arquivo apagado"
+"logs: no journald here and no log files in /var/log" = "logs: não há journald aqui nem arquivos de log em /var/log"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel: a porta {port} está ocupada, usando {local}"
@@ -459,6 +460,9 @@ name = "português (Brasil)"
 "whouses: no process holds {word}" = "whouses: nenhum processo segura {word}"
 "{held} is held by deleted files still open: `whouses --deleted` names the processes" = "{held} estão presos em arquivos apagados ainda abertos: `whouses --deleted` mostra os processos"
 "deleted files still open ({count})" = "arquivos apagados ainda abertos ({count})"
+"logs: {level}: not a level (emerg, alert, crit, err, warning, notice, info, debug)" = "logs: {level}: não é um nível (emerg, alert, crit, err, warning, notice, info, debug)"
+"logs: {when}: not a time like 30s, 10m, 2h or 1d" = "logs: {when}: não é um tempo como 30s, 10m, 2h ou 1d"
+"logs: {pattern}: not a valid pattern: {reason}" = "logs: {pattern}: padrão inválido: {reason}"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "uso: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -991,6 +995,8 @@ name = "português (Brasil)"
 "program" = "programa"
 "mapped" = "mapeado"
 "`whouses --deleted` names the processes: restart or stop them" = "`whouses --deleted` mostra os processos: reinicie-os ou encerre-os"
+"Searches the system's logs: journald where systemd runs, else the files of /var/log (the unit's own, or syslog, messages and the others), as on Alpine or WSL without systemd. UNIT is a systemd unit or a program that logs to syslog; a single word that names no unit is the PATTERN, a regular expression that ignores case when it has no capital letter. -p LEVEL keeps that level and the more severe ones (emerg, alert, crit, err, warning, notice, info, debug), --since 10m only what is newer (s, m, h, d), -n the last LINES (200 without --since). Lines are painted as hl -l paints them, with the pattern in the error color; -f follows the logs until Ctrl+C." = "Busca nos logs do sistema: no journald onde o systemd roda, senão nos arquivos de /var/log (os da própria unidade, ou syslog, messages e os outros), como no Alpine ou no WSL sem systemd. UNIT é uma unidade do systemd ou um programa que grava no syslog; uma única palavra que não é nome de unidade é o PATTERN, uma expressão regular que ignora maiúsculas quando não tem letra maiúscula. -p LEVEL mantém esse nível e os mais graves (emerg, alert, crit, err, warning, notice, info, debug), --since 10m só o que é mais recente (s, m, h, d), -n as últimas LINES (200 sem --since). As linhas são pintadas como o hl -l pinta, com o padrão na cor de erro; -f acompanha os logs até o Ctrl+C."
+
 
 
 
