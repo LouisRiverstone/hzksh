@@ -828,3 +828,43 @@ fn which(name: &str) -> std::path::PathBuf {
         .find(|path| path.exists())
         .unwrap()
 }
+
+#[test]
+fn sql_queries_csv_json_and_sqlite_files_without_changing_them() {
+    let dir = scratch("sql");
+    std::fs::write(
+        dir.join("sales.csv"),
+        "region,total\nsouth,10\nnorth,5\nsouth,2.5\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("people.json"),
+        "[{\"name\":\"ana\",\"region\":\"south\"}]",
+    )
+    .unwrap();
+    // sql opens SQLite files read-only, so the test makes this one itself.
+    let db = rusqlite::Connection::open(dir.join("app.db")).unwrap();
+    db.execute_batch("CREATE TABLE users (name TEXT, age INTEGER); INSERT INTO users VALUES ('ana', 30), ('bia', 41);")
+        .unwrap();
+    drop(db);
+    let before = std::fs::read(dir.join("app.db")).unwrap();
+    let output = run(
+        &dir,
+        "sql sales.csv 'select region, sum(total) as t from sales group by 1 order by 1' --csv; \
+         sql app.db people.json 'select u.name, u.age, p.region from users u join people p on p.name = u.name' --json; \
+         echo 'select count(*) as n from users' | sql app.db; \
+         sql app.db 'delete from users'; echo \"status $?\"; sql nope.csv 'select 1'; echo \"status $?\"",
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.starts_with(
+            "region,t\nnorth,5\nsouth,12.5\n[\n  {\n    \"name\": \"ana\",\n    \"age\": 30,\n    \"region\": \"south\"\n  }\n]\nn\n2\nstatus 1\nstatus 1\n"
+        ),
+        "{stdout}"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("readonly"), "{stderr}");
+    assert!(stderr.contains("sql: nope.csv: no such file"), "{stderr}");
+    assert_eq!(std::fs::read(dir.join("app.db")).unwrap(), before);
+    let _ = std::fs::remove_dir_all(dir);
+}

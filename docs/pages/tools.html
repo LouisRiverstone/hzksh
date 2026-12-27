@@ -196,6 +196,28 @@ hzksh: conv: deploy.yaml:12:9: anchors and aliases are not supported</code></pre
 holds only names with plain values. Reading a <code>.env</code> follows
 the same rules as the <code>dotenv</code> plugin.</p>
 
+<h2 id="sql">SQL on files</h2>
+<p><code>sql sales.csv 'select region, sum(total) from sales group by 1'</code>
+runs SQL with the SQLite inside hzksh, nothing to install. A CSV, TSV or
+JSON file becomes a table in memory named after the file
+(<code>sales.csv</code> is <code>sales</code>, <code>2026.csv</code> is
+<code>t_2026</code>), read line by line: the first CSV line names the
+columns, cells that read as numbers are numbers (<code>01234</code> stays
+text) and empty ones are <code>NULL</code>. A <code>.csv</code> whose first
+line holds more <code>;</code> than <code>,</code> is split on
+<code>;</code>. JSON is an array of objects, an object holding one, or one
+object a line; a key seen later adds a column, and nested values stay JSON
+text for <code>json_extract</code>.</p>
+<p>SQLite files (<code>.db</code>, <code>.sqlite</code>, or any file that
+starts like one) are opened read-only: the first is <code>main</code>, the
+others are attached under their names, and CSV and JSON tables join them
+(<code>sql app.db users.csv 'select * from users u join accounts a on
+a.email = u.email'</code>). The answer is a table, or <code>--json</code>
+and <code>--csv</code> for another program. Without a query, a prompt opens
+with Tab on the tables, columns and SQL words; <code>.tables</code> lists
+the tables and <code>.quit</code> or Ctrl+D leaves. Piped in, the query is
+read from standard input.</p>
+
 <h2 id="cal">Calendar</h2>
 <p><code>cal</code> shows this month with today in the theme's accent color;
 <code>cal -3</code> adds the month before and the one after, <code>cal 2027</code>

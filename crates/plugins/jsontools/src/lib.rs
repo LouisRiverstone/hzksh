@@ -16,7 +16,7 @@ use hzksh_api::{Command, Io, Plugin, PluginConfig, PluginError, Registry, Shell}
 use serde_json::Value;
 
 mod query;
-mod table;
+pub mod table;
 
 const JSON_INVALID: &str = "JSON_INVALID";
 

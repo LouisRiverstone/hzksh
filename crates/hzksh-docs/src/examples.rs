@@ -43,6 +43,10 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("loc", "loc src --json"),
     ("hdiff", "git diff | hdiff -u"),
     ("conv", "conv config.toml -t json"),
+    (
+        "sql",
+        "sql sales.csv 'select region, sum(total) from sales group by 1'",
+    ),
     ("color", "color '#ff8800'"),
     ("cal", "cal -3"),
     ("rx", "rx -g '(?<key>\\w+)=(\\d+)' 'a=1 b=2'"),
