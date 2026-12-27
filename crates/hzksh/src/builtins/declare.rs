@@ -300,5 +300,8 @@ pub fn readonly(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i3
     if names.is_empty() {
         return print_vars(shell, &[], |var| var.readonly, None, io);
     }
+    // As in bash, -p only lists when no name is given: `readonly -p X`
+    // makes X read-only, set or not.
+    change.print = false;
     run(shell, args, io, change, names)
 }

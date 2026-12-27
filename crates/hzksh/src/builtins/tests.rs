@@ -437,7 +437,7 @@ fn declare_p_of_a_missing_name_says_not_found_and_fails() {
         out(&mut shell, script),
         "hzksh: declare: hz_missing: not found\n1\n\
          hzksh: typeset: hz_missing: not found\n1\n\
-         declare -- hz_set=\"1\"\nhzksh: declare: hz_missing: not found\n1\n1\n"
+         declare -- hz_set=\"1\"\nhzksh: declare: hz_missing: not found\n1\n0\n"
     );
 }
 

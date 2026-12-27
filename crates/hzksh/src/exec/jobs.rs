@@ -136,7 +136,7 @@ impl JobControl {
             .as_fd()
             .try_clone_to_owned()
             .map_err(|error| ShellError::new(JOB_CONTROL_FAILED, error.to_string()))?;
-        tcsetpgrp(terminal.as_fd(), shell_pgid).map_err(job_error)?;
+        hold_ttou(|| tcsetpgrp(terminal.as_fd(), shell_pgid)).map_err(job_error)?;
         Ok(Self {
             shell_pgid,
             termios: tcgetattr(terminal.as_fd()).ok(),
@@ -147,14 +147,14 @@ impl JobControl {
     /// Takes the terminal back after a foreground job and restores the
     /// shell's terminal modes (a stopped editor may have left raw mode on).
     pub fn reclaim_terminal(&self) {
-        let _ = tcsetpgrp(self.terminal.as_fd(), self.shell_pgid);
+        let _ = hold_ttou(|| tcsetpgrp(self.terminal.as_fd(), self.shell_pgid));
         if let Some(termios) = &self.termios {
             let _ = tcsetattr(self.terminal.as_fd(), SetArg::TCSADRAIN, termios);
         }
     }
 
     pub fn give_terminal(&self, pgid: Pid) {
-        let _ = tcsetpgrp(self.terminal.as_fd(), pgid);
+        let _ = hold_ttou(|| tcsetpgrp(self.terminal.as_fd(), pgid));
     }
 
     /// Raw terminal fd for [`child_setup`]; valid in a forked child until
@@ -233,6 +233,20 @@ pub fn default_pipe() {
     let _ = unsafe { signal(Signal::SIGPIPE, handler) };
 }
 
+/// Runs `change` (a `tcsetpgrp`) with `SIGTTOU` held off: from a group
+/// that is not in the foreground the call would stop the shell, or with
+/// `trap ... TTOU` run the trap and try again forever.
+fn hold_ttou<T>(change: impl FnOnce() -> T) -> T {
+    let mut block = SigSet::empty();
+    block.add(Signal::SIGTTOU);
+    let before = block.thread_swap_mask(SigmaskHow::SIG_BLOCK).ok();
+    let result = change();
+    if let Some(before) = before {
+        let _ = before.thread_set_mask();
+    }
+    result
+}
+
 /// Takes the terminal back for the shell's own group, with or without job
 /// control. `SIGTTOU` is held off: a script does not ignore it.
 pub fn take_terminal_back(control: Option<&JobControl>) {
@@ -240,13 +254,7 @@ pub fn take_terminal_back(control: Option<&JobControl>) {
         control.reclaim_terminal();
         return;
     }
-    let mut block = SigSet::empty();
-    block.add(Signal::SIGTTOU);
-    let before = block.thread_swap_mask(SigmaskHow::SIG_BLOCK).ok();
-    let _ = tcsetpgrp(io::stdin().as_fd(), getpgrp());
-    if let Some(before) = before {
-        let _ = before.thread_set_mask();
-    }
+    let _ = hold_ttou(|| tcsetpgrp(io::stdin().as_fd(), getpgrp()));
 }
 
 /// Reaps the processes of a job the table forgets (`disown`, a failed
