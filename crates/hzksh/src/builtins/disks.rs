@@ -22,6 +22,8 @@ const BAR: usize = 20;
 
 /// Past this share a disk is painted as an error and warned about.
 const FULL: u64 = 90;
+/// Deleted files held open are named past this much space.
+const DELETED_NOTE: u64 = 100 * 1024 * 1024;
 
 /// One disk and its space.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,6 +44,8 @@ pub struct WindowsDrive {
 pub struct Disks {
     pub disks: Vec<Disk>,
     pub windows: Option<WindowsDrive>,
+    /// Bytes of deleted files processes still hold open.
+    pub deleted: u64,
 }
 
 /// The drive the Windows user's folder is on (`/mnt/c/Users/me` → `c`),
@@ -76,7 +80,12 @@ pub fn gather(root: &Root, space: &dyn Fn(&Path) -> Option<Space>, drive: Option
             space,
         })
     });
-    Disks { disks, windows }
+    let deleted = crate::sysread::deleted_bytes(&root.deleted_open());
+    Disks {
+        disks,
+        windows,
+        deleted,
+    }
 }
 
 /// `████████░░░░` filled to `percent`, `#` and `-` in ASCII.
@@ -176,6 +185,14 @@ pub fn render(disks: &Disks, painted: bool, ascii: bool, theme: &Theme) -> Strin
                 .into_owned(),
             );
         }
+    }
+    if disks.deleted >= DELETED_NOTE {
+        let held = super::sizes::size_label(disks.deleted);
+        out.push('\n');
+        out.push_str(&tr(&format!(
+            "{held} is held by deleted files still open: `whouses --deleted` names the processes"
+        )));
+        out.push('\n');
     }
     if !warnings.is_empty() {
         out.push('\n');
@@ -299,6 +316,14 @@ mod tests {
         let roomy = render(&gather(&root, &roomy, Some("c")), false, true, &Theme::DARK);
         assert!(!roomy.contains("room for"), "{roomy}");
         assert!(!render(&native, false, true, &Theme::DARK).contains("Windows"));
+        assert!(!text.contains("deleted"), "{text}");
+        let held = Disks {
+            deleted: gb(2),
+            ..native
+        };
+        assert!(render(&held, false, true, &Theme::DARK).contains(
+            "2.0 GB is held by deleted files still open: `whouses --deleted` names the processes"
+        ));
         let _ = std::fs::remove_dir_all(dir);
     }
 

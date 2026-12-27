@@ -282,6 +282,21 @@ pid and Del stops the process, or with <kbd>b</kbd> at the question its whole
 branch: TERM first, KILL for whatever is still there after 3 seconds. PID 1,
 this shell and the processes the shell runs under are never stopped. Piped,
 it prints pid, CPU, memory and the command line of each.</p>
+<p><code>whouses</code> answers why a file, a port or a folder is busy.
+<code>whouses report.xlsx</code> names the processes holding the file open;
+<code>whouses 5432</code> (or <code>:5432</code>) the one listening on the
+port; <code>whouses /mnt/usb</code> everything that keeps the folder from
+being unmounted: open files below it, a process whose current folder is
+there, a program run from it or a file mapped from it. Each line has the pid,
+the name and how it holds it (<code>fd 4</code>, <code>folder</code>,
+<code>program</code>, <code>mapped</code>). It reads
+<code>/proc/*/fd</code> and <code>/proc/net</code>; other users' processes
+need root, and it says so when nothing of yours was found.</p>
+<p>A file deleted while a program keeps it open still takes its space until
+the program closes it. <code>whouses --deleted</code> lists those files, the
+biggest first, with the process and the total they keep from the disk.
+<code>disks</code> mentions it past 100 MB, and <code>hzksh clean</code> lists
+it under system.</p>
 
 <h2 id="pack">Archives, checksums and passwords</h2>
 <p><code>pack site.tar.zst public/</code> is the other way from

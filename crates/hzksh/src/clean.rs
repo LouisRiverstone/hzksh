@@ -211,6 +211,7 @@ impl Scan<'_> {
         items.extend(self.system());
         hints.extend(self.autoremove());
         items.extend(self.disks());
+        items.extend(self.deleted_open());
         let before = items.len();
         items.retain(|item| {
             !item
@@ -770,6 +771,24 @@ impl Scan<'_> {
 
     /// `scratch` folders untouched for a week, listed whatever their size:
     /// they were made to be thrown away.
+    /// Deleted files that processes still hold open: their space comes
+    /// back when those processes close them or end.
+    fn deleted_open(&self) -> Option<Item> {
+        let files = crate::sysread::Root::at(&self.root).deleted_open();
+        let bytes = crate::sysread::deleted_bytes(&files);
+        (bytes > 0).then(|| Item {
+            group: Group::System,
+            what: format!("deleted files still open ({})", files.len()),
+            bytes,
+            idle_days: None,
+            action: Action::Advice(
+                "`whouses --deleted` names the processes: restart or stop them".to_owned(),
+            ),
+            note: None,
+            current: false,
+        })
+    }
+
     fn scratch_folders(&self) -> Option<Item> {
         use crate::builtins::scratch::STALE_DAYS as SCRATCH_DAYS;
         let root = self.scratch_root()?;
@@ -1430,6 +1449,33 @@ mod tests {
         assert_eq!(found.items.len(), 1);
         assert_eq!(found.items[0].what, "~/b/target");
         assert!(found.items[0].current);
+    }
+
+    #[test]
+    fn deleted_files_still_open_are_named_with_whouses() {
+        let home = Home::new("deleted");
+        let held = home.file("held/app.log (deleted)", BIG);
+        home.file("root/proc/5/stat", 10);
+        std::fs::write(
+            home.0.join("root/proc/5/stat"),
+            "5 (java) S 1 5 5 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 1 0",
+        )
+        .unwrap();
+        std::fs::create_dir_all(home.0.join("root/proc/5/fd")).unwrap();
+        std::os::unix::fs::symlink(&held, home.0.join("root/proc/5/fd/3")).unwrap();
+        let no = |_: &str| None;
+        let none = |_: &str| false;
+        let quiet = |_: &[&str]| None;
+        let ignored = |_: &Path| true;
+        let found = scan(&home.0, &no, &none, &quiet, &ignored).run();
+        let item = found
+            .items
+            .iter()
+            .find(|item| item.what.starts_with("deleted files"))
+            .unwrap_or_else(|| panic!("{:?}", found.items));
+        assert_eq!(item.what, "deleted files still open (1)");
+        assert!(item.bytes >= BIG as u64);
+        assert!(item.command(&home.0).contains("whouses --deleted"));
     }
 
     #[test]

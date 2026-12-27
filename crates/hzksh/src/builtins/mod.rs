@@ -54,6 +54,7 @@ pub mod tunnel;
 pub mod undo;
 mod vars;
 mod waitfor;
+mod whouses;
 mod winpath;
 pub(crate) use envs::{MASK, secret as secret_value};
 pub use vars::env_diff;
@@ -99,7 +100,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 135] = [
+    let core: [(&'static str, crate::shell::Builtin); 136] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -171,6 +172,7 @@ pub fn install(shell: &mut Shell) {
         ("unmark", marks::unmark),
         ("port", port::port),
         ("ptree", ptree::ptree),
+        ("whouses", whouses::whouses),
         ("sshp", sshp::sshp),
         ("tunnel", tunnel::tunnel),
         ("remind", later::remind),

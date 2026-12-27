@@ -161,6 +161,7 @@ name = "français"
 "ptree: that is this shell" = "ptree : c'est ce shell"
 "(this shell)" = "(ce shell)"
 "stop the process" = "arrêter le processus"
+"whouses: no process of yours holds a deleted file" = "whouses : aucun de vos processus ne garde un fichier supprimé"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel : le port {port} est pris, utilisation de {local}"
@@ -452,6 +453,12 @@ name = "français"
 "ptree: no process matches {name}" = "ptree : aucun processus ne correspond à {name}"
 "stop {name} ({pid})? [y/N]" = "arrêter {name} ({pid}) ? [o/N]"
 "stop {name} ({pid})? y: only it, b: with the {count} below it [y/b/N]" = "arrêter {name} ({pid}) ? o : lui seul, b : avec les {count} en dessous [o/b/N]"
+"{total} held by deleted files: closing or restarting these processes gives it back" = "{total} retenus par des fichiers supprimés : fermer ou redémarrer ces processus les rend"
+"whouses: {word}: no such file, folder or port" = "whouses : {word} : aucun fichier, dossier ou port de ce nom"
+"whouses: no process of yours holds {word}; other users' processes cannot be read without root" = "whouses : aucun de vos processus ne garde {word} ; ceux des autres utilisateurs ne se lisent qu'en root"
+"whouses: no process holds {word}" = "whouses : aucun processus ne garde {word}"
+"{held} is held by deleted files still open: `whouses --deleted` names the processes" = "{held} sont retenus par des fichiers supprimés encore ouverts : `whouses --deleted` nomme les processus"
+"deleted files still open ({count})" = "fichiers supprimés encore ouverts ({count})"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "usage : tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -979,6 +986,14 @@ name = "français"
 "needs gh for GitHub or glab for GitLab, installed and logged in" = "il faut gh pour GitHub ou glab pour GitLab, installé et connecté"
 "no open pull requests" = "aucune pull request ouverte"
 "Shows the processes as a tree with CPU and memory, read from /proc: all of them without kernel threads, the branch of PID, or the branches of the processes whose name or command line holds NAME. Enter prints the pid, Del stops the process or its whole branch (TERM, then KILL after 3 s) after asking. PID 1, this shell and the processes it runs under are never stopped. Piped, prints the tree." = "Affiche les processus en arbre avec le CPU et la mémoire, lus dans /proc : tous sans les threads du noyau, la branche de PID, ou les branches des processus dont le nom ou la ligne de commande contient NAME. Entrée affiche le pid, Suppr arrête le processus ou toute sa branche (TERM, puis KILL après 3 s) après avoir demandé. Le PID 1, ce shell et les processus sous lesquels il tourne ne sont jamais arrêtés. Dans un tube, affiche l'arbre."
+"Says which process holds FILE open, listens on PORT (a number that names no file here, or :N) or keeps FOLDER from being unmounted (an open file, its current folder, its program or a mapped file below it), with pid, name and how, read from /proc/*/fd and /proc/net. Other users' processes need root to be read. --deleted lists the deleted files still held open, biggest first, and the space they keep taking until those processes close them or end; disks and hzksh clean mention it too." = "Dit quel processus garde FILE ouvert, écoute sur PORT (un nombre qui ne nomme aucun fichier ici, ou :N) ou empêche de démonter FOLDER (un fichier ouvert, son dossier courant, son programme ou un fichier mappé en dessous), avec le pid, le nom et la manière, lus dans /proc/*/fd et /proc/net. Les processus des autres utilisateurs ne se lisent qu'en root. --deleted liste les fichiers supprimés encore ouverts, du plus gros au plus petit, et la place qu'ils prennent jusqu'à ce que ces processus les ferment ou se terminent ; disks et hzksh clean le signalent aussi."
+"folder" = "dossier"
+"program" = "programme"
+"mapped" = "mappé"
+"`whouses --deleted` names the processes: restart or stop them" = "`whouses --deleted` nomme les processus : redémarrez-les ou arrêtez-les"
+
+
+
 
 
 
