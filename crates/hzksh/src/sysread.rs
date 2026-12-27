@@ -1,5 +1,5 @@
 //! What the system says about itself in `/proc`, `/sys` and `/etc`, read
-//! without running programs, for `sysinfo`, `net` and `disks`. Every file
+//! without running programs, for `sysinfo`, `net`, `disks` and `ptree`. Every file
 //! is read below a [`Root`], `/` on a real system and a folder in tests.
 
 use std::path::{Path, PathBuf};
@@ -420,6 +420,106 @@ pub fn space(path: &Path) -> Option<Space> {
     })
 }
 
+/// One process, as `/proc/PID` tells it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Task {
+    pub pid: u32,
+    /// The parent's pid; 0 for the first processes of the system.
+    pub ppid: u32,
+    /// The real user id; `None` when `status` cannot be read.
+    pub uid: Option<u32>,
+    /// The program name (`comm`).
+    pub name: String,
+    /// The command line, arguments joined by spaces; `[name]` for kernel threads.
+    pub command: String,
+    /// `R`, `S`, `Z`…: `Z` has ended and waits for its parent.
+    pub state: char,
+    /// Average CPU use over its life, in percent of one core (as `ps`).
+    pub cpu: f32,
+    /// Resident memory, in bytes.
+    pub memory: u64,
+}
+
+impl Root {
+    /// Process `pid`, when it is still there.
+    pub fn process(&self, pid: u32) -> Option<Task> {
+        let dir = format!("/proc/{pid}");
+        let stat = self.read(&format!("{dir}/stat"))?;
+        let (name, fields) = crate::procs::stat_fields(&stat)?;
+        // After the name: state is field 3 of the file, so index 0 here.
+        let number = |field: usize| {
+            fields
+                .get(field - 3)
+                .and_then(|value| value.parse::<f64>().ok())
+        };
+        let state = fields.first()?.chars().next()?;
+        let ppid = fields.get(1)?.parse().ok()?;
+        let ticks = crate::procs::clock_ticks();
+        let busy = (number(14).unwrap_or(0.0) + number(15).unwrap_or(0.0)) / ticks;
+        let elapsed = self.uptime_exact().unwrap_or(0.0) - number(22).unwrap_or(0.0) / ticks;
+        let cpu = match elapsed > 0.0 {
+            true => (busy / elapsed * 100.0) as f32,
+            false => 0.0,
+        };
+        let memory = self
+            .read(&format!("{dir}/statm"))
+            .and_then(|statm| statm.split_whitespace().nth(1)?.parse::<u64>().ok())
+            .map_or(0, |pages| pages * crate::procs::page_size());
+        let uid = self.read(&format!("{dir}/status")).and_then(|status| {
+            status.lines().find_map(|line| {
+                line.strip_prefix("Uid:")?
+                    .split_whitespace()
+                    .next()?
+                    .parse()
+                    .ok()
+            })
+        });
+        let command = std::fs::read(self.path(&format!("{dir}/cmdline")))
+            .ok()
+            .map(|raw| {
+                raw.split(|byte| *byte == 0)
+                    .filter(|part| !part.is_empty())
+                    .map(|part| String::from_utf8_lossy(part).into_owned())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .filter(|command| !command.is_empty())
+            .unwrap_or_else(|| format!("[{name}]"));
+        Some(Task {
+            pid,
+            ppid,
+            uid,
+            name: name.to_owned(),
+            command,
+            state,
+            cpu,
+            memory,
+        })
+    }
+
+    /// Every process that can be read, by pid.
+    pub fn processes(&self) -> Vec<Task> {
+        let mut pids: Vec<u32> = std::fs::read_dir(self.path("/proc"))
+            .map(|entries| {
+                entries
+                    .filter_map(Result::ok)
+                    .filter_map(|entry| entry.file_name().to_str()?.parse().ok())
+                    .collect()
+            })
+            .unwrap_or_default();
+        pids.sort_unstable();
+        pids.into_iter()
+            .filter_map(|pid| self.process(pid))
+            .collect()
+    }
+
+    /// Seconds since boot, with their fraction.
+    fn uptime_exact(&self) -> Option<f64> {
+        let text = self.read("/proc/uptime")?;
+        text.split_whitespace().next()?.parse().ok()
+    }
+}
+
 /// A fake `/` with `files` written in it; the caller removes the folder.
 #[cfg(test)]
 pub fn fake(name: &str, files: &[(&str, &str)]) -> (Root, hzksh_testdir::TempDir) {
@@ -487,6 +587,47 @@ mod tests {
         assert_eq!(root.memory(), Some((16_777_216_000, 8_388_608_000)));
         assert_eq!(root.wsl(), Some(2));
         assert_eq!(root.wslg().as_deref(), Some("1.0.66"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn processes_are_read_below_the_root() {
+        let ticks = crate::procs::clock_ticks();
+        // Started at boot + 10 s, busy for 5 s, 110 s after boot: 5%.
+        let start = (10.0 * ticks) as u64;
+        let busy = (2.5 * ticks) as u64;
+        let stat = format!(
+            "7 (my (odd) name) S 1 7 7 0 -1 0 0 0 0 0 {busy} {busy} 0 0 20 0 1 0 {start} 0"
+        );
+        let (root, dir) = fake(
+            "tasks",
+            &[
+                ("/proc/uptime", "110.00 50.00\n"),
+                ("/proc/7/stat", &stat),
+                ("/proc/7/statm", "100 3 0 0 0 0 0\n"),
+                ("/proc/7/status", "Name:\tx\nUid:\t1000\t1000\t1000\t1000\n"),
+                ("/proc/7/cmdline", "node\0server.js\0"),
+                (
+                    "/proc/2/stat",
+                    "2 (kthreadd) S 0 0 0 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 1 0",
+                ),
+                ("/proc/self/stat", "not a pid"),
+            ],
+        );
+        let tasks = root.processes();
+        assert_eq!(tasks.len(), 2);
+        let (kernel, node) = (&tasks[0], &tasks[1]);
+        assert_eq!((kernel.pid, kernel.ppid, kernel.uid), (2, 0, None));
+        assert_eq!(kernel.command, "[kthreadd]");
+        assert_eq!(
+            (node.pid, node.ppid, node.uid, node.state),
+            (7, 1, Some(1000), 'S')
+        );
+        assert_eq!(node.name, "my (odd) name");
+        assert_eq!(node.command, "node server.js");
+        assert_eq!(node.memory, 3 * crate::procs::page_size());
+        assert!((node.cpu - 5.0).abs() < 0.1, "{}", node.cpu);
+        assert!(root.process(99).is_none());
         let _ = std::fs::remove_dir_all(dir);
     }
 

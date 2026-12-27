@@ -157,6 +157,10 @@ name = "português (Brasil)"
 "DOES NOT MATCH the sum given" = "NÃO CONFERE com a soma dada"
 "copied to the clipboard" = "copiada para a área de transferência"
 "could not copy to the clipboard" = "não foi possível copiar para a área de transferência"
+"ptree: PID 1 is never stopped: the whole system runs under it" = "ptree: o PID 1 nunca é encerrado: o sistema inteiro roda sob ele"
+"ptree: that is this shell" = "ptree: esse é este shell"
+"(this shell)" = "(este shell)"
+"stop the process" = "encerrar o processo"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel: a porta {port} está ocupada, usando {local}"
@@ -444,6 +448,10 @@ name = "português (Brasil)"
 "waitfor: {url} needs curl or wget to be checked; install one, or wait for its port with `waitfor port N`" = "waitfor: {url} precisa de curl ou wget para ser verificada; instale um deles, ou espere pela porta com `waitfor port N`"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: não é um padrão válido: {reason}"
 "{builtin}: {name}: not found" = "{builtin}: {name}: não encontrada"
+"ptree: this shell runs under {pid}; stopping it would close the shell" = "ptree: este shell roda sob {pid}; encerrá-lo fecharia o shell"
+"ptree: no process matches {name}" = "ptree: nenhum processo corresponde a {name}"
+"stop {name} ({pid})? [y/N]" = "encerrar {name} ({pid})? [s/N]"
+"stop {name} ({pid})? y: only it, b: with the {count} below it [y/b/N]" = "encerrar {name} ({pid})? s: só ele, b: com os {count} abaixo dele [s/b/N]"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "uso: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -970,6 +978,8 @@ name = "português (Brasil)"
 "not inside a git repository" = "fora de um repositório git"
 "needs gh for GitHub or glab for GitLab, installed and logged in" = "precisa do gh para o GitHub ou do glab para o GitLab, instalado e com login feito"
 "no open pull requests" = "nenhuma pull request aberta"
+"Shows the processes as a tree with CPU and memory, read from /proc: all of them without kernel threads, the branch of PID, or the branches of the processes whose name or command line holds NAME. Enter prints the pid, Del stops the process or its whole branch (TERM, then KILL after 3 s) after asking. PID 1, this shell and the processes it runs under are never stopped. Piped, prints the tree." = "Mostra os processos como árvore, com CPU e memória, lidos de /proc: todos sem as threads do kernel, o ramo de PID, ou os ramos dos processos cujo nome ou linha de comando contém NAME. Enter mostra o pid, Del encerra o processo ou o ramo inteiro (TERM, depois KILL após 3 s) depois de perguntar. O PID 1, este shell e os processos sob os quais ele roda nunca são encerrados. Num pipe, mostra a árvore."
+
 
 
 

@@ -273,6 +273,15 @@ and the folder it runs in, and asks whether to stop it.
 user's process says so, with the command that names it. Tab after
 <code>kill</code> offers your processes, busiest first, by their command
 line, with pid, CPU and memory; picking one puts in its pid.</p>
+<p><code>ptree</code> draws the processes as a tree, each with its CPU and
+memory, read from <code>/proc</code> as <code>sysinfo</code> reads it; kernel
+threads are left out. <code>ptree node</code> shows only the branches of the
+processes whose name or command line holds <code>node</code>,
+<code>ptree 4242</code> the branch of that pid. In the picker Enter prints the
+pid and Del stops the process, or with <kbd>b</kbd> at the question its whole
+branch: TERM first, KILL for whatever is still there after 3 seconds. PID 1,
+this shell and the processes the shell runs under are never stopped. Piped,
+it prints pid, CPU, memory and the command line of each.</p>
 
 <h2 id="pack">Archives, checksums and passwords</h2>
 <p><code>pack site.tar.zst public/</code> is the other way from
