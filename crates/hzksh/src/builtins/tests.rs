@@ -426,6 +426,20 @@ fn declare_sets_attributes() {
 }
 
 #[test]
+fn declare_p_of_a_missing_name_says_not_found_and_fails() {
+    let mut shell = shell();
+    let script = "declare -p hz_missing 2>&1; echo $?; typeset -p hz_missing 2>&1; echo $?; \
+                  hz_set=1; declare -p hz_set hz_missing 2>&1; echo $?; \
+                  readonly -p hz_missing 2>&1; echo $?";
+    assert_eq!(
+        out(&mut shell, script),
+        "hzksh: declare: hz_missing: not found\n1\n\
+         hzksh: typeset: hz_missing: not found\n1\n\
+         declare -- hz_set=\"1\"\nhzksh: declare: hz_missing: not found\n1\n1\n"
+    );
+}
+
+#[test]
 fn declare_in_a_function_is_local_unless_global() {
     let mut shell = shell();
     let script = "V=out; f(){ declare V=in; declare -g G=glob; echo $V; }; f; echo $V $G";

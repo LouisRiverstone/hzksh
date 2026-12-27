@@ -435,6 +435,7 @@ name = "简体中文"
 "{what}: not ready after {time}, giving up" = "{what}：{time} 后仍未就绪，放弃"
 "waitfor: {url} needs curl or wget to be checked; install one, or wait for its port with `waitfor port N`" = "waitfor：检查 {url} 需要 curl 或 wget；请安装其一，或用 `waitfor port N` 等待其端口"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl：{pattern}：不是有效的模式：{reason}"
+"{builtin}: {name}: not found" = "{builtin}: {name}: 未找到"
 
 [whole]
 "yours" = "你的"
