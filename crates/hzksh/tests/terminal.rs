@@ -1966,3 +1966,42 @@ fn the_stopwatch_notes_laps_until_enter() {
     term.wait_for("total");
     term.run("echo after$((1+1))", "after2");
 }
+
+/// `http` with a secret header runs, and its line stays out of history.
+#[test]
+fn http_shows_the_answer_and_keeps_secret_headers_out_of_history() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = Term::home_for("http");
+    let bin = home.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let curl = bin.join("curl");
+    std::fs::write(
+        &curl,
+        "#!/bin/sh\n/bin/cat >\"$HOME/curl-in\"\n\
+         printf 'HTTP/1.1 200 OK\\r\\nContent-Type: application/json\\r\\nX-Served: fake\\r\\n\\r\\n{\"ok\":true}'\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&curl, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:/usr/bin:/bin", bin.display());
+    let mut term = Term::start_with("http", &[("PATH", &path)]);
+    term.wait_for("❯");
+    term.settle();
+    term.send("http :3000/x X-Api-Key:sekrit123\r");
+    let shown = term.wait_for("X-Served");
+    assert!(shown.contains("HTTP/1.1 200 OK"), "{shown:?}");
+    term.wait_for("true");
+    term.settle();
+    term.send("echo shown$((2+2))\r");
+    term.wait_for("shown4");
+    term.settle();
+    term.send("history; echo end$((3+3))\r");
+    let listed = term.wait_for("end6");
+    assert!(listed.contains("echo shown"), "{listed:?}");
+    assert!(!listed.contains("sekrit123"), "{listed:?}");
+    let sent = std::fs::read_to_string(home.join("curl-in")).unwrap();
+    assert!(
+        sent.contains("url = \"http://localhost:3000/x\"\n")
+            && sent.contains("header = \"X-Api-Key: sekrit123\"\n"),
+        "{sent}"
+    );
+}

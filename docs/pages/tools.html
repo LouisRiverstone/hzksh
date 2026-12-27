@@ -75,6 +75,28 @@ the virtual machine's and other devices cannot reach it;
 <code>networkingMode=mirrored</code> in <code>.wslconfig</code> shares the
 Windows address. <code>qr TEXT</code> draws the QR code of any text.</p>
 
+<h2 id="http">Quick HTTP requests</h2>
+<p><code>http :3000/api</code> asks <code>http://localhost:3000/api</code>
+with the installed <code>curl</code>; a URL without a scheme gets
+<code>http://</code>. After the URL, <code>name=text</code> and
+<code>name:=json</code> fill a JSON body (<code>http POST :3000/users
+name=ana age:=30 admin:=true</code> sends
+<code>{"name":"ana","age":30,"admin":true}</code>), <code>name==value</code>
+adds to the query string and <code>Header:value</code> sets a header. With a
+body and no method it is a <code>POST</code>, otherwise a
+<code>GET</code>.</p>
+<p>At a terminal the status line comes colored by its class, then the
+headers and the body, indented and colored when it is JSON. Piped, only the
+body comes out, as it arrived (<code>http :3000/api | json .items</code>).
+A 4xx or 5xx answer makes the status 1. <code>http --last</code> sends the
+last request of this shell again, headers included.</p>
+<p>A line with an <code>Authorization</code> or <code>Cookie</code> header,
+or one named like a token, key, secret or password, is kept out of the
+history, and so is any later line holding that value. Headers and body reach
+curl on its standard input, so they do not show in the process list. Given
+an option it does not know (<code>http --form ...</code>), the
+<code>http</code> program installed in the <code>PATH</code> runs instead.</p>
+
 <h2 id="pictures">Pictures in the terminal</h2>
 <p><code>imgcat photo.png</code> draws a PNG or JPEG in the terminal, fitted to
 its width (<code>--width 40</code> for fewer columns). It uses what the terminal
