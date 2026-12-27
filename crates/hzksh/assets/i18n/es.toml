@@ -435,6 +435,7 @@ name = "español"
 "{what}: not ready after {time}, giving up" = "{what}: no estuvo listo en {time}, me rindo"
 "waitfor: {url} needs curl or wget to be checked; install one, or wait for its port with `waitfor port N`" = "waitfor: {url} necesita curl o wget para comprobarse; instala uno, o espera su puerto con `waitfor port N`"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: no es un patrón válido: {reason}"
+"{builtin}: {name}: not found" = "{builtin}: {name}: no encontrada"
 
 [whole]
 "yours" = "tuyo"

@@ -99,11 +99,14 @@ fn flags_of(var: &Var) -> String {
     }
 }
 
-/// `declare -x name="value"` lines for the variables matching `keep`.
+/// `declare -x name="value"` lines for the variables matching `keep`. A
+/// name that is not set fails; `complain` names the builtin that says so
+/// (`readonly -p` stays quiet, as in bash).
 fn print_vars(
     shell: &Shell,
     names: &[String],
     keep: impl Fn(&Var) -> bool,
+    complain: Option<&str>,
     io: &mut StdIo,
 ) -> Result<i32, ShellError> {
     let mut status = 0;
@@ -111,6 +114,11 @@ fn print_vars(
         for name in names {
             let Some(var) = shell.vars.get_own(name) else {
                 status = 1;
+                if let Some(builtin) = complain {
+                    let message = format!("{builtin}: {name}: not found");
+                    let line = crate::error::line(&message, false);
+                    io.stderr.write_all(line.as_bytes()).map_err(io_error)?;
+                }
                 continue;
             };
             writeln!(io.stdout, "declare {} {name}={}", flags_of(var), shown(var))
@@ -254,7 +262,8 @@ fn run(
         && change.case.is_none()
         && !change.reference;
     if change.print || (names.is_empty() && only_flags) {
-        return print_vars(shell, names, |_| true, io);
+        let complain = (args[0] != "readonly").then_some(args[0].as_str());
+        return print_vars(shell, names, |_| true, complain, io);
     }
     if names.is_empty() {
         let readonly = change.readonly == Some(true);
@@ -263,7 +272,7 @@ fn run(
         let keep = |var: &Var| {
             (!readonly || var.readonly) && (!exported || var.exported) && (!integer || var.integer)
         };
-        return print_vars(shell, names, keep, io);
+        return print_vars(shell, names, keep, None, io);
     }
     let mut status = 0;
     for arg in names {
@@ -289,7 +298,7 @@ pub fn readonly(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i3
     change.readonly = Some(true);
     change.global = true;
     if names.is_empty() {
-        return print_vars(shell, &[], |var| var.readonly, io);
+        return print_vars(shell, &[], |var| var.readonly, None, io);
     }
     run(shell, args, io, change, names)
 }

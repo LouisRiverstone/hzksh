@@ -435,6 +435,7 @@ name = "日本語"
 "{what}: not ready after {time}, giving up" = "{what}: {time} 経っても準備できず、あきらめます"
 "waitfor: {url} needs curl or wget to be checked; install one, or wait for its port with `waitfor port N`" = "waitfor: {url} の確認には curl か wget が必要です。どちらかを入れるか、`waitfor port N` でポートを待ってください"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: 正しいパターンではありません: {reason}"
+"{builtin}: {name}: not found" = "{builtin}: {name}: 見つかりません"
 
 [whole]
 "yours" = "自分のもの"

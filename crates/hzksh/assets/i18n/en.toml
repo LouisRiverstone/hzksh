@@ -436,6 +436,7 @@ messages = [
   "{what}: not ready after {time}, giving up",
   "waitfor: {url} needs curl or wget to be checked; install one, or wait for its port with `waitfor port N`",
   "hl: {pattern}: not a valid pattern: {reason}",
+  "{builtin}: {name}: not found",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
