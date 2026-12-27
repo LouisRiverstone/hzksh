@@ -1383,6 +1383,10 @@ fn interactive(shell: &mut Shell) -> i32 {
         if let Ok(mut secrets) = shared.secrets.write() {
             secrets.clone_from(&shell.secrets);
         }
+        if let Some(text) = shell.next_line.take() {
+            let cursor = text.len();
+            set_buffer(&mut editor, &LineBuffer { text, cursor });
+        }
         let read = editor::compfunc::lend(shell, || editor.read_line(prompt));
         if !matches!(read, Ok(Signal::HostCommand(_)))
             && let Ok(mut slot) = shared.snippet.lock()

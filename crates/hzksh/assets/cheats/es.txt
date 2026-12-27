@@ -1,0 +1,382 @@
+# ls
+lista todos los archivos con tamaños, también los ocultos
+los archivos cambiados más recientemente
+lista una carpeta y todo lo que contiene
+# cd
+vuelve a la carpeta anterior
+va a una carpeta dentro de tu home
+# cp
+copia una carpeta con su contenido
+copia conservando modos, dueños y fechas
+copia y pregunta antes de sobrescribir
+# mv
+renombra un archivo
+mueve sin sobrescribir lo que ya existe
+# rm
+borra una carpeta y su contenido
+borra preguntando por cada archivo
+borra archivos por nombre dentro de la carpeta
+# mkdir
+crea una carpeta y sus padres
+crea una carpeta que solo tú abres
+# ln
+crea un enlace simbólico
+apunta un enlace existente a otro lugar
+# chmod
+deja que un script se ejecute
+un archivo que solo tú lees y escribes
+una carpeta privada para ti, recursivamente
+# chown
+cambia dueño y grupo recursivamente
+cambia el dueño de un archivo
+# find
+archivos por patrón de nombre
+archivos cambiados en el último día
+archivos de más de 100 MB
+ejecuta un comando sobre lo que encuentra
+# grep
+busca en una carpeta con números de línea
+busca sin distinguir mayúsculas
+líneas que no coinciden
+cuenta las líneas que coinciden
+# sed
+reemplaza texto en un archivo
+muestra las líneas 10 a 20
+quita las líneas vacías
+# awk
+la primera columna
+suma una columna de un CSV
+líneas de más de 80 caracteres
+# cut
+columnas 1 y 3 de un CSV
+los 10 primeros caracteres de cada línea
+# sort
+ordena numéricamente
+ordena por la segunda columna del CSV
+ordena tamaños legibles, el mayor primero
+# uniq
+cuenta líneas repetidas, las más frecuentes primero
+solo las líneas repetidas
+# wc
+cuenta líneas
+cuenta palabras
+# head
+las 20 primeras líneas
+los 100 primeros bytes
+# tail
+sigue un archivo mientras crece
+las 50 últimas líneas
+todo después de la primera línea
+# cat
+muestra con números de línea
+une archivos
+# less
+sigue un archivo, Ctrl+C para desplazarte
+líneas largas sin ajuste
+# diff
+un diff unificado de dos archivos
+compara dos carpetas
+# tar
+crea un .tar.gz de una carpeta
+extrae un .tar.gz
+lista lo que contiene un archivo comprimido
+extrae en otra carpeta
+# zip
+comprime una carpeta en zip
+un zip con contraseña
+# unzip
+extrae en una carpeta
+lista lo que contiene un zip
+# gzip
+comprime y conserva el original
+descomprime
+# xz
+comprime con todos los núcleos
+descomprime
+# curl
+descarga en silencio, fallando ante errores
+guarda en un archivo
+envía JSON por POST
+solo las cabeceras de la respuesta
+# wget
+descarga, siguiendo donde se quedó
+descarga una carpeta de un sitio
+# ssh
+conecta a un host
+conecta en otro puerto
+trae aquí un puerto remoto
+entra con tu clave de ahora en adelante
+# scp
+copia un archivo a un host
+copia una carpeta desde un host
+# rsync
+sincroniza una carpeta con un host
+refleja una carpeta, borrando lo que ya no está
+muestra lo que cambiaría, sin cambiar nada
+# git
+estado corto con la rama
+los últimos commits como grafo
+añade los cambios preparados al último commit
+descarta los cambios de un archivo
+una rama nueva desde aquí
+aparta los cambios
+reescribe los tres últimos commits
+deshace el último commit, conservando sus cambios
+lo que lleva el próximo commit
+quién cambió las líneas 10 a 20
+# docker
+todos los contenedores, también los parados
+un shell desechable en un contenedor
+un shell dentro de un contenedor en marcha
+sigue el log de un contenedor
+construye una imagen con el Dockerfile de aquí
+elimina lo que no está en uso
+# docker compose
+arranca los servicios en segundo plano
+sigue el log de un servicio
+detiene y elimina los servicios
+# kubectl
+pods de todos los namespaces
+sigue el log de un deployment
+un shell en un pod
+por qué un pod no arranca
+# systemctl
+estado de un servicio y últimas líneas de su log
+reinicia un servicio
+arranca un servicio ahora y en el arranque
+servicios que fallaron
+# journalctl
+sigue el log de un servicio
+errores desde el arranque
+la última hora del log
+# ps
+procesos que más memoria usan
+encuentra un proceso por nombre
+# kill
+fuerza la parada de un proceso
+detiene procesos por su línea de comandos
+detiene todos los procesos con ese nombre
+# top
+procesos ordenados por memoria
+observa un proceso
+# df
+espacio libre de cada disco
+espacio libre donde estás
+# du
+el tamaño de cada elemento de aquí
+las carpetas más grandes de aquí
+# free
+memoria y swap en uso
+# mount
+monta un disco
+lo que está montado
+# lsblk
+discos, particiones y sus sistemas de archivos
+# ip
+direcciones de cada interfaz
+la tabla de rutas
+# ss
+puertos escuchando y sus programas
+conexiones TCP abiertas
+# ping
+cuatro pings y un resumen
+# dig
+las direcciones de un nombre
+los servidores de correo de un dominio
+pregunta a un servidor de nombres concreto
+# nc
+si un puerto está abierto
+escucha en un puerto
+# openssl
+inspecciona una conexión TLS
+lee un certificado
+bytes aleatorios en hexadecimal
+# gpg
+cifra con una contraseña
+descifra
+las claves que tienes
+# crontab
+edita tus comandos programados
+lista tus comandos programados
+# xargs
+ejecuta un comando por cada línea
+cuatro a la vez
+# tee
+ve la salida y la guarda
+añade a un archivo que necesita root
+# tr
+a mayúsculas
+quita los finales de línea de Windows
+# date
+hoy como AAAA-MM-DD
+la fecha dentro de tres días
+segundos desde 1970
+# jq
+un campo de cada elemento
+JSON a CSV
+conserva los objetos que coinciden
+# make
+compila con ocho tareas
+muestra lo que se ejecutaría
+# cargo
+una compilación optimizada
+ejecuta las pruebas que coinciden con un nombre
+lint, fallando con avisos
+# npm
+instala exactamente lo que dice el lock file
+ejecuta un script de package.json
+dependencias con versiones nuevas
+# pip
+instala las dependencias de un proyecto
+guarda lo que está instalado
+# python
+un entorno virtual aquí
+sirve esta carpeta por HTTP
+formatea JSON
+# apt
+actualiza todos los paquetes
+busca un paquete
+instala solo lo necesario
+paquetes instalados
+# dnf
+instala un paquete
+qué paquete tiene un archivo
+# pacman
+actualiza todos los paquetes
+busca en los paquetes instalados
+# sudo
+ejecuta el último comando como root
+ejecuta como otro usuario
+un shell de root
+# useradd
+un usuario con carpeta home
+añade un usuario a un grupo
+# passwd
+cambia tu contraseña
+bloquea la contraseña de un usuario
+# ssh-keygen
+un nuevo par de claves
+olvida la clave antigua de un host
+# tmux
+una nueva sesión con nombre
+vuelve a una sesión
+las sesiones en marcha
+# screen
+una nueva sesión con nombre
+retoma una sesión
+# vim
+abre en la línea 42
+compara dos archivos lado a lado
+# nano
+edita con números de línea
+# history
+comandos anteriores con una palabra
+# alias
+un nombre corto para un comando
+todos los alias definidos
+# export
+añade una carpeta al PATH
+define una variable para los programas que inicias
+# env
+todas las variables, ordenadas
+un shell con el entorno vacío
+# which
+todos los python3 del PATH
+qué es un nombre: alias, builtin o programa
+# file
+qué tipo de archivo es
+su tipo MIME y su codificación
+# stat
+tamaño, modos y fechas
+modo y dueño de cada elemento
+# touch
+crea un archivo o actualiza su fecha
+pone una fecha concreta
+# nohup
+sigue en marcha cuando cierras la sesión
+# watch
+ejecuta un comando cada dos segundos
+resalta lo que cambió
+# timeout
+detiene un comando a los diez segundos
+# seq
+números del 1 al 10
+números rellenados con ceros
+# printf
+un elemento por línea
+formatea un número
+# base64
+codifica en base64
+decodifica
+# sha256sum
+el checksum de un archivo
+comprueba archivos contra una lista
+# uname
+kernel y máquina
+# hostname
+las direcciones de esta máquina
+# lsof
+qué usa un puerto
+archivos abiertos dentro de una carpeta
+# strace
+archivos que abre un programa
+qué hace un proceso en marcha
+# iptables
+las reglas del firewall
+permite un puerto
+# ufw
+permite un puerto
+el estado del firewall
+# ffmpeg
+convierte un vídeo a MP4
+saca el audio
+corta 30 segundos desde el minuto uno
+# convert
+reduce una imagen a la mitad
+imágenes en un solo PDF
+# go
+añade los módulos que faltan y quita los que sobran
+ejecuta todas las pruebas
+compila un binario
+# node
+vuelve a ejecutar cuando cambian archivos
+ejecuta una línea de JavaScript
+# psql
+conecta a una base de datos
+lista las tablas
+# mysql
+conecta pidiendo la contraseña
+vuelca una base de datos
+# sqlite3
+lista las tablas
+una tabla a CSV
+# rg
+busca en los archivos que git no ignora
+busca solo en archivos Python
+solo los nombres de los archivos que coinciden
+# fd
+archivos por patrón, ignorando lo que git ignora
+ejecuta un comando por cada archivo
+# fzf
+elige un archivo para abrir
+busca comandos anteriores
+# htop
+solo tus procesos
+# nmap
+puertos abiertos y lo que corre en ellos
+hosts activos en una red
+# traceroute
+los saltos hasta un host
+# chgrp
+cambia el grupo recursivamente
+# split
+divide en trozos de 100 MB
+vuelve a unir los trozos
+# column
+un CSV alineado en columnas
+# rename
+renombra muchos archivos con un patrón
+# dd
+graba una imagen en un USB
+# shred
+sobrescribe un archivo y luego lo borra

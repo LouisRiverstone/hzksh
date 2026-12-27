@@ -2224,3 +2224,16 @@ fn sql_prompt_completes_tables_and_columns() {
     term.send("echo back$((1+1))\r");
     term.wait_for("back2");
 }
+
+/// `cheat` puts the example picked in the next line, to edit.
+#[test]
+fn cheat_puts_the_picked_example_in_the_next_line() {
+    let mut term = Term::start("cheat");
+    term.send("cheat tar\r");
+    term.wait_for("make a .tar.gz of a folder");
+    term.send("tf archive\r");
+    term.settle();
+    // Not run: it waits in the line. Home, then a prefix that shows it.
+    term.send("\x01echo $((6*7))\r");
+    term.wait_for("42tar -tf archive.tar");
+}
