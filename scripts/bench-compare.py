@@ -10,7 +10,13 @@ more times. Compared:
 - startup: `hzksh -i -c exit` with a fresh HOME, both binaries in turns;
 - every criterion benchmark: the best median of the saved runs;
 - scripts: `hzksh -c true` and two loops, timed in turns, and the memory
-  (peak RSS) of `hzksh -c true`.
+  (peak RSS) of `hzksh -c true`, the median of the runs.
+
+The peak RSS of `-c true` is almost all pages of the binary mapped from the
+page cache, and the kernel maps the neighbours of each page touched when
+they are cached: the same binary measures from 7.0 to 7.6 MiB from one run
+to the next. The smallest of 15 runs moved by up to 8% between two
+identical binaries; the median moves by about 1%.
 
 Startup and scripts run copies of both binaries made side by side: the
 binary the linker just wrote started up to 0.3 ms slower than a
@@ -104,7 +110,7 @@ def script_rows(binaries):
         floor = STARTUP_FLOOR_MS * 1e6 if script == "true" else 0
         rows.append((name, base, new, floor, SCRIPT_THRESHOLD))
         if all(memory):
-            base_kib, new_kib = (min(side) for side in memory)
+            base_kib, new_kib = (statistics.median(side) for side in memory)
             rows.append(("memory: -c true", base_kib * 1024, new_kib * 1024, 0, SCRIPT_THRESHOLD))
     shutil.rmtree(home, ignore_errors=True)
     return rows

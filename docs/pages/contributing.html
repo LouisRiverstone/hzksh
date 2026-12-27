@@ -36,7 +36,9 @@ bash scripts/gate.sh --slower-ok  # reports the speed without failing, for a cha
 <code>target/bench-base/&lt;tag&gt;</code> and keeps it, then runs fresh copies
 of both binaries in turns (a binary the linker just wrote starts up to 0.3 ms
 slower than a copy of it, which made every new build look slower). It fails when startup or a benchmark is more than 30% slower, or a
-script or the memory of <code>hzksh -c true</code> more than 10%. Say in the PR
+script or the memory of <code>hzksh -c true</code> (the median peak RSS of 15
+runs: a single run varies by about 8% with what the page cache holds) more
+than 10%. Say in the PR
 when you used <code>--slower-ok</code>, and why.</p>
 <p>The same change also carries:</p>
 <ul>
