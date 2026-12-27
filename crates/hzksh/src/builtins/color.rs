@@ -38,10 +38,10 @@ pub fn parse(text: &str) -> Option<Rgb> {
         };
         return Some((*r, *g, *b));
     }
-    if !text.starts_with('#')
-        && let Ok(index) = text.parse::<u8>()
-    {
-        return Some(xterm_rgb(index));
+    // Up to three bare digits are an index of the 256, never hex: `256`
+    // to `999` are out of range, not `#225566`.
+    if (1..=3).contains(&text.len()) && text.bytes().all(|byte| byte.is_ascii_digit()) {
+        return text.parse::<u8>().ok().map(xterm_rgb);
     }
     let hex = text.strip_prefix('#').unwrap_or(text);
     if !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
@@ -336,6 +336,11 @@ mod tests {
         assert_eq!(parse("rgb(255 136 0)"), Some((255, 136, 0)));
         assert_eq!(parse("208"), Some((255, 135, 0)));
         assert_eq!(parse("rgb(256, 0, 0)"), None);
+        assert_eq!(parse("255"), Some(xterm_rgb(255)));
+        assert_eq!(parse("256"), None);
+        assert_eq!(parse("999"), None);
+        assert_eq!(parse("#999"), Some((153, 153, 153)));
+        assert_eq!(parse("abc"), Some((170, 187, 204)));
         assert_eq!(parse("#12345"), None);
         assert_eq!(parse("orange"), None);
     }

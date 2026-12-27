@@ -322,7 +322,7 @@ fn hdiff_compares_files_and_reads_unified_diffs() {
     let unified = "printf -- '--- a/f\\n+++ b/f\\n@@ -1 +1 @@\\n-a\\n+b\\n' | hdiff -u -w 60";
     assert_eq!(
         String::from_utf8_lossy(&run(&dir, unified).stdout),
-        "f\n⋯\n1   - a\n  1 + b\n"
+        "f\n1   - a\n  1 + b\n"
     );
     assert_eq!(
         run(&dir, "hdiff old nope 2>/dev/null").status.code(),

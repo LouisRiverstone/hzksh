@@ -368,7 +368,8 @@ for other commands still works.</p>
 <h2 id="color">Colors</h2>
 <p><code>color '#ff8800'</code> (or <code>f80</code>,
 <code>'rgb(255, 136, 0)'</code>, or one of the 256 terminal colors by its
-number) shows a swatch beside the same color written every way:</p>
+number, 0 to 255: up to three bare digits are always that number, so
+<code>color 300</code> is refused rather than read as hex) shows a swatch beside the same color written every way:</p>
 <pre><code>#ff8800
 rgb(255, 136, 0)
 hsl(32, 100%, 50%)
