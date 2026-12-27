@@ -162,6 +162,7 @@ name = "日本語"
 "(this shell)" = "(このシェル)"
 "stop the process" = "プロセスを止める"
 "whouses: no process of yours holds a deleted file" = "whouses: 削除済みファイルを開いているあなたのプロセスはありません"
+"logs: no journald here and no log files in /var/log" = "logs: ここには journald も /var/log のログファイルもありません"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel: ポート {port} は使用中のため {local} を使います"
@@ -459,6 +460,9 @@ name = "日本語"
 "whouses: no process holds {word}" = "whouses: {word} を使っているプロセスはありません"
 "{held} is held by deleted files still open: `whouses --deleted` names the processes" = "{held} が開いたままの削除済みファイルに使われています: `whouses --deleted` でプロセスがわかります"
 "deleted files still open ({count})" = "開いたままの削除済みファイル ({count})"
+"logs: {level}: not a level (emerg, alert, crit, err, warning, notice, info, debug)" = "logs: {level}: レベルではありません (emerg, alert, crit, err, warning, notice, info, debug)"
+"logs: {when}: not a time like 30s, 10m, 2h or 1d" = "logs: {when}: 30s、10m、2h、1d のような時間ではありません"
+"logs: {pattern}: not a valid pattern: {reason}" = "logs: {pattern}: 正しいパターンではありません: {reason}"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "使い方: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -991,6 +995,8 @@ name = "日本語"
 "program" = "プログラム"
 "mapped" = "マップ"
 "`whouses --deleted` names the processes: restart or stop them" = "`whouses --deleted` でプロセスがわかります: 再起動するか止めてください"
+"Searches the system's logs: journald where systemd runs, else the files of /var/log (the unit's own, or syslog, messages and the others), as on Alpine or WSL without systemd. UNIT is a systemd unit or a program that logs to syslog; a single word that names no unit is the PATTERN, a regular expression that ignores case when it has no capital letter. -p LEVEL keeps that level and the more severe ones (emerg, alert, crit, err, warning, notice, info, debug), --since 10m only what is newer (s, m, h, d), -n the last LINES (200 without --since). Lines are painted as hl -l paints them, with the pattern in the error color; -f follows the logs until Ctrl+C." = "システムのログを検索します: systemd が動いていれば journald、なければ /var/log のファイル (ユニット自身のもの、または syslog、messages など) を読みます (Alpine や systemd のない WSL など)。UNIT は systemd のユニットか syslog に書くプログラムです。ユニット名でない 1 語は PATTERN で、大文字を含まなければ大文字小文字を区別しない正規表現です。-p LEVEL はそのレベルとより重大なもの (emerg, alert, crit, err, warning, notice, info, debug) を残し、--since 10m はそれより新しいものだけ (s, m, h, d)、-n は最後の LINES 行 (--since がなければ 200) を表示します。行は hl -l と同じように色付けされ、パターンはエラーの色になります。-f は Ctrl+C までログを追い続けます。"
+
 
 
 

@@ -298,6 +298,24 @@ biggest first, with the process and the total they keep from the disk.
 <code>disks</code> mentions it past 100 MB, and <code>hzksh clean</code> lists
 it under system.</p>
 
+<h2 id="logs">System logs</h2>
+<p><code>logs</code> searches the system's logs in one way wherever it runs:
+journald where systemd runs, and the files of <code>/var/log</code> where it
+does not, as on Alpine or WSL without systemd. <code>logs nginx</code> shows
+the unit's lines (its own files in <code>/var/log/nginx/</code>, or its
+<code>nginx[pid]:</code> lines of <code>syslog</code> or
+<code>messages</code>); a single word that names no unit is a pattern, so
+<code>logs timeout</code> searches everything. <code>-p err</code> keeps errors
+and what is worse, <code>--since 10m</code> what is newer (<code>s</code>,
+<code>m</code>, <code>h</code>, <code>d</code>), <code>-n 50</code> the last
+50 lines (200 by default without <code>--since</code>), and a pattern after
+the unit filters further:</p>
+<pre><code>logs nginx -p warning --since 1h 'upstream|timed out'
+logs -f sshd Failed</code></pre>
+<p>The lines are painted as <code>hl -l</code> paints them: the levels and
+dates in their colors, the pattern in the error color. <code>-f</code> keeps
+following until Ctrl+C, and starts over when a file is rotated.</p>
+
 <h2 id="pack">Archives, checksums and passwords</h2>
 <p><code>pack site.tar.zst public/</code> is the other way from
 <code>extract</code>: the name picks the format (<code>.tar.gz</code>,

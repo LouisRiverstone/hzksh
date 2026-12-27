@@ -44,7 +44,7 @@ fn level(words: &str) -> String {
 }
 
 /// The patterns of `-l`, each with its color.
-fn log_patterns() -> Vec<(Regex, Role)> {
+pub(crate) fn log_patterns() -> Vec<(Regex, Role)> {
     let date = concat!(
         r"\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b",
         r"|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) [ \d]\d \d{2}:\d{2}:\d{2}\b",

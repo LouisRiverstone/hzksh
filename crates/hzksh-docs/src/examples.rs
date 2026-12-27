@@ -131,6 +131,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("port", "port 3000 --kill"),
     ("ptree", "ptree node"),
     ("whouses", "whouses /mnt/usb"),
+    ("logs", "logs nginx -p err --since 1h"),
     ("remind", "remind 10m 'coffee'"),
     ("later", "later 5m make deploy"),
     ("timer", "timer 25m 'take a break'"),
