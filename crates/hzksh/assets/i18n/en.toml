@@ -485,6 +485,8 @@ messages = [
   "gbisect: about {steps} steps left · {commit}",
   "gbisect: the first bad commit is {hash}",
   "gbisect: back on {branch}",
+  "gblame: git cannot blame {file}",
+  "gblame: nothing before {short}: the line starts there",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -1046,4 +1048,6 @@ whole = [
   "is this commit good?",
   "gbisect: only skipped commits are left; the first bad one is among them",
   "gbisect: stopped",
+  "copy hash",
+  "not committed yet",
 ]

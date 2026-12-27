@@ -8,6 +8,7 @@
 
 mod aliases;
 mod bisect;
+mod blame;
 mod conflicts;
 mod picker;
 mod staging;
@@ -45,6 +46,7 @@ impl Plugin for Git {
         registry.command("gconf", conflicts::Conflicts);
         registry.command("gwt", worktree::Worktrees);
         registry.command("gbisect", bisect::Bisect);
+        registry.command("gblame", blame::Blame);
         Ok(())
     }
 }

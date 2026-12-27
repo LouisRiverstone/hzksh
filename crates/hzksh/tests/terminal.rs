@@ -1581,6 +1581,39 @@ fn gbisect_finds_the_bad_commit_and_always_goes_back() {
     );
 }
 
+/// `gblame` lists each line with its commit; Enter goes to the file as it
+/// was before that commit.
+#[test]
+fn gblame_lists_lines_and_goes_back_before_a_commit() {
+    let mut term = Term::start("gblame");
+    let keys = |term: &mut Term, keys: &str| {
+        term.send(keys);
+        term.read(Duration::from_millis(300));
+    };
+    term.run(
+        "export GIT_PAGER=cat GIT_AUTHOR_EMAIL=a@b GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@b; \
+         mkdir \"$HOME/r\" && cd \"$HOME/r\" && git init -q -b main && printf 'one\\nlower\\n' > f.txt && git add f.txt \
+         && GIT_AUTHOR_NAME=Ana git commit -qm first && printf 'one\\nUPPER\\n' > f.txt && GIT_AUTHOR_NAME=Bia git commit -qam second \
+         && echo made$((1+1))",
+        "made2",
+    );
+    keys(&mut term, "gblame f.txt\r");
+    term.wait_for("Bia · ");
+    for c in "UPPER".chars() {
+        keys(&mut term, &c.to_string());
+    }
+    keys(&mut term, "\r");
+    term.wait_for("f.txt @ ");
+    term.wait_for("lower");
+    keys(&mut term, "\r");
+    term.wait_for("the line starts there");
+    keys(&mut term, "\x1b");
+    term.run(
+        "gblame f.txt | grep -c Bia; echo piped$((1+1))",
+        "1\r\npiped2",
+    );
+}
+
 /// `remind` speaks up at the prompt when it is due; `later` runs its
 /// command then, and `later list` shows only what is still waiting.
 #[test]
