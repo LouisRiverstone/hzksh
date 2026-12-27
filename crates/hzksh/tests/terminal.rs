@@ -1541,6 +1541,46 @@ fn gwt_makes_enters_and_removes_worktrees() {
     term.run("echo back-$(basename \"$PWD\")", "back-app");
 }
 
+/// `gbisect` finds the commit that broke a check, and goes back to the
+/// branch it started from when it is done, and on Ctrl+C both while the
+/// check runs and while it asks.
+#[test]
+fn gbisect_finds_the_bad_commit_and_always_goes_back() {
+    let mut term = Term::start("gbisect");
+    term.run(
+        "export GIT_PAGER=cat GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@b GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@b; \
+         mkdir \"$HOME/r\" && cd \"$HOME/r\" && git init -q -b main \
+         && for n in 1 2 3 4 5 6 7 8; do if [ $n -ge 5 ]; then echo bad > v; else echo fine > v; fi; echo $n > n; git add .; git commit -qm \"step $n\"; done \
+         && first=$(git rev-list --max-parents=0 HEAD) && echo made$((1+1))",
+        "made2",
+    );
+    term.send("gbisect $first HEAD -- grep -q fine v\r");
+    term.wait_for("steps left");
+    term.wait_for("the first bad commit is");
+    term.wait_for("    step 5");
+    term.wait_for("back on main");
+    term.run("echo at-$(git branch --show-current)-$(cat n)", "at-main-8");
+    term.send("gbisect $first HEAD -- sleep 30\r");
+    term.wait_for("steps left");
+    term.read(Duration::from_millis(500));
+    term.send("\x03");
+    term.wait_for("gbisect: stopped");
+    term.wait_for("back on main");
+    term.run(
+        "echo still-$(git branch --show-current)-$(cat n)",
+        "still-main-8",
+    );
+    term.send("gbisect $first HEAD\r");
+    term.wait_for("is this commit good?");
+    term.read(Duration::from_millis(300));
+    term.send("\x03");
+    term.wait_for("back on main");
+    term.run(
+        "git bisect log >/dev/null 2>&1 || echo none-$(git branch --show-current)",
+        "none-main",
+    );
+}
+
 /// `remind` speaks up at the prompt when it is due; `later` runs its
 /// command then, and `later list` shows only what is still waiting.
 #[test]

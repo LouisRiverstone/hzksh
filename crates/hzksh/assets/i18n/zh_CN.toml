@@ -481,6 +481,9 @@ name = "简体中文"
 "pomodoro {id}: focus {focus}, break {rest}, a long break of {long} after every 4; pomodoro stop ends it" = "pomodoro {id}：专注 {focus}，休息 {rest}，每 4 次后长休息 {long}；pomodoro stop 可结束它"
 "{phase}, {left} left (cycle {cycle} of 4)" = "{phase}，剩余 {left}（第 {cycle}/4 轮）"
 "{count} cycles, {time} of focus" = "{count} 轮，专注 {time}"
+"gbisect: about {steps} steps left · {commit}" = "gbisect: 大约还剩 {steps} 步 · {commit}"
+"gbisect: the first bad commit is {hash}" = "gbisect: 第一个坏提交是 {hash}"
+"gbisect: back on {branch}" = "gbisect: 已回到 {branch}"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "用法：tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -1038,6 +1041,13 @@ name = "简体中文"
 "this week" = "本周"
 "Focus and break in turn (25m/5m by default) in the background, with a long break after every fourth focus (three breaks long unless given); each change rings the bell and says the new phase at the prompt and on the desktop. Run again, it shows the phase and the time left; stop ends it, stats shows the cycles of today and of this week. The pomodoro segment shows the phase and the time left." = "在后台交替进行专注和休息（默认 25m/5m），每第四次专注后有一次长休息（未指定时为三次休息的长度）；每次切换都会响铃，并在提示符和桌面上显示新阶段。再次运行会显示当前阶段和剩余时间；stop 结束它，stats 显示今天和本周的轮数。pomodoro 段显示阶段和剩余时间。"
 "Lists the notices the shell showed, newest first: timer, remind, later, waitfor, pomodoro and the end of a long command, each with when, what made it and its status. Enter runs again the command that made the notice; piped, prints them. The last 200 are kept." = "按从新到旧列出 shell 显示过的通知：timer、remind、later、waitfor、pomodoro 以及长命令的结束，每条都带时间、来源和状态。Enter 会再次运行产生该通知的命令；在管道中则打印列表。保留最近 200 条。"
+"gbisect: not in a git repository" = "gbisect: 不在 git 仓库中"
+"usage: gbisect GOOD BAD [-- COMMAND...]" = "用法：gbisect GOOD BAD [-- COMMAND...]"
+"gbisect: a bisection is already under way; git bisect reset ends it" = "gbisect: 已有一次 bisect 在进行；git bisect reset 可以结束它"
+"gbisect: there are changes not committed; commit or stash them first" = "gbisect: 有未提交的改动；请先 commit 或 stash"
+"is this commit good?" = "这个提交是好的吗？"
+"gbisect: only skipped commits are left; the first bad one is among them" = "gbisect: 只剩跳过的提交；第一个坏提交在其中"
+"gbisect: stopped" = "gbisect: 已停止"
 
 
 

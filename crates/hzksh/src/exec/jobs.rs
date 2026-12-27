@@ -72,6 +72,25 @@ pub fn catching_interrupts<T>(body: impl FnOnce() -> T) -> T {
     result
 }
 
+/// Runs `body` with Ctrl+C noted and breaking off a read that waits (no
+/// `SA_RESTART`): a question waiting for its answer gives up at once
+/// instead of after Enter.
+pub fn interrupting_reads<T>(body: impl FnOnce() -> T) -> T {
+    let action = SigAction::new(
+        SigHandler::Handler(on_interrupt),
+        SaFlags::empty(),
+        SigSet::empty(),
+    );
+    // SAFETY: the handler only stores to an atomic.
+    let before = unsafe { sigaction(Signal::SIGINT, &action) }.ok();
+    let result = body();
+    if let Some(before) = before {
+        // SAFETY: puts back the disposition read above.
+        let _ = unsafe { sigaction(Signal::SIGINT, &before) };
+    }
+    result
+}
+
 /// Exit status reported for a job stopped by Ctrl+Z (128 + SIGTSTP).
 pub const STATUS_STOPPED: i32 = 128 + Signal::SIGTSTP as i32;
 
