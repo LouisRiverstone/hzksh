@@ -7,7 +7,7 @@ use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
 
 /// One CSV line split on `separator`, `"a ""b"""` read as `a "b"`.
-fn split_quoted(line: &str, separator: char) -> Vec<String> {
+pub fn split_quoted(line: &str, separator: char) -> Vec<String> {
     let mut fields = Vec::new();
     let mut field = String::new();
     let mut quoted = false;

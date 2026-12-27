@@ -45,6 +45,7 @@ pub mod scratch;
 mod serve;
 mod sizes;
 pub mod snip;
+mod sql;
 mod sshp;
 mod stopwatch;
 mod suggest;
@@ -104,7 +105,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 140] = [
+    let core: [(&'static str, crate::shell::Builtin); 141] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -200,6 +201,7 @@ pub fn install(shell: &mut Shell) {
         ("each", each::each),
         ("serve", serve::serve),
         ("http", http::http),
+        ("sql", sql::sql),
         ("qr", serve::qr),
         // Run by the executor (`crate::vault::inject`); here for `type` and `help`.
         ("with", |_, _, _| {

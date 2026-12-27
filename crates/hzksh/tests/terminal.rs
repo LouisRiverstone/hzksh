@@ -2199,3 +2199,28 @@ fn http_shows_the_answer_and_keeps_secret_headers_out_of_history() {
         "{sent}"
     );
 }
+
+/// `sql FILE` without a query opens a prompt where Tab knows the tables
+/// and columns.
+#[test]
+fn sql_prompt_completes_tables_and_columns() {
+    let mut term = Term::start("sqlprompt");
+    std::fs::write(
+        term.home.join("fruits.csv"),
+        "name,price\napple,1000\npear,234\n",
+    )
+    .unwrap();
+    term.send("cd ~ && sql fruits.csv\r");
+    term.wait_for(".quit");
+    // One match: Tab completes it in place.
+    term.send("select sum(pri\t");
+    term.settle();
+    term.send("\x08) as total from fru\t");
+    term.settle();
+    term.send("\r");
+    term.wait_for("1234");
+    term.send(".quit\r");
+    term.settle();
+    term.send("echo back$((1+1))\r");
+    term.wait_for("back2");
+}
