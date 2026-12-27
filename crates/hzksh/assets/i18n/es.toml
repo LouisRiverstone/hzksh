@@ -484,6 +484,8 @@ name = "español"
 "gbisect: about {steps} steps left · {commit}" = "gbisect: quedan unos {steps} pasos · {commit}"
 "gbisect: the first bad commit is {hash}" = "gbisect: el primer commit malo es {hash}"
 "gbisect: back on {branch}" = "gbisect: de vuelta en {branch}"
+"gblame: git cannot blame {file}" = "gblame: git no puede hacer blame de {file}"
+"gblame: nothing before {short}: the line starts there" = "gblame: nada antes de {short}: la línea empieza ahí"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "uso: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -1048,6 +1050,8 @@ name = "español"
 "is this commit good?" = "¿este commit está bien?"
 "gbisect: only skipped commits are left; the first bad one is among them" = "gbisect: solo quedan commits saltados; el primero malo está entre ellos"
 "gbisect: stopped" = "gbisect: detenido"
+"copy hash" = "copiar hash"
+"not committed yet" = "aún sin commit"
 
 
 

@@ -484,6 +484,8 @@ name = "简体中文"
 "gbisect: about {steps} steps left · {commit}" = "gbisect: 大约还剩 {steps} 步 · {commit}"
 "gbisect: the first bad commit is {hash}" = "gbisect: 第一个坏提交是 {hash}"
 "gbisect: back on {branch}" = "gbisect: 已回到 {branch}"
+"gblame: git cannot blame {file}" = "gblame: git 无法对 {file} 执行 blame"
+"gblame: nothing before {short}: the line starts there" = "gblame: {short} 之前没有内容：这一行从那里开始"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "用法：tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -1048,6 +1050,8 @@ name = "简体中文"
 "is this commit good?" = "这个提交是好的吗？"
 "gbisect: only skipped commits are left; the first bad one is among them" = "gbisect: 只剩跳过的提交；第一个坏提交在其中"
 "gbisect: stopped" = "gbisect: 已停止"
+"copy hash" = "复制哈希"
+"not committed yet" = "尚未提交"
 
 
 

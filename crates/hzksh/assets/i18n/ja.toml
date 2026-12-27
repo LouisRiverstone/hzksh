@@ -484,6 +484,8 @@ name = "日本語"
 "gbisect: about {steps} steps left · {commit}" = "gbisect: 残り約 {steps} ステップ · {commit}"
 "gbisect: the first bad commit is {hash}" = "gbisect: 最初の悪いコミットは {hash} です"
 "gbisect: back on {branch}" = "gbisect: {branch} に戻りました"
+"gblame: git cannot blame {file}" = "gblame: git は {file} の blame ができません"
+"gblame: nothing before {short}: the line starts there" = "gblame: {short} より前はありません。この行はそこで始まります"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "使い方: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -1048,6 +1050,8 @@ name = "日本語"
 "is this commit good?" = "このコミットは正常ですか?"
 "gbisect: only skipped commits are left; the first bad one is among them" = "gbisect: 残りはスキップしたコミットだけです。最初の悪いコミットはその中にあります"
 "gbisect: stopped" = "gbisect: 中止しました"
+"copy hash" = "ハッシュをコピー"
+"not committed yet" = "まだコミットされていません"
 
 
 
