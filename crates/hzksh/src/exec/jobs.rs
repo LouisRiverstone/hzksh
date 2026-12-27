@@ -305,11 +305,16 @@ pub fn run_foreground(
 static HANGUP_GROUPS: [std::sync::atomic::AtomicI32; 64] =
     [const { std::sync::atomic::AtomicI32::new(0) }; 64];
 
+/// Children outside the job table to hang up too (completion functions,
+/// tunnels): apart from [`HANGUP_GROUPS`], which [`publish`] rewrites whole.
+static EXTRA_HANGUP_GROUPS: [std::sync::atomic::AtomicI32; 32] =
+    [const { std::sync::atomic::AtomicI32::new(0) }; 32];
+
 /// Also hangs up `group`, a child outside the job table, until the returned
 /// value drops.
 pub fn also_hang_up(group: Pid) -> HangUpToo {
     use std::sync::atomic::Ordering::Relaxed;
-    let slot = HANGUP_GROUPS.iter().find(|slot| {
+    let slot = EXTRA_HANGUP_GROUPS.iter().find(|slot| {
         slot.compare_exchange(0, group.as_raw(), Relaxed, Relaxed)
             .is_ok()
     });
@@ -345,7 +350,7 @@ pub fn publish(table: &JobTable) {
 /// `SIGHUP` (and `SIGCONT`, so a stopped one acts on it), then the shell
 /// ends the way the signal would end it. Only async-signal-safe calls.
 extern "C" fn on_hangup(_: nix::libc::c_int) {
-    for slot in &HANGUP_GROUPS {
+    for slot in HANGUP_GROUPS.iter().chain(&EXTRA_HANGUP_GROUPS) {
         let group = slot.load(std::sync::atomic::Ordering::Relaxed);
         if group > 0 {
             // SAFETY: kill, signal and raise are async-signal-safe.

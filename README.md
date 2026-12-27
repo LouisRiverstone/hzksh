@@ -241,7 +241,10 @@ beside them; nothing else on the host changes. `--rc` also takes
 `~/.hzkshrc`, `--clean` removes the folder, and when a step fails the host's
 own shell opens instead. `sshp` picks a host to connect to, the most used
 first, from `~/.ssh/config` (with its `Include` files), `known_hosts` and the
-history; Enter runs `ssh`, Alt+S `hzksh ssh`.
+history; Enter runs `ssh`, Alt+S `hzksh ssh`. `tunnel 5432@db` forwards db's port 5432 to
+localhost:5432 with `ssh -N -L` in the background (a free port when that one
+is taken); `tunnel list` shows them, `tunnel close N` closes one, and they
+close with the shell unless opened with `--keep`.
 
 Under WSL, hzksh speaks Windows' display language when Linux is left in
 `C.UTF-8`, and `hzksh doctor` compares the time zones. Windows programs come after the Linux commands in Tab and step

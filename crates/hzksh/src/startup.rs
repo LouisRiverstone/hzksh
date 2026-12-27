@@ -720,6 +720,7 @@ fn finish(shell: &mut Shell, status: i32) -> i32 {
     let status = shell.exit_requested.take().unwrap_or(status);
     shell.last_status = status;
     crate::builtins::trap::run_exit(shell, &crate::exec::redirect::Streams::inherit());
+    crate::builtins::tunnel::close_on_exit(shell);
     shell.exit_requested.unwrap_or(status)
 }
 

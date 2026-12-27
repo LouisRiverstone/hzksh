@@ -523,6 +523,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Lists the ssh hosts, the ones connected to most first: Host lines of ~/.ssh/config and the files its Include lines name, the names in ~/.ssh/known_hosts (hashed ones have none) and the hosts the history connected to. Enter runs ssh HOST, Alt+S runs hzksh ssh HOST. Tab after ssh, scp and rsync offers the same hosts. Piped, prints them.",
     ),
     (
+        "tunnel",
+        "tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]",
+        "Opens ssh -N -L LOCAL:localhost:PORT HOST in the background: tunnel 5432@db makes db's port 5432 localhost:5432 here. A taken local port gives way to a free one; without @HOST, the hosts of sshp are offered. ssh needs a key or ssh-agent for the host. tunnel list shows the open ones with their ports and age, tunnel close N closes one and tunnel close all of them. They close with the shell, unless opened with --keep.",
+    ),
+    (
         "port",
         "port number [--kill] [--udp]",
         "Shows what listens on the port: command, pid and folder, and asks whether to stop it; --kill stops it without asking.",

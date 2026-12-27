@@ -127,6 +127,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("unmark", "unmark work"),
     ("with", "with OPENAI_API_KEY -- python ask.py"),
     ("sshp", "sshp prod"),
+    ("tunnel", "tunnel 5432@db"),
     ("port", "port 3000 --kill"),
     ("remind", "remind 10m 'coffee'"),
     ("later", "later 5m make deploy"),

@@ -2,6 +2,8 @@
 # `phrases` are replaced wherever they appear; `messages` are whole lines with {fields}.
 
 phrases = [
+  "tunnel: ssh is not installed (openssh-client)",
+  "no message; tunnel needs a key or ssh-agent for the host (ssh-copy-id HOST)",
   "gconf: not in a git repository",
   "secret (base32 or otpauth:// URL, not shown): ",
   "otp: no place to keep the secret: install pass (with pass init) or secret-tool (libsecret-tools)",
@@ -158,6 +160,12 @@ phrases = [
 ]
 
 messages = [
+  "tunnel: port {port} is taken, using {local}",
+  "tunnel: ssh to {host} ended: {reason}",
+  "tunnel {id}: ssh to {host} ended: {reason}",
+  "tunnel {id}: localhost:{local} -> {host}:{remote}",
+  "tunnel: no tunnel {id}",
+  "tunnel {id} closed",
   "new: {name} already exists; it was left as it is",
   "created {name} from the {key} template",
   "created {name}, empty: no template for it",
@@ -441,6 +449,10 @@ messages = [
 
 # Whole lines only: titles, labels and the descriptions of `help`.
 whole = [
+  "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]",
+  "no tunnels open",
+  "kept after exit",
+  "Opens ssh -N -L LOCAL:localhost:PORT HOST in the background: tunnel 5432@db makes db's port 5432 localhost:5432 here. A taken local port gives way to a free one; without @HOST, the hosts of sshp are offered. ssh needs a key or ssh-agent for the host. tunnel list shows the open ones with their ports and age, tunnel close N closes one and tunnel close all of them. They close with the shell, unless opened with --keep.",
   "yours",
   "Makes each FILE from a template chosen by its name (Dockerfile, Makefile, .editorconfig, .gitignore) or its extension (.sh, .bash, .py, .rs, .go, .html); a script starts with its shebang and set -eu and can run, {{name}} becomes the file's name. Templates in ~/.config/hzksh/templates add to these or replace them: templates/Dockerfile for files named so, templates/sh for every .sh. A file that exists is never touched. new --list shows the templates.",
   "Converts data between JSON, TOML, YAML and .env, read from FILE or from standard input: conv config.toml -t json, conv -f json -t toml. The input's format comes from -f or the file's name. YAML is the kind configuration files use: mappings, lists, scalars, comments and | or > blocks, without anchors, aliases or tags. A text that does not parse says the line and column. JSON goes out in the theme's colors on a terminal.",

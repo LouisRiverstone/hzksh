@@ -178,3 +178,18 @@ hosts the history connected to with <code>ssh</code>, <code>scp</code>,
 <code>ssh HOST</code> and Alt+S <code>hzksh ssh HOST</code>. Tab after
 <code>ssh</code>, <code>scp</code> and <code>rsync</code> offers the same
 hosts from the files.</p>
+<h3 id="tunnel">Tunnels</h3>
+<p><code>tunnel 5432@db</code> runs <code>ssh -N -L 5432:localhost:5432 db</code>
+in the background, so the database that listens on port 5432 of
+<code>db</code> answers on <code>localhost:5432</code> here.
+<code>tunnel 15432:5432@db</code> picks the local port; when it is taken, the
+next free one is used and the line says which. Without <code>@HOST</code>,
+at a terminal, the hosts of <code>sshp</code> are offered. ssh runs without
+asking anything, so the host needs a key or <code>ssh-agent</code>
+(<code>ssh-copy-id db</code> once); when ssh gives up, its last message is
+shown.</p>
+<p><code>tunnel list</code> shows the open tunnels with their ports and how
+long they have been open, <code>tunnel close 2</code> closes one and
+<code>tunnel close</code> all of them. They close when the shell ends, also
+when its terminal is closed; <code>--keep</code> leaves one open after
+that.</p>
