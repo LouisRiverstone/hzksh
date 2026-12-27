@@ -1,5 +1,5 @@
 //! What the system says about itself in `/proc`, `/sys` and `/etc`, read
-//! without running programs, for `sysinfo`, `net`, `disks` and `ptree`. Every file
+//! without running programs, for `sysinfo`, `net`, `disks`, `ptree` and `whouses`. Every file
 //! is read below a [`Root`], `/` on a real system and a folder in tests.
 
 use std::path::{Path, PathBuf};
@@ -499,16 +499,8 @@ impl Root {
 
     /// Every process that can be read, by pid.
     pub fn processes(&self) -> Vec<Task> {
-        let mut pids: Vec<u32> = std::fs::read_dir(self.path("/proc"))
-            .map(|entries| {
-                entries
-                    .filter_map(Result::ok)
-                    .filter_map(|entry| entry.file_name().to_str()?.parse().ok())
-                    .collect()
-            })
-            .unwrap_or_default();
-        pids.sort_unstable();
-        pids.into_iter()
+        self.pids()
+            .into_iter()
             .filter_map(|pid| self.process(pid))
             .collect()
     }
@@ -518,6 +510,167 @@ impl Root {
         let text = self.read("/proc/uptime")?;
         text.split_whitespace().next()?.parse().ok()
     }
+}
+
+/// How a process holds a path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hold {
+    /// An open file descriptor.
+    Fd(u32),
+    /// Its current folder.
+    Cwd,
+    /// The root it sees (`chroot`).
+    Root,
+    /// The program it runs.
+    Exe,
+    /// A library or file mapped in its memory.
+    Mapped,
+}
+
+/// A file deleted while a process still holds it open: its space is only
+/// given back when the process closes it or ends.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Deleted {
+    pub pid: u32,
+    pub name: String,
+    pub fd: u32,
+    /// Where it was, without the kernel's ` (deleted)`.
+    pub path: String,
+    pub bytes: u64,
+    /// Device and inode: the same file held twice takes its space once.
+    pub file: (u64, u64),
+}
+
+/// The marker the kernel puts after the path of a deleted file.
+const DELETED: &str = " (deleted)";
+
+impl Root {
+    /// The pids in `/proc`, in order.
+    pub fn pids(&self) -> Vec<u32> {
+        let mut pids: Vec<u32> = std::fs::read_dir(self.path("/proc"))
+            .map(|entries| {
+                entries
+                    .filter_map(Result::ok)
+                    .filter_map(|entry| entry.file_name().to_str()?.parse().ok())
+                    .collect()
+            })
+            .unwrap_or_default();
+        pids.sort_unstable();
+        pids
+    }
+
+    /// What process `pid` holds, with how: its open files (as the kernel
+    /// names them: `socket:[123]`, `/path (deleted)`), folder, root,
+    /// program and mapped files. `None` when its files cannot be read: a
+    /// process of another user, or one that ended.
+    pub fn holds(&self, pid: u32) -> Option<Vec<(Hold, String)>> {
+        let dir = format!("/proc/{pid}");
+        let link = |name: &str| {
+            std::fs::read_link(self.path(&format!("{dir}/{name}")))
+                .ok()
+                .map(|target| target.to_string_lossy().into_owned())
+        };
+        let fds = std::fs::read_dir(self.path(&format!("{dir}/fd"))).ok()?;
+        let mut found: Vec<(Hold, String)> = fds
+            .filter_map(Result::ok)
+            .filter_map(|entry| {
+                let fd: u32 = entry.file_name().to_str()?.parse().ok()?;
+                let target = std::fs::read_link(entry.path()).ok()?;
+                Some((Hold::Fd(fd), target.to_string_lossy().into_owned()))
+            })
+            .collect();
+        found.sort_by_key(|(hold, _)| match hold {
+            Hold::Fd(fd) => *fd,
+            _ => 0,
+        });
+        for (hold, name) in [(Hold::Cwd, "cwd"), (Hold::Root, "root"), (Hold::Exe, "exe")] {
+            found.extend(link(name).map(|target| (hold, target)));
+        }
+        let maps = self.read(&format!("{dir}/maps")).unwrap_or_default();
+        let mut mapped: Vec<String> = maps
+            .lines()
+            .filter_map(|line| {
+                let path = line.split_whitespace().nth(5)?;
+                // The rest of the line: a path may hold spaces.
+                let at = line.find(path)?;
+                path.starts_with('/').then(|| line[at..].to_owned())
+            })
+            .collect();
+        mapped.dedup();
+        found.extend(mapped.into_iter().map(|path| (Hold::Mapped, path)));
+        Some(found)
+    }
+
+    /// The socket inodes listening on `port` over TCP or bound to it over
+    /// UDP, IPv4 and IPv6.
+    pub fn sockets_on(&self, port: u16) -> Vec<u64> {
+        let mut inodes = Vec::new();
+        for (table, tcp) in [
+            ("tcp", true),
+            ("tcp6", true),
+            ("udp", false),
+            ("udp6", false),
+        ] {
+            if let Some(text) = self.read(&format!("/proc/net/{table}")) {
+                inodes.extend(crate::procs::sockets_on(&text, port, tcp));
+            }
+        }
+        inodes.retain(|inode| *inode != 0);
+        inodes.sort_unstable();
+        inodes.dedup();
+        inodes
+    }
+
+    /// The deleted files the readable processes still hold open, biggest
+    /// first.
+    pub fn deleted_open(&self) -> Vec<Deleted> {
+        use std::os::unix::fs::MetadataExt;
+        let mut found = Vec::new();
+        for pid in self.pids() {
+            let Some(holds) = self.holds(pid) else {
+                continue;
+            };
+            for (hold, target) in holds {
+                let Hold::Fd(fd) = hold else {
+                    continue;
+                };
+                let Some(path) = target.strip_suffix(DELETED) else {
+                    continue;
+                };
+                // Memory that never was a file: `/memfd:name (deleted)`.
+                if !path.starts_with('/') || path.starts_with("/memfd:") {
+                    continue;
+                }
+                let Ok(meta) = std::fs::metadata(self.path(&format!("/proc/{pid}/fd/{fd}"))) else {
+                    continue;
+                };
+                if !meta.is_file() {
+                    continue;
+                }
+                let name = self.process(pid).map(|task| task.name).unwrap_or_default();
+                found.push(Deleted {
+                    pid,
+                    name,
+                    fd,
+                    path: path.to_owned(),
+                    bytes: meta.blocks() * 512,
+                    file: (meta.dev(), meta.ino()),
+                });
+            }
+        }
+        found.sort_by(|a, b| b.bytes.cmp(&a.bytes).then(a.pid.cmp(&b.pid)));
+        found
+    }
+}
+
+/// The space `files` take on disk, each file once.
+pub fn deleted_bytes(files: &[Deleted]) -> u64 {
+    let mut seen = std::collections::HashSet::new();
+    files
+        .iter()
+        .filter(|file| seen.insert(file.file))
+        .map(|file| file.bytes)
+        .sum()
 }
 
 /// A fake `/` with `files` written in it; the caller removes the folder.
@@ -628,6 +781,71 @@ mod tests {
         assert_eq!(node.memory, 3 * crate::procs::page_size());
         assert!((node.cpu - 5.0).abs() < 0.1, "{}", node.cpu);
         assert!(root.process(99).is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn what_a_process_holds_is_read_below_the_root() {
+        let (root, dir) = fake(
+            "holds",
+            &[
+                (
+                    "/proc/5/stat",
+                    "5 (node) S 1 5 5 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 1 0",
+                ),
+                (
+                    "/proc/5/maps",
+                    "7f00-7f01 r-xp 00000000 08:01 12 /usr/lib/libc.so.6\n\
+                     7f01-7f02 r--p 00001000 08:01 12 /usr/lib/libc.so.6\n\
+                     7f02-7f03 rw-p 00000000 00:00 0 [heap]\n\
+                     7f03-7f04 r--p 00000000 08:01 13 /home/me/my data.bin\n",
+                ),
+                (
+                    "/proc/6/stat",
+                    "6 (other) S 1 6 6 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 1 0",
+                ),
+                (
+                    "/proc/net/tcp",
+                    "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n\
+                     0: 00000000:0BB8 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 777 1\n\
+                     1: 0100007F:0BB8 0100007F:9000 01 00000000:00000000 00:00000000 00000000  1000        0 778 1\n",
+                ),
+                ("/held/big.log (deleted)", &"x".repeat(9000)),
+            ],
+        );
+        let fd = dir.join("proc/5/fd");
+        std::fs::create_dir_all(&fd).unwrap();
+        let held = dir.join("held/big.log (deleted)");
+        std::os::unix::fs::symlink("socket:[777]", fd.join("3")).unwrap();
+        std::os::unix::fs::symlink("/home/me/app/log.txt", fd.join("10")).unwrap();
+        std::os::unix::fs::symlink(&held, fd.join("4")).unwrap();
+        std::os::unix::fs::symlink(&held, fd.join("5")).unwrap();
+        std::os::unix::fs::symlink("/memfd:jit (deleted)", fd.join("6")).unwrap();
+        std::os::unix::fs::symlink("/home/me/app", dir.join("proc/5/cwd")).unwrap();
+        let holds = root.holds(5).unwrap();
+        assert_eq!(holds[0], (Hold::Fd(3), "socket:[777]".to_owned()));
+        assert_eq!(holds[4], (Hold::Fd(10), "/home/me/app/log.txt".to_owned()));
+        assert!(holds.contains(&(Hold::Cwd, "/home/me/app".to_owned())));
+        let mapped: Vec<&str> = holds
+            .iter()
+            .filter(|(hold, _)| *hold == Hold::Mapped)
+            .map(|(_, path)| path.as_str())
+            .collect();
+        assert_eq!(mapped, ["/usr/lib/libc.so.6", "/home/me/my data.bin"]);
+        // Another user's: its files cannot be read.
+        assert!(root.holds(6).is_none());
+        // Only the one listening, not the connection on the same port.
+        assert_eq!(root.sockets_on(3000), [777]);
+        let deleted = root.deleted_open();
+        assert_eq!(deleted.len(), 2);
+        assert_eq!(
+            deleted[0].path,
+            held.to_string_lossy().trim_end_matches(" (deleted)")
+        );
+        assert_eq!((deleted[0].pid, deleted[0].name.as_str()), (5, "node"));
+        // Held twice, counted once.
+        assert_eq!(deleted_bytes(&deleted), deleted[0].bytes);
+        assert!(deleted[0].bytes >= 9000);
         let _ = std::fs::remove_dir_all(dir);
     }
 

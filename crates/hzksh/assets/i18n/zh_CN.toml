@@ -161,6 +161,7 @@ name = "简体中文"
 "ptree: that is this shell" = "ptree：那就是当前 shell"
 "(this shell)" = "（当前 shell）"
 "stop the process" = "停止进程"
+"whouses: no process of yours holds a deleted file" = "whouses：你的进程都没有持有已删除的文件"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel：端口 {port} 已被占用，改用 {local}"
@@ -452,6 +453,12 @@ name = "简体中文"
 "ptree: no process matches {name}" = "ptree：没有匹配 {name} 的进程"
 "stop {name} ({pid})? [y/N]" = "停止 {name}（{pid}）？[y/N]"
 "stop {name} ({pid})? y: only it, b: with the {count} below it [y/b/N]" = "停止 {name}（{pid}）？y：只停它，b：连同其下的 {count} 个 [y/b/N]"
+"{total} held by deleted files: closing or restarting these processes gives it back" = "已删除的文件占用 {total}：关闭或重启这些进程即可释放"
+"whouses: {word}: no such file, folder or port" = "whouses：{word}：没有这样的文件、文件夹或端口"
+"whouses: no process of yours holds {word}; other users' processes cannot be read without root" = "whouses：你的进程都没有占用 {word}；其他用户的进程需要 root 才能读取"
+"whouses: no process holds {word}" = "whouses：没有进程占用 {word}"
+"{held} is held by deleted files still open: `whouses --deleted` names the processes" = "{held} 被仍打开的已删除文件占用：`whouses --deleted` 会列出这些进程"
+"deleted files still open ({count})" = "仍打开的已删除文件（{count}）"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "用法：tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -979,6 +986,14 @@ name = "简体中文"
 "needs gh for GitHub or glab for GitLab, installed and logged in" = "需要 GitHub 的 gh 或 GitLab 的 glab，已安装并已登录"
 "no open pull requests" = "没有打开的拉取请求"
 "Shows the processes as a tree with CPU and memory, read from /proc: all of them without kernel threads, the branch of PID, or the branches of the processes whose name or command line holds NAME. Enter prints the pid, Del stops the process or its whole branch (TERM, then KILL after 3 s) after asking. PID 1, this shell and the processes it runs under are never stopped. Piped, prints the tree." = "以树形显示进程及其 CPU 和内存（读取自 /proc）：不含内核线程的全部进程、PID 的分支，或名称或命令行包含 NAME 的进程的分支。Enter 输出 pid，Del 在询问后停止该进程或其整个分支（先 TERM，3 秒后 KILL）。PID 1、当前 shell 及其所在的上级进程永远不会被停止。在管道中输出树。"
+"Says which process holds FILE open, listens on PORT (a number that names no file here, or :N) or keeps FOLDER from being unmounted (an open file, its current folder, its program or a mapped file below it), with pid, name and how, read from /proc/*/fd and /proc/net. Other users' processes need root to be read. --deleted lists the deleted files still held open, biggest first, and the space they keep taking until those processes close them or end; disks and hzksh clean mention it too." = "显示哪个进程打开着 FILE、在 PORT 上监听（此处不是文件名的数字，或 :N），或使 FOLDER 无法卸载（其下打开的文件、当前文件夹、程序或映射的文件），并给出 pid、名称和占用方式，读取自 /proc/*/fd 和 /proc/net。其他用户的进程需要 root 才能读取。--deleted 按大小列出仍被打开的已删除文件，以及在这些进程关闭它们或退出前持续占用的空间；disks 和 hzksh clean 也会提到。"
+"folder" = "文件夹"
+"program" = "程序"
+"mapped" = "映射"
+"`whouses --deleted` names the processes: restart or stop them" = "`whouses --deleted` 会列出这些进程：重启或停止它们"
+
+
+
 
 
 

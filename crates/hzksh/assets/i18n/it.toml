@@ -161,6 +161,7 @@ name = "italiano"
 "ptree: that is this shell" = "ptree: è questa shell"
 "(this shell)" = "(questa shell)"
 "stop the process" = "fermare il processo"
+"whouses: no process of yours holds a deleted file" = "whouses: nessun tuo processo tiene un file cancellato"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel: la porta {port} è occupata, uso {local}"
@@ -452,6 +453,12 @@ name = "italiano"
 "ptree: no process matches {name}" = "ptree: nessun processo corrisponde a {name}"
 "stop {name} ({pid})? [y/N]" = "fermare {name} ({pid})? [s/N]"
 "stop {name} ({pid})? y: only it, b: with the {count} below it [y/b/N]" = "fermare {name} ({pid})? s: solo lui, b: con i {count} sotto di lui [s/b/N]"
+"{total} held by deleted files: closing or restarting these processes gives it back" = "{total} trattenuti da file cancellati: chiudere o riavviare questi processi li restituisce"
+"whouses: {word}: no such file, folder or port" = "whouses: {word}: file, cartella o porta inesistente"
+"whouses: no process of yours holds {word}; other users' processes cannot be read without root" = "whouses: nessun tuo processo tiene {word}; i processi di altri utenti si leggono solo da root"
+"whouses: no process holds {word}" = "whouses: nessun processo tiene {word}"
+"{held} is held by deleted files still open: `whouses --deleted` names the processes" = "{held} sono trattenuti da file cancellati ancora aperti: `whouses --deleted` indica i processi"
+"deleted files still open ({count})" = "file cancellati ancora aperti ({count})"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "uso: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -979,6 +986,14 @@ name = "italiano"
 "needs gh for GitHub or glab for GitLab, installed and logged in" = "serve gh per GitHub o glab per GitLab, installato e con accesso effettuato"
 "no open pull requests" = "nessuna pull request aperta"
 "Shows the processes as a tree with CPU and memory, read from /proc: all of them without kernel threads, the branch of PID, or the branches of the processes whose name or command line holds NAME. Enter prints the pid, Del stops the process or its whole branch (TERM, then KILL after 3 s) after asking. PID 1, this shell and the processes it runs under are never stopped. Piped, prints the tree." = "Mostra i processi come albero con CPU e memoria, letti da /proc: tutti senza i thread del kernel, il ramo di PID, o i rami dei processi il cui nome o riga di comando contiene NAME. Invio stampa il pid, Canc ferma il processo o tutto il suo ramo (TERM, poi KILL dopo 3 s) dopo aver chiesto. Il PID 1, questa shell e i processi sotto cui gira non vengono mai fermati. In una pipe, stampa l'albero."
+"Says which process holds FILE open, listens on PORT (a number that names no file here, or :N) or keeps FOLDER from being unmounted (an open file, its current folder, its program or a mapped file below it), with pid, name and how, read from /proc/*/fd and /proc/net. Other users' processes need root to be read. --deleted lists the deleted files still held open, biggest first, and the space they keep taking until those processes close them or end; disks and hzksh clean mention it too." = "Dice quale processo tiene aperto FILE, ascolta su PORT (un numero che qui non è un file, o :N) o impedisce di smontare FOLDER (un file aperto, la cartella corrente, il programma o un file mappato al suo interno), con pid, nome e modo, letto da /proc/*/fd e /proc/net. I processi di altri utenti si leggono solo da root. --deleted elenca i file cancellati ancora aperti, dal più grande, e lo spazio che occupano finché quei processi non li chiudono o terminano; anche disks e hzksh clean lo segnalano."
+"folder" = "cartella"
+"program" = "programma"
+"mapped" = "mappato"
+"`whouses --deleted` names the processes: restart or stop them" = "`whouses --deleted` indica i processi: riavviali o fermali"
+
+
+
 
 
 

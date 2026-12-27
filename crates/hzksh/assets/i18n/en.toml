@@ -161,6 +161,7 @@ phrases = [
   "ptree: that is this shell",
   "(this shell)",
   "stop the process",
+  "whouses: no process of yours holds a deleted file",
 ]
 
 messages = [
@@ -453,6 +454,12 @@ messages = [
   "ptree: no process matches {name}",
   "stop {name} ({pid})? [y/N]",
   "stop {name} ({pid})? y: only it, b: with the {count} below it [y/b/N]",
+  "{total} held by deleted files: closing or restarting these processes gives it back",
+  "whouses: {word}: no such file, folder or port",
+  "whouses: no process of yours holds {word}; other users' processes cannot be read without root",
+  "whouses: no process holds {word}",
+  "{held} is held by deleted files still open: `whouses --deleted` names the processes",
+  "deleted files still open ({count})",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -982,4 +989,9 @@ whole = [
   "needs gh for GitHub or glab for GitLab, installed and logged in",
   "no open pull requests",
   "Shows the processes as a tree with CPU and memory, read from /proc: all of them without kernel threads, the branch of PID, or the branches of the processes whose name or command line holds NAME. Enter prints the pid, Del stops the process or its whole branch (TERM, then KILL after 3 s) after asking. PID 1, this shell and the processes it runs under are never stopped. Piped, prints the tree.",
+  "Says which process holds FILE open, listens on PORT (a number that names no file here, or :N) or keeps FOLDER from being unmounted (an open file, its current folder, its program or a mapped file below it), with pid, name and how, read from /proc/*/fd and /proc/net. Other users' processes need root to be read. --deleted lists the deleted files still held open, biggest first, and the space they keep taking until those processes close them or end; disks and hzksh clean mention it too.",
+  "folder",
+  "program",
+  "mapped",
+  "`whouses --deleted` names the processes: restart or stop them",
 ]

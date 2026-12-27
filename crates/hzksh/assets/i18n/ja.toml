@@ -161,6 +161,7 @@ name = "日本語"
 "ptree: that is this shell" = "ptree: それはこのシェルです"
 "(this shell)" = "(このシェル)"
 "stop the process" = "プロセスを止める"
+"whouses: no process of yours holds a deleted file" = "whouses: 削除済みファイルを開いているあなたのプロセスはありません"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel: ポート {port} は使用中のため {local} を使います"
@@ -452,6 +453,12 @@ name = "日本語"
 "ptree: no process matches {name}" = "ptree: {name} に合うプロセスはありません"
 "stop {name} ({pid})? [y/N]" = "{name} ({pid}) を止めますか? [y/N]"
 "stop {name} ({pid})? y: only it, b: with the {count} below it [y/b/N]" = "{name} ({pid}) を止めますか? y: それだけ, b: その下の {count} 個も [y/b/N]"
+"{total} held by deleted files: closing or restarting these processes gives it back" = "削除済みファイルが {total} を占めています: これらのプロセスを閉じるか再起動すると戻ります"
+"whouses: {word}: no such file, folder or port" = "whouses: {word}: そのようなファイル、フォルダー、ポートはありません"
+"whouses: no process of yours holds {word}; other users' processes cannot be read without root" = "whouses: {word} を使っているあなたのプロセスはありません。他のユーザーのプロセスは root でないと読めません"
+"whouses: no process holds {word}" = "whouses: {word} を使っているプロセスはありません"
+"{held} is held by deleted files still open: `whouses --deleted` names the processes" = "{held} が開いたままの削除済みファイルに使われています: `whouses --deleted` でプロセスがわかります"
+"deleted files still open ({count})" = "開いたままの削除済みファイル ({count})"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "使い方: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -979,6 +986,14 @@ name = "日本語"
 "needs gh for GitHub or glab for GitLab, installed and logged in" = "GitHub には gh、GitLab には glab が必要です (インストールしてログイン済みのもの)"
 "no open pull requests" = "オープンなプルリクエストはありません"
 "Shows the processes as a tree with CPU and memory, read from /proc: all of them without kernel threads, the branch of PID, or the branches of the processes whose name or command line holds NAME. Enter prints the pid, Del stops the process or its whole branch (TERM, then KILL after 3 s) after asking. PID 1, this shell and the processes it runs under are never stopped. Piped, prints the tree." = "プロセスを CPU とメモリ付きのツリーで表示します (/proc から読み取り): カーネルスレッドを除くすべて、PID の枝、または名前かコマンドラインに NAME を含むプロセスの枝。Enter で pid を表示し、Del で確認のうえプロセスかその枝全体を止めます (TERM、3 秒後に KILL)。PID 1、このシェル、シェルがその下で動くプロセスは止めません。パイプではツリーを表示します。"
+"Says which process holds FILE open, listens on PORT (a number that names no file here, or :N) or keeps FOLDER from being unmounted (an open file, its current folder, its program or a mapped file below it), with pid, name and how, read from /proc/*/fd and /proc/net. Other users' processes need root to be read. --deleted lists the deleted files still held open, biggest first, and the space they keep taking until those processes close them or end; disks and hzksh clean mention it too." = "FILE を開いているプロセス、PORT (ここにファイル名として存在しない数字、または :N) で待ち受けているプロセス、FOLDER のアンマウントを妨げているもの (その下の開いたファイル、カレントフォルダー、プログラム、マップされたファイル) を、pid・名前・保持のしかたとともに /proc/*/fd と /proc/net から読んで表示します。他のユーザーのプロセスは root でないと読めません。--deleted は開いたままの削除済みファイルを大きい順に、プロセスが閉じるか終了するまで占め続ける容量とともに表示します。disks と hzksh clean もこれに触れます。"
+"folder" = "フォルダー"
+"program" = "プログラム"
+"mapped" = "マップ"
+"`whouses --deleted` names the processes: restart or stop them" = "`whouses --deleted` でプロセスがわかります: 再起動するか止めてください"
+
+
+
 
 
 

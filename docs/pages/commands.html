@@ -75,7 +75,9 @@ only lists.</p>
   pacman, apk, zypper or xbps package cache, old snap revisions, systemd
   coredumps, rotated <code>*.gz</code> and <code>*.1</code> files in
   <code>/var/log</code>, and the trash. Flatpak runtimes and packages
-  <code>apt-get autoremove</code> would take are only pointed out.</li>
+  <code>apt-get autoremove</code> would take are only pointed out, and so are
+  deleted files your processes still hold open, with
+  <code>whouses --deleted</code> to name them.</li>
   <li><strong>Under WSL</strong>: Windows' <code>%TEMP%</code>, and the virtual
   disks of the distribution and of Docker Desktop. An <code>ext4.vhdx</code>
   does not shrink when files inside are deleted, so it shows how much Windows
