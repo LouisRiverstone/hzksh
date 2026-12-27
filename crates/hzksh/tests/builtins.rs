@@ -614,3 +614,89 @@ fn conv_turns_toml_yaml_json_and_env_into_each_other() {
         "{stderr}"
     );
 }
+
+/// A free local port, released again.
+fn free_port() -> u16 {
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.local_addr().unwrap().port()
+}
+
+fn alive(pid: &str) -> bool {
+    std::path::Path::new(&format!("/proc/{pid}")).exists()
+}
+
+#[test]
+fn tunnels_run_ssh_in_the_background_and_close_with_the_shell() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = scratch("tunnel");
+    let bin = dir.join("bin");
+    std::fs::create_dir(&bin).unwrap();
+    // A fake ssh: writes its pid by local port and waits, never connects.
+    let ssh = bin.join("ssh");
+    std::fs::write(
+        &ssh,
+        "#!/bin/sh\nfor a; do case $a in *:localhost:*) p=${a%%:*};; esac; done\n\
+         echo \"$@\" >\"$HOME/args-$p\"; echo $$ >\"$HOME/pid-$p\"\n\
+         case \" $* \" in *' fail '*) echo 'Permission denied (publickey).' >&2; exit 255;; esac\n\
+         exec sleep 30\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&ssh, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::os::unix::fs::symlink("/usr/bin/sleep", bin.join("sleep")).unwrap();
+    let (a, b, c) = (free_port(), free_port(), free_port());
+    let source = format!(
+        "tunnel {a}:5432@db; tunnel {b}:80@me@web --keep; tunnel {c}@db; tunnel list; \
+         tunnel close 3; tunnel close 9; echo \"status $?\"; tunnel 1@fail; echo \"status $?\""
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc", "-c", &source])
+        .current_dir(&dir)
+        .env("HOME", &dir)
+        .env("PATH", &bin)
+        .env("LC_ALL", "C")
+        .output()
+        .unwrap();
+    let read = |name: String| std::fs::read_to_string(dir.join(name)).unwrap_or_default();
+    let (pid_a, pid_b, pid_c) = (
+        read(format!("pid-{a}")),
+        read(format!("pid-{b}")),
+        read(format!("pid-{c}")),
+    );
+    let kept = alive(pid_b.trim());
+    if kept {
+        let _ = Command::new("/bin/kill").arg(pid_b.trim()).status();
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stdout.contains(&format!("tunnel 1: localhost:{a} -> db:5432\n")),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains(&format!("tunnel 2: localhost:{b} -> me@web:80\n")),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains(&format!("tunnel 3: localhost:{c} -> db:{c}  ")),
+        "{stdout}"
+    );
+    assert!(stdout.contains("(kept after exit)\n"), "{stdout}");
+    assert!(
+        stdout.contains("tunnel 3 closed\nstatus 1\nstatus 1\n"),
+        "{stdout}"
+    );
+    assert!(stderr.contains("tunnel: no tunnel 9"), "{stderr}");
+    assert!(
+        stderr.contains("tunnel: ssh to fail ended: Permission denied (publickey)."),
+        "{stderr}"
+    );
+    assert_eq!(
+        read(format!("args-{a}")).trim(),
+        format!("-N -o ExitOnForwardFailure=yes -o BatchMode=yes -L {a}:localhost:5432 -- db")
+    );
+    assert!(!pid_a.is_empty() && !pid_c.is_empty() && !pid_b.is_empty());
+    assert!(!alive(pid_a.trim()), "tunnel 1 outlived the shell");
+    assert!(!alive(pid_c.trim()), "tunnel 3 was not closed");
+    assert!(kept, "the --keep tunnel did not outlive the shell");
+    let _ = std::fs::remove_dir_all(dir);
+}

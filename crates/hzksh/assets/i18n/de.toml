@@ -2,6 +2,8 @@
 name = "Deutsch"
 
 [phrases]
+"tunnel: ssh is not installed (openssh-client)" = "tunnel: ssh ist nicht installiert (openssh-client)"
+"no message; tunnel needs a key or ssh-agent for the host (ssh-copy-id HOST)" = "keine Meldung; tunnel braucht einen Schlüssel oder ssh-agent für den Host (ssh-copy-id HOST)"
 "gconf: not in a git repository" = "gconf: nicht in einem Git-Repository"
 "secret (base32 or otpauth:// URL, not shown): " = "Geheimnis (Base32 oder otpauth://-URL, wird nicht angezeigt): "
 "otp: no place to keep the secret: install pass (with pass init) or secret-tool (libsecret-tools)" = "otp: kein Ort für das Geheimnis: installiere pass (mit pass init) oder secret-tool (libsecret-tools)"
@@ -157,6 +159,12 @@ name = "Deutsch"
 "could not copy to the clipboard" = "konnte nicht in die Zwischenablage kopieren"
 
 [messages]
+"tunnel: port {port} is taken, using {local}" = "tunnel: Port {port} ist belegt, nehme {local}"
+"tunnel: ssh to {host} ended: {reason}" = "tunnel: ssh zu {host} wurde beendet: {reason}"
+"tunnel {id}: ssh to {host} ended: {reason}" = "tunnel {id}: ssh zu {host} wurde beendet: {reason}"
+"tunnel {id}: localhost:{local} -> {host}:{remote}" = "tunnel {id}: localhost:{local} -> {host}:{remote}"
+"tunnel: no tunnel {id}" = "tunnel: kein Tunnel {id}"
+"tunnel {id} closed" = "Tunnel {id} geschlossen"
 "new: {name} already exists; it was left as it is" = "new: {name} gibt es schon; es bleibt, wie es ist"
 "created {name} from the {key} template" = "{name} aus der Vorlage {key} erstellt"
 "created {name}, empty: no template for it" = "{name} leer erstellt: keine Vorlage dafür"
@@ -438,6 +446,10 @@ name = "Deutsch"
 "{builtin}: {name}: not found" = "{builtin}: {name}: nicht gefunden"
 
 [whole]
+"usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "Aufruf: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
+"no tunnels open" = "keine Tunnel offen"
+"kept after exit" = "bleibt nach dem Beenden"
+"Opens ssh -N -L LOCAL:localhost:PORT HOST in the background: tunnel 5432@db makes db's port 5432 localhost:5432 here. A taken local port gives way to a free one; without @HOST, the hosts of sshp are offered. ssh needs a key or ssh-agent for the host. tunnel list shows the open ones with their ports and age, tunnel close N closes one and tunnel close all of them. They close with the shell, unless opened with --keep." = "Startet ssh -N -L LOCAL:localhost:PORT HOST im Hintergrund: tunnel 5432@db macht Port 5432 von db hier zu localhost:5432. Ist der lokale Port belegt, wird ein freier genommen; ohne @HOST werden die Hosts von sshp angeboten. ssh braucht einen Schlüssel oder ssh-agent für den Host. tunnel list zeigt die offenen mit Ports und Laufzeit, tunnel close N schließt einen und tunnel close alle. Sie schließen mit der Shell, außer mit --keep geöffnete."
 "yours" = "deine"
 "Makes each FILE from a template chosen by its name (Dockerfile, Makefile, .editorconfig, .gitignore) or its extension (.sh, .bash, .py, .rs, .go, .html); a script starts with its shebang and set -eu and can run, {{name}} becomes the file's name. Templates in ~/.config/hzksh/templates add to these or replace them: templates/Dockerfile for files named so, templates/sh for every .sh. A file that exists is never touched. new --list shows the templates." = "Erstellt jede FILE aus einer Vorlage, die nach ihrem Namen (Dockerfile, Makefile, .editorconfig, .gitignore) oder ihrer Endung (.sh, .bash, .py, .rs, .go, .html) gewählt wird; ein Skript beginnt mit seinem Shebang und set -eu und ist ausführbar, {{name}} wird zum Dateinamen. Vorlagen in ~/.config/hzksh/templates ergänzen oder ersetzen diese: templates/Dockerfile für Dateien dieses Namens, templates/sh für jede .sh. Eine vorhandene Datei wird nie angefasst. new --list zeigt die Vorlagen."
 "Converts data between JSON, TOML, YAML and .env, read from FILE or from standard input: conv config.toml -t json, conv -f json -t toml. The input's format comes from -f or the file's name. YAML is the kind configuration files use: mappings, lists, scalars, comments and | or > blocks, without anchors, aliases or tags. A text that does not parse says the line and column. JSON goes out in the theme's colors on a terminal." = "Wandelt Daten zwischen JSON, TOML, YAML und .env um, gelesen aus FILE oder der Standardeingabe: conv config.toml -t json, conv -f json -t toml. Das Format der Eingabe kommt von -f oder dem Dateinamen. YAML ist das der Konfigurationsdateien: Zuordnungen, Listen, Skalare, Kommentare und |- oder >-Blöcke, ohne Anker, Aliasse und Tags. Ein Text, der sich nicht lesen lässt, nennt Zeile und Spalte. JSON kommt im Terminal in den Farben des Themas."

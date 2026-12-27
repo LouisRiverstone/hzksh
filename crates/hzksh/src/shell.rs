@@ -549,6 +549,8 @@ pub struct Shell {
     pub vault: crate::vault::Cache,
     /// What `remind` and `later` left waiting.
     pub later: Vec<crate::builtins::later::Pending>,
+    /// The ssh forwardings `tunnel` opened.
+    pub tunnels: Vec<crate::builtins::tunnel::Tunnel>,
     /// File operations noted before they run, for `undo`.
     pub undo: crate::builtins::undo::Recorder,
     /// Set by `exit`: the REPL stops after the current line.
@@ -733,6 +735,7 @@ impl Shell {
             path_cache: PathCache::default(),
             vault: crate::vault::Cache::default(),
             later: Vec::new(),
+            tunnels: Vec::new(),
             exit_requested: None,
             jobs: JobTable::default(),
             job_control: None,

@@ -66,11 +66,8 @@ fn detail(host: &Host, count: usize) -> String {
         .join("  ")
 }
 
-pub fn sshp(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
-    if args.get(1).is_some_and(|arg| arg.starts_with('-')) {
-        return Err(ShellError::new("BUILTIN_USAGE", USAGE));
-    }
-    let query = args[1..].join(" ");
+/// The hosts `sshp` offers, most used first.
+pub(super) fn known_hosts(shell: &Shell) -> Vec<(Host, usize)> {
     let home = hzksh_api::Shell::var(shell, "HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
@@ -82,22 +79,21 @@ pub fn sshp(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         .into_iter()
         .map(|entry| entry.command)
         .collect();
-    let hosts = ranked(ssh::host_list(&home), &commands);
-    if !crate::picker::at_terminal(io) {
-        for (host, count) in &hosts {
-            writeln!(io.stdout, "{}\t{}", host.name, detail(host, *count)).map_err(io_error)?;
-        }
-        return Ok(0);
-    }
-    if hosts.is_empty() {
-        return Err(ShellError::new(
-            "SSHP_NONE",
-            crate::i18n::tr(
-                "sshp: no host known: add Host lines to ~/.ssh/config, or connect once with ssh",
-            )
-            .into_owned(),
-        ));
-    }
+    ranked(ssh::host_list(&home), &commands)
+}
+
+pub(super) fn no_host() -> ShellError {
+    ShellError::new(
+        "SSHP_NONE",
+        crate::i18n::tr(
+            "sshp: no host known: add Host lines to ~/.ssh/config, or connect once with ssh",
+        )
+        .into_owned(),
+    )
+}
+
+/// A picker of `hosts` titled `title`.
+pub(super) fn host_pick(title: &str, query: String, hosts: &[(Host, usize)]) -> hzksh_api::Pick {
     let items = hosts
         .iter()
         .map(|(host, count)| hzksh_api::PickItem {
@@ -106,12 +102,30 @@ pub fn sshp(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             tags: 0,
         })
         .collect();
-    let pick = hzksh_api::Pick {
-        title: "ssh".to_owned(),
+    hzksh_api::Pick {
+        title: title.to_owned(),
         query,
         items,
         ..hzksh_api::Pick::default()
-    };
+    }
+}
+
+pub fn sshp(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
+    if args.get(1).is_some_and(|arg| arg.starts_with('-')) {
+        return Err(ShellError::new("BUILTIN_USAGE", USAGE));
+    }
+    let query = args[1..].join(" ");
+    let hosts = known_hosts(shell);
+    if !crate::picker::at_terminal(io) {
+        for (host, count) in &hosts {
+            writeln!(io.stdout, "{}\t{}", host.name, detail(host, *count)).map_err(io_error)?;
+        }
+        return Ok(0);
+    }
+    if hosts.is_empty() {
+        return Err(no_host());
+    }
+    let pick = host_pick("ssh", query, &hosts);
     let actions = [PickAction::new(PickActionKey::Alt('s'), "hzksh ssh")];
     let cwd = shell.cwd.clone();
     let Some(chosen) = crate::picker::run_with_actions(pick, &cwd, None, &actions) else {
