@@ -244,18 +244,18 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
     ),
     (
         "net",
-        "net [--public]",
-        "Shows each network interface with its state, hardware address and addresses, the default gateways, the name servers in use (and the ones systemd-resolved asks) and the search domains, read from /sys/class/net, /proc/net and /etc/resolv.conf; under WSL whether its network is NAT or mirrored. --public also asks [net] public_ip_url (https://api.ipify.org by default) for the public address: the only time net uses the network.",
+        "net [--public] [--json]",
+        "Shows each network interface with its state, hardware address and addresses, the default gateways, the name servers in use (and the ones systemd-resolved asks) and the search domains, read from /sys/class/net, /proc/net and /etc/resolv.conf; under WSL whether its network is NAT or mirrored. --public also asks [net] public_ip_url (https://api.ipify.org by default) for the public address: the only time net uses the network. --json prints the same as one JSON object.",
     ),
     (
         "disks",
-        "disks",
-        "Shows the mounted disks (no memory, kernel or container file systems, each device once) with a bar of their use in the theme's colors, the space used and the device, and warns past 90%. Read from /proc/self/mounts. Under WSL also the free space of the Windows drive that holds ext4.vhdx, with a warning when the virtual disk could grow past it; nothing runs on Windows for it.",
+        "disks [--json]",
+        "Shows the mounted disks (no memory, kernel or container file systems, each device once) with a bar of their use in the theme's colors, the space used and the device, and warns past 90%. Read from /proc/self/mounts. Under WSL also the free space of the Windows drive that holds ext4.vhdx, with a warning when the virtual disk could grow past it; nothing runs on Windows for it. --json prints the same as one JSON object.",
     ),
     (
         "sysinfo",
         "sysinfo [--json]",
-        "Shows the distribution, kernel, uptime, CPU, memory, the disk of the current folder, the terminal, the shell, the theme and the font, in the theme's colors and with its icons; under WSL also the WSL version and Windows'. Read from /proc, /sys and config files without running programs (Windows' version is asked to the registry once and kept). Memory or disk past 90% is painted as an error. --json prints the same as one JSON object.",
+        "Shows the distribution, kernel, uptime, CPU, memory, the disk of the current folder, the terminal, the shell, the theme and the font, in the theme's colors and with its icons; under WSL also the WSL version and Windows'. Read from /proc, /sys and config files without running programs (Windows' version is asked to the registry once and kept). Memory or disk past 90% is painted as an error. --json prints the same as one JSON object. The GPU (from /sys/class/drm, or WSL's /dev/dxg) and the battery (from /sys/class/power_supply) are shown when there are any.",
     ),
     (
         "envs",

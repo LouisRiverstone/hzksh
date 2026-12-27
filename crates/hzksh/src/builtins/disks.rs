@@ -1,4 +1,4 @@
-//! `disks`: the mounted disks (no memory or kernel file systems) with a
+//! `disks [--json]`: the mounted disks (no memory or kernel file systems) with a
 //! bar of their use in the theme's colors, a warning past 90%; under WSL
 //! also the space left on the Windows disk that holds `ext4.vhdx`. The
 //! mounts come from `/proc/self/mounts` (see [`crate::sysread`]); nothing
@@ -15,7 +15,7 @@ use crate::shell::Shell;
 use crate::sysread::{Mount, Root, Space};
 use crate::theme::Theme;
 
-const USAGE: &str = "usage: disks";
+const USAGE: &str = "usage: disks [--json]";
 
 /// How wide the bar is.
 const BAR: usize = 20;
@@ -205,10 +205,43 @@ pub fn render(disks: &Disks, painted: bool, ascii: bool, theme: &Theme) -> Strin
     out
 }
 
+/// The disks as one JSON object, sizes in bytes; `windows` is null
+/// outside WSL.
+pub fn json(disks: &Disks) -> String {
+    let space = |space: Space| {
+        serde_json::json!({
+            "total": space.total,
+            "used": space.used,
+            "available": space.available,
+            "percent": space.percent(),
+        })
+    };
+    let list: Vec<serde_json::Value> = disks
+        .disks
+        .iter()
+        .map(|disk| {
+            let mut value = space(disk.space);
+            value["device"] = disk.mount.device.clone().into();
+            value["mount"] = disk.mount.point.display().to_string().into();
+            value["type"] = disk.mount.kind.clone().into();
+            value
+        })
+        .collect();
+    let windows = disks.windows.as_ref().map(|drive| {
+        let mut value = space(drive.space);
+        value["drive"] = drive.letter.clone().into();
+        value
+    });
+    let value = serde_json::json!({ "disks": list, "windows": windows });
+    format!("{value:#}\n")
+}
+
 pub fn disks(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
-    if args.len() > 1 {
-        return Err(ShellError::new("BUILTIN_USAGE", USAGE));
-    }
+    let as_json = match &args[1..] {
+        [] => false,
+        [flag] if flag == "--json" => true,
+        _ => return Err(ShellError::new("BUILTIN_USAGE", USAGE)),
+    };
     let drive = crate::wsl::distro(&|name| shell.var(name)).map(|_| {
         let data = hzksh_api::paths::data_home(&|name| shell.var(name));
         vhdx_drive(crate::wsl::kept_windows_home(data.as_deref()).as_deref())
@@ -216,7 +249,10 @@ pub fn disks(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
     let found = gather(&Root::real(), &crate::sysread::space, drive.as_deref());
     let painted = io.tty() && crate::error::no_color_unset();
     let ascii = crate::theme::current_icons().mode == crate::theme::IconMode::Ascii;
-    let out = render(&found, painted, ascii, &crate::theme::current_theme());
+    let out = match as_json {
+        true => json(&found),
+        false => render(&found, painted, ascii, &crate::theme::current_theme()),
+    };
     io.stdout.write_all(out.as_bytes()).map_err(io_error)?;
     Ok(0)
 }
@@ -269,6 +305,25 @@ mod tests {
             ]
         );
         assert_eq!(root.disks()[1].device, "C:\\");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_disks_as_json() {
+        let (root, dir) = fake("disks-json", &[("/proc/self/mounts", MOUNTS)]);
+        let found = gather(&root, &sizes, Some("c"));
+        let value: serde_json::Value = serde_json::from_str(&json(&found)).unwrap();
+        assert_eq!(value["disks"][0]["mount"], "/");
+        assert_eq!(value["disks"][0]["device"], "/dev/sdd");
+        assert_eq!(value["disks"][0]["type"], "ext4");
+        assert_eq!(value["disks"][2]["mount"], "/media/my disk");
+        assert_eq!(value["disks"][2]["percent"], 95);
+        assert_eq!(value["disks"][2]["available"], gb(5));
+        assert_eq!(value["windows"]["drive"], "C:");
+        assert_eq!(value["windows"]["used"], gb(460));
+        let native = gather(&root, &sizes, None);
+        let value: serde_json::Value = serde_json::from_str(&json(&native)).unwrap();
+        assert!(value["windows"].is_null());
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -46,6 +46,12 @@ pub struct Facts {
     /// `nerd`, `unicode` or `ascii`.
     pub icons: &'static str,
     pub wsl: Option<Wsl>,
+    /// The graphics cards; under WSL with none, `/dev/dxg` stands for the
+    /// Windows GPU.
+    pub gpus: Vec<String>,
+    pub dxg: bool,
+    /// The machine's battery: charge in percent and state (`Discharging`).
+    pub battery: Option<(u8, String)>,
 }
 
 /// What the environment says.
@@ -92,6 +98,10 @@ pub fn gather(env: &Env<'_>) -> Facts {
         font,
         icons: env.icons,
         wsl,
+        gpus: env.root.gpus(),
+        dxg: env.root.dxg(),
+        battery: hzksh_seg_battery::charge(&env.root.path("/sys/class/power_supply"))
+            .map(|charge| (charge.percent, charge.status)),
     }
 }
 
@@ -181,13 +191,15 @@ pub fn terminal_font(vars: &dyn Fn(&str) -> Option<String>) -> Option<String> {
 }
 
 /// The label of each row, as drawn and as the JSON key.
-const ROWS: [(&str, &str); 12] = [
+const ROWS: [(&str, &str); 14] = [
     ("os", "\u{f17c}"),
     ("kernel", "\u{f013}"),
     ("uptime", "\u{f017}"),
     ("cpu", "\u{f4bc}"),
+    ("gpu", "\u{f08ae}"),
     ("memory", "\u{f035b}"),
     ("disk", "\u{f0a0}"),
+    ("battery", "\u{f0079}"),
     ("terminal", "\u{f489}"),
     ("shell", "\u{f120}"),
     ("theme", "\u{f53f}"),
@@ -201,6 +213,18 @@ fn share(used: u64, total: u64, percent: u64) -> String {
     let used = super::sizes::size_label(used);
     let total = super::sizes::size_label(total);
     tr(&format!("{used} of {total} ({percent}%)")).into_owned()
+}
+
+/// The battery's state in words, from what `/sys` writes.
+fn battery_state(status: &str) -> Option<String> {
+    let state = match status {
+        "Charging" => "charging",
+        "Discharging" => "discharging",
+        "Full" => "full",
+        "Not charging" => "not charging",
+        _ => return None,
+    };
+    Some(tr(state).into_owned())
 }
 
 fn icon_label(icons: &str) -> String {
@@ -235,6 +259,12 @@ pub fn rows(facts: &Facts) -> Vec<(&'static str, String, bool)> {
             }),
         false,
     );
+    let gpu = match (facts.gpus.is_empty(), facts.dxg) {
+        (false, _) => Some(facts.gpus.join(", ")),
+        (true, true) => Some(tr("the Windows GPU, through WSL (dxg)").into_owned()),
+        (true, false) => None,
+    };
+    push("gpu", gpu, false);
     if let Some((total, available)) = facts.memory {
         let used = total.saturating_sub(available);
         let percent = (used * 100).checked_div(total).unwrap_or(0);
@@ -249,6 +279,20 @@ pub fn rows(facts: &Facts) -> Vec<(&'static str, String, bool)> {
         );
         push("disk", Some(value), percent >= 90);
     }
+    push(
+        "battery",
+        facts
+            .battery
+            .as_ref()
+            .map(|(percent, status)| match battery_state(status) {
+                Some(state) => format!("{percent}% ({state})"),
+                None => format!("{percent}%"),
+            }),
+        facts
+            .battery
+            .as_ref()
+            .is_some_and(|(percent, status)| *percent <= 10 && status != "Charging"),
+    );
     push("terminal", facts.terminal.clone(), false);
     push("shell", Some(facts.shell.clone()), false);
     push("theme", Some(facts.theme.clone()), false);
@@ -347,6 +391,10 @@ pub fn json(facts: &Facts) -> String {
         "theme": facts.theme,
         "font": facts.font,
         "icons": facts.icons,
+        "gpus": facts.gpus,
+        "wsl_gpu": facts.dxg,
+        "battery_percent": facts.battery.as_ref().map(|(percent, _)| percent),
+        "battery_status": facts.battery.as_ref().map(|(_, status)| status),
         "wsl": facts.wsl.as_ref().map(|wsl| serde_json::json!({
             "version": wsl.version,
             "distro": wsl.distro,
@@ -435,6 +483,10 @@ mod tests {
                     "Linux version 6.6.87.2-microsoft-standard-WSL2\n",
                 ),
                 ("/mnt/wslg/versions.txt", "WSLg ( x86_64 ): 1.0.66\n"),
+                ("/dev/dxg", ""),
+                ("/sys/class/power_supply/BAT1/type", "Battery\n"),
+                ("/sys/class/power_supply/BAT1/capacity", "8\n"),
+                ("/sys/class/power_supply/BAT1/status", "Discharging\n"),
             ],
         )
     }
@@ -478,6 +530,11 @@ mod tests {
             "{card}"
         );
         assert!(lines.contains(&"theme     nord"), "{card}");
+        assert!(
+            lines.contains(&"gpu       the Windows GPU, through WSL (dxg)"),
+            "{card}"
+        );
+        assert!(lines.contains(&"battery   8% (discharging)"), "{card}");
         assert!(lines.contains(&"font      Unicode icons"), "{card}");
         assert!(
             lines.contains(&"wsl       WSL 2 (Ubuntu), WSLg 1.0.66"),
@@ -496,6 +553,10 @@ mod tests {
         assert_eq!(value["cpu_threads"], 2);
         assert_eq!(value["wsl"]["windows"], "Windows 11 Pro 24H2 (build 26100)");
         assert!(value["disk_total"].as_u64().is_some());
+        assert_eq!(value["wsl_gpu"], true);
+        assert_eq!(value["gpus"], serde_json::json!([]));
+        assert_eq!(value["battery_percent"], 8);
+        assert_eq!(value["battery_status"], "Discharging");
         let _ = std::fs::remove_dir_all(dir);
     }
 
