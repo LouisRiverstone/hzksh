@@ -112,6 +112,68 @@ impl Root {
     }
 }
 
+/// The maker of a PCI vendor id (`0x10de`), or the id itself.
+fn vendor(id: &str) -> String {
+    let name = match id.trim().to_ascii_lowercase().as_str() {
+        "0x10de" => "NVIDIA",
+        "0x1002" => "AMD",
+        "0x8086" => "Intel",
+        "0x1af4" => "virtio",
+        "0x15ad" => "VMware",
+        "0x1234" => "QEMU",
+        "0x1414" => "Microsoft",
+        "0x5143" => "Qualcomm",
+        "0x1a03" => "ASPEED",
+        "0x102b" => "Matrox",
+        other => return other.to_owned(),
+    };
+    name.to_owned()
+}
+
+impl Root {
+    /// The graphics cards of `/sys/class/drm` (`card0`, not its outputs
+    /// `card0-HDMI-A-1`), as `NVIDIA (nvidia)`: the maker and the driver.
+    pub fn gpus(&self) -> Vec<String> {
+        let Ok(entries) = std::fs::read_dir(self.path("/sys/class/drm")) else {
+            return Vec::new();
+        };
+        let mut cards: Vec<String> = entries
+            .flatten()
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|name| {
+                name.strip_prefix("card").is_some_and(|number| {
+                    !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())
+                })
+            })
+            .collect();
+        cards.sort_by_key(|name| name[4..].parse::<u32>().unwrap_or(u32::MAX));
+        cards
+            .iter()
+            .filter_map(|card| {
+                let device = format!("/sys/class/drm/{card}/device");
+                let maker = self.read(&format!("{device}/vendor")).map(|id| vendor(&id));
+                let driver = self.read(&format!("{device}/uevent")).and_then(|uevent| {
+                    uevent
+                        .lines()
+                        .find_map(|line| line.strip_prefix("DRIVER="))
+                        .map(|driver| driver.trim().to_owned())
+                });
+                match (maker, driver) {
+                    (Some(maker), Some(driver)) => Some(format!("{maker} ({driver})")),
+                    (Some(maker), None) => Some(maker),
+                    (None, Some(driver)) => Some(driver),
+                    (None, None) => None,
+                }
+            })
+            .collect()
+    }
+
+    /// WSL's door to the Windows GPU, `/dev/dxg`, is there.
+    pub fn dxg(&self) -> bool {
+        self.path("/dev/dxg").exists()
+    }
+}
+
 /// `Intel(R) Core(TM)   i7` with its runs of blanks made one.
 fn squeeze(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -691,6 +753,40 @@ pub fn fake(name: &str, files: &[(&str, &str)]) -> (Root, hzksh_testdir::TempDir
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn graphics_cards_are_read_from_drm_without_their_outputs() {
+        let (root, dir) = fake(
+            "gpus",
+            &[
+                ("/sys/class/drm/card1/device/vendor", "0x10de\n"),
+                (
+                    "/sys/class/drm/card1/device/uevent",
+                    "DRIVER=nvidia\nPCI_ID=10DE:2484\n",
+                ),
+                ("/sys/class/drm/card0/device/vendor", "0x8086\n"),
+                ("/sys/class/drm/card0/device/uevent", "DRIVER=i915\n"),
+                ("/sys/class/drm/card0-HDMI-A-1/status", "connected\n"),
+                ("/sys/class/drm/card2/device/vendor", "0xabcd\n"),
+                ("/sys/class/drm/renderD128/dev", "226:128\n"),
+                ("/sys/class/drm/version", "drm 1.1.0\n"),
+            ],
+        );
+        assert_eq!(
+            root.gpus(),
+            vec![
+                "Intel (i915)".to_owned(),
+                "NVIDIA (nvidia)".to_owned(),
+                "0xabcd".to_owned()
+            ]
+        );
+        assert!(!root.dxg());
+        let _ = std::fs::remove_dir_all(dir);
+        let (root, dir) = fake("dxg", &[("/dev/dxg", "")]);
+        assert!(root.gpus().is_empty());
+        assert!(root.dxg());
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn the_system_is_read_below_the_root() {

@@ -1,4 +1,4 @@
-//! `net [--public]`: the interfaces with their addresses, the gateway and
+//! `net [--public] [--json]`: the interfaces with their addresses, the gateway and
 //! the name servers in use, read from `/sys/class/net`, `/proc/net` and
 //! `/etc/resolv.conf` (see [`crate::sysread`]); under WSL whether its
 //! network is NAT or mirrored. `--public` asks `[net] public_ip_url` for
@@ -18,7 +18,7 @@ use crate::shell::Shell;
 use crate::sysread::{Link, Resolver, Root};
 use crate::theme::Theme;
 
-const USAGE: &str = "usage: net [--public]";
+const USAGE: &str = "usage: net [--public] [--json]";
 
 /// Where the public address is asked by default.
 pub const PUBLIC_IP_URL: &str = "https://api.ipify.org";
@@ -75,6 +75,39 @@ pub fn gather(root: &Root, addresses: &[(String, IpAddr, u32)], wsl: Option<Stri
         wsl,
         public: None,
     }
+}
+
+/// What `net` shows as one JSON object; what is not known is null.
+pub fn json(net: &Net) -> String {
+    let interfaces: Vec<serde_json::Value> = net
+        .interfaces
+        .iter()
+        .map(|interface| {
+            serde_json::json!({
+                "name": interface.link.name,
+                "up": interface.link.up,
+                "mac": interface.link.mac,
+                "addresses": interface.addresses,
+            })
+        })
+        .collect();
+    let gateways: Vec<serde_json::Value> = net
+        .gateways
+        .iter()
+        .map(|(name, address)| serde_json::json!({"interface": name, "address": address.to_string()}))
+        .collect();
+    let value = serde_json::json!({
+        "interfaces": interfaces,
+        "gateways": gateways,
+        "dns": {
+            "servers": net.resolver.servers,
+            "search": net.resolver.search,
+            "upstream": net.resolver.upstream,
+        },
+        "wsl_networking": net.wsl,
+        "public": net.public.map(|address| address.to_string()),
+    });
+    format!("{value:#}\n")
 }
 
 /// The lines of `net`: interfaces first, then gateway, name servers and
@@ -261,11 +294,17 @@ fn system_net(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32,
 }
 
 pub fn net(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
-    let public = match &args[1..] {
-        [] => false,
-        [flag] if flag == "--public" => true,
-        _ => return system_net(shell, args, io),
-    };
+    let flags = &args[1..];
+    if flags.len() > 2
+        || flags
+            .iter()
+            .any(|flag| flag != "--public" && flag != "--json")
+        || (flags.len() == 2 && flags[0] == flags[1])
+    {
+        return system_net(shell, args, io);
+    }
+    let public = flags.iter().any(|flag| flag == "--public");
+    let as_json = flags.iter().any(|flag| flag == "--json");
     let wsl = crate::wsl::distro(&|name| shell.var(name)).map(|_| {
         let data = hzksh_api::paths::data_home(&|name| shell.var(name));
         crate::wsl::kept_networking_mode(data.as_deref(), false)
@@ -279,7 +318,10 @@ pub fn net(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, Sh
         failed = net.public.is_none().then_some(url);
     }
     let painted = io.tty() && crate::error::no_color_unset();
-    let out = render(&net, painted, &crate::theme::current_theme());
+    let out = match as_json {
+        true => json(&net),
+        false => render(&net, painted, &crate::theme::current_theme()),
+    };
     io.stdout.write_all(out.as_bytes()).map_err(io_error)?;
     let Some(url) = failed else {
         return Ok(0);
@@ -342,6 +384,29 @@ mod tests {
             ("eth0".to_owned(), "172.28.147.26".parse().unwrap(), 20),
             ("lo".to_owned(), "127.0.0.1".parse().unwrap(), 8),
         ]
+    }
+
+    #[test]
+    fn the_network_as_json() {
+        let (root, dir) = network("json");
+        let mut net = gather(&root, &addresses(), Some("nat".to_owned()));
+        let value: serde_json::Value = serde_json::from_str(&json(&net)).unwrap();
+        assert_eq!(value["interfaces"][0]["name"], "eth0");
+        assert_eq!(value["interfaces"][0]["up"], true);
+        assert_eq!(value["interfaces"][0]["mac"], "00:15:5d:15:b9:88");
+        assert_eq!(value["interfaces"][0]["addresses"][0], "172.28.147.26/20");
+        assert!(value["interfaces"][1]["mac"].is_null());
+        assert_eq!(value["gateways"][0]["interface"], "eth0");
+        assert_eq!(value["gateways"][0]["address"], "172.28.144.1");
+        assert_eq!(value["dns"]["servers"][0], "127.0.0.53");
+        assert_eq!(value["dns"]["upstream"][1], "9.9.9.9");
+        assert_eq!(value["dns"]["search"][0], "home.lan");
+        assert_eq!(value["wsl_networking"], "nat");
+        assert!(value["public"].is_null());
+        net.public = Some("203.0.113.9".parse().unwrap());
+        let value: serde_json::Value = serde_json::from_str(&json(&net)).unwrap();
+        assert_eq!(value["public"], "203.0.113.9");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
