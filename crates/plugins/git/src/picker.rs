@@ -43,7 +43,7 @@ fn interactive(io: &Io<'_>) -> bool {
 /// Runs `git <base> <args>`, as the alias did. On the terminal it runs
 /// through the shell (pager and colors as usual); into a pipe or a file it
 /// writes to the command's own output, so `glog | head` reads it.
-fn passthrough(
+pub(crate) fn passthrough(
     shell: &mut dyn Shell,
     io: &mut Io<'_>,
     base: &[&str],

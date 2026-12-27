@@ -78,6 +78,8 @@ pub struct Summary {
     pub web: Option<String>,
     /// The index is over `max_index`: nothing was counted.
     pub skipped: bool,
+    /// The folder's name when it is a linked worktree, not the main one.
+    pub worktree: Option<String>,
 }
 
 fn failed(error: impl std::fmt::Display) -> PluginError {
@@ -165,12 +167,22 @@ fn hides_untracked(repo: &gix::Repository) -> bool {
             })
 }
 
+/// The name of the folder of a linked worktree (`git worktree add`).
+fn linked_worktree(repo: &gix::Repository) -> Option<String> {
+    if !matches!(repo.kind(), gix::repository::Kind::LinkedWorkTree) {
+        return None;
+    }
+    let name = repo.workdir()?.file_name()?;
+    Some(name.to_string_lossy().into_owned())
+}
+
 pub fn summarize(dir: &Path, options: Options) -> Result<Summary, PluginError> {
     let repo = gix::discover(dir).map_err(failed)?;
     let mut summary = Summary {
         branch: branch_name(&repo)?,
         stash: stash_count(repo.common_dir()),
         action: action(&repo),
+        worktree: linked_worktree(&repo),
         ..Summary::default()
     };
     summary.web = repo
@@ -291,8 +303,12 @@ fn count_changes(
 pub fn describe(summary: &Summary) -> String {
     use hzksh_api::icons::{
         GIT_AHEAD, GIT_BEHIND, GIT_CONFLICT, GIT_MODIFIED, GIT_STAGED, GIT_STASH, GIT_UNTRACKED,
+        GIT_WORKTREE,
     };
     let mut text = summary.branch.clone();
+    if let Some(name) = &summary.worktree {
+        text.push_str(&format!(" {GIT_WORKTREE}{name}"));
+    }
     let mut push = |count: usize, marker: &str, glue: &str| {
         if count > 0 {
             text.push_str(&format!("{glue}{marker}{count}"));
@@ -463,12 +479,11 @@ mod tests {
         std::fs::write(repo.join("f"), "2").unwrap();
         git(&["stash", "-q"]);
         git(&["worktree", "add", "-q", "../linked"]);
-        assert_eq!(
-            summarize(&base.join("linked"), Options::default())
-                .unwrap()
-                .stash,
-            1
-        );
+        let linked = summarize(&base.join("linked"), Options::default()).unwrap();
+        assert_eq!(linked.stash, 1);
+        assert_eq!(linked.worktree.as_deref(), Some("linked"));
+        assert!(describe(&linked).contains(&format!("{}linked", hzksh_api::icons::GIT_WORKTREE)));
+        assert_eq!(summarize(&repo, Options::default()).unwrap().worktree, None);
         std::fs::remove_dir_all(base).unwrap();
     }
 

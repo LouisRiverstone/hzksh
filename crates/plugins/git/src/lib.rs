@@ -10,6 +10,7 @@ mod aliases;
 mod conflicts;
 mod picker;
 mod staging;
+mod worktree;
 
 use std::path::Path;
 
@@ -41,6 +42,7 @@ impl Plugin for Git {
         registry.command("grestore", staging::Restore);
         registry.command("gfixup", staging::Fixup);
         registry.command("gconf", conflicts::Conflicts);
+        registry.command("gwt", worktree::Worktrees);
         Ok(())
     }
 }

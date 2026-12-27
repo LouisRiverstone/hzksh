@@ -43,6 +43,7 @@ icons! {
     GIT_STAGED    "git_staged"    "\u{f457}" "+" "+"    "git files staged";
     GIT_MODIFIED  "git_modified"  "\u{f459}" "!" "!"    "git files modified, not staged";
     GIT_UNTRACKED "git_untracked" "\u{f420}" "?" "?"    "git files not tracked";
+    GIT_WORKTREE  "git_worktree"  "\u{f1bb}" "⎇" "wt:" "git linked worktree";
     DIR_HOME      "dir_home"      "\u{f015}" ""  ""     "the home directory";
     DIR_REPO      "dir_repo"      "\u{f401}" ""  ""     "root of a git repository";
     DIR_ROOT      "dir_root"      "\u{f0a0}" ""  ""     "the / directory";

@@ -1488,6 +1488,59 @@ fn git_commands_pick_branches_commits_and_stashes() {
     );
 }
 
+/// `gwt` makes a worktree beside the repository with Alt+N, goes into one
+/// with Enter and removes one with Del, never while it has changes.
+#[test]
+fn gwt_makes_enters_and_removes_worktrees() {
+    let mut term = Term::start("gwt");
+    let keys = |term: &mut Term, keys: &str| {
+        term.send(keys);
+        term.read(Duration::from_millis(300));
+    };
+    term.run(
+        "export GIT_PAGER=cat GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@b GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@b; \
+         mkdir \"$HOME/app\" && cd \"$HOME/app\" && git init -q -b main && echo one > f && git add f && git commit -qm first-commit \
+         && git branch feat/x && echo made$((1+1))",
+        "made2",
+    );
+    keys(&mut term, "gwt\r");
+    term.wait_for("clean ·");
+    keys(&mut term, "\x1bn");
+    term.wait_for("feat/x");
+    keys(&mut term, "\r");
+    term.run("echo in-$(basename \"$PWD\")", "in-app-feat-x");
+    term.run("echo x > new; echo dirty$((1+1))", "dirty2");
+    keys(&mut term, "gwt\r");
+    for c in "feat-x".chars() {
+        keys(&mut term, &c.to_string());
+    }
+    keys(&mut term, "\x1b[3~");
+    term.wait_for("has changes not committed; it stays");
+    keys(&mut term, "\x1b");
+    term.run("command rm -f new; echo cleaned$((1+1))", "cleaned2");
+    keys(&mut term, "gwt\r");
+    for c in "feat-x".chars() {
+        keys(&mut term, &c.to_string());
+    }
+    keys(&mut term, "\x1b[3~");
+    term.wait_for("[y/N]");
+    keys(&mut term, "y\r");
+    keys(&mut term, "\x1b");
+    term.run(
+        "echo at-$(basename \"$PWD\") $(git worktree list | wc -l) $(ls -d ../app-* 2>/dev/null | wc -l)",
+        "at-app 1 0",
+    );
+    // Enter goes into the one picked: the main worktree comes first.
+    term.run(
+        "git worktree add -q ../app-b -b b && cd ../app-b && echo added$((1+1))",
+        "added2",
+    );
+    keys(&mut term, "gwt\r");
+    term.wait_for("app-b");
+    keys(&mut term, "\r");
+    term.run("echo back-$(basename \"$PWD\")", "back-app");
+}
+
 /// `remind` speaks up at the prompt when it is due; `later` runs its
 /// command then, and `later list` shows only what is still waiting.
 #[test]

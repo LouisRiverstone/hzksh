@@ -467,6 +467,9 @@ name = "français"
 "logs: {level}: not a level (emerg, alert, crit, err, warning, notice, info, debug)" = "logs : {level} : pas un niveau (emerg, alert, crit, err, warning, notice, info, debug)"
 "logs: {when}: not a time like 30s, 10m, 2h or 1d" = "logs : {when} : pas une durée comme 30s, 10m, 2h ou 1d"
 "logs: {pattern}: not a valid pattern: {reason}" = "logs : {pattern} : motif non valide : {reason}"
+"gwt: {shown} already exists" = "gwt : {shown} existe déjà"
+"gwt: {path} has changes not committed; it stays" = "gwt : {path} a des changements non commités ; il reste"
+"remove the worktree {path}?" = "supprimer le worktree {path} ?"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "usage : tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -1002,6 +1005,15 @@ name = "français"
 "mapped" = "mappé"
 "`whouses --deleted` names the processes: restart or stop them" = "`whouses --deleted` nomme les processus : redémarrez-les ou arrêtez-les"
 "Searches the system's logs: journald where systemd runs, else the files of /var/log (the unit's own, or syslog, messages and the others), as on Alpine or WSL without systemd. UNIT is a systemd unit or a program that logs to syslog; a single word that names no unit is the PATTERN, a regular expression that ignores case when it has no capital letter. -p LEVEL keeps that level and the more severe ones (emerg, alert, crit, err, warning, notice, info, debug), --since 10m only what is newer (s, m, h, d), -n the last LINES (200 without --since). Lines are painted as hl -l paints them, with the pattern in the error color; -f follows the logs until Ctrl+C." = "Cherche dans les journaux du système : journald là où systemd tourne, sinon les fichiers de /var/log (ceux de l'unité, ou syslog, messages et les autres), comme sur Alpine ou WSL sans systemd. UNIT est une unité systemd ou un programme qui écrit dans syslog ; un seul mot qui ne nomme aucune unité est le PATTERN, une expression régulière qui ignore la casse quand elle n'a pas de majuscule. -p LEVEL garde ce niveau et les plus graves (emerg, alert, crit, err, warning, notice, info, debug), --since 10m seulement ce qui est plus récent (s, m, h, d), -n les dernières LINES (200 sans --since). Les lignes sont colorées comme hl -l les colore, le motif dans la couleur d'erreur ; -f suit les journaux jusqu'à Ctrl+C."
+"gwt: not in a git repository" = "gwt : pas dans un dépôt git"
+"bare" = "nu"
+"changes" = "modifié"
+"clean" = "propre"
+"missing" = "absent"
+"new" = "nouveau"
+"remove" = "supprimer"
+"gwt: every branch is already in a worktree" = "gwt : chaque branche est déjà dans un worktree"
+"gwt: the main worktree stays" = "gwt : le worktree principal reste"
 
 
 

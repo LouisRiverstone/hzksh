@@ -248,7 +248,6 @@ pub const ALIASES: &[(&str, &str)] = &[
         "gwch",
         r#"git log --patch --abbrev-commit --pretty=medium --raw"#,
     ),
-    ("gwt", r#"git worktree"#),
     ("gwta", r#"git worktree add"#),
     ("gwtls", r#"git worktree list"#),
     ("gwtmv", r#"git worktree move"#),
