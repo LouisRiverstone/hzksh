@@ -2055,6 +2055,25 @@ fn a_pomodoro_takes_turns_and_stops_without_leftovers() {
     assert_eq!(session_members(session), Vec::<i32>::new());
 }
 
+/// `notifs` lists the notices kept and Enter runs again the command that
+/// made the one chosen.
+#[test]
+fn notifs_runs_again_the_command_of_a_notice() {
+    let name = "notifs";
+    let state = Term::home_for(name).join(".local/state/hzksh");
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::write(
+        state.join("notifs"),
+        "1700000000\twaitfor\t0\techo again$((1+1))\tport 5432: ready after 40s\n",
+    )
+    .unwrap();
+    let mut term = Term::start(name);
+    term.send("notifs\r");
+    term.wait_for("waitfor     0  port 5432");
+    term.send("\r");
+    term.wait_for("again2");
+}
+
 /// `stopwatch` notes a lap on Space and stops on Enter.
 #[test]
 fn the_stopwatch_notes_laps_until_enter() {

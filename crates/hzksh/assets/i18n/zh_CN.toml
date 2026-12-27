@@ -168,6 +168,8 @@ name = "简体中文"
 "usage: pomodoro [FOCUS/BREAK[/LONG]] (25m/5m) | pomodoro stop | pomodoro stats" = "用法：pomodoro [专注/休息[/长休息]] (25m/5m) | pomodoro stop | pomodoro stats"
 "pomodoro: none is running" = "pomodoro：没有正在运行的"
 "pomodoro: one is already running; pomodoro stop ends it" = "pomodoro：已有一个在运行；pomodoro stop 可结束它"
+"usage: notifs [QUERY]" = "用法：notifs [查询]"
+"notifs: no notice yet" = "notifs：还没有通知"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel：端口 {port} 已被占用，改用 {local}"
@@ -1035,6 +1037,7 @@ name = "简体中文"
 "today" = "今天"
 "this week" = "本周"
 "Focus and break in turn (25m/5m by default) in the background, with a long break after every fourth focus (three breaks long unless given); each change rings the bell and says the new phase at the prompt and on the desktop. Run again, it shows the phase and the time left; stop ends it, stats shows the cycles of today and of this week. The pomodoro segment shows the phase and the time left." = "在后台交替进行专注和休息（默认 25m/5m），每第四次专注后有一次长休息（未指定时为三次休息的长度）；每次切换都会响铃，并在提示符和桌面上显示新阶段。再次运行会显示当前阶段和剩余时间；stop 结束它，stats 显示今天和本周的轮数。pomodoro 段显示阶段和剩余时间。"
+"Lists the notices the shell showed, newest first: timer, remind, later, waitfor, pomodoro and the end of a long command, each with when, what made it and its status. Enter runs again the command that made the notice; piped, prints them. The last 200 are kept." = "按从新到旧列出 shell 显示过的通知：timer、remind、later、waitfor、pomodoro 以及长命令的结束，每条都带时间、来源和状态。Enter 会再次运行产生该通知的命令；在管道中则打印列表。保留最近 200 条。"
 
 
 

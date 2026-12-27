@@ -563,6 +563,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Focus and break in turn (25m/5m by default) in the background, with a long break after every fourth focus (three breaks long unless given); each change rings the bell and says the new phase at the prompt and on the desktop. Run again, it shows the phase and the time left; stop ends it, stats shows the cycles of today and of this week. The pomodoro segment shows the phase and the time left.",
     ),
     (
+        "notifs",
+        "notifs [query]",
+        "Lists the notices the shell showed, newest first: timer, remind, later, waitfor, pomodoro and the end of a long command, each with when, what made it and its status. Enter runs again the command that made the notice; piped, prints them. The last 200 are kept.",
+    ),
+    (
         "stopwatch",
         "stopwatch",
         "Counts the time on one line until Enter (or Esc, q); each Space notes a lap with its own time and the total so far.",

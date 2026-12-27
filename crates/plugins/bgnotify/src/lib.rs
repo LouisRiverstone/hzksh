@@ -17,6 +17,8 @@ use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+pub mod history;
+
 use hzksh_api::{
     Hook, HookEvent, Plugin, PluginConfig, PluginError, Registry, Shell, find_program,
 };
@@ -260,6 +262,11 @@ impl Hook for Notify {
         });
         let (title, body) = message(line, *status, *duration);
         send(method, &title, &body, shell);
+        let var = |name: &str| shell.var(name);
+        history::record(
+            &var,
+            &history::Notice::now("command", Some(*status), line.trim(), &title),
+        );
         Ok(())
     }
 }

@@ -1714,6 +1714,7 @@ version = "0.10.0"
 dependencies = [
  "hzksh-api",
  "hzksh-seg-duration",
+ "hzksh-testdir",
  "toml",
 ]
 

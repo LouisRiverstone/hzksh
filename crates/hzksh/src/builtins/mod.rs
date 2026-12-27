@@ -29,6 +29,7 @@ mod marks;
 mod meter;
 mod net;
 mod new;
+mod notifs;
 mod onchange;
 mod otp;
 mod out;
@@ -103,7 +104,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 139] = [
+    let core: [(&'static str, crate::shell::Builtin); 140] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -183,6 +184,7 @@ pub fn install(shell: &mut Shell) {
         ("later", later::later),
         ("timer", later::timer),
         ("pomodoro", pomodoro::pomodoro),
+        ("notifs", notifs::notifs),
         ("stopwatch", stopwatch::stopwatch),
         ("winpath", winpath::winpath),
         ("linpath", winpath::linpath),

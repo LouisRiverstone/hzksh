@@ -190,22 +190,54 @@ pub(super) fn notify_method(shell: &Shell) -> String {
         .to_owned()
 }
 
+/// Keeps a notice the shell showed, for `notifs`.
+pub(super) fn record(shell: &Shell, source: &str, status: Option<i32>, command: &str, text: &str) {
+    let var = |name: &str| shell.var(name);
+    let notice = hzksh_plugin_bgnotify::history::Notice::now(source, status, command, text);
+    hzksh_plugin_bgnotify::history::record(&var, &notice);
+}
+
+/// The line `name ARGS...` was, quoted to run again.
+pub(super) fn command_line(args: &[String]) -> String {
+    args.iter()
+        .map(|arg| crate::builtins::quote(arg))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// `--from LINE TEXT...` after `--now`: the line that made the notice and
+/// its text (older jobs give only the text).
+fn from_and_text(args: &[String], name: &str) -> (String, String) {
+    match args.get(2).map(String::as_str) {
+        Some("--from") => (
+            args.get(3).cloned().unwrap_or_else(|| name.to_owned()),
+            args.get(4..).unwrap_or_default().join(" "),
+        ),
+        _ => (name.to_owned(), args[2..].join(" ")),
+    }
+}
+
 /// `remind DELAY TEXT...`
 pub fn remind(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     let usage = || ShellError::new(LATER_USAGE, "usage: remind DELAY TEXT... (10m, 1h, 90s)");
     // Run by the job when it is due.
     if args.get(1).is_some_and(|flag| flag == "--now") {
-        let text = args[2..].join(" ");
+        let (from, text) = from_and_text(args, "remind");
         let title = tr("reminder").into_owned();
         writeln!(io.stderr, "\n\u{23f0} {title}: {text}").map_err(io_error)?;
         hzksh_plugin_bgnotify::notify(&notify_method(shell), &title, &text, &*shell);
+        record(shell, "remind", None, &from, &text);
         return Ok(0);
     }
     let (Some(when), Some(_)) = (args.get(1).and_then(|text| delay(text)), args.get(2)) else {
         return Err(usage());
     };
     let text = args[2..].join(" ");
-    let body = format!("builtin remind --now {}", crate::builtins::quote(&text));
+    let body = format!(
+        "builtin remind --now --from {} {}",
+        crate::builtins::quote(&command_line(args)),
+        crate::builtins::quote(&text)
+    );
     let (id, due) = add(shell, when, &body, text, Kind::Reminder);
     writeln!(
         io.stdout,
@@ -256,10 +288,11 @@ pub fn timer(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
     };
     // Run by the job when it is due: the bell, a line and the desktop.
     if args.get(1).is_some_and(|flag| flag == "--now") {
-        let text = args[2..].join(" ");
+        let (from, text) = from_and_text(args, "timer");
         let title = tr("timer").into_owned();
         writeln!(io.stderr, "\x07\n\u{23f2} {title}: {text}").map_err(io_error)?;
         hzksh_plugin_bgnotify::notify(&notify_method(shell), &title, &text, &*shell);
+        record(shell, "timer", None, &from, &text);
         return Ok(0);
     }
     prune(shell);
@@ -321,7 +354,11 @@ pub fn timer(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
                 2 => tr("time is up").into_owned(),
                 _ => args[2..].join(" "),
             };
-            let body = format!("builtin timer --now {}", crate::builtins::quote(&what));
+            let body = format!(
+                "builtin timer --now --from {} {}",
+                crate::builtins::quote(&command_line(args)),
+                crate::builtins::quote(&what)
+            );
             let (id, due) = add(shell, when, &body, what.clone(), Kind::Timer);
             publish(shell);
             writeln!(
@@ -369,6 +406,20 @@ pub fn later(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
             "usage: later DELAY COMMAND... | later list | later cancel N...",
         )
     };
+    // Run by the job once its command is done: keeps the notice and
+    // ends with the command's status.
+    if args.get(1).is_some_and(|flag| flag == "--done") {
+        let status = args
+            .get(2)
+            .and_then(|status| status.parse().ok())
+            .unwrap_or(0);
+        let (from, command) = (
+            args.get(3).cloned().unwrap_or_default(),
+            args.get(4..).unwrap_or_default().join(" "),
+        );
+        record(shell, "later", Some(status), &from, &command);
+        return Ok(status);
+    }
     prune(shell);
     match args.get(1).map(String::as_str) {
         None | Some("list") => list(shell, io, |_| true),
@@ -397,7 +448,12 @@ pub fn later(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
                 return Err(usage());
             };
             let command = args[2..].join(" ");
-            let (id, due) = add(shell, when, &command, command.clone(), Kind::Command);
+            let body = format!(
+                "{command}\nbuiltin later --done \"$?\" {} {}",
+                crate::builtins::quote(&command_line(args)),
+                crate::builtins::quote(&command)
+            );
+            let (id, due) = add(shell, when, &body, command.clone(), Kind::Command);
             writeln!(
                 io.stdout,
                 "{}",

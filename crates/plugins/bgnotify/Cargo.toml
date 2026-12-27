@@ -14,3 +14,6 @@ workspace = true
 hzksh-api = { path = "../../hzksh-api" }
 hzksh-seg-duration = { path = "../seg-duration" }
 toml = "1"
+
+[dev-dependencies]
+hzksh-testdir = { path = "../../hzksh-testdir" }

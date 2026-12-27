@@ -168,6 +168,8 @@ name = "français"
 "usage: pomodoro [FOCUS/BREAK[/LONG]] (25m/5m) | pomodoro stop | pomodoro stats" = "usage : pomodoro [CONCENTRATION/PAUSE[/LONGUE]] (25m/5m) | pomodoro stop | pomodoro stats"
 "pomodoro: none is running" = "pomodoro : aucun n'est en cours"
 "pomodoro: one is already running; pomodoro stop ends it" = "pomodoro : un est déjà en cours ; pomodoro stop l'arrête"
+"usage: notifs [QUERY]" = "usage : notifs [RECHERCHE]"
+"notifs: no notice yet" = "notifs : aucune notification pour l'instant"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel : le port {port} est pris, utilisation de {local}"
@@ -1035,6 +1037,7 @@ name = "français"
 "today" = "aujourd'hui"
 "this week" = "cette semaine"
 "Focus and break in turn (25m/5m by default) in the background, with a long break after every fourth focus (three breaks long unless given); each change rings the bell and says the new phase at the prompt and on the desktop. Run again, it shows the phase and the time left; stop ends it, stats shows the cycles of today and of this week. The pomodoro segment shows the phase and the time left." = "Concentration et pause à tour de rôle (25m/5m par défaut) en arrière-plan, avec une longue pause après chaque quatrième concentration (trois pauses sauf si elle est donnée) ; chaque changement fait sonner la cloche et annonce la nouvelle phase à l'invite et sur le bureau. Relancé, il montre la phase et le temps restant ; stop l'arrête, stats montre les cycles d'aujourd'hui et de cette semaine. Le segment pomodoro montre la phase et le temps restant."
+"Lists the notices the shell showed, newest first: timer, remind, later, waitfor, pomodoro and the end of a long command, each with when, what made it and its status. Enter runs again the command that made the notice; piped, prints them. The last 200 are kept." = "Liste les notifications que le shell a montrées, de la plus récente à la plus ancienne : timer, remind, later, waitfor, pomodoro et la fin d'une longue commande, chacune avec l'heure, ce qui l'a produite et son statut. Entrée relance la commande qui l'a produite ; dans un tube, il les affiche. Les 200 dernières sont gardées."
 
 
 

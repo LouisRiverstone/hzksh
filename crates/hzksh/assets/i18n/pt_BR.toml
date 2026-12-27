@@ -168,6 +168,8 @@ name = "português (Brasil)"
 "usage: pomodoro [FOCUS/BREAK[/LONG]] (25m/5m) | pomodoro stop | pomodoro stats" = "uso: pomodoro [FOCO/PAUSA[/LONGA]] (25m/5m) | pomodoro stop | pomodoro stats"
 "pomodoro: none is running" = "pomodoro: nenhum está rodando"
 "pomodoro: one is already running; pomodoro stop ends it" = "pomodoro: já há um rodando; pomodoro stop o encerra"
+"usage: notifs [QUERY]" = "uso: notifs [BUSCA]"
+"notifs: no notice yet" = "notifs: nenhum aviso ainda"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel: a porta {port} está ocupada, usando {local}"
@@ -1035,6 +1037,7 @@ name = "português (Brasil)"
 "today" = "hoje"
 "this week" = "esta semana"
 "Focus and break in turn (25m/5m by default) in the background, with a long break after every fourth focus (three breaks long unless given); each change rings the bell and says the new phase at the prompt and on the desktop. Run again, it shows the phase and the time left; stop ends it, stats shows the cycles of today and of this week. The pomodoro segment shows the phase and the time left." = "Foco e pausa alternados (25m/5m por padrão) em segundo plano, com uma pausa longa a cada quarto foco (três pausas, se não for dada); cada troca toca o sino e diz a nova fase no prompt e na área de trabalho. Rodado de novo, mostra a fase e o tempo que falta; stop o encerra, stats mostra os ciclos de hoje e desta semana. O segmento pomodoro mostra a fase e o tempo que falta."
+"Lists the notices the shell showed, newest first: timer, remind, later, waitfor, pomodoro and the end of a long command, each with when, what made it and its status. Enter runs again the command that made the notice; piped, prints them. The last 200 are kept." = "Lista os avisos que o shell mostrou, do mais novo ao mais antigo: timer, remind, later, waitfor, pomodoro e o fim de um comando longo, cada um com a hora, o que o gerou e o status. Enter roda de novo o comando que gerou o aviso; num pipe, imprime a lista. Guarda os últimos 200."
 
 
 

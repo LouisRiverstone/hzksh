@@ -168,6 +168,8 @@ name = "Deutsch"
 "usage: pomodoro [FOCUS/BREAK[/LONG]] (25m/5m) | pomodoro stop | pomodoro stats" = "Aufruf: pomodoro [FOKUS/PAUSE[/LANG]] (25m/5m) | pomodoro stop | pomodoro stats"
 "pomodoro: none is running" = "pomodoro: keiner läuft"
 "pomodoro: one is already running; pomodoro stop ends it" = "pomodoro: einer läuft schon; pomodoro stop beendet ihn"
+"usage: notifs [QUERY]" = "Aufruf: notifs [SUCHE]"
+"notifs: no notice yet" = "notifs: noch keine Hinweise"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel: Port {port} ist belegt, nehme {local}"
@@ -1035,6 +1037,7 @@ name = "Deutsch"
 "today" = "heute"
 "this week" = "diese Woche"
 "Focus and break in turn (25m/5m by default) in the background, with a long break after every fourth focus (three breaks long unless given); each change rings the bell and says the new phase at the prompt and on the desktop. Run again, it shows the phase and the time left; stop ends it, stats shows the cycles of today and of this week. The pomodoro segment shows the phase and the time left." = "Fokus und Pause im Wechsel (standardmäßig 25m/5m) im Hintergrund, mit einer langen Pause nach jedem vierten Fokus (drei Pausen lang, wenn nicht angegeben); jeder Wechsel läutet die Glocke und nennt die neue Phase am Prompt und auf dem Desktop. Erneut aufgerufen zeigt er die Phase und die verbleibende Zeit; stop beendet ihn, stats zeigt die Zyklen von heute und dieser Woche. Das Segment pomodoro zeigt die Phase und die verbleibende Zeit."
+"Lists the notices the shell showed, newest first: timer, remind, later, waitfor, pomodoro and the end of a long command, each with when, what made it and its status. Enter runs again the command that made the notice; piped, prints them. The last 200 are kept." = "Listet die Hinweise, die die Shell gezeigt hat, die neuesten zuerst: timer, remind, later, waitfor, pomodoro und das Ende eines langen Befehls, jeweils mit Zeit, Auslöser und Status. Enter führt den Befehl, der den Hinweis ausgelöst hat, erneut aus; in einer Pipe werden sie ausgegeben. Die letzten 200 werden behalten."
 
 
 
