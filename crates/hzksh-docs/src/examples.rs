@@ -125,6 +125,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("profile", "profile use work"),
     ("recent", "recent main"),
     ("snip", "snip add dps 'docker ps --filter name={{name}}'"),
+    ("cheat", "cheat tar"),
     ("explain", "explain tar -xzf"),
     ("mark", "mark work"),
     ("marks", "marks"),

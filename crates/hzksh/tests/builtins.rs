@@ -868,3 +868,52 @@ fn sql_queries_csv_json_and_sqlite_files_without_changing_them() {
     assert_eq!(std::fs::read(dir.join("app.db")).unwrap(), before);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn cheat_prints_built_in_your_own_and_snippet_examples() {
+    let dir = scratch("cheat");
+    std::fs::create_dir_all(dir.join(".config/hzksh/cheats")).unwrap();
+    std::fs::write(
+        dir.join(".config/hzksh/cheats/tar"),
+        "tar -cf - dir | ssh host tar -xf -  # copy a folder over ssh\n# helm\nhelm list -A\treleases\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join(".config/hzksh/snippets.toml"),
+        "tx = \"tar -xf {{file:a.tar}}\"\n",
+    )
+    .unwrap();
+    let output = run(
+        &dir,
+        "cheat tar; echo \"status $?\"; cheat helm; cheat nope-cmd; echo \"status $?\"; cheat | grep -cx 'docker compose'",
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.starts_with(
+            "# tar\ntar -cf - dir | ssh host tar -xf -  # copy a folder over ssh\ntar -xf a.tar  # snip tx\ntar -czf archive.tar.gz dir/  # make a .tar.gz of a folder\n"
+        ),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("status 0\n# helm\nhelm list -A  # releases\nstatus 1\n1\n"),
+        "{stdout}"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("cheat: no examples for nope-cmd"),
+        "{stderr}"
+    );
+    let pt = Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc", "-c", "cheat rsync | head -n 2"])
+        .current_dir(&dir)
+        .env("HOME", &dir)
+        .env("LANG", "pt_BR.UTF-8")
+        .env("LC_ALL", "pt_BR.UTF-8")
+        .output()
+        .unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&pt.stdout),
+        "# rsync\nrsync -avz src/ user@host:/srv/app/  # sincroniza uma pasta com um host\n"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

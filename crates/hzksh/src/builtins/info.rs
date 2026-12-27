@@ -501,6 +501,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Saves commands with blanks ({{name}} or {{name:default}}), lists them with the project's, or removes them. Alt+S puts one in the line; Tab goes to its next blank.",
     ),
     (
+        "cheat",
+        "cheat [COMMAND]",
+        "Shows practical examples of about a hundred common commands (tar, git, docker, find, ssh...), described in your language, with your snip snippets for the same command and your own examples from ~/.config/hzksh/cheats/ (a file per command, or # COMMAND lines; each line an example, then a tab or a spaced # and what it does). Enter puts the example in the next line to edit; piped, prints them, or the commands without COMMAND. With an option, an installed cheat program runs instead.",
+    ),
+    (
         "explain",
         "explain COMMAND...",
         "Says what each part of a command line does: options from the man pages and --help installed, pipes, redirections, and why the shell would ask before running it. Alt+W shows the summary of the command under the cursor.",

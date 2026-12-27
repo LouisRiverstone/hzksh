@@ -1,0 +1,382 @@
+# ls
+listet alle Dateien mit Größe, auch versteckte
+die zuletzt geänderten Dateien
+listet einen Ordner und alles darin
+# cd
+zurück zum vorigen Ordner
+in einen Ordner unter deinem Home
+# cp
+kopiert einen Ordner mit Inhalt
+kopiert mit Rechten, Besitzern und Zeiten
+kopiert und fragt vor dem Überschreiben
+# mv
+benennt eine Datei um
+verschiebt, ohne Vorhandenes zu überschreiben
+# rm
+löscht einen Ordner mit Inhalt
+löscht mit Rückfrage für jede Datei
+löscht Dateien nach Namen unter dem Ordner
+# mkdir
+legt einen Ordner samt Elternordnern an
+legt einen Ordner an, den nur du öffnest
+# ln
+legt einen symbolischen Link an
+richtet einen Link neu aus
+# chmod
+macht ein Skript ausführbar
+eine Datei, die nur du lesen und schreiben kannst
+ein privater Ordner, rekursiv
+# chown
+ändert Besitzer und Gruppe rekursiv
+ändert den Besitzer einer Datei
+# find
+Dateien nach Namensmuster
+Dateien, die am letzten Tag geändert wurden
+Dateien größer als 100 MB
+führt einen Befehl für die Funde aus
+# grep
+durchsucht einen Ordner mit Zeilennummern
+sucht ohne Groß- und Kleinschreibung
+Zeilen, die nicht passen
+zählt passende Zeilen
+# sed
+ersetzt Text in einer Datei
+zeigt die Zeilen 10 bis 20
+entfernt leere Zeilen
+# awk
+die erste Spalte
+summiert eine CSV-Spalte
+Zeilen länger als 80 Zeichen
+# cut
+Spalten 1 und 3 einer CSV
+die ersten 10 Zeichen jeder Zeile
+# sort
+sortiert numerisch
+sortiert nach der zweiten CSV-Spalte
+sortiert lesbare Größen, größte zuerst
+# uniq
+zählt doppelte Zeilen, häufigste zuerst
+nur die doppelten Zeilen
+# wc
+zählt Zeilen
+zählt Wörter
+# head
+die ersten 20 Zeilen
+die ersten 100 Bytes
+# tail
+folgt einer wachsenden Datei
+die letzten 50 Zeilen
+alles nach der ersten Zeile
+# cat
+zeigt mit Zeilennummern
+hängt Dateien aneinander
+# less
+folgt einer Datei, Ctrl+C zum Blättern
+lange Zeilen ohne Umbruch
+# diff
+ein Unified Diff zweier Dateien
+vergleicht zwei Ordner
+# tar
+erstellt ein .tar.gz eines Ordners
+entpackt ein .tar.gz
+listet den Inhalt eines Archivs
+entpackt in einen anderen Ordner
+# zip
+packt einen Ordner als zip
+ein zip mit Passwort
+# unzip
+entpackt in einen Ordner
+listet den Inhalt eines zip
+# gzip
+komprimiert und behält das Original
+entpackt
+# xz
+komprimiert mit allen Kernen
+entpackt
+# curl
+lädt still herunter, scheitert bei Fehlern
+speichert in eine Datei
+sendet JSON per POST
+nur die Header der Antwort
+# wget
+lädt herunter und setzt dort fort, wo es abbrach
+lädt einen Ordner einer Website
+# ssh
+verbindet mit einem Host
+verbindet auf einem anderen Port
+holt einen entfernten Port hierher
+meldet dich ab jetzt mit deinem Schlüssel an
+# scp
+kopiert eine Datei auf einen Host
+kopiert einen Ordner von einem Host
+# rsync
+synchronisiert einen Ordner auf einen Host
+spiegelt einen Ordner und löscht Verschwundenes
+zeigt, was sich ändern würde, ohne zu ändern
+# git
+kurzer Status mit Branch
+die letzten Commits als Graph
+fügt gestagte Änderungen zum letzten Commit hinzu
+verwirft die Änderungen einer Datei
+ein neuer Branch von hier
+legt Änderungen beiseite
+schreibt die letzten drei Commits um
+macht den letzten Commit rückgängig, Änderungen bleiben
+was der nächste Commit enthält
+wer die Zeilen 10 bis 20 geändert hat
+# docker
+alle Container, auch gestoppte
+eine Wegwerf-Shell in einem Container
+eine Shell in einem laufenden Container
+folgt dem Log eines Containers
+baut ein Image aus dem Dockerfile hier
+entfernt Ungenutztes
+# docker compose
+startet die Dienste im Hintergrund
+folgt dem Log eines Dienstes
+stoppt und entfernt die Dienste
+# kubectl
+Pods aller Namespaces
+folgt dem Log eines Deployments
+eine Shell in einem Pod
+warum ein Pod nicht läuft
+# systemctl
+Zustand eines Dienstes und letzte Logzeilen
+startet einen Dienst neu
+startet einen Dienst jetzt und beim Booten
+fehlgeschlagene Dienste
+# journalctl
+folgt dem Log eines Dienstes
+Fehler seit dem Booten
+die letzte Stunde des Logs
+# ps
+Prozesse mit dem meisten Speicher
+findet einen Prozess nach Namen
+# kill
+erzwingt das Ende eines Prozesses
+beendet Prozesse nach ihrer Befehlszeile
+beendet alle Prozesse dieses Namens
+# top
+Prozesse nach Speicher sortiert
+beobachtet einen Prozess
+# df
+freier Platz jeder Platte
+freier Platz, wo du bist
+# du
+die Größe jedes Eintrags hier
+die größten Ordner hier
+# free
+Speicher und Swap in Benutzung
+# mount
+hängt eine Platte ein
+was eingehängt ist
+# lsblk
+Platten, Partitionen und ihre Dateisysteme
+# ip
+Adressen jeder Schnittstelle
+die Routing-Tabelle
+# ss
+lauschende Ports und ihre Programme
+offene TCP-Verbindungen
+# ping
+vier Pings und eine Zusammenfassung
+# dig
+die Adressen eines Namens
+die Mailserver einer Domain
+fragt einen bestimmten Nameserver
+# nc
+ob ein Port offen ist
+lauscht auf einem Port
+# openssl
+untersucht eine TLS-Verbindung
+liest ein Zertifikat
+zufällige Bytes als Hex
+# gpg
+verschlüsselt mit einem Passwort
+entschlüsselt
+deine Schlüssel
+# crontab
+bearbeitet deine geplanten Befehle
+listet deine geplanten Befehle
+# xargs
+führt einen Befehl für jede Zeile aus
+vier gleichzeitig
+# tee
+zeigt die Ausgabe und speichert sie
+hängt an eine Datei an, die root braucht
+# tr
+in Großbuchstaben
+entfernt Windows-Zeilenenden
+# date
+heute als JJJJ-MM-TT
+das Datum in drei Tagen
+Sekunden seit 1970
+# jq
+ein Feld jedes Eintrags
+JSON nach CSV
+behält die passenden Objekte
+# make
+baut mit acht Jobs
+zeigt, was laufen würde
+# cargo
+ein optimierter Build
+führt die Tests zu einem Namen aus
+Lint, scheitert bei Warnungen
+# npm
+installiert genau, was die Lock-Datei sagt
+führt ein Skript aus package.json aus
+Abhängigkeiten mit neueren Versionen
+# pip
+installiert die Abhängigkeiten eines Projekts
+speichert, was installiert ist
+# python
+eine virtuelle Umgebung hier
+stellt diesen Ordner per HTTP bereit
+formatiert JSON
+# apt
+aktualisiert alle Pakete
+sucht ein Paket
+installiert nur das Nötige
+installierte Pakete
+# dnf
+installiert ein Paket
+welches Paket eine Datei enthält
+# pacman
+aktualisiert alle Pakete
+durchsucht die installierten Pakete
+# sudo
+führt den letzten Befehl als root aus
+führt als anderer Benutzer aus
+eine root-Shell
+# useradd
+ein Benutzer mit Home-Ordner
+fügt einen Benutzer einer Gruppe hinzu
+# passwd
+ändert dein Passwort
+sperrt das Passwort eines Benutzers
+# ssh-keygen
+ein neues Schlüsselpaar
+vergisst den alten Schlüssel eines Hosts
+# tmux
+eine neue benannte Sitzung
+tritt einer Sitzung wieder bei
+die laufenden Sitzungen
+# screen
+eine neue benannte Sitzung
+setzt eine Sitzung fort
+# vim
+öffnet in Zeile 42
+vergleicht zwei Dateien nebeneinander
+# nano
+bearbeitet mit Zeilennummern
+# history
+frühere Befehle mit einem Wort
+# alias
+ein kurzer Name für einen Befehl
+alle definierten Aliase
+# export
+fügt dem PATH einen Ordner hinzu
+setzt eine Variable für gestartete Programme
+# env
+alle Variablen, sortiert
+eine Shell mit leerer Umgebung
+# which
+alle python3 im PATH
+was ein Name ist: Alias, Builtin oder Programm
+# file
+welche Art Datei es ist
+ihr MIME-Typ und ihre Kodierung
+# stat
+Größe, Rechte und Zeiten
+Rechte und Besitzer jedes Eintrags
+# touch
+legt eine Datei an oder aktualisiert ihre Zeit
+setzt eine bestimmte Zeit
+# nohup
+läuft nach dem Abmelden weiter
+# watch
+führt einen Befehl alle zwei Sekunden aus
+hebt Änderungen hervor
+# timeout
+stoppt einen Befehl nach zehn Sekunden
+# seq
+Zahlen von 1 bis 10
+Zahlen mit führenden Nullen
+# printf
+ein Eintrag pro Zeile
+formatiert eine Zahl
+# base64
+kodiert als base64
+dekodiert
+# sha256sum
+die Prüfsumme einer Datei
+prüft Dateien gegen eine Liste
+# uname
+Kernel und Maschine
+# hostname
+die Adressen dieser Maschine
+# lsof
+was einen Port benutzt
+offene Dateien unter einem Ordner
+# strace
+Dateien, die ein Programm öffnet
+was ein laufender Prozess tut
+# iptables
+die Firewall-Regeln
+erlaubt einen Port
+# ufw
+erlaubt einen Port
+der Zustand der Firewall
+# ffmpeg
+wandelt ein Video in MP4 um
+holt den Ton heraus
+schneidet 30 Sekunden ab Minute eins
+# convert
+verkleinert ein Bild auf die Hälfte
+Bilder in ein PDF
+# go
+ergänzt fehlende und entfernt ungenutzte Module
+führt alle Tests aus
+baut ein Binary
+# node
+startet neu, wenn sich Dateien ändern
+führt eine Zeile JavaScript aus
+# psql
+verbindet mit einer Datenbank
+listet die Tabellen
+# mysql
+verbindet und fragt nach dem Passwort
+erstellt einen Dump einer Datenbank
+# sqlite3
+listet die Tabellen
+eine Tabelle als CSV
+# rg
+durchsucht die Dateien, die git nicht ignoriert
+sucht nur in Python-Dateien
+nur die Namen der passenden Dateien
+# fd
+Dateien nach Muster, ohne das von git Ignorierte
+führt einen Befehl für jede Datei aus
+# fzf
+wählt eine Datei zum Öffnen
+durchsucht frühere Befehle
+# htop
+nur deine Prozesse
+# nmap
+offene Ports und was darauf läuft
+erreichbare Hosts in einem Netz
+# traceroute
+die Hops bis zu einem Host
+# chgrp
+ändert die Gruppe rekursiv
+# split
+teilt in Stücke zu 100 MB
+fügt die Stücke wieder zusammen
+# column
+eine CSV in Spalten ausgerichtet
+# rename
+benennt viele Dateien nach einem Muster um
+# dd
+schreibt ein Image auf einen USB-Stick
+# shred
+überschreibt eine Datei und löscht sie dann

@@ -1,0 +1,382 @@
+# ls
+ls -lah	list all files with sizes, hidden ones too
+ls -lt | head	the most recently changed files
+ls -R dir/	list a folder and everything under it
+# cd
+cd -	go back to the previous folder
+cd ~/projects	go to a folder under your home
+# cp
+cp -r src/ backup/	copy a folder with its contents
+cp -a dir/ /mnt/backup/	copy keeping modes, owners and times
+cp -i file.txt dest/	copy and ask before overwriting
+# mv
+mv old.txt new.txt	rename a file
+mv -n *.jpg photos/	move without overwriting what exists
+# rm
+rm -r dir/	delete a folder and its contents
+rm -i *.log	delete asking for each file
+find . -name '*.tmp' -delete	delete files by name under the folder
+# mkdir
+mkdir -p a/b/c	make a folder and its parents
+mkdir -m 700 private	make a folder only you can open
+# ln
+ln -s /path/to/target link	make a symbolic link
+ln -sf new-target link	point an existing link elsewhere
+# chmod
+chmod +x script.sh	let a script run
+chmod 600 ~/.ssh/id_ed25519	a file only you can read and write
+chmod -R u+rwX,go-rwx dir/	a folder private to you, recursively
+# chown
+sudo chown -R user:group dir/	change owner and group recursively
+sudo chown user file	change a file's owner
+# find
+find . -name '*.py'	files by name pattern
+find . -type f -mtime -1	files changed in the last day
+find . -size +100M	files bigger than 100 MB
+find . -name '*.log' -exec gzip {} +	run a command on what it finds
+# grep
+grep -rn 'TODO' src/	search a folder with line numbers
+grep -i 'error' app.log	search ignoring case
+grep -v '^#' config	lines that do not match
+grep -c 'GET' access.log	count matching lines
+# sed
+sed -i 's/old/new/g' file.txt	replace text in a file
+sed -n '10,20p' file.txt	print lines 10 to 20
+sed '/^$/d' file.txt	drop empty lines
+# awk
+awk '{print $1}' file.txt	the first column
+awk -F, '{sum += $3} END {print sum}' data.csv	sum a CSV column
+awk 'length > 80' file.txt	lines longer than 80 characters
+# cut
+cut -d, -f1,3 data.csv	columns 1 and 3 of a CSV
+cut -c1-10 file.txt	the first 10 characters of each line
+# sort
+sort -n numbers.txt	sort numerically
+sort -k2 -t, data.csv	sort by the second CSV column
+sort -rh sizes.txt	sort human sizes, biggest first
+# uniq
+sort file.txt | uniq -c | sort -rn	count repeated lines, most first
+uniq -d file.txt	only the repeated lines
+# wc
+wc -l file.txt	count lines
+wc -w file.txt	count words
+# head
+head -n 20 file.txt	the first 20 lines
+head -c 100 file.bin	the first 100 bytes
+# tail
+tail -f app.log	follow a file as it grows
+tail -n 50 app.log	the last 50 lines
+tail -n +2 data.csv	everything after the first line
+# cat
+cat -n file.txt	show with line numbers
+cat a.txt b.txt > both.txt	join files
+# less
+less +F app.log	follow a file, Ctrl+C to scroll
+less -S wide.txt	long lines without wrapping
+# diff
+diff -u old.txt new.txt	a unified diff of two files
+diff -r dir1/ dir2/	compare two folders
+# tar
+tar -czf archive.tar.gz dir/	make a .tar.gz of a folder
+tar -xzf archive.tar.gz	extract a .tar.gz
+tar -tf archive.tar	list what an archive holds
+tar -xf archive.tar -C /tmp/out	extract into another folder
+# zip
+zip -r archive.zip dir/	zip a folder
+zip -e secret.zip file.txt	a zip with a password
+# unzip
+unzip archive.zip -d out/	extract into a folder
+unzip -l archive.zip	list what a zip holds
+# gzip
+gzip -k file.txt	compress and keep the original
+gzip -d file.txt.gz	decompress
+# xz
+xz -T0 -9 file.tar	compress with every core
+xz -d file.tar.xz	decompress
+# curl
+curl -fsSL https://example.com/install.sh	download quietly, failing on errors
+curl -o file.zip https://example.com/file.zip	save to a file
+curl -X POST -H 'Content-Type: application/json' -d '{"a":1}' https://api.example.com	post JSON
+curl -I https://example.com	only the response headers
+# wget
+wget -c https://example.com/big.iso	download, resuming where it stopped
+wget -r -np https://example.com/docs/	download a folder of a site
+# ssh
+ssh user@host	connect to a host
+ssh -p 2222 user@host	connect on another port
+ssh -L 5432:localhost:5432 db	forward a remote port here
+ssh-copy-id user@host	log in with your key from now on
+# scp
+scp file.txt user@host:/tmp/	copy a file to a host
+scp -r user@host:/var/log/app ./logs	copy a folder from a host
+# rsync
+rsync -avz src/ user@host:/srv/app/	sync a folder to a host
+rsync -av --delete src/ backup/	mirror a folder, deleting what is gone
+rsync -avn src/ dest/	show what would change, without changing
+# git
+git status -sb	short status with the branch
+git log --oneline --graph -20	the last commits as a graph
+git commit --amend --no-edit	add staged changes to the last commit
+git restore file.txt	throw away a file's changes
+git switch -c feature	a new branch from here
+git stash push -m 'wip'	set changes aside
+git rebase -i HEAD~3	rewrite the last three commits
+git reset --soft HEAD~1	undo the last commit, keeping its changes
+git diff --staged	what the next commit holds
+git blame -L 10,20 file.rs	who changed lines 10 to 20
+# docker
+docker ps -a	every container, stopped ones too
+docker run --rm -it ubuntu bash	a throwaway shell in a container
+docker exec -it name sh	a shell inside a running container
+docker logs -f --tail 100 name	follow a container's log
+docker build -t app:dev .	build an image from the Dockerfile here
+docker system prune	remove what is not in use
+# docker compose
+docker compose up -d	start the services in the background
+docker compose logs -f web	follow one service's log
+docker compose down	stop and remove the services
+# kubectl
+kubectl get pods -A	pods of every namespace
+kubectl logs -f deploy/web	follow a deployment's log
+kubectl exec -it pod-name -- sh	a shell in a pod
+kubectl describe pod pod-name	why a pod is not running
+# systemctl
+systemctl status nginx	a service's state and last log lines
+sudo systemctl restart nginx	restart a service
+sudo systemctl enable --now nginx	start a service now and at boot
+systemctl --failed	services that failed
+# journalctl
+journalctl -u nginx -f	follow a service's log
+journalctl -b -p err	errors since boot
+journalctl --since '1 hour ago'	the last hour of the log
+# ps
+ps aux --sort=-%mem | head	processes using the most memory
+ps -ef | grep nginx	find a process by name
+# kill
+kill -9 1234	force a process to stop
+pkill -f 'node server'	stop processes by their command line
+killall firefox	stop every process with that name
+# top
+top -o %MEM	processes sorted by memory
+top -p 1234	watch one process
+# df
+df -h	free space of each disk
+df -h .	free space where you are
+# du
+du -sh *	the size of each item here
+du -h --max-depth=1 | sort -rh	the biggest folders here
+# free
+free -h	memory and swap in use
+# mount
+sudo mount /dev/sdb1 /mnt	mount a disk
+mount | column -t	what is mounted
+# lsblk
+lsblk -f	disks, partitions and their file systems
+# ip
+ip -br a	addresses of each interface
+ip r	the routing table
+# ss
+ss -tlnp	ports listening and their programs
+ss -tn state established	open TCP connections
+# ping
+ping -c 4 example.com	four pings and a summary
+# dig
+dig +short example.com	the addresses of a name
+dig MX example.com	a domain's mail servers
+dig @1.1.1.1 example.com	ask a given name server
+# nc
+nc -zv host 22	whether a port is open
+nc -l 9000	listen on a port
+# openssl
+openssl s_client -connect example.com:443	inspect a TLS connection
+openssl x509 -in cert.pem -noout -text	read a certificate
+openssl rand -hex 32	random bytes as hex
+# gpg
+gpg -c file.txt	encrypt with a password
+gpg -d file.txt.gpg > file.txt	decrypt
+gpg --list-keys	the keys you have
+# crontab
+crontab -e	edit your scheduled commands
+crontab -l	list your scheduled commands
+# xargs
+find . -name '*.log' | xargs rm	run a command on each line
+cat urls.txt | xargs -n1 -P4 curl -O	four at a time
+# tee
+make 2>&1 | tee build.log	see the output and save it
+echo 'line' | sudo tee -a /etc/hosts	append to a file that needs root
+# tr
+tr 'a-z' 'A-Z' < file.txt	to upper case
+tr -d '\r' < dos.txt > unix.txt	drop Windows line ends
+# date
+date +%F	today as YYYY-MM-DD
+date -d '+3 days'	a date three days from now
+date +%s	seconds since 1970
+# jq
+jq '.items[].name' data.json	one field of each item
+jq -r '.[] | [.id, .name] | @csv' data.json	JSON to CSV
+jq 'select(.age > 30)' people.json	keep the matching objects
+# make
+make -j8	build with eight jobs
+make -n	show what would run
+# cargo
+cargo build --release	an optimized build
+cargo test name	run the tests matching a name
+cargo clippy -- -D warnings	lint, failing on warnings
+# npm
+npm ci	install exactly what the lock file says
+npm run dev	run a package.json script
+npm outdated	dependencies with newer versions
+# pip
+pip install -r requirements.txt	install a project's dependencies
+pip freeze > requirements.txt	save what is installed
+# python
+python3 -m venv .venv	a virtual environment here
+python3 -m http.server 8000	serve this folder over HTTP
+python3 -m json.tool data.json	pretty-print JSON
+# apt
+sudo apt update && sudo apt upgrade	update every package
+apt search name	search for a package
+sudo apt install --no-install-recommends name	install only what is needed
+apt list --installed	installed packages
+# dnf
+sudo dnf install name	install a package
+dnf provides /usr/bin/name	which package has a file
+# pacman
+sudo pacman -Syu	update every package
+pacman -Qs name	search the installed packages
+# sudo
+sudo !!	run the last command as root
+sudo -u postgres psql	run as another user
+sudo -i	a root shell
+# useradd
+sudo useradd -m -s /bin/bash name	a user with a home folder
+sudo usermod -aG docker name	add a user to a group
+# passwd
+passwd	change your password
+sudo passwd -l name	lock a user's password
+# ssh-keygen
+ssh-keygen -t ed25519 -C 'me@example.com'	a new key pair
+ssh-keygen -R host	forget a host's old key
+# tmux
+tmux new -s work	a new named session
+tmux attach -t work	join a session again
+tmux ls	the running sessions
+# screen
+screen -S work	a new named session
+screen -r work	resume a session
+# vim
+vim +42 file.txt	open at line 42
+vim -d old.txt new.txt	compare two files side by side
+# nano
+nano -l file.txt	edit with line numbers
+# history
+history | grep ssh	past commands holding a word
+# alias
+alias ll='ls -lah'	a short name for a command
+alias	every alias defined
+# export
+export PATH="$HOME/bin:$PATH"	add a folder to the PATH
+export EDITOR=vim	set a variable for the programs you start
+# env
+env | sort	every variable, sorted
+env -i bash --norc	a shell with an empty environment
+# which
+which -a python3	every python3 in the PATH
+type ll	what a name is: alias, builtin or program
+# file
+file unknown.bin	what kind of file it is
+file -i doc.txt	its MIME type and encoding
+# stat
+stat file.txt	size, modes and times
+stat -c '%a %U %n' *	mode and owner of each item
+# touch
+touch file.txt	create a file or update its time
+touch -d '2026-01-01' file.txt	set a given time
+# nohup
+nohup ./long-job.sh > job.log 2>&1 &	keep running after you log out
+# watch
+watch -n 2 'ls -l'	run a command every two seconds
+watch -d free -h	highlight what changed
+# timeout
+timeout 10s ./script.sh	stop a command after ten seconds
+# seq
+seq 1 10	numbers from 1 to 10
+seq -w 01 12	numbers padded with zeros
+# printf
+printf '%s\n' a b c	one item a line
+printf '%05.2f\n' 3.14159	format a number
+# base64
+base64 file.bin	encode as base64
+base64 -d encoded.txt > file.bin	decode
+# sha256sum
+sha256sum file.iso	a file's checksum
+sha256sum -c SHA256SUMS	check files against a list
+# uname
+uname -a	kernel and machine
+# hostname
+hostname -I	this machine's addresses
+# lsof
+lsof -i :8080	what uses a port
+lsof +D /var/log	open files under a folder
+# strace
+strace -f -e trace=openat ./program	files a program opens
+strace -p 1234	what a running process is doing
+# iptables
+sudo iptables -L -n -v	the firewall rules
+sudo iptables -A INPUT -p tcp --dport 22 -j ACCEPT	allow a port
+# ufw
+sudo ufw allow 22/tcp	allow a port
+sudo ufw status verbose	the firewall's state
+# ffmpeg
+ffmpeg -i in.mov -c:v libx264 -crf 23 out.mp4	convert a video to MP4
+ffmpeg -i video.mp4 -vn -c:a copy audio.m4a	take the audio out
+ffmpeg -ss 00:01:00 -i in.mp4 -t 30 -c copy clip.mp4	cut 30 seconds from minute one
+# convert
+convert in.png -resize 50% out.png	resize a picture by half
+convert *.jpg out.pdf	pictures into one PDF
+# go
+go mod tidy	add missing and drop unused modules
+go test ./...	run every test
+go build -o app .	build a binary
+# node
+node --watch server.js	run again when files change
+node -e 'console.log(process.version)'	run a line of JavaScript
+# psql
+psql -h localhost -U user dbname	connect to a database
+psql -c '\dt' dbname	list the tables
+# mysql
+mysql -u root -p	connect asking for the password
+mysqldump dbname > dump.sql	dump a database
+# sqlite3
+sqlite3 app.db '.tables'	list the tables
+sqlite3 -header -csv app.db 'select * from users' > users.csv	a table to CSV
+# rg
+rg -n 'pattern'	search the files git does not ignore
+rg -t py 'import'	search only Python files
+rg -l 'TODO'	only the names of the files that match
+# fd
+fd '\.rs$'	files by pattern, ignoring what git ignores
+fd -e jpg -x convert {} {.}.png	run a command for each file
+# fzf
+vim $(fzf)	pick a file to open
+history | fzf	search past commands
+# htop
+htop -u $USER	only your processes
+# nmap
+nmap -sV host	open ports and what runs on them
+nmap -sn 192.168.1.0/24	hosts up on a network
+# traceroute
+traceroute example.com	the hops to a host
+# chgrp
+chgrp -R www-data /srv/site	change the group recursively
+# split
+split -b 100M big.iso part-	split into 100 MB pieces
+cat part-* > big.iso	join the pieces again
+# column
+column -t -s, data.csv	a CSV lined up in columns
+# rename
+rename 's/IMG_/photo-/' *.jpg	rename many files with a pattern
+# dd
+sudo dd if=image.iso of=/dev/sdX bs=4M status=progress	write an image to a USB stick
+# shred
+shred -u secret.txt	overwrite a file, then delete it

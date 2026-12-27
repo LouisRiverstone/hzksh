@@ -592,6 +592,8 @@ pub struct Shell {
     /// What the history keeps instead of the line just typed (`fix` keeps
     /// the command it ran).
     pub history_rewrite: Option<String>,
+    /// Text the next prompt starts with, to edit (`cheat`).
+    pub next_line: Option<String>,
     /// Supplies history to plugins once the line editor exists.
     pub history: Option<HistoryReader>,
     /// The editor's history session: the commands typed in this shell.
@@ -721,6 +723,7 @@ impl Shell {
             aliases: HashMap::new(),
             last_failed: None,
             history_rewrite: None,
+            next_line: None,
             projects: crate::project::Projects::default(),
             profiles: crate::profiles::Profiles::default(),
             autoload: crate::autoload::Functions::default(),

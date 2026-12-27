@@ -295,6 +295,27 @@ snip rm klogs</code></pre>
 can also edit by hand. A project adds its own under <code>[snippets]</code>
 in its <code>.hzksh.toml</code>; with the same name, the project's wins.</p>
 
+<h3>Examples of commands</h3>
+<p><code>cheat tar</code> shows practical examples of <code>tar</code> in a
+picker: about a hundred common commands (<code>find</code>,
+<code>git</code>, <code>docker</code>, <code>rsync</code>,
+<code>ffmpeg</code>...) come with the shell, described in your language, and
+work offline. Your snippets whose command is the same come too. Enter puts
+the example in the next line, to edit before running it. <code>cheat
+docker</code> also shows <code>docker compose</code>; <code>cheat</code>
+alone searches every example. Piped, <code>cheat tar</code> prints them as
+<code>example  # description</code> and <code>cheat</code> the names of the
+commands.</p>
+<p>Your own examples go in <code>~/.config/hzksh/cheats/</code>: a file named
+after the command, one example a line, then a tab or <code> # </code> and
+what it does. <code># helm</code> lines file what follows under another
+command, so one file can hold many. They come before the built-in ones,
+marked as yours. With an option (<code>cheat -l</code>), an installed
+<code>cheat</code> program runs instead.</p>
+<pre><code># ~/.config/hzksh/cheats/kubectl
+kubectl get pods -o wide  # pods with their node and address
+kubectl rollout restart deploy/web  # restart a deployment</code></pre>
+
 <h2>History</h2>
 <p>History is kept in SQLite at <code>~/.local/share/hzksh/history.db</code>,
 with each command's directory, exit status and duration.</p>
