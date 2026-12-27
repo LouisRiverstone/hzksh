@@ -467,6 +467,9 @@ name = "italiano"
 "logs: {level}: not a level (emerg, alert, crit, err, warning, notice, info, debug)" = "logs: {level}: non è un livello (emerg, alert, crit, err, warning, notice, info, debug)"
 "logs: {when}: not a time like 30s, 10m, 2h or 1d" = "logs: {when}: non è un tempo come 30s, 10m, 2h o 1d"
 "logs: {pattern}: not a valid pattern: {reason}" = "logs: {pattern}: non è un pattern valido: {reason}"
+"gwt: {shown} already exists" = "gwt: {shown} esiste già"
+"gwt: {path} has changes not committed; it stays" = "gwt: {path} ha modifiche non committate; resta"
+"remove the worktree {path}?" = "rimuovere il worktree {path}?"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "uso: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -1002,6 +1005,15 @@ name = "italiano"
 "mapped" = "mappato"
 "`whouses --deleted` names the processes: restart or stop them" = "`whouses --deleted` indica i processi: riavviali o fermali"
 "Searches the system's logs: journald where systemd runs, else the files of /var/log (the unit's own, or syslog, messages and the others), as on Alpine or WSL without systemd. UNIT is a systemd unit or a program that logs to syslog; a single word that names no unit is the PATTERN, a regular expression that ignores case when it has no capital letter. -p LEVEL keeps that level and the more severe ones (emerg, alert, crit, err, warning, notice, info, debug), --since 10m only what is newer (s, m, h, d), -n the last LINES (200 without --since). Lines are painted as hl -l paints them, with the pattern in the error color; -f follows the logs until Ctrl+C." = "Cerca nei log del sistema: in journald dove gira systemd, altrimenti nei file di /var/log (quelli dell'unità stessa, o syslog, messages e gli altri), come su Alpine o su WSL senza systemd. UNIT è un'unità di systemd o un programma che scrive in syslog; una sola parola che non è il nome di un'unità è il PATTERN, un'espressione regolare che ignora maiuscole e minuscole quando non ha maiuscole. -p LEVEL tiene quel livello e quelli più gravi (emerg, alert, crit, err, warning, notice, info, debug), --since 10m solo ciò che è più recente (s, m, h, d), -n le ultime LINES (200 senza --since). Le righe sono colorate come le colora hl -l, con il pattern nel colore di errore; -f segue i log fino a Ctrl+C."
+"gwt: not in a git repository" = "gwt: non sei in un repository git"
+"bare" = "spoglio"
+"changes" = "con modifiche"
+"clean" = "pulito"
+"missing" = "mancante"
+"new" = "nuovo"
+"remove" = "rimuovi"
+"gwt: every branch is already in a worktree" = "gwt: ogni branch è già in un worktree"
+"gwt: the main worktree stays" = "gwt: il worktree principale resta"
 
 
 

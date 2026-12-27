@@ -468,6 +468,9 @@ messages = [
   "logs: {level}: not a level (emerg, alert, crit, err, warning, notice, info, debug)",
   "logs: {when}: not a time like 30s, 10m, 2h or 1d",
   "logs: {pattern}: not a valid pattern: {reason}",
+  "gwt: {shown} already exists",
+  "gwt: {path} has changes not committed; it stays",
+  "remove the worktree {path}?",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -1005,4 +1008,13 @@ whole = [
   "mapped",
   "`whouses --deleted` names the processes: restart or stop them",
   "Searches the system's logs: journald where systemd runs, else the files of /var/log (the unit's own, or syslog, messages and the others), as on Alpine or WSL without systemd. UNIT is a systemd unit or a program that logs to syslog; a single word that names no unit is the PATTERN, a regular expression that ignores case when it has no capital letter. -p LEVEL keeps that level and the more severe ones (emerg, alert, crit, err, warning, notice, info, debug), --since 10m only what is newer (s, m, h, d), -n the last LINES (200 without --since). Lines are painted as hl -l paints them, with the pattern in the error color; -f follows the logs until Ctrl+C.",
+  "gwt: not in a git repository",
+  "bare",
+  "changes",
+  "clean",
+  "missing",
+  "new",
+  "remove",
+  "gwt: every branch is already in a worktree",
+  "gwt: the main worktree stays",
 ]

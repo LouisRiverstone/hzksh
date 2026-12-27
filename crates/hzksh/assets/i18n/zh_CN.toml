@@ -467,6 +467,9 @@ name = "简体中文"
 "logs: {level}: not a level (emerg, alert, crit, err, warning, notice, info, debug)" = "logs：{level}：不是级别（emerg、alert、crit、err、warning、notice、info、debug）"
 "logs: {when}: not a time like 30s, 10m, 2h or 1d" = "logs：{when}：不是 30s、10m、2h 或 1d 这样的时间"
 "logs: {pattern}: not a valid pattern: {reason}" = "logs：{pattern}：不是有效的模式：{reason}"
+"gwt: {shown} already exists" = "gwt: {shown} 已存在"
+"gwt: {path} has changes not committed; it stays" = "gwt: {path} 有未提交的改动；保留"
+"remove the worktree {path}?" = "删除 worktree {path}？"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "用法：tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -1002,6 +1005,15 @@ name = "简体中文"
 "mapped" = "映射"
 "`whouses --deleted` names the processes: restart or stop them" = "`whouses --deleted` 会列出这些进程：重启或停止它们"
 "Searches the system's logs: journald where systemd runs, else the files of /var/log (the unit's own, or syslog, messages and the others), as on Alpine or WSL without systemd. UNIT is a systemd unit or a program that logs to syslog; a single word that names no unit is the PATTERN, a regular expression that ignores case when it has no capital letter. -p LEVEL keeps that level and the more severe ones (emerg, alert, crit, err, warning, notice, info, debug), --since 10m only what is newer (s, m, h, d), -n the last LINES (200 without --since). Lines are painted as hl -l paints them, with the pattern in the error color; -f follows the logs until Ctrl+C." = "搜索系统日志：在运行 systemd 的系统上读 journald，否则读 /var/log 中的文件（单元自己的，或 syslog、messages 等），例如 Alpine 或没有 systemd 的 WSL。UNIT 是 systemd 单元或写入 syslog 的程序；不是单元名的单个词就是 PATTERN，一个没有大写字母时忽略大小写的正则表达式。-p LEVEL 保留该级别及更严重的级别（emerg、alert、crit、err、warning、notice、info、debug），--since 10m 只显示更新的内容（s、m、h、d），-n 显示最后 LINES 行（没有 --since 时为 200）。各行按 hl -l 的方式着色，模式使用错误颜色；-f 持续跟踪日志直到 Ctrl+C。"
+"gwt: not in a git repository" = "gwt: 不在 git 仓库中"
+"bare" = "裸仓库"
+"changes" = "有改动"
+"clean" = "干净"
+"missing" = "不存在"
+"new" = "新建"
+"remove" = "删除"
+"gwt: every branch is already in a worktree" = "gwt: 每个分支都已在某个 worktree 中"
+"gwt: the main worktree stays" = "gwt: 主 worktree 保留"
 
 
 

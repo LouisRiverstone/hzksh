@@ -467,6 +467,9 @@ name = "日本語"
 "logs: {level}: not a level (emerg, alert, crit, err, warning, notice, info, debug)" = "logs: {level}: レベルではありません (emerg, alert, crit, err, warning, notice, info, debug)"
 "logs: {when}: not a time like 30s, 10m, 2h or 1d" = "logs: {when}: 30s、10m、2h、1d のような時間ではありません"
 "logs: {pattern}: not a valid pattern: {reason}" = "logs: {pattern}: 正しいパターンではありません: {reason}"
+"gwt: {shown} already exists" = "gwt: {shown} はすでにあります"
+"gwt: {path} has changes not committed; it stays" = "gwt: {path} にコミットしていない変更があります。残します"
+"remove the worktree {path}?" = "worktree {path} を削除しますか?"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "使い方: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -1002,6 +1005,15 @@ name = "日本語"
 "mapped" = "マップ"
 "`whouses --deleted` names the processes: restart or stop them" = "`whouses --deleted` でプロセスがわかります: 再起動するか止めてください"
 "Searches the system's logs: journald where systemd runs, else the files of /var/log (the unit's own, or syslog, messages and the others), as on Alpine or WSL without systemd. UNIT is a systemd unit or a program that logs to syslog; a single word that names no unit is the PATTERN, a regular expression that ignores case when it has no capital letter. -p LEVEL keeps that level and the more severe ones (emerg, alert, crit, err, warning, notice, info, debug), --since 10m only what is newer (s, m, h, d), -n the last LINES (200 without --since). Lines are painted as hl -l paints them, with the pattern in the error color; -f follows the logs until Ctrl+C." = "システムのログを検索します: systemd が動いていれば journald、なければ /var/log のファイル (ユニット自身のもの、または syslog、messages など) を読みます (Alpine や systemd のない WSL など)。UNIT は systemd のユニットか syslog に書くプログラムです。ユニット名でない 1 語は PATTERN で、大文字を含まなければ大文字小文字を区別しない正規表現です。-p LEVEL はそのレベルとより重大なもの (emerg, alert, crit, err, warning, notice, info, debug) を残し、--since 10m はそれより新しいものだけ (s, m, h, d)、-n は最後の LINES 行 (--since がなければ 200) を表示します。行は hl -l と同じように色付けされ、パターンはエラーの色になります。-f は Ctrl+C までログを追い続けます。"
+"gwt: not in a git repository" = "gwt: git リポジトリの中ではありません"
+"bare" = "ベア"
+"changes" = "変更あり"
+"clean" = "変更なし"
+"missing" = "見つかりません"
+"new" = "新規"
+"remove" = "削除"
+"gwt: every branch is already in a worktree" = "gwt: すべてのブランチがすでに worktree にあります"
+"gwt: the main worktree stays" = "gwt: メインの worktree は残します"
 
 
 
