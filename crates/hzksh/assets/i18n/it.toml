@@ -481,6 +481,9 @@ name = "italiano"
 "pomodoro {id}: focus {focus}, break {rest}, a long break of {long} after every 4; pomodoro stop ends it" = "pomodoro {id}: concentrazione {focus}, pausa {rest}, una pausa lunga di {long} ogni 4; pomodoro stop lo ferma"
 "{phase}, {left} left (cycle {cycle} of 4)" = "{phase}, mancano {left} (ciclo {cycle} di 4)"
 "{count} cycles, {time} of focus" = "{count} cicli, {time} di concentrazione"
+"gbisect: about {steps} steps left · {commit}" = "gbisect: mancano circa {steps} passi · {commit}"
+"gbisect: the first bad commit is {hash}" = "gbisect: il primo commit cattivo è {hash}"
+"gbisect: back on {branch}" = "gbisect: di nuovo su {branch}"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "uso: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -1038,6 +1041,13 @@ name = "italiano"
 "this week" = "questa settimana"
 "Focus and break in turn (25m/5m by default) in the background, with a long break after every fourth focus (three breaks long unless given); each change rings the bell and says the new phase at the prompt and on the desktop. Run again, it shows the phase and the time left; stop ends it, stats shows the cycles of today and of this week. The pomodoro segment shows the phase and the time left." = "Concentrazione e pausa a turno (25m/5m di default) in background, con una pausa lunga dopo ogni quarta concentrazione (tre pause se non indicata); ogni cambio suona il campanello e dice la nuova fase al prompt e sul desktop. Rilanciato, mostra la fase e il tempo rimasto; stop lo ferma, stats mostra i cicli di oggi e di questa settimana. Il segmento pomodoro mostra la fase e il tempo rimasto."
 "Lists the notices the shell showed, newest first: timer, remind, later, waitfor, pomodoro and the end of a long command, each with when, what made it and its status. Enter runs again the command that made the notice; piped, prints them. The last 200 are kept." = "Elenca gli avvisi che la shell ha mostrato, dal più recente: timer, remind, later, waitfor, pomodoro e la fine di un comando lungo, ognuno con l'ora, cosa l'ha generato e lo stato. Invio rilancia il comando che ha generato l'avviso; in una pipe, li stampa. Tiene gli ultimi 200."
+"gbisect: not in a git repository" = "gbisect: non sei in un repository git"
+"usage: gbisect GOOD BAD [-- COMMAND...]" = "uso: gbisect BUONO CATTIVO [-- COMANDO...]"
+"gbisect: a bisection is already under way; git bisect reset ends it" = "gbisect: c'è già una bisezione in corso; git bisect reset la termina"
+"gbisect: there are changes not committed; commit or stash them first" = "gbisect: ci sono modifiche non committate; fai commit o stash prima"
+"is this commit good?" = "questo commit è buono?"
+"gbisect: only skipped commits are left; the first bad one is among them" = "gbisect: restano solo commit saltati; il primo cattivo è tra questi"
+"gbisect: stopped" = "gbisect: interrotto"
 
 
 

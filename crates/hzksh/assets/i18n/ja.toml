@@ -481,6 +481,9 @@ name = "日本語"
 "pomodoro {id}: focus {focus}, break {rest}, a long break of {long} after every 4; pomodoro stop ends it" = "pomodoro {id}: 集中 {focus}、休憩 {rest}、4 回ごとに長い休憩 {long}。pomodoro stop で終了します"
 "{phase}, {left} left (cycle {cycle} of 4)" = "{phase}、残り {left}（{cycle}/4 サイクル）"
 "{count} cycles, {time} of focus" = "{count} サイクル、集中 {time}"
+"gbisect: about {steps} steps left · {commit}" = "gbisect: 残り約 {steps} ステップ · {commit}"
+"gbisect: the first bad commit is {hash}" = "gbisect: 最初の悪いコミットは {hash} です"
+"gbisect: back on {branch}" = "gbisect: {branch} に戻りました"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "使い方: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -1038,6 +1041,13 @@ name = "日本語"
 "this week" = "今週"
 "Focus and break in turn (25m/5m by default) in the background, with a long break after every fourth focus (three breaks long unless given); each change rings the bell and says the new phase at the prompt and on the desktop. Run again, it shows the phase and the time left; stop ends it, stats shows the cycles of today and of this week. The pomodoro segment shows the phase and the time left." = "集中と休憩をバックグラウンドで交互に繰り返します（既定は 25m/5m）。4 回目の集中のあとに長い休憩が入ります（指定がなければ休憩 3 回分）。切り替わるたびにベルを鳴らし、新しいフェーズをプロンプトとデスクトップに表示します。もう一度実行するとフェーズと残り時間を表示し、stop で終了、stats で今日と今週のサイクル数を表示します。pomodoro セグメントはフェーズと残り時間を表示します。"
 "Lists the notices the shell showed, newest first: timer, remind, later, waitfor, pomodoro and the end of a long command, each with when, what made it and its status. Enter runs again the command that made the notice; piped, prints them. The last 200 are kept." = "シェルが表示した通知を新しい順に一覧します: timer、remind、later、waitfor、pomodoro、長いコマンドの終了。それぞれ時刻、発生元、ステータス付きです。Enter で通知を出したコマンドをもう一度実行します。パイプでは一覧を出力します。最新の 200 件を保持します。"
+"gbisect: not in a git repository" = "gbisect: git リポジトリの中ではありません"
+"usage: gbisect GOOD BAD [-- COMMAND...]" = "使い方: gbisect GOOD BAD [-- COMMAND...]"
+"gbisect: a bisection is already under way; git bisect reset ends it" = "gbisect: すでに bisect の途中です。git bisect reset で終わります"
+"gbisect: there are changes not committed; commit or stash them first" = "gbisect: コミットしていない変更があります。先に commit か stash をしてください"
+"is this commit good?" = "このコミットは正常ですか?"
+"gbisect: only skipped commits are left; the first bad one is among them" = "gbisect: 残りはスキップしたコミットだけです。最初の悪いコミットはその中にあります"
+"gbisect: stopped" = "gbisect: 中止しました"
 
 
 

@@ -482,6 +482,9 @@ messages = [
   "pomodoro {id}: focus {focus}, break {rest}, a long break of {long} after every 4; pomodoro stop ends it",
   "{phase}, {left} left (cycle {cycle} of 4)",
   "{count} cycles, {time} of focus",
+  "gbisect: about {steps} steps left · {commit}",
+  "gbisect: the first bad commit is {hash}",
+  "gbisect: back on {branch}",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -1036,4 +1039,11 @@ whole = [
   "this week",
   "Focus and break in turn (25m/5m by default) in the background, with a long break after every fourth focus (three breaks long unless given); each change rings the bell and says the new phase at the prompt and on the desktop. Run again, it shows the phase and the time left; stop ends it, stats shows the cycles of today and of this week. The pomodoro segment shows the phase and the time left.",
   "Lists the notices the shell showed, newest first: timer, remind, later, waitfor, pomodoro and the end of a long command, each with when, what made it and its status. Enter runs again the command that made the notice; piped, prints them. The last 200 are kept.",
+  "gbisect: not in a git repository",
+  "usage: gbisect GOOD BAD [-- COMMAND...]",
+  "gbisect: a bisection is already under way; git bisect reset ends it",
+  "gbisect: there are changes not committed; commit or stash them first",
+  "is this commit good?",
+  "gbisect: only skipped commits are left; the first bad one is among them",
+  "gbisect: stopped",
 ]

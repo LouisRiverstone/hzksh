@@ -170,7 +170,7 @@ pub(super) fn agrees(io: &mut StdIo, question: &str) -> Result<bool, ShellError>
     );
     write!(io.stderr, "{line}").map_err(io_error)?;
     io.stderr.flush().map_err(io_error)?;
-    let answer = answer_line(&mut io.stdin).unwrap_or_default();
+    let answer = jobs::interrupting_reads(|| answer_line(&mut io.stdin)).unwrap_or_default();
     Ok(!jobs::interrupted() && crate::cli::clean::yes(&answer))
 }
 

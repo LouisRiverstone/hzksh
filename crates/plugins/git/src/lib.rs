@@ -7,6 +7,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 mod aliases;
+mod bisect;
 mod conflicts;
 mod picker;
 mod staging;
@@ -43,6 +44,7 @@ impl Plugin for Git {
         registry.command("gfixup", staging::Fixup);
         registry.command("gconf", conflicts::Conflicts);
         registry.command("gwt", worktree::Worktrees);
+        registry.command("gbisect", bisect::Bisect);
         Ok(())
     }
 }
