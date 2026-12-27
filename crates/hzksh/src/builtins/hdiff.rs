@@ -495,6 +495,8 @@ pub fn from_unified(
     let mut hunk: Option<Hunk> = None;
     let mut old_name = String::new();
     let mut any = false;
+    // A hunk was drawn for the file being read.
+    let mut in_file = false;
     loop {
         raw.clear();
         if reader.read_until(b'\n', &mut raw)? == 0 {
@@ -510,8 +512,10 @@ pub fn from_unified(
             let done = hunk.take().map(|hunk| hunk.draw(look)).unwrap_or_default();
             out.write_all(done.as_bytes())?;
         }
-        if let Some(start) = Hunk::start(&line) {
+        if let Some(mut start) = Hunk::start(&line) {
             any = true;
+            start.after_another = in_file;
+            in_file = true;
             hunk = Some(start);
             continue;
         }
@@ -520,6 +524,7 @@ pub fn from_unified(
             continue;
         }
         if let Some(name) = line.strip_prefix("+++ ") {
+            in_file = false;
             let new_name = file_name(name);
             let shown = match new_name.as_str() {
                 "/dev/null" => old_name.clone(),
@@ -578,6 +583,8 @@ struct Hunk {
     new_left: usize,
     /// Each line with its mark: ` `, `-` or `+`.
     lines: Vec<(char, String)>,
+    /// Another hunk of the same file came before: a `⋯` goes between.
+    after_another: bool,
 }
 
 impl Hunk {
@@ -599,6 +606,7 @@ impl Hunk {
             old_left,
             new_left,
             lines: Vec::new(),
+            after_another: false,
         })
     }
 
@@ -667,8 +675,11 @@ impl Hunk {
             }
         }
         flush(&mut removed, &mut added, &mut rows);
-        let mut out = look.colors.paint(Role::Muted, "⋯");
-        out.push('\n');
+        let mut out = String::new();
+        if self.after_another {
+            out.push_str(&look.colors.paint(Role::Muted, "⋯"));
+            out.push('\n');
+        }
         out.push_str(&look.draw(&rows));
         out
     }
@@ -955,7 +966,24 @@ mod tests {
         assert!(from_unified(diff.as_bytes(), &look, &mut out).unwrap());
         assert_eq!(
             String::from_utf8(out).unwrap(),
-            "commit abc\nx.txt\n⋯\n1 1   one\n2   - two\n  2 + TWO\n3 3   three\nafter\n"
+            "commit abc\nx.txt\n1 1   one\n2   - two\n  2 + TWO\n3 3   three\nafter\n"
+        );
+    }
+
+    #[test]
+    fn a_dot_line_only_goes_between_two_hunks_of_one_file() {
+        let diff = "--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+A\n@@ -9 +9 @@\n-b\n+B\n\
+                    --- a/y\n+++ b/y\n@@ -1 +1 @@\n-c\n+C\n";
+        let colors = Colors::default();
+        let look = Look {
+            colors: &colors,
+            columns: 60,
+        };
+        let mut out = Vec::new();
+        assert!(from_unified(diff.as_bytes(), &look, &mut out).unwrap());
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "x\n1   - a\n  1 + A\n⋯\n9   - b\n  9 + B\ny\n1   - c\n  1 + C\n"
         );
     }
 
