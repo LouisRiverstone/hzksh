@@ -2006,6 +2006,55 @@ fn timers_ring_and_notify_and_can_be_cancelled() {
     assert_eq!(session_members(session), Vec::<i32>::new());
 }
 
+/// `pomodoro` changes phase in the background, rings and notifies the
+/// desktop (a fake notify-send) at each change, keeps the finished focus
+/// for `pomodoro stats`, and `pomodoro stop` leaves no process behind.
+#[test]
+fn a_pomodoro_takes_turns_and_stops_without_leftovers() {
+    let name = "pomodoro";
+    let bin = Term::home_for(name).join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let sent = Term::home_for(name).join("notified");
+    std::fs::write(
+        bin.join("notify-send"),
+        format!("#!/bin/sh\necho \"$@\" >> {}\n", sent.display()),
+    )
+    .unwrap();
+    std::fs::set_permissions(
+        bin.join("notify-send"),
+        std::os::unix::fs::PermissionsExt::from_mode(0o755),
+    )
+    .unwrap();
+    let path = format!("{}:/usr/bin:/bin", bin.display());
+    let mut term = Term::start_with(name, &[("PATH", path.as_str())]);
+    term.wait_for("❯");
+    term.settle();
+    term.run("pomodoro 1s/2s", "after every 4");
+    term.run("pomodoro 1s/2s", "already running");
+    term.wait_for("pomodoro: break for 2s");
+    term.wait_for("pomodoro: focus 2 of 4 for 1s");
+    term.run(
+        "later list | grep -c pomodoro; echo listed$((1+1))",
+        "listed2",
+    );
+    term.run("pomodoro stats", "this week");
+    term.run("echo n=$(pomodoro stats | grep -c ' 0 cycles')", "n=0");
+    term.run("pomodoro stop; echo stopped$((1+1))", "stopped2");
+    term.run("pomodoro stop", "none is running");
+    let notified = std::fs::read_to_string(&sent).unwrap_or_default();
+    assert!(notified.contains("break for 2s"), "{notified:?}");
+    // Only the shell is left in its session once the pomodoro stopped.
+    let session = term.child.id();
+    let shell = i32::try_from(session).unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(3);
+    while session_members(session) != vec![shell] && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(session_members(session), vec![shell]);
+    drop(term);
+    assert_eq!(session_members(session), Vec::<i32>::new());
+}
+
 /// `stopwatch` notes a lap on Space and stops on Enter.
 #[test]
 fn the_stopwatch_notes_laps_until_enter() {

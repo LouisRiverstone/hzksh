@@ -221,7 +221,7 @@ waiting, with the time it is due; <code>later cancel 2</code> stops one. Both
 end with the shell: for something that must outlive it, use <code>at</code>
 or a timer of the system.</p>
 
-<h3 id="timer">Timers and a stopwatch</h3>
+<h3 id="timer">Timers, a pomodoro and a stopwatch</h3>
 <p><code>timer 25m 'take a break'</code> counts down in the background; when
 it ends it rings the terminal's bell, says so at the prompt and on the
 desktop (the text is "time is up" when you give none). <code>timer list</code>
@@ -230,6 +230,16 @@ stops the one that ends first (<code>timer cancel 2</code> a given one). The
 <code>timer</code> segment, on the right by default, shows the time left on
 the nearest one, such as <code>⏲ 24m</code>. <code>later list</code> shows the
 timers too.</p>
+<p><code>pomodoro</code> takes turns of focus and break in the background,
+25 minutes and 5 by default (<code>pomodoro 50m/10m</code> for others), with a
+long break after every fourth focus: three breaks long, or the third length
+given (<code>pomodoro 25m/5m/20m</code>). Each change rings the bell and says
+the new phase at the prompt and on the desktop. <code>pomodoro</code> again
+shows the phase and the time left, <code>pomodoro stop</code> ends it, and
+<code>pomodoro stats</code> counts the focus cycles finished today and this
+week (since Monday). The <code>pomodoro</code> segment shows the phase and the
+time left, such as <code>◔ focus 18m</code>; <code>later list</code> shows the
+pomodoro too.</p>
 <p><code>stopwatch</code> counts on one line until Enter. Each Space notes a
 lap with its own time and the total so far:</p>
 <pre><code>lap 1  00:42.1  (00:42.1)

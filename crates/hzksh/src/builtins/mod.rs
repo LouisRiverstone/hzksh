@@ -33,6 +33,7 @@ mod onchange;
 mod otp;
 mod out;
 mod pack;
+pub mod pomodoro;
 mod port;
 mod profile;
 mod proj;
@@ -102,7 +103,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 138] = [
+    let core: [(&'static str, crate::shell::Builtin); 139] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -181,6 +182,7 @@ pub fn install(shell: &mut Shell) {
         ("remind", later::remind),
         ("later", later::later),
         ("timer", later::timer),
+        ("pomodoro", pomodoro::pomodoro),
         ("stopwatch", stopwatch::stopwatch),
         ("winpath", winpath::winpath),
         ("linpath", winpath::linpath),

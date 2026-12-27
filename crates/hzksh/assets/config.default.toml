@@ -43,7 +43,7 @@
 #          "gcloud", "azure", "aws_eb", "google_app_cred", "terraform",
 #          "pulumi", "docker_context", "openstack", "sdkman", "vagrant",
 #          "nix_shell", "toolbox", "container", "wsl", "direnv", "profile", "timer",
-#          "vpn_ip", "proxy", "vim_shell",
+#          "pomodoro", "vpn_ip", "proxy", "vim_shell",
 #          "mc", "ranger", "nnn", "lf", "yazi", "xplr", "chezmoi", "todo",
 #          "timewarrior", "per_directory_history", "sudo", "temperature",
 #          "time"]
