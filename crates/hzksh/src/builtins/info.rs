@@ -598,6 +598,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "With [terminal] keep_output on, prints what the Nth last command line wrote (1 = the last) as plain text, to pipe it on without running the command again: out | grep error.",
     ),
     (
+        "http",
+        "http [METHOD] URL [name=text name:=json name==query Header:value]... | http --last",
+        "Sends a request with the installed curl: :3000/api is localhost, name=text and name:=json fill a JSON body (which makes it a POST), name==query adds to the query string, Header:value sets a header. At a terminal it shows the status and headers colored and a JSON body indented; piped, only the body. Fails on 4xx and 5xx. http --last sends the last request of this shell again. A line with Authorization, Cookie or a header named like a token or key stays out of the history; headers and body reach curl on its input, out of the process list. With an option it does not know, an installed http program runs instead.",
+    ),
+    (
         "serve",
         "serve [FOLDER] [--port N] [--local]",
         "Serves FOLDER (the current one by default) over HTTP until Ctrl+C, on port 8000 or the next free one. It prints the local address, the network address and a QR code of it for a phone. A folder answers with its index.html, or a listing. Read-only, and nothing outside the folder; --local answers this machine only.",

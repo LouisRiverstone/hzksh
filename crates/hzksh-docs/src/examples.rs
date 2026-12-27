@@ -142,6 +142,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("wttab", "wttab"),
     ("winhost", "winhost 5432"),
     ("out", "out | grep error"),
+    ("http", "http POST :3000/api name=ana age:=30"),
     ("serve", "serve dist --port 8080"),
     ("qr", "qr https://example.com"),
     ("each", "each -j4 'cwebp {} -o {.}.webp' *.png"),

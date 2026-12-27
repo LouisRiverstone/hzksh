@@ -21,6 +21,7 @@ pub mod flow;
 pub mod getopts;
 pub mod hdiff;
 mod hl;
+mod http;
 mod imgcat;
 mod info;
 pub mod later;
@@ -101,7 +102,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 137] = [
+    let core: [(&'static str, crate::shell::Builtin); 138] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -194,6 +195,7 @@ pub fn install(shell: &mut Shell) {
         ("onchange", onchange::onchange),
         ("each", each::each),
         ("serve", serve::serve),
+        ("http", http::http),
         ("qr", serve::qr),
         // Run by the executor (`crate::vault::inject`); here for `type` and `help`.
         ("with", |_, _, _| {

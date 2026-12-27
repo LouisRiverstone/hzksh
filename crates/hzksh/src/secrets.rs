@@ -85,6 +85,17 @@ impl Secrets {
         shell.secrets = secrets;
     }
 
+    /// Keeps lines holding `literal` out of the history for the rest of
+    /// the session: a secret a builtin was given (`http` headers).
+    pub fn hide(&mut self, literal: &str) {
+        if literal.is_empty() {
+            return;
+        }
+        if let Ok(pattern) = Regex::new(&regex::escape(literal)) {
+            self.patterns.push(pattern);
+        }
+    }
+
     pub fn found_in(&self, line: &str) -> bool {
         built_in()
             .iter()

@@ -700,3 +700,89 @@ fn tunnels_run_ssh_in_the_background_and_close_with_the_shell() {
     assert!(kept, "the --keep tunnel did not outlive the shell");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Answers one request on a local port with what it got: method, path,
+/// headers and body.
+fn echo_server() -> (u16, std::thread::JoinHandle<String>) {
+    use std::io::{BufRead, Read, Write};
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let handle = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
+        let mut head = String::new();
+        let mut length = 0;
+        loop {
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            if let Some(value) = line.to_lowercase().strip_prefix("content-length:") {
+                length = value.trim().parse().unwrap();
+            }
+            if line == "\r\n" || line.is_empty() {
+                break;
+            }
+            head.push_str(&line);
+        }
+        let mut body = vec![0; length];
+        reader.read_exact(&mut body).unwrap();
+        let body = String::from_utf8(body).unwrap();
+        let first = head.lines().next().unwrap_or_default().to_owned();
+        let answer = format!("{{\"got\":\"{first}\",\"body\":{body}}}");
+        let mut stream = stream;
+        write!(
+            stream,
+            "HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}",
+            answer.len()
+        )
+        .unwrap();
+        head + &body
+    });
+    (port, handle)
+}
+
+#[test]
+fn http_builds_json_and_headers_for_curl_and_prints_the_body() {
+    let curl = ["/usr/bin/curl", "/bin/curl"]
+        .into_iter()
+        .find(|path| std::path::Path::new(path).exists());
+    let Some(curl) = curl else {
+        eprintln!("no curl here: skipped");
+        return;
+    };
+    let dir = scratch("http");
+    let bin = dir.join("bin");
+    std::fs::create_dir(&bin).unwrap();
+    std::os::unix::fs::symlink(curl, bin.join("curl")).unwrap();
+    let (port, server) = echo_server();
+    let source = format!(
+        "http PUT :{port}/api?x=1 a=1 b:=2 q==two\\ words X-Token:'Bearer abc'; echo \"status $?\"; \
+         http --last 2>&1; echo \"status $?\""
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc", "-c", &source])
+        .current_dir(&dir)
+        .env_clear()
+        .env("HOME", &dir)
+        .env("PATH", &bin)
+        .env("LC_ALL", "C")
+        .output()
+        .unwrap();
+    let seen = server.join().unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    // Piped: the body only, as it came.
+    assert!(
+        stdout.starts_with(
+            "{\"got\":\"PUT /api?x=1&q=two%20words HTTP/1.1\",\"body\":{\"a\":\"1\",\"b\":2}}status 0\n"
+        ),
+        "{stdout}"
+    );
+    assert!(seen.contains("X-Token: Bearer abc\r\n"), "{seen}");
+    assert!(
+        seen.contains("Content-Type: application/json\r\n"),
+        "{seen}"
+    );
+    // The server is gone: curl fails and its message shows.
+    assert!(stdout.contains("curl: (7)"), "{stdout}");
+    assert!(!stdout.ends_with("status 0\n"), "{stdout}");
+    let _ = std::fs::remove_dir_all(dir);
+}
