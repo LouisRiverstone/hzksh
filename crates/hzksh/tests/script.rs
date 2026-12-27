@@ -202,7 +202,9 @@ fn here_documents_and_strings() {
 #[test]
 fn large_here_documents_do_not_block() {
     // Too long for `-c`: the script goes in a file.
-    let path = std::env::temp_dir().join(format!("hzksh-heredoc-test-{}", std::process::id()));
+    let path = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-heredoc-test-{}", std::process::id())),
+    );
     let body = "y".repeat(200_000);
     std::fs::write(&path, format!("cat <<EOF | wc -c\n{body}\nEOF\n")).unwrap();
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
@@ -365,7 +367,9 @@ fn profile_times_plugins_rc_and_segments() {
 
 #[test]
 fn source_passes_its_arguments_and_restores_them() {
-    let dir = std::env::temp_dir().join(format!("hzksh-source-{}", std::process::id()));
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-source-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("args.sh");
     std::fs::write(&file, "echo \"$# $1 $2\"\n").unwrap();
@@ -417,11 +421,11 @@ fn help_and_unknown_options() {
 
 /// Runs `source` in a scratch directory, for scripts that write files.
 fn in_scratch(source: &str) -> String {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = hzksh_testdir::TempDir::at(std::env::temp_dir().join(format!(
         "hzksh-fd-{}-{:x}",
         std::process::id(),
         source.len()
-    ));
+    )));
     std::fs::create_dir_all(&dir).unwrap();
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
         .args(["--norc", "-c", source])
@@ -595,7 +599,9 @@ fn standard_variables_and_the_shell_pid() {
 
 #[test]
 fn a_login_shell_reads_the_profile() {
-    let home = std::env::temp_dir().join(format!("hzksh-login-{}", std::process::id()));
+    let home = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-login-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&home).unwrap();
     std::fs::write(home.join(".profile"), "export FROM_PROFILE=yes\n").unwrap();
     let run = |args: &[&str]| {
@@ -617,7 +623,9 @@ fn a_login_shell_reads_the_profile() {
 #[test]
 fn set_default_registers_the_shell_and_runs_chsh() {
     use std::os::unix::fs::PermissionsExt;
-    let dir = std::env::temp_dir().join(format!("hzksh-setdefault-{}", std::process::id()));
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-setdefault-{}", std::process::id())),
+    );
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
     let log = dir.join("log");
@@ -691,7 +699,9 @@ fn time_reports_on_stderr() {
 
 #[test]
 fn debug_and_return_traps_and_the_sourced_file() {
-    let dir = std::env::temp_dir().join(format!("hzksh-traps-{}", std::process::id()));
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-traps-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let lib = dir.join("lib.sh");
     std::fs::write(&lib, "echo \"in ${HZKSH_SOURCE##*/}\"\n").unwrap();
@@ -736,7 +746,9 @@ fn kill_zero_type_paths_command_p_and_builtin() {
 
 #[test]
 fn read_from_a_descriptor_and_mapfile_ranges() {
-    let dir = std::env::temp_dir().join(format!("hzksh-mapfile-{}", std::process::id()));
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-mapfile-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("lines");
     std::fs::write(&file, "l1\nl2\nl3\nl4\nl5\n").unwrap();
@@ -771,7 +783,9 @@ fn hook_functions_run_on_directory_changes() {
 
 #[test]
 fn interactive_command_gets_the_default_node_version() {
-    let dir = std::env::temp_dir().join(format!("hzksh-nvm-ic-{}", std::process::id()));
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-nvm-ic-{}", std::process::id())),
+    );
     let nvm = dir.join(".nvm");
     std::fs::create_dir_all(nvm.join("alias")).unwrap();
     std::fs::create_dir_all(nvm.join("versions/node/v26.1.0/bin")).unwrap();
@@ -839,7 +853,9 @@ fn decimal_arithmetic() {
 
 /// Runs a script file in a fresh `hzksh`; returns stderr and the status.
 fn run_file(name: &str, text: &str) -> (String, i32) {
-    let dir = std::env::temp_dir().join(format!("hzksh-errfile-{name}-{}", std::process::id()));
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-errfile-{name}-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("s.sh"), text).unwrap();
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
@@ -934,7 +950,9 @@ fn builtins_say_what_is_wrong() {
 fn source_reads_its_own_stdin_and_searches_the_path() {
     assert_eq!(hzksh("echo 'echo in $1' | source /dev/stdin a").0, "in a\n");
     assert_eq!(hzksh("source /dev/stdin <<< 'echo here'").0, "here\n");
-    let dir = std::env::temp_dir().join(format!("hzksh-sp-{}", std::process::id()));
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-sp-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("lib.sh"), "echo from-path\n").unwrap();
     let script = format!("cd /; PATH={}:$PATH; source lib.sh", dir.display());
@@ -974,7 +992,9 @@ fn wait_p_names_the_job_that_ended() {
 
 #[test]
 fn globs_without_matches_stay_as_written_in_scripts() {
-    let empty = std::env::temp_dir().join(format!("hzksh-ng-{}", std::process::id()));
+    let empty = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-ng-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&empty).unwrap();
     let script = format!(
         "cd {}; for f in *.txt; do echo \"[$f]\"; done; shopt -s nullglob; echo \"<\"*.txt\">\"; \
@@ -993,7 +1013,9 @@ fn several_lines_of_c_run_like_a_script() {
 
 #[test]
 fn bash_source_and_lineno_name_the_file_and_the_call() {
-    let dir = std::env::temp_dir().join(format!("hzksh-bs-{}", std::process::id()));
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-bs-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("s.sh");
     std::fs::write(
@@ -1025,7 +1047,9 @@ fn errors_inside_blocks_and_functions_name_their_own_line() {
 fn dots_dash_and_take_change_directory() {
     assert_eq!(hzksh("cd /usr/share/doc; ...; pwd").0, "/usr\n");
     assert_eq!(hzksh("cd /usr; cd /; - >/dev/null; pwd").0, "/usr\n");
-    let dir = std::env::temp_dir().join(format!("hzksh-take-{}", std::process::id()));
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-take-{}", std::process::id())),
+    );
     let script = format!("take {}/a/b; pwd", dir.display());
     assert_eq!(hzksh(&script).0, format!("{}/a/b\n", dir.display()));
     std::fs::remove_dir_all(&dir).unwrap();
@@ -1119,7 +1143,9 @@ fn plain_arithmetic_and_debug_traps_still_work() {
 
 #[test]
 fn glob_filters_pick_kind_size_age_and_order() {
-    let dir = std::env::temp_dir().join(format!("hzksh-glob-filters-{}", std::process::id()));
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-glob-filters-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("sub/deep")).unwrap();
     std::fs::write(dir.join("small"), "a").unwrap();
@@ -1192,7 +1218,9 @@ fn bytes_that_are_not_utf8_pass_through_unchanged() {
 
 #[test]
 fn file_names_that_are_not_utf8_are_found_again() {
-    let dir = std::env::temp_dir().join(format!("hzksh-raw-{}", std::process::id()));
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-raw-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let source = format!(
         "cd {}; touch $'\\xff'; for f in *; do [ -e \"$f\" ] && [[ -f $f ]] && echo found; done; \
@@ -1227,7 +1255,9 @@ fn script_bugs_found_against_bash_round_two() {
 
 #[test]
 fn a_script_stops_at_a_syntax_error_with_status_2() {
-    let file = std::env::temp_dir().join(format!("hzksh-syntax-{}.sh", std::process::id()));
+    let file = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-syntax-{}.sh", std::process::id())),
+    );
     std::fs::write(&file, "echo a\necho )\necho b\n").unwrap();
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
         .args(["--norc"])
@@ -1320,7 +1350,9 @@ fn anchored_empty_patterns_insert() {
 
 #[test]
 fn a_word_after_the_duplicate_redirect_takes_both_streams() {
-    let file = std::env::temp_dir().join(format!("hzksh-both-{}", std::process::id()));
+    let file = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-both-{}", std::process::id())),
+    );
     let source = format!(
         "{{ echo out; echo err >&2; }} >& '{0}'; cat '{0}'; echo x 2>& nope 2>/dev/null; echo $?",
         file.display()
@@ -1445,7 +1477,9 @@ fn bash_scripts_behave_the_same() {
 
 #[test]
 fn path_order_is_the_one_of_bash() {
-    let dir = std::env::temp_dir().join(format!("hzksh-path-order-{}", std::process::id()));
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-path-order-{}", std::process::id())),
+    );
     std::fs::create_dir_all(dir.join("bin")).unwrap();
     std::fs::write(dir.join("s.sh"), "echo from-cwd\n").unwrap();
     std::fs::write(dir.join("bin/s.sh"), "echo from-path\n").unwrap();
@@ -1484,7 +1518,9 @@ fn bashpid_srandom_and_hosttype() {
 
 #[test]
 fn z_goes_back_below_and_to_paths() {
-    let home = std::env::temp_dir().join(format!("hzksh-zjump-{}", std::process::id()));
+    let home = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-zjump-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&home);
     for dir in ["work/sub/app", "other/app"] {
         std::fs::create_dir_all(home.join(dir)).unwrap();
@@ -1521,7 +1557,8 @@ fn profile_files_of_a_non_utf8_home_run_except_in_safe_mode() {
     use std::os::unix::ffi::OsStrExt;
     let mut name = format!("hzksh-profile-{}-", std::process::id()).into_bytes();
     name.push(0xff);
-    let home = std::env::temp_dir().join(std::ffi::OsStr::from_bytes(&name));
+    let home =
+        hzksh_testdir::TempDir::at(std::env::temp_dir().join(std::ffi::OsStr::from_bytes(&name)));
     std::fs::create_dir_all(&home).unwrap();
     std::fs::write(home.join(".profile"), "FROM_PROFILE=yes\n").unwrap();
     let run = |flags: &[&str]| {

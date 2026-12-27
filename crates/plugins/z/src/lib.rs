@@ -355,7 +355,9 @@ mod tests {
 
     #[test]
     fn concurrent_visits_are_all_kept() {
-        let dir = std::env::temp_dir().join(format!("hzksh-z-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-z-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         let file = dir.join("dirs");
         std::thread::scope(|scope| {

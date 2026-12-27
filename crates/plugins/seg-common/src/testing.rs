@@ -3,9 +3,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use hzksh_api::{DirCtx, PromptCtx, Segment, VersionCache};
+pub use hzksh_testdir::TempDir;
 
 /// Computes every time.
 pub struct NoCache;
@@ -48,9 +49,8 @@ pub fn render_in(segment: &dyn Segment, dir: &DirCtx, vars: &[(&str, &str)]) -> 
     segment.render(&ctx).unwrap().map(|out| out.text)
 }
 
-/// A fresh directory under the system temp dir, unique per process.
-pub fn temp(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("hzksh-seg-{name}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+/// A fresh directory under the system temp dir, unique per process,
+/// removed when the value is dropped.
+pub fn temp(name: &str) -> TempDir {
+    TempDir::new(format!("seg-{name}"))
 }

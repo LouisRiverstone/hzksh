@@ -7,8 +7,10 @@ use crate::shell::Vars;
 
 /// A shell that notes file operations, in a folder of its own with its
 /// own data folder.
-fn shell(name: &str) -> (Shell, PathBuf) {
-    let root = std::env::temp_dir().join(format!("hzksh-undo-{name}-{}", std::process::id()));
+fn shell(name: &str) -> (Shell, PathBuf, hzksh_testdir::TempDir) {
+    let root = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-undo-{name}-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&root);
     let work = root.join("work");
     std::fs::create_dir_all(&work).unwrap();
@@ -18,7 +20,7 @@ fn shell(name: &str) -> (Shell, PathBuf) {
         .vars
         .set("HZKSH_DATA_HOME", &root.join("data").to_string_lossy());
     shell.undo.forced = true;
-    (shell, work)
+    (shell, work, root)
 }
 
 fn write(path: &Path, text: &str) {
@@ -39,7 +41,7 @@ fn done(work: &Path) {
 
 #[test]
 fn a_move_goes_back_unless_the_file_changed_after_it() {
-    let (mut shell, work) = shell("mv");
+    let (mut shell, work, _root) = shell("mv");
     write(&work.join("a"), "one");
     assert_eq!(run_line(&mut shell, "mv a b"), 0);
     assert_eq!(run_line(&mut shell, "undo >/dev/null"), 0);
@@ -66,7 +68,7 @@ fn a_move_goes_back_unless_the_file_changed_after_it() {
 
 #[test]
 fn undoing_one_command_does_not_spoil_the_one_before() {
-    let (mut shell, work) = shell("chain");
+    let (mut shell, work, _root) = shell("chain");
     write(&work.join("a"), "a");
     std::fs::create_dir_all(work.join("d")).unwrap();
     write(&work.join("d/f"), "f");
@@ -82,7 +84,7 @@ fn undoing_one_command_does_not_spoil_the_one_before() {
 
 #[test]
 fn a_small_file_removed_comes_back_with_its_mode() {
-    let (mut shell, work) = shell("rm");
+    let (mut shell, work, _root) = shell("rm");
     let file = work.join("notes.txt");
     write(&file, "keep me");
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o640)).unwrap();
@@ -107,7 +109,7 @@ fn a_small_file_removed_comes_back_with_its_mode() {
 
 #[test]
 fn new_folders_leave_only_while_empty() {
-    let (mut shell, work) = shell("mkdir");
+    let (mut shell, work, _root) = shell("mkdir");
     run_line(&mut shell, "mkdir -p a/b/c");
     assert!(work.join("a/b/c").is_dir());
     assert_eq!(run_line(&mut shell, "undo >/dev/null"), 0);
@@ -122,7 +124,7 @@ fn new_folders_leave_only_while_empty() {
 
 #[test]
 fn modes_and_copies_go_back() {
-    let (mut shell, work) = shell("chmod");
+    let (mut shell, work, _root) = shell("chmod");
     let file = work.join("run.sh");
     write(&file, "old");
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
@@ -147,7 +149,7 @@ fn modes_and_copies_go_back() {
 
 #[test]
 fn unknown_options_and_failed_commands_are_left_out() {
-    let (mut shell, work) = shell("skip");
+    let (mut shell, work, _root) = shell("skip");
     write(&work.join("a"), "a");
     std::fs::create_dir_all(work.join("d")).unwrap();
     run_line(&mut shell, "mv -t d a");
@@ -169,7 +171,7 @@ fn out(shell: &mut Shell, source: &str) -> String {
 
 #[test]
 fn bak_keeps_a_dated_copy_and_puts_it_back() {
-    let (mut shell, work) = shell("bak");
+    let (mut shell, work, _root) = shell("bak");
     let file = work.join("app.conf");
     write(&file, "good");
     let copy = out(&mut shell, "bak app.conf");

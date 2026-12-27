@@ -12,3 +12,6 @@ workspace = true
 [dependencies]
 hzksh-api = { path = "../../hzksh-api" }
 gix = { version = "0.91", default-features = false, features = ["sha1"] }
+
+[dev-dependencies]
+hzksh-testdir = { path = "../../hzksh-testdir" }

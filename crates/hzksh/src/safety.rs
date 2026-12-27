@@ -168,8 +168,10 @@ mod tests {
 
     use super::*;
 
-    fn temp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("hzksh-safety-{name}-{}", std::process::id()));
+    fn temp(name: &str) -> hzksh_testdir::TempDir {
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-safety-{name}-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }

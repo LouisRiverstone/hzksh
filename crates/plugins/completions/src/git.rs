@@ -162,7 +162,9 @@ mod tests {
 
     #[test]
     fn subcommands_then_refs() {
-        let dir = std::env::temp_dir().join(format!("hzksh-gitcomp-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-gitcomp-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let git = |args: &[&str]| {

@@ -138,7 +138,9 @@ mod tests {
 
     #[test]
     fn runners_offer_the_local_programs() {
-        let dir = std::env::temp_dir().join(format!("hzksh-npxcomp-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-npxcomp-{}", std::process::id())),
+        );
         let inner = dir.join("src/deep");
         std::fs::create_dir_all(&inner).unwrap();
         for bin in ["node_modules/.bin/tsc", "src/node_modules/.bin/vite"] {
@@ -169,7 +171,9 @@ mod tests {
 
     #[test]
     fn scripts_from_the_nearest_package_json() {
-        let dir = std::env::temp_dir().join(format!("hzksh-npmcomp-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-npmcomp-{}", std::process::id())),
+        );
         let inner = dir.join("src/deep");
         std::fs::create_dir_all(&inner).unwrap();
         std::fs::write(

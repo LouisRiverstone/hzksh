@@ -11,5 +11,6 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+hzksh-testdir = { path = "../../hzksh-testdir" }
 hzksh-api = { path = "../../hzksh-api" }
 nix = { version = "0.32.0", features = ["net", "signal"] }

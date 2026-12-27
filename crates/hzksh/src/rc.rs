@@ -447,7 +447,9 @@ mod tests {
 
     #[test]
     fn first_run_creates_files_once() {
-        let home = std::env::temp_dir().join(format!("hzksh-rc-{}", std::process::id()));
+        let home = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-rc-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&home).unwrap();
         let config = home.join(".config/hzksh/config.toml");
 
@@ -462,7 +464,9 @@ mod tests {
 
     #[test]
     fn a_dangling_rc_link_is_left_alone_and_config_is_still_created() {
-        let home = std::env::temp_dir().join(format!("hzksh-dangling-{}", std::process::id()));
+        let home = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-dangling-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&home);
         std::fs::create_dir_all(&home).unwrap();
         std::os::unix::fs::symlink(home.join("gone/rc"), home.join(".hzkshrc")).unwrap();

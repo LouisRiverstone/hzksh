@@ -409,7 +409,7 @@ mod tests {
     use super::*;
     use crate::sysread::fake;
 
-    fn wsl_root(name: &str) -> (Root, PathBuf) {
+    fn wsl_root(name: &str) -> (Root, hzksh_testdir::TempDir) {
         fake(
             name,
             &[
@@ -529,8 +529,9 @@ mod tests {
             Some("GeistMono Nerd Font".to_owned())
         );
         assert_eq!(json_face("{}"), None);
-        let config =
-            std::env::temp_dir().join(format!("hzksh-sysinfo-font-{}", std::process::id()));
+        let config = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-sysinfo-font-{}", std::process::id())),
+        );
         std::fs::create_dir_all(config.join("kitty")).unwrap();
         std::fs::write(
             config.join("kitty/kitty.conf"),

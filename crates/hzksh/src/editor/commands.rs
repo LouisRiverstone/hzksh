@@ -300,7 +300,9 @@ mod tests {
     #[test]
     fn a_program_installed_later_is_found_without_a_new_path() {
         use std::time::{Duration, Instant};
-        let dir = std::env::temp_dir().join(format!("hzksh-installed-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-installed-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         // An old stamp, so the new file surely changes it.
         std::fs::File::open(&dir)

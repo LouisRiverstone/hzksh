@@ -330,9 +330,9 @@ const EXPAND: &[&str] = &[
 fn expansion_survives_random_input() {
     fuzz("expand", 0x5151_aaaa_0f0f_7777, EXPAND, 24, |input| {
         use hzksh::shell::{Shell, Vars};
-        let dir = std::env::temp_dir().join("hzksh-fuzz-expand");
+        let dir = hzksh_testdir::TempDir::at(std::env::temp_dir().join("hzksh-fuzz-expand"));
         let _ = std::fs::create_dir_all(&dir);
-        let mut shell = Shell::new(Vars::default(), dir);
+        let mut shell = Shell::new(Vars::default(), dir.to_path_buf());
         hzksh::builtins::install(&mut shell);
         shell.vars.set("x", "abc def");
         let _ = hzksh::exec::run_line(&mut shell, "y=(1 two)");

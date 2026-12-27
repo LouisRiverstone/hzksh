@@ -114,7 +114,9 @@ mod tests {
 
     #[test]
     fn function_files_are_found_by_plain_names_only() {
-        let dir = std::env::temp_dir().join(format!("hzksh-autoload-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-autoload-{}", std::process::id())),
+        );
         std::fs::create_dir_all(dir.join("functions")).unwrap();
         std::fs::write(dir.join("functions/greet.sh"), "greet(){ echo hi; }\n").unwrap();
         let mut functions = Functions::new(Some(&dir));

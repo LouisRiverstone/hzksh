@@ -311,7 +311,9 @@ mod tests {
 
     #[test]
     fn install_swaps_the_file_in_place() {
-        let dir = std::env::temp_dir().join(format!("hzksh-install-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-install-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("new"), "v2").unwrap();
         std::fs::write(dir.join("hzksh"), "v1").unwrap();

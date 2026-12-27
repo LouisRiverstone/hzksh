@@ -247,7 +247,9 @@ mod tests {
 
     #[test]
     fn filters_sort_and_cut() {
-        let dir = std::env::temp_dir().join(format!("hzksh-qualifier-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-qualifier-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join("small"), "a").unwrap();

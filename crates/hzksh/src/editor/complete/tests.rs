@@ -32,8 +32,10 @@ fn escapes_special_characters_but_not_home() {
     assert_eq!(escape("plain/path"), "plain/path");
 }
 
-fn tree(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("hzksh-complete-{name}-{}", std::process::id()));
+fn tree(name: &str) -> hzksh_testdir::TempDir {
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-complete-{name}-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     for sub in ["src", "Spec", ".hidden", "docs"] {
         std::fs::create_dir_all(dir.join(sub)).unwrap();
@@ -143,7 +145,7 @@ fn values(completer: &ShellCompleter, text: &str) -> Vec<String> {
 #[test]
 fn completes_commands_vars_plugins_and_aliases() {
     let dir = tree("t2");
-    let completer = completer(dir.clone());
+    let completer = completer(dir.to_path_buf());
     assert_eq!(values(&completer, "g"), ["gco", "git", "grep"]);
     assert_eq!(values(&completer, "FOO=1 gi"), ["git"]);
     assert_eq!(values(&completer, "echo $H"), ["$HOME", "$HZK"]);
@@ -169,7 +171,7 @@ fn completes_commands_vars_plugins_and_aliases() {
 fn candidates_show_the_icon_of_their_kind() {
     use hzksh_api::icons::{KIND_ALIAS, KIND_BUILTIN, KIND_FUNCTION, KIND_VARIABLE};
     let dir = tree("t6");
-    let completer = completer(dir.clone());
+    let completer = completer(dir.to_path_buf());
     if let Ok(mut state) = completer.state.write() {
         state.functions = vec!["greet".to_owned()];
     }
@@ -212,7 +214,7 @@ fn candidates_show_the_icon_of_their_kind() {
 fn suggestions_replace_the_word_and_quote_it() {
     let dir = tree("t3");
     std::fs::write(dir.join("my file.txt"), "").unwrap();
-    let mut completer = completer(dir.clone());
+    let mut completer = completer(dir.to_path_buf());
     let result = completer.complete("cat my", 6);
     let first = &result.suggestions()[0];
     assert_eq!(first.value, r"my\ file.txt");
@@ -228,7 +230,7 @@ fn suggestions_replace_the_word_and_quote_it() {
 #[test]
 fn complete_definitions_win_over_plugins() {
     let dir = tree("t-spec");
-    let completer = completer(dir.clone());
+    let completer = completer(dir.to_path_buf());
     if let Ok(mut state) = completer.state.write() {
         let words = crate::shell::CompleteSpec {
             words: vec!["start".to_owned(), "status".to_owned(), "stop".to_owned()],
@@ -250,7 +252,8 @@ fn complete_definitions_win_over_plugins() {
 
 #[test]
 fn letters_in_order_find_a_candidate_when_no_start_matches() {
-    let completer = completer(tree("t-fuzzy"));
+    let dir = tree("t-fuzzy");
+    let completer = completer(dir.to_path_buf());
     let completer = ShellCompleter {
         commands: CommandIndex::with_names(&["checkout-tool", "cherry", "docker"]),
         ..completer
@@ -399,7 +402,7 @@ fn chmod_offers_modes_with_what_they_do() {
 #[test]
 fn an_alias_of_assignments_only_completes_the_command_after_it() {
     let dir = tree("t-assign");
-    let completer = completer(dir.clone());
+    let completer = completer(dir.to_path_buf());
     if let Ok(mut state) = completer.state.write() {
         state
             .aliases
@@ -442,7 +445,7 @@ fn values_put_inside_open_quotes_are_escaped() {
     let dir = tree("t-quotes");
     std::fs::write(dir.join("it's"), "").unwrap();
     std::fs::write(dir.join("a$b`c.txt"), "").unwrap();
-    let mut completer = completer(dir.clone());
+    let mut completer = completer(dir.to_path_buf());
     let mut inserted = |text: &str| -> String {
         completer.complete(text, text.len()).suggestions()[0]
             .value
@@ -487,7 +490,7 @@ fn wrappers_give_way_to_the_command_they_run() {
 #[test]
 fn completes_the_command_behind_a_wrapper() {
     let dir = tree("t-wrap");
-    let completer = completer(dir.clone());
+    let completer = completer(dir.to_path_buf());
     for line in [
         "sudo -E git checkout ma",
         "env FOO=1 git checkout ma",

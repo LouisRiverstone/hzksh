@@ -675,7 +675,9 @@ mod tests {
     #[test]
     fn history_files_are_private() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("hzksh-private-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-private-{}", std::process::id())),
+        );
         let file = dir.join("h/history.db");
         keep_private(&file);
         let mode = |path: &Path| path.metadata().unwrap().permissions().mode() & 0o777;
@@ -829,7 +831,9 @@ mod abbr_cursor_tests {
 
     #[test]
     fn a_corrupt_history_is_moved_aside_and_a_new_one_starts() {
-        let dir = std::env::temp_dir().join(format!("hzksh-corrupt-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-corrupt-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("history.db");
@@ -837,7 +841,7 @@ mod abbr_cursor_tests {
         std::fs::write(&file, &garbage).unwrap();
         let shared = super::EditorShared {
             commands: Default::default(),
-            cwd: std::sync::Arc::new(std::sync::RwLock::new(dir.clone())),
+            cwd: std::sync::Arc::new(std::sync::RwLock::new(dir.to_path_buf())),
             completion: Default::default(),
             plugins: std::sync::Arc::new(crate::plugin_host::PluginHost::empty()),
             typed: Default::default(),

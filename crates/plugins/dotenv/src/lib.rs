@@ -289,7 +289,9 @@ mod tests {
 
     #[test]
     fn always_holds_for_the_same_content_and_names_cannot_forge_lines() {
-        let dir = std::env::temp_dir().join(format!("hzksh-trust-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-trust-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         let trust = Trust {
             file: dir.join("dotenv"),

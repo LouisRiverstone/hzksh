@@ -442,7 +442,9 @@ mod tests {
 
     #[test]
     fn patterns_follow_folders_and_changes_are_found() {
-        let root = std::env::temp_dir().join(format!("hzksh-onchange-{}", std::process::id()));
+        let root = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-onchange-{}", std::process::id())),
+        );
         std::fs::create_dir_all(root.join("src/deep")).unwrap();
         std::fs::create_dir_all(root.join("node_modules")).unwrap();
         std::fs::write(root.join("src/main.rs"), "a").unwrap();

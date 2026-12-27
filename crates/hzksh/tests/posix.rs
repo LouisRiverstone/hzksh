@@ -14,8 +14,10 @@ fn has_bash() -> bool {
 }
 
 /// A scratch directory with a few files, for the globs.
-fn workdir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("hzksh-posix-{name}-{}", std::process::id()));
+fn workdir(name: &str) -> hzksh_testdir::TempDir {
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-posix-{name}-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     for file in ["a1.txt", "a2.txt", "b.log"] {

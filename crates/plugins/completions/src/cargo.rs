@@ -212,7 +212,9 @@ mod tests {
 
     #[test]
     fn workspace_packages_and_targets() {
-        let dir = std::env::temp_dir().join(format!("hzksh-cargocomp-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-cargocomp-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         write(
             &dir.join("Cargo.toml"),

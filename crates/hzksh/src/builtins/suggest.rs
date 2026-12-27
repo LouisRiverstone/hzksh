@@ -332,7 +332,9 @@ mod tests {
 
     #[test]
     fn appending_starts_on_a_line_of_its_own() {
-        let dir = std::env::temp_dir().join(format!("hzksh-suggest-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-suggest-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let rc = dir.join(".hzkshrc");
         std::fs::write(&rc, "alias ll='ls -l'").unwrap();

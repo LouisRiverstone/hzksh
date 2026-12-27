@@ -192,9 +192,10 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
 
     /// A folder holding a fake `program` running `script`.
-    fn fake(test: &str, program: &str, script: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("hzksh-cnf-{test}-{program}-{}", std::process::id()));
+    fn fake(test: &str, program: &str, script: &str) -> hzksh_testdir::TempDir {
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-cnf-{test}-{program}-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join(program);
         std::fs::write(&file, format!("#!/bin/sh\n{script}\n")).unwrap();

@@ -211,7 +211,9 @@ mod tests {
 
     #[test]
     fn templates_of_your_own_come_first_and_add_new_kinds() {
-        let dir = std::env::temp_dir().join(format!("hzksh-new-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-new-{}", std::process::id())),
+        );
         let own = dir.join("templates");
         std::fs::create_dir_all(&own).unwrap();
         std::fs::write(own.join("sh"), "#!/bin/dash\n").unwrap();
@@ -229,7 +231,9 @@ mod tests {
     #[test]
     fn a_script_can_run_and_nothing_is_overwritten() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("hzksh-new-create-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-new-create-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         let script = dir.join("bin/run.sh");
         let (_, text) = template(&script, None).unwrap();

@@ -297,7 +297,7 @@ mod tests {
     use super::*;
     use crate::sysread::fake;
 
-    fn network(name: &str) -> (Root, std::path::PathBuf) {
+    fn network(name: &str) -> (Root, hzksh_testdir::TempDir) {
         fake(
             name,
             &[
@@ -407,7 +407,9 @@ mod tests {
         assert_eq!(public_address("", &url), None);
         server.join().unwrap();
         // https goes through curl: a fake one here, in a PATH of its own.
-        let bin = std::env::temp_dir().join(format!("hzksh-net-curl-{}", std::process::id()));
+        let bin = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-net-curl-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&bin).unwrap();
         let curl = bin.join("curl");
         std::fs::write(&curl, "#!/bin/sh\necho 2001:db8::7\n").unwrap();

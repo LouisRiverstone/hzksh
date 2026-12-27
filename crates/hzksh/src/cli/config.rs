@@ -575,7 +575,9 @@ mod tests {
     #[test]
     fn save_replaces_the_file_whole_and_keeps_links() {
         use std::os::unix::fs::{MetadataExt, PermissionsExt};
-        let dir = std::env::temp_dir().join(format!("hzksh-save-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-save-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let (real, link) = (dir.join("dotfiles.toml"), dir.join("config.toml"));

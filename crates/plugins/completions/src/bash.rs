@@ -154,7 +154,9 @@ mod tests {
 
     #[test]
     fn a_script_runs_with_the_words_of_the_line() {
-        let dir = std::env::temp_dir().join(format!("hzksh-bashcomp-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-bashcomp-{}", std::process::id())),
+        );
         std::fs::create_dir_all(dir.join("completions")).unwrap();
         std::fs::write(dir.join("bash_completion"), "").unwrap();
         std::fs::write(

@@ -159,7 +159,9 @@ mod tests {
 
     #[test]
     fn round_trips_path_and_git_entries() {
-        let dir = std::env::temp_dir().join(format!("hzksh-manifest-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-manifest-{}", std::process::id())),
+        );
         let file = dir.join("plugins.toml");
         let entries = vec![
             Entry {
@@ -193,7 +195,9 @@ mod tests {
 
     #[test]
     fn rejects_bad_entries() {
-        let dir = std::env::temp_dir().join(format!("hzksh-manifest-bad-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-manifest-bad-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("plugins.toml");
         std::fs::write(&file, "[plugins.x]\npath = \"a\"\ngit = \"b\"\n").unwrap();

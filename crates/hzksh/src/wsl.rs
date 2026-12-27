@@ -862,7 +862,9 @@ mod tests {
 
     #[test]
     fn the_networking_mode_is_kept_until_doctor_reads_it_again() {
-        let root = std::env::temp_dir().join(format!("hzksh-wsl-mode-{}", std::process::id()));
+        let root = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-wsl-mode-{}", std::process::id())),
+        );
         let windows = root.join("windows");
         let data = root.join("data");
         std::fs::create_dir_all(data.join("hzksh")).unwrap();
@@ -1045,7 +1047,9 @@ mod tests {
 
     #[test]
     fn windows_programs_get_their_paths_in_windows_form() {
-        let dir = std::env::temp_dir().join(format!("hzksh-wsl-args-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-wsl-args-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("notes.txt");
         std::fs::write(&file, "").unwrap();

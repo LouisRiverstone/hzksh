@@ -460,7 +460,9 @@ mod tests {
 
     #[test]
     fn add_refuses_what_is_not_a_plugin() {
-        let dir = std::env::temp_dir().join(format!("hzksh-not-plugin-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-not-plugin-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("Cargo.toml"),
@@ -476,7 +478,9 @@ mod tests {
 
     #[test]
     fn add_refuses_a_repository_that_does_not_exist() {
-        let missing = std::env::temp_dir().join(format!("hzksh-no-repo-{}", std::process::id()));
+        let missing = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-no-repo-{}", std::process::id())),
+        );
         let url = format!("file://{}", missing.display());
         let entry = entry_for(&url, &[]).unwrap();
         let error = verify(entry, false).unwrap_err();
@@ -504,7 +508,9 @@ mod tests {
 
     #[test]
     fn scaffold_then_add_by_path() {
-        let base = std::env::temp_dir().join(format!("hzksh-scaffold-{}", std::process::id()));
+        let base = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-scaffold-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&base);
         let dir = base.join("my_plugin");
         scaffold("my_plugin", &dir, &Source::Path("/src/hzksh".into())).unwrap();
@@ -527,7 +533,9 @@ mod tests {
 
     #[test]
     fn another_name_keeps_the_package_in_the_dependency() {
-        let base = std::env::temp_dir().join(format!("hzksh-renamed-{}", std::process::id()));
+        let base = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-renamed-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&base);
         let dir = base.join("real_name");
         scaffold("real_name", &dir, &Source::Path("/src/hzksh".into())).unwrap();
@@ -542,7 +550,9 @@ mod tests {
 
     #[test]
     fn an_annotated_tag_is_its_commit() {
-        let dir = std::env::temp_dir().join(format!("hzksh-annotated-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-annotated-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let git = |args: &[&str]| {

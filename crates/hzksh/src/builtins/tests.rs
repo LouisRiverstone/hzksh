@@ -214,7 +214,9 @@ fn set_x_traces_expanded_commands() {
 
 #[test]
 fn noclobber_keeps_existing_files() {
-    let dir = std::env::temp_dir().join(format!("hzksh-noclobber-{}", std::process::id()));
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-noclobber-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("f");
     let mut shell = shell();
@@ -482,7 +484,9 @@ fn getopts_walks_the_options() {
 #[test]
 fn marks_take_cd_back_to_a_directory() {
     let mut shell = shell();
-    let home = std::env::temp_dir().join(format!("hzksh-mark-test-{}", std::process::id()));
+    let home = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-mark-test-{}", std::process::id())),
+    );
     let project = home.join("proj");
     std::fs::create_dir_all(project.join("src")).unwrap();
     shell
@@ -523,7 +527,9 @@ fn with_gives_a_secret_to_one_command_only() {
 #[test]
 fn waitfor_runs_the_command_or_gives_up() {
     let mut shell = shell();
-    let dir = std::env::temp_dir().join(format!("hzksh-waitfor-{}", std::process::id()));
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-waitfor-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let flag = dir.join("ok");
     std::fs::write(&flag, "").unwrap();

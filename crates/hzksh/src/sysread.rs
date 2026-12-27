@@ -422,8 +422,10 @@ pub fn space(path: &Path) -> Option<Space> {
 
 /// A fake `/` with `files` written in it; the caller removes the folder.
 #[cfg(test)]
-pub fn fake(name: &str, files: &[(&str, &str)]) -> (Root, PathBuf) {
-    let dir = std::env::temp_dir().join(format!("hzksh-sysread-{name}-{}", std::process::id()));
+pub fn fake(name: &str, files: &[(&str, &str)]) -> (Root, hzksh_testdir::TempDir) {
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-sysread-{name}-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     for (path, text) in files {
         let file = dir.join(path.trim_start_matches('/'));

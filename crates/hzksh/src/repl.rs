@@ -1494,7 +1494,9 @@ mod tests {
     #[test]
     fn the_edit_file_is_new_and_private() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("hzksh-editfile-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-editfile-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let path = edit_file(&dir, "echo hi").unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "echo hi");
@@ -1531,10 +1533,12 @@ mod tests {
 
     #[test]
     fn a_config_finished_within_the_same_tick_is_still_seen() {
-        let file = std::env::temp_dir().join(format!("hzksh-watch-{}.toml", std::process::id()));
+        let file = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-watch-{}.toml", std::process::id())),
+        );
         std::fs::write(&file, "[prompt").unwrap();
         let mut watch = ConfigWatch {
-            file: file.clone(),
+            file: file.to_path_buf(),
             seen: None,
         };
         assert!(watch.changed());

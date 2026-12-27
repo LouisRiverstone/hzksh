@@ -383,7 +383,9 @@ mod tests {
 
     #[test]
     fn a_picked_file_is_the_one_restored_from_a_subfolder() {
-        let top = std::env::temp_dir().join(format!("hzksh-staging-{}", std::process::id()));
+        let top = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-staging-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&top);
         let docs = top.join("docs");
         std::fs::create_dir_all(&docs).unwrap();

@@ -572,7 +572,9 @@ mod tests {
 
     #[test]
     fn a_broken_file_names_its_line_and_the_fix() {
-        let dir = std::env::temp_dir().join(format!("hzksh-cfg-syntax-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-cfg-syntax-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("config.toml");
         std::fs::write(&file, "[colors]\ntheme = tokyo-night\"\n").unwrap();
@@ -590,7 +592,9 @@ mod tests {
 
     #[test]
     fn only_a_missing_file_is_silent() {
-        let dir = std::env::temp_dir().join(format!("hzksh-cfg-read-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-cfg-read-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("config.toml");
         assert_eq!(Config::load(&file).1, None);

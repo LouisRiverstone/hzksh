@@ -875,7 +875,9 @@ fn a_dumb_terminal_and_the_c_locale_still_run_commands() {
 /// disk) must not hold back the prompt.
 #[test]
 fn a_hanging_segment_does_not_hold_the_prompt() {
-    let bin = std::env::temp_dir().join(format!("hzksh-slow-bin-{}", std::process::id()));
+    let bin = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-slow-bin-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&bin).unwrap();
     let node = bin.join("node");
     std::fs::write(&node, "#!/bin/sh\nsleep 20\necho v1.0.0\n").unwrap();
@@ -937,7 +939,9 @@ fn history_written_by_earlier_releases_still_opens() {
 /// on running, and new ones start the new binary.
 #[test]
 fn an_open_session_survives_the_binary_being_replaced() {
-    let bin = std::env::temp_dir().join(format!("hzksh-swap-bin-{}", std::process::id()));
+    let bin = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-swap-bin-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&bin).unwrap();
     let binary = bin.join("hzksh");
     std::fs::copy(env!("CARGO_BIN_EXE_hzksh"), &binary).unwrap();

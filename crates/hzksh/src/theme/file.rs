@@ -186,7 +186,9 @@ mod tests {
 
     #[test]
     fn user_files_win_and_errors_name_the_theme() {
-        let dir = std::env::temp_dir().join(format!("hzksh-themes-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-themes-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("dracula.toml"), "[segments]\nnode = 2\n").unwrap();
         std::fs::write(dir.join("broken.toml"), "[colors]\nok = \"green\"\n").unwrap();

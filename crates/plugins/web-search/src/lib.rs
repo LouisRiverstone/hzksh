@@ -256,7 +256,9 @@ mod tests {
     #[test]
     fn the_browser_is_reaped() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("hzksh-reap-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-reap-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let fake = dir.join("browser");
         let pid_file = dir.join("pid");

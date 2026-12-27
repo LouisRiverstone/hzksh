@@ -50,6 +50,10 @@ cargo clippy -q --workspace --all-targets -- -D warnings || failed+=(clippy)
 
 step "tests"
 log="$(mktemp)"
+# Every test removes what it made in the temp dir (hzksh-testdir): what is
+# new there after the tests is a leak.
+tmp="${TMPDIR:-/tmp}"
+tmp_before="$(ls -1d "$tmp"/hzksh-* 2>/dev/null | sort)"
 # Tests run under a memory cap, compiled first without it: a test that
 # makes the shell allocate without bound then fails alone instead of taking
 # the whole machine (or the WSL VM) down with it. HZKSH_TEST_MEMORY in KiB.
@@ -64,6 +68,12 @@ else
     failed+=(tests)
 fi
 rm -f "$log"
+leaked="$(ls -1d "$tmp"/hzksh-* 2>/dev/null | sort | comm -13 <(printf '%s\n' "$tmp_before") -)"
+if [ -n "$leaked" ]; then
+    echo "the tests left $(printf '%s\n' "$leaked" | wc -l) folders in $tmp (use hzksh_testdir::TempDir):"
+    printf '%s\n' "$leaked" | head -20
+    failed+=(tmpdir)
+fi
 
 step "API docs"
 RUSTDOCFLAGS="-D warnings" cargo doc -q -p hzksh-api --no-deps || failed+=(docs)

@@ -392,7 +392,9 @@ mod tests {
 
     #[test]
     fn includes_are_followed_and_targets_kept() {
-        let home = std::env::temp_dir().join(format!("hz-ssh-include-{}", std::process::id()));
+        let home = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hz-ssh-include-{}", std::process::id())),
+        );
         let ssh = home.join(".ssh");
         std::fs::create_dir_all(ssh.join("config.d")).unwrap();
         std::fs::write(

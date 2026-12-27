@@ -306,7 +306,9 @@ mod tests {
 
     #[test]
     fn picks_the_installed_package_manager() {
-        let root = std::env::temp_dir().join(format!("hzksh-pm-{}", std::process::id()));
+        let root = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-pm-{}", std::process::id())),
+        );
         std::fs::create_dir_all(root.join("usr/bin")).unwrap();
         assert!(package_manager(&root).is_none());
         std::fs::write(root.join("usr/bin/pacman"), "").unwrap();

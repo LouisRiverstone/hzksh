@@ -404,7 +404,9 @@ mod tests {
 
     #[test]
     fn reads_a_real_repository() {
-        let dir = std::env::temp_dir().join(format!("hzksh-git-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-git-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let git = |args: &[&str]| {
             let status = std::process::Command::new("git")
@@ -438,7 +440,9 @@ mod tests {
 
     #[test]
     fn a_linked_worktree_counts_the_shared_stashes() {
-        let base = std::env::temp_dir().join(format!("hzksh-git-stash-{}", std::process::id()));
+        let base = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-git-stash-{}", std::process::id())),
+        );
         let repo = base.join("repo");
         std::fs::create_dir_all(&repo).unwrap();
         let git = |args: &[&str]| {
@@ -470,7 +474,9 @@ mod tests {
 
     #[test]
     fn big_repos_and_the_settings_that_bound_the_work() {
-        let dir = std::env::temp_dir().join(format!("hzksh-git-big-{}", std::process::id()));
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-git-big-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let git = |args: &[&str]| {
             let status = std::process::Command::new("git")

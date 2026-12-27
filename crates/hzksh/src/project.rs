@@ -345,7 +345,9 @@ mod tests {
 
     #[test]
     fn entering_applies_and_leaving_undoes() {
-        let root = std::env::temp_dir().join(format!("hzksh-project-{}", std::process::id()));
+        let root = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-project-{}", std::process::id())),
+        );
         let project = root.join("p");
         std::fs::create_dir_all(project.join("sub")).unwrap();
         std::fs::write(
@@ -353,7 +355,7 @@ mod tests {
             "[aliases]\nll = \"ls -l\"\n[env]\nPROJ = \"on\"\nKEEP = \"new\"\n",
         )
         .unwrap();
-        let mut shell = Shell::new(crate::shell::Vars::default(), root.clone());
+        let mut shell = Shell::new(crate::shell::Vars::default(), root.to_path_buf());
         shell.vars.set("KEEP", "old");
         shell.aliases.insert("ll".into(), "ls -la".into());
         shell.projects.answered.insert(project.clone(), true);
@@ -362,7 +364,7 @@ mod tests {
         assert_eq!(shell.aliases["ll"], "ls -l");
         assert_eq!(shell.var("PROJ").as_deref(), Some("on"));
         assert_eq!(shell.var("KEEP").as_deref(), Some("new"));
-        shell.cwd = root.clone();
+        shell.cwd = root.to_path_buf();
         update(&mut shell);
         assert_eq!(shell.aliases["ll"], "ls -la");
         assert_eq!(shell.var("PROJ"), None);

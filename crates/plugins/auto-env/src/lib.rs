@@ -284,10 +284,8 @@ impl Hook for Activate {
 mod tests {
     use super::*;
 
-    fn temp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("hzksh-autoenv-{name}-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
+    fn temp(name: &str) -> hzksh_testdir::TempDir {
+        hzksh_testdir::TempDir::new(format!("autoenv-{name}"))
     }
 
     /// Variables as `(value, exported)`.
@@ -341,7 +339,7 @@ mod tests {
         )
         .unwrap();
         std::fs::set_permissions(&mise, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let mut shell = FakeShell(root.clone(), Default::default());
+        let mut shell = FakeShell(root.to_path_buf(), Default::default());
         shell.set_var("PATH", &bin.to_string_lossy(), true);
         shell.set_var("JAVA_HOME", "/rc/jdk", true);
         let hook = Activate {
@@ -350,9 +348,9 @@ mod tests {
             asdf: false,
         };
         for (dir, java, new) in [
-            (&app, "/project/jdk", Some("1")),
-            (&app, "/project/jdk", Some("1")),
-            (&root, "/rc/jdk", None),
+            (app.as_path(), "/project/jdk", Some("1")),
+            (app.as_path(), "/project/jdk", Some("1")),
+            (&*root, "/rc/jdk", None),
         ] {
             let event = HookEvent::Chpwd {
                 old: &root,
