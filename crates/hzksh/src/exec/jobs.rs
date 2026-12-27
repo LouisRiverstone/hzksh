@@ -191,6 +191,27 @@ pub fn reset_signals() {
         // SAFETY: SIG_DFL and SIG_IGN run no handler code.
         let _ = unsafe { signal(sig, handler) };
     }
+    if pipe_ignored() {
+        default_pipe();
+    }
+}
+
+/// Whether `trap ''` ignores `SIGPIPE`.
+pub fn pipe_ignored() -> bool {
+    IGNORED.load(Ordering::Relaxed) & (1 << (Signal::SIGPIPE as u32)) != 0
+}
+
+/// Gives `SIGPIPE` its default, so a reader that stops early ends the
+/// writer; with `trap '' PIPE` it stays ignored and the writer gets
+/// `EPIPE` instead. A program needs this too: the runtime gives every
+/// child the default before it starts.
+pub fn default_pipe() {
+    let handler = match pipe_ignored() {
+        true => SigHandler::SigIgn,
+        false => SigHandler::SigDfl,
+    };
+    // SAFETY: SIG_DFL and SIG_IGN run no handler code.
+    let _ = unsafe { signal(Signal::SIGPIPE, handler) };
 }
 
 /// Takes the terminal back for the shell's own group, with or without job
