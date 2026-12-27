@@ -24,7 +24,7 @@ pub const DEBUG: &str = "DEBUG";
 pub const RETURN: &str = "RETURN";
 
 /// Signals a trap can be set on, by name.
-const SIGNALS: [(&str, Signal); 14] = [
+const SIGNALS: [(&str, Signal); 15] = [
     ("HUP", Signal::SIGHUP),
     ("INT", Signal::SIGINT),
     ("QUIT", Signal::SIGQUIT),
@@ -37,6 +37,7 @@ const SIGNALS: [(&str, Signal); 14] = [
     ("CONT", Signal::SIGCONT),
     ("TSTP", Signal::SIGTSTP),
     ("TTIN", Signal::SIGTTIN),
+    ("TTOU", Signal::SIGTTOU),
     ("XFSZ", Signal::SIGXFSZ),
     ("WINCH", Signal::SIGWINCH),
 ];

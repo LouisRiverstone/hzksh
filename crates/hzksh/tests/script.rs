@@ -57,9 +57,30 @@ fn ignored_in_child(source: &str) -> u64 {
     u64::from_str_radix(mask, 16).unwrap()
 }
 
+/// `readonly -p NAME` makes NAME read-only and prints nothing, set or not,
+/// as in bash; only `readonly -p` alone lists.
+#[test]
+fn readonly_p_with_names_marks_them_and_succeeds() {
+    let (out, status) = hzksh("readonly -p NOPE; echo rc=$?; (NOPE=1) 2>/dev/null; echo set=$?");
+    assert_eq!((out.as_str(), status), ("rc=0\nset=1\n", 0));
+    let (out, _) = hzksh("X=1; readonly -p X; echo rc=$?; readonly -p | grep -w X");
+    assert_eq!(out, "rc=0\ndeclare -r X=\"1\"\n");
+    let (out, _) = hzksh("readonly R=1; readonly -p R; echo rc=$?");
+    assert_eq!(out, "rc=0\n");
+}
+
+/// A trap on `SIGTTOU` runs when the signal comes.
+#[test]
+fn a_ttou_trap_runs_on_the_signal() {
+    let (out, status) = hzksh("trap 'echo got' TTOU; kill -TTOU $$; echo after");
+    assert_eq!((out.as_str(), status), ("got\nafter\n", 0));
+}
+
 #[test]
 fn pipe_and_stop_signals_can_be_trapped_and_an_ignored_one_holds_in_children() {
-    for name in ["PIPE", "TSTP", "CONT", "TTIN", "XFSZ", "SIGPIPE", "13"] {
+    for name in [
+        "PIPE", "TSTP", "CONT", "TTIN", "TTOU", "XFSZ", "SIGPIPE", "13", "SIGTTOU", "22",
+    ] {
         let (out, status) = hzksh(&format!("trap '' {name}; trap -p"));
         assert_eq!(status, 0, "{name}");
         assert!(out.starts_with("trap -- ''"), "{name}: {out}");
