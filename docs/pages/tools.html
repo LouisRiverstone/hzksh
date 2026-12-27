@@ -240,6 +240,12 @@ shows the phase and the time left, <code>pomodoro stop</code> ends it, and
 week (since Monday). The <code>pomodoro</code> segment shows the phase and the
 time left, such as <code>◔ focus 18m</code>; <code>later list</code> shows the
 pomodoro too.</p>
+<p><code>notifs</code> lists the notices the shell showed, newest first:
+timers, reminders, <code>later</code> commands (with their status),
+<code>waitfor</code>, the pomodoro and the end of a long command (the
+<code>bgnotify</code> plugin), each with when, what made it and its status.
+Enter runs again the command that made the notice; piped, it prints them. The
+last 200 are kept in <code>~/.local/state/hzksh/notifs</code>.</p>
 <p><code>stopwatch</code> counts on one line until Enter. Each Space notes a
 lap with its own time and the total so far:</p>
 <pre><code>lap 1  00:42.1  (00:42.1)

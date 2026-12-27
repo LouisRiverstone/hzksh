@@ -786,3 +786,45 @@ fn http_builds_json_and_headers_for_curl_and_prints_the_body() {
     assert!(!stdout.ends_with("status 0\n"), "{stdout}");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// `notifs` lists what timer, remind and later said, newest first, with
+/// the status of a later command; nothing reaches the desktop (no
+/// notify-send on the PATH, not WSL) and the file stays under HOME.
+#[test]
+fn notifs_lists_the_notices_newest_first() {
+    let dir = scratch("notifs");
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::os::unix::fs::symlink(which("sleep"), bin.join("sleep")).unwrap();
+    let source = "builtin timer --now --from 'timer 1m tea' tea 2>/dev/null; \
+                  builtin remind --now --from 'remind 5m call' call 2>/dev/null; \
+                  later 1s '(exit 3)' >/dev/null; wait; notifs";
+    let output = Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc", "-c", source])
+        .current_dir(&dir)
+        .env("HOME", &dir)
+        .env("PATH", &bin)
+        .env("LC_ALL", "C")
+        .env_remove("XDG_STATE_HOME")
+        .env_remove("WSL_DISTRO_NAME")
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    let kept = std::fs::read_to_string(dir.join(".local/state/hzksh/notifs")).unwrap_or_default();
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert_eq!(lines.len(), 3, "{stdout}");
+    assert!(lines[0].ends_with("later       3  (exit 3)"), "{stdout}");
+    assert!(lines[1].ends_with("remind      -  call"), "{stdout}");
+    assert!(lines[2].ends_with("timer       -  tea"), "{stdout}");
+    assert!(kept.contains("\ttimer 1m tea\t"), "{kept}");
+    assert!(kept.contains("\tlater 1s '(exit 3)'\t"), "{kept}");
+}
+
+/// Where `name` is on this machine, for a fake PATH that holds only it.
+fn which(name: &str) -> std::path::PathBuf {
+    ["/usr/bin", "/bin"]
+        .iter()
+        .map(|dir| std::path::Path::new(dir).join(name))
+        .find(|path| path.exists())
+        .unwrap()
+}

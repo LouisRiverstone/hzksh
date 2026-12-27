@@ -168,6 +168,8 @@ name = "italiano"
 "usage: pomodoro [FOCUS/BREAK[/LONG]] (25m/5m) | pomodoro stop | pomodoro stats" = "uso: pomodoro [CONCENTRAZIONE/PAUSA[/LUNGA]] (25m/5m) | pomodoro stop | pomodoro stats"
 "pomodoro: none is running" = "pomodoro: nessuno è in corso"
 "pomodoro: one is already running; pomodoro stop ends it" = "pomodoro: ce n'è già uno in corso; pomodoro stop lo ferma"
+"usage: notifs [QUERY]" = "uso: notifs [RICERCA]"
+"notifs: no notice yet" = "notifs: ancora nessun avviso"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel: la porta {port} è occupata, uso {local}"
@@ -1035,6 +1037,7 @@ name = "italiano"
 "today" = "oggi"
 "this week" = "questa settimana"
 "Focus and break in turn (25m/5m by default) in the background, with a long break after every fourth focus (three breaks long unless given); each change rings the bell and says the new phase at the prompt and on the desktop. Run again, it shows the phase and the time left; stop ends it, stats shows the cycles of today and of this week. The pomodoro segment shows the phase and the time left." = "Concentrazione e pausa a turno (25m/5m di default) in background, con una pausa lunga dopo ogni quarta concentrazione (tre pause se non indicata); ogni cambio suona il campanello e dice la nuova fase al prompt e sul desktop. Rilanciato, mostra la fase e il tempo rimasto; stop lo ferma, stats mostra i cicli di oggi e di questa settimana. Il segmento pomodoro mostra la fase e il tempo rimasto."
+"Lists the notices the shell showed, newest first: timer, remind, later, waitfor, pomodoro and the end of a long command, each with when, what made it and its status. Enter runs again the command that made the notice; piped, prints them. The last 200 are kept." = "Elenca gli avvisi che la shell ha mostrato, dal più recente: timer, remind, later, waitfor, pomodoro e la fine di un comando lungo, ognuno con l'ora, cosa l'ha generato e lo stato. Invio rilancia il comando che ha generato l'avviso; in una pipe, li stampa. Tiene gli ultimi 200."
 
 
 

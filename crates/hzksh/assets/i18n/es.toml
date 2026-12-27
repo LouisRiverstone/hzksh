@@ -168,6 +168,8 @@ name = "español"
 "usage: pomodoro [FOCUS/BREAK[/LONG]] (25m/5m) | pomodoro stop | pomodoro stats" = "uso: pomodoro [FOCO/PAUSA[/LARGA]] (25m/5m) | pomodoro stop | pomodoro stats"
 "pomodoro: none is running" = "pomodoro: no hay ninguno en marcha"
 "pomodoro: one is already running; pomodoro stop ends it" = "pomodoro: ya hay uno en marcha; pomodoro stop lo termina"
+"usage: notifs [QUERY]" = "uso: notifs [BÚSQUEDA]"
+"notifs: no notice yet" = "notifs: todavía no hay avisos"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel: el puerto {port} está ocupado, usando {local}"
@@ -1035,6 +1037,7 @@ name = "español"
 "today" = "hoy"
 "this week" = "esta semana"
 "Focus and break in turn (25m/5m by default) in the background, with a long break after every fourth focus (three breaks long unless given); each change rings the bell and says the new phase at the prompt and on the desktop. Run again, it shows the phase and the time left; stop ends it, stats shows the cycles of today and of this week. The pomodoro segment shows the phase and the time left." = "Foco y pausa por turnos (25m/5m por defecto) en segundo plano, con una pausa larga tras cada cuarto foco (tres pausas si no se da); cada cambio hace sonar la campana y dice la nueva fase en el prompt y en el escritorio. Ejecutado de nuevo, muestra la fase y el tiempo que queda; stop lo termina, stats muestra los ciclos de hoy y de esta semana. El segmento pomodoro muestra la fase y el tiempo que queda."
+"Lists the notices the shell showed, newest first: timer, remind, later, waitfor, pomodoro and the end of a long command, each with when, what made it and its status. Enter runs again the command that made the notice; piped, prints them. The last 200 are kept." = "Lista los avisos que mostró el shell, del más nuevo al más antiguo: timer, remind, later, waitfor, pomodoro y el fin de un comando largo, cada uno con la hora, lo que lo generó y su estado. Enter vuelve a ejecutar el comando que generó el aviso; en una tubería, los imprime. Guarda los últimos 200."
 
 
 

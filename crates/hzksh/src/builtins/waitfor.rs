@@ -233,9 +233,13 @@ fn seconds(time: Duration) -> String {
 }
 
 /// The desktop notice for a long wait.
-fn notify(shell: &Shell, text: &str) {
+/// The desktop notice for a long wait, kept for `notifs` with the line
+/// that waited.
+fn notify(shell: &Shell, text: &str, status: i32, args: &[String]) {
     let method = super::later::notify_method(shell);
     hzksh_plugin_bgnotify::notify(&method, "waitfor", text, shell);
+    let line = super::later::command_line(args);
+    super::later::record(shell, "waitfor", Some(status), &line, text);
 }
 
 pub fn waitfor(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
@@ -268,7 +272,7 @@ pub fn waitfor(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
             .into_owned();
             writeln!(io.stderr, "{text}").map_err(io_error)?;
             if waited >= NOTIFY_AFTER {
-                notify(shell, &text);
+                notify(shell, &text, 1, args);
             }
             return Ok(1);
         }
@@ -314,7 +318,7 @@ pub fn waitfor(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
             seconds(waited)
         ))
         .into_owned();
-        notify(shell, &text);
+        notify(shell, &text, 0, args);
     }
     match request.then.is_empty() {
         true => Ok(0),

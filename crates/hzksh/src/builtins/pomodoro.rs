@@ -143,6 +143,14 @@ fn length(seconds: u64) -> String {
     text
 }
 
+/// A length as `pomodoro` reads it back: `25m`, or `90s`.
+fn spec(seconds: u64) -> String {
+    match seconds % 60 {
+        0 => format!("{}m", seconds / 60),
+        _ => format!("{seconds}s"),
+    }
+}
+
 /// The segment's text: `focus 24m` or `break 4m`.
 pub fn segment_text(state: &str, now: u64) -> Option<String> {
     let (start, plan) = parse_state(state)?;
@@ -293,6 +301,13 @@ pub fn pomodoro(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i3
             let text = announcement(phase, cycle, left);
             writeln!(io.stderr, "\x07\n\u{23f2} {title}: {text}").map_err(io_error)?;
             hzksh_plugin_bgnotify::notify(&later::notify_method(shell), &title, &text, &*shell);
+            let from = format!(
+                "pomodoro {}/{}/{}",
+                spec(plan.focus),
+                spec(plan.rest),
+                spec(plan.long)
+            );
+            later::record(shell, "pomodoro", None, &from, &text);
             Ok(0)
         }
         Some("stop") => {
@@ -454,6 +469,10 @@ mod tests {
         assert_eq!(length(3600), "1h");
         assert_eq!(length(5400), "1h 30m");
         assert_eq!(length(250), "4m 10s");
+        assert_eq!(
+            parse_plan(&format!("{}/{}", spec(1500), spec(250))).map(|plan| plan.rest),
+            Some(250)
+        );
     }
 
     #[test]
