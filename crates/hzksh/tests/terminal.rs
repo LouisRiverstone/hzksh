@@ -1307,6 +1307,21 @@ fn sizes_walks_folders_and_trashes_after_asking() {
     );
 }
 
+/// `ptree NAME` shows the branch of a process the shell started; Del
+/// stops it after asking, with TERM.
+#[test]
+fn ptree_stops_the_picked_process_after_asking() {
+    let mut term = Term::start_sized("ptree", &[], sized(120, 30));
+    term.run("sleep 301 & echo started$((1+1))", "started2");
+    term.send("ptree 'sleep 301'\r");
+    term.wait_for("sleep");
+    term.send("\x1b[3~");
+    term.wait_for("[y/N]");
+    term.send("y\r");
+    // The job ends by TERM: 128 + 15.
+    term.wait_for("exit 143");
+}
+
 /// `gpr` lists the open pull requests through gh (a fake one here); Enter
 /// checks one out and Alt+O opens it in the browser.
 #[test]

@@ -533,6 +533,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Shows what listens on the port: command, pid and folder, and asks whether to stop it; --kill stops it without asking.",
     ),
     (
+        "ptree",
+        "ptree [NAME|PID]",
+        "Shows the processes as a tree with CPU and memory, read from /proc: all of them without kernel threads, the branch of PID, or the branches of the processes whose name or command line holds NAME. Enter prints the pid, Del stops the process or its whole branch (TERM, then KILL after 3 s) after asking. PID 1, this shell and the processes it runs under are never stopped. Piped, prints the tree.",
+    ),
+    (
         "remind",
         "remind delay text...",
         "Reminds you after the delay (10m, 1h, 90s), in the terminal and on the desktop; later list shows the reminders waiting.",

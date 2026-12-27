@@ -79,14 +79,14 @@ fn uptime() -> Option<f64> {
     text.split_whitespace().next()?.parse().ok()
 }
 
-fn clock_ticks() -> f64 {
+pub(crate) fn clock_ticks() -> f64 {
     nix::unistd::sysconf(nix::unistd::SysconfVar::CLK_TCK)
         .ok()
         .flatten()
         .map_or(100.0, |ticks| ticks as f64)
 }
 
-fn page_size() -> u64 {
+pub(crate) fn page_size() -> u64 {
     nix::unistd::sysconf(nix::unistd::SysconfVar::PAGE_SIZE)
         .ok()
         .flatten()
@@ -96,7 +96,7 @@ fn page_size() -> u64 {
 
 /// The fields of `/proc/PID/stat` after the name, which may hold spaces
 /// and parentheses: `(name)` is cut at its last `)`.
-fn stat_fields(stat: &str) -> Option<(&str, Vec<&str>)> {
+pub(crate) fn stat_fields(stat: &str) -> Option<(&str, Vec<&str>)> {
     let open = stat.find('(')?;
     let close = stat.rfind(')')?;
     let name = &stat[open + 1..close];

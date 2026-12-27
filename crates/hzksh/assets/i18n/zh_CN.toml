@@ -157,6 +157,10 @@ name = "简体中文"
 "DOES NOT MATCH the sum given" = "与给定的校验和不一致"
 "copied to the clipboard" = "已复制到剪贴板"
 "could not copy to the clipboard" = "无法复制到剪贴板"
+"ptree: PID 1 is never stopped: the whole system runs under it" = "ptree：PID 1 永远不会被停止：整个系统都运行在它之下"
+"ptree: that is this shell" = "ptree：那就是当前 shell"
+"(this shell)" = "（当前 shell）"
+"stop the process" = "停止进程"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel：端口 {port} 已被占用，改用 {local}"
@@ -444,6 +448,10 @@ name = "简体中文"
 "waitfor: {url} needs curl or wget to be checked; install one, or wait for its port with `waitfor port N`" = "waitfor：检查 {url} 需要 curl 或 wget；请安装其一，或用 `waitfor port N` 等待其端口"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl：{pattern}：不是有效的模式：{reason}"
 "{builtin}: {name}: not found" = "{builtin}: {name}: 未找到"
+"ptree: this shell runs under {pid}; stopping it would close the shell" = "ptree：当前 shell 运行在 {pid} 之下；停止它会关闭 shell"
+"ptree: no process matches {name}" = "ptree：没有匹配 {name} 的进程"
+"stop {name} ({pid})? [y/N]" = "停止 {name}（{pid}）？[y/N]"
+"stop {name} ({pid})? y: only it, b: with the {count} below it [y/b/N]" = "停止 {name}（{pid}）？y：只停它，b：连同其下的 {count} 个 [y/b/N]"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "用法：tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -970,6 +978,8 @@ name = "简体中文"
 "not inside a git repository" = "不在 git 仓库中"
 "needs gh for GitHub or glab for GitLab, installed and logged in" = "需要 GitHub 的 gh 或 GitLab 的 glab，已安装并已登录"
 "no open pull requests" = "没有打开的拉取请求"
+"Shows the processes as a tree with CPU and memory, read from /proc: all of them without kernel threads, the branch of PID, or the branches of the processes whose name or command line holds NAME. Enter prints the pid, Del stops the process or its whole branch (TERM, then KILL after 3 s) after asking. PID 1, this shell and the processes it runs under are never stopped. Piped, prints the tree." = "以树形显示进程及其 CPU 和内存（读取自 /proc）：不含内核线程的全部进程、PID 的分支，或名称或命令行包含 NAME 的进程的分支。Enter 输出 pid，Del 在询问后停止该进程或其整个分支（先 TERM，3 秒后 KILL）。PID 1、当前 shell 及其所在的上级进程永远不会被停止。在管道中输出树。"
+
 
 
 

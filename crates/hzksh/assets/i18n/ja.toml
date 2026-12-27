@@ -157,6 +157,10 @@ name = "日本語"
 "DOES NOT MATCH the sum given" = "指定したチェックサムと一致しません"
 "copied to the clipboard" = "クリップボードにコピーしました"
 "could not copy to the clipboard" = "クリップボードにコピーできませんでした"
+"ptree: PID 1 is never stopped: the whole system runs under it" = "ptree: PID 1 は止めません: システム全体がその下で動いています"
+"ptree: that is this shell" = "ptree: それはこのシェルです"
+"(this shell)" = "(このシェル)"
+"stop the process" = "プロセスを止める"
 
 [messages]
 "tunnel: port {port} is taken, using {local}" = "tunnel: ポート {port} は使用中のため {local} を使います"
@@ -444,6 +448,10 @@ name = "日本語"
 "waitfor: {url} needs curl or wget to be checked; install one, or wait for its port with `waitfor port N`" = "waitfor: {url} の確認には curl か wget が必要です。どちらかを入れるか、`waitfor port N` でポートを待ってください"
 "hl: {pattern}: not a valid pattern: {reason}" = "hl: {pattern}: 正しいパターンではありません: {reason}"
 "{builtin}: {name}: not found" = "{builtin}: {name}: 見つかりません"
+"ptree: this shell runs under {pid}; stopping it would close the shell" = "ptree: このシェルは {pid} の下で動いています。止めるとシェルが閉じます"
+"ptree: no process matches {name}" = "ptree: {name} に合うプロセスはありません"
+"stop {name} ({pid})? [y/N]" = "{name} ({pid}) を止めますか? [y/N]"
+"stop {name} ({pid})? y: only it, b: with the {count} below it [y/b/N]" = "{name} ({pid}) を止めますか? y: それだけ, b: その下の {count} 個も [y/b/N]"
 
 [whole]
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "使い方: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
@@ -970,6 +978,8 @@ name = "日本語"
 "not inside a git repository" = "git リポジトリの中ではありません"
 "needs gh for GitHub or glab for GitLab, installed and logged in" = "GitHub には gh、GitLab には glab が必要です (インストールしてログイン済みのもの)"
 "no open pull requests" = "オープンなプルリクエストはありません"
+"Shows the processes as a tree with CPU and memory, read from /proc: all of them without kernel threads, the branch of PID, or the branches of the processes whose name or command line holds NAME. Enter prints the pid, Del stops the process or its whole branch (TERM, then KILL after 3 s) after asking. PID 1, this shell and the processes it runs under are never stopped. Piped, prints the tree." = "プロセスを CPU とメモリ付きのツリーで表示します (/proc から読み取り): カーネルスレッドを除くすべて、PID の枝、または名前かコマンドラインに NAME を含むプロセスの枝。Enter で pid を表示し、Del で確認のうえプロセスかその枝全体を止めます (TERM、3 秒後に KILL)。PID 1、このシェル、シェルがその下で動くプロセスは止めません。パイプではツリーを表示します。"
+
 
 
 

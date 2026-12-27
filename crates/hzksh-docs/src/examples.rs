@@ -129,6 +129,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("sshp", "sshp prod"),
     ("tunnel", "tunnel 5432@db"),
     ("port", "port 3000 --kill"),
+    ("ptree", "ptree node"),
     ("remind", "remind 10m 'coffee'"),
     ("later", "later 5m make deploy"),
     ("timer", "timer 25m 'take a break'"),
