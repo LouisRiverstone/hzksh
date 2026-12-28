@@ -184,6 +184,9 @@ fn shown_times(text: &str, id: &str) -> u32 {
 /// Shows the hint for the line that just failed, if it has one and it has
 /// not been shown [`TIMES`] times yet.
 pub fn after(shell: &Shell, line: &str, status: i32) {
+    if crate::ai_sessions::inside_tool() {
+        return;
+    }
     if status == 0 || status == crate::exec::jobs::STATUS_INTERRUPTED || shell.job_control.is_none()
     {
         return;

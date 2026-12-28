@@ -3,6 +3,30 @@
 <p>hzksh works with the AI tools already installed. No API key is kept by the
 shell, and nothing here sends anything on its own.</p>
 
+<h2><code>hzksh ai setup</code>: register it in your AI tools</h2>
+<pre><code>hzksh ai setup          # every tool installed
+hzksh ai setup codex    # or claude, opencode, kiro
+hzksh ai status
+hzksh ai remove</code></pre>
+<p>Each change is shown and asked about first (<code>--yes</code> skips the
+question). The server is registered as <code>hzksh</code>, pointing at the
+binary you run, with the argument <code>mcp</code>:</p>
+<table>
+<tr><td>Claude Code</td><td><code>claude mcp add --scope user</code></td></tr>
+<tr><td>Codex</td><td><code>codex mcp add</code>; without the program, <code>[mcp_servers.hzksh]</code> in <code>~/.codex/config.toml</code></td></tr>
+<tr><td>opencode</td><td><code>mcp</code> in <code>~/.config/opencode/opencode.json</code></td></tr>
+<tr><td>Kiro</td><td><code>mcpServers</code> in <code>~/.kiro/settings/mcp.json</code></td></tr>
+</table>
+<p>A config file is copied to <code>FILE.hzksh.bak</code> before it is edited,
+and the rest of it is kept. A file with comments that would be lost is left
+alone, and the lines to add are shown.</p>
+
+<h3>Inside an AI tool</h3>
+<p>When the shell runs inside Claude Code, Codex or opencode (told by
+<code>CLAUDECODE</code>, <code>CODEX_THREAD_ID</code>,
+<code>CODEX_SANDBOX</code> or <code>OPENCODE</code>), it shows no tips or
+hints, asks nothing about updates and draws no animations.</p>
+
 <h2><code>hzksh mcp</code>: let an AI tool work with your shell</h2>
 <p><code>hzksh mcp</code> is a
 <a href="https://modelcontextprotocol.io">Model Context Protocol</a> server on

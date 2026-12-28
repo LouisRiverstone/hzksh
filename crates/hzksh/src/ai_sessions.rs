@@ -1,6 +1,8 @@
-//! What links the interactive shells to `hzksh mcp`: each one leaves a file
-//! with its pid and folder in `<data>/hzksh/sessions/`, and picks up there,
-//! at its next prompt, the command line an AI tool proposed to it.
+//! The shell and the AI tools. `hzksh mcp` finds the interactive shells
+//! here: each one leaves a file with its pid and folder in
+//! `<data>/hzksh/sessions/`, and picks up there, at its next prompt, the
+//! command line proposed to it. [`inside_tool`] tells when the shell itself
+//! runs inside such a tool.
 
 use std::path::{Path, PathBuf};
 
@@ -26,6 +28,23 @@ fn write(file: &Path, text: &str) -> std::io::Result<()> {
         hzksh_api::paths::create_private_dir(dir)?;
     }
     crate::fsx::write_atomic(file, text.as_bytes())
+}
+
+/// What Claude Code (`CLAUDECODE`), Codex (`CODEX_THREAD_ID`,
+/// `CODEX_SANDBOX`) and opencode (`OPENCODE`) set in the commands they run.
+const TOOL_VARS: [&str; 4] = ["CLAUDECODE", "CODEX_THREAD_ID", "CODEX_SANDBOX", "OPENCODE"];
+
+fn started_by_tool(var: &dyn Fn(&str) -> Option<String>) -> bool {
+    TOOL_VARS
+        .iter()
+        .any(|name| var(name).is_some_and(|value| !value.is_empty()))
+}
+
+/// Whether an AI tool runs this shell: then no tips, hints, update question
+/// or motion, which only get in its way.
+pub fn inside_tool() -> bool {
+    // The tests may be run by one of these tools.
+    !cfg!(test) && started_by_tool(&var)
 }
 
 /// A shell's own entry; removed when dropped.
@@ -156,4 +175,18 @@ pub fn recent(limit: i64) -> Vec<reedline::HistoryItem> {
     SqliteBackedHistory::with_file(file, None, None)
         .and_then(|history| history.search(query))
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_tool_is_told_by_the_variables_it_sets() {
+        for name in super::TOOL_VARS {
+            assert!(super::started_by_tool(&|asked| {
+                (asked == name).then(|| "1".to_owned())
+            }));
+        }
+        assert!(!super::started_by_tool(&|_| None));
+        assert!(!super::started_by_tool(&|_| Some(String::new())));
+    }
 }

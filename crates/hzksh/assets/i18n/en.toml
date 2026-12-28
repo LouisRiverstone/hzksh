@@ -496,6 +496,16 @@ messages = [
   "gbisect: back on {branch}",
   "gblame: git cannot blame {file}",
   "gblame: nothing before {short}: the line starts there",
+  "{tool}: not installed",
+  "{tool}: hzksh is set up",
+  "{tool}: hzksh is not set up",
+  "{tool}: hzksh is set up for another program ({program})",
+  "{tool}: runs {line}",
+  "{tool}: changes {file}, keeping a copy in {backup}",
+  "{tool}: {file} could not be edited without losing part of it; change it yourself",
+  "{tool}: done",
+  "AI tools without hzksh mcp: {tools}",
+  "hzksh mcp is set up in {tools}",
 ]
 
 # Whole lines only: titles, labels and the descriptions of `help`.
@@ -1071,4 +1081,8 @@ whole = [
   "full",
   "not charging",
   "hzksh: an AI tool proposed this line; Enter runs it, Ctrl+C drops it",
+  "claude: the program is not on PATH",
+  "nothing to change",
+  "Apply? [y/N] ",
+  "ai: not a terminal; pass --yes to apply",
 ]

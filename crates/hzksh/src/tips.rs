@@ -211,7 +211,10 @@ pub fn enabled(shell: &Shell) -> bool {
 /// At the start of an interactive session: today's tip, once a day. The
 /// state file is read first, so the history is only read once a day.
 pub fn of_the_day(shell: &Shell) {
-    if !enabled(shell) || crate::ui::screen_reader(&shell.config) {
+    if !enabled(shell)
+        || crate::ui::screen_reader(&shell.config)
+        || crate::ai_sessions::inside_tool()
+    {
         return;
     }
     let Some(file) = state_file(shell) else {

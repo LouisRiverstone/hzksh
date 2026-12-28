@@ -11,6 +11,7 @@ use crate::config::Config;
 /// `[ui] motion = false` turns animations off.
 pub fn motion_enabled(config: &Config) -> bool {
     !screen_reader(config)
+        && !crate::ai_sessions::inside_tool()
         && config
             .section("ui")
             .and_then(|ui| ui.get("motion"))

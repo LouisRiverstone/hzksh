@@ -290,6 +290,11 @@ in `config.toml` (checked, with a backup and a diff) and proposes a command,
 which waits at your next prompt for <kbd>Enter</kbd>. Running commands is off
 unless `[ai] mcp_run = true`.
 
+`hzksh ai setup` registers that server in Claude Code, Codex, opencode and
+Kiro (`hzksh ai status`, `hzksh ai remove`), showing each change and keeping a
+backup of the file it edits. Inside one of these tools the shell stays quiet:
+no tips, hints, update question or animations.
+
 ## Updating
 
 Once a day, in the background, an interactive hzksh checks whether a newer

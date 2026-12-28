@@ -773,6 +773,10 @@ pub fn run(args: &[String], compiled: &[Box<dyn Plugin>]) -> Result<(), ShellErr
     checks.extend(wsl_health(&vars));
     checks.extend(wsl_checks(&vars));
     checks.extend(space_check(&vars));
+    checks.extend(super::ai::check(&vars).map(|(all, title)| {
+        let fix = if all { "" } else { "hzksh ai setup" };
+        Check::new(Level::Ok, title, fix)
+    }));
     checks.push(font_check(IconMode::from_config(&config)));
     checks.push(color_check(&vars));
     checks.push(locale_check(&vars));
