@@ -43,6 +43,7 @@ mod ptree;
 pub mod rename;
 mod rx;
 pub mod scratch;
+mod seek;
 mod serve;
 mod sizes;
 pub mod snip;
@@ -106,7 +107,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 142] = [
+    let core: [(&'static str, crate::shell::Builtin); 143] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -232,6 +233,7 @@ pub fn install(shell: &mut Shell) {
         ("ts", codec::ts),
         ("meter", meter::meter),
         ("loc", loc::loc),
+        ("seek", seek::seek),
         ("hdiff", hdiff::hdiff),
         ("color", color::color),
         ("conv", conv::conv),

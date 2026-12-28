@@ -232,6 +232,12 @@ messages = [
   "hdiff: {path} is too big to compare here; diff can",
   "loc: {path} is not a folder",
   "loc: no source file in {path}",
+  "usage: seek [-i] PATTERN [FOLDER]",
+  "seek: {pattern}: not a valid pattern: {reason}",
+  "seek: not a valid pattern at column {column}: {reason}",
+  "seek: {path} is not a folder",
+  "seek: stopped at the first {count} matches",
+  "seek: no match",
   "timer {id} ends at {time}: {what}",
   "timer: no timer {id}; `timer list` shows them",
   "lap {n}",
@@ -510,6 +516,7 @@ messages = [
 
 # Whole lines only: titles, labels and the descriptions of `help`.
 whole = [
+  "Looks for the regex PATTERN in the files of FOLDER (the current one by default): in a git repository the files git lists, so .gitignore is followed; elsewhere every file below, hidden folders left out. Binary files are skipped. At a terminal the matches are listed with the lines around each beside them, and Enter opens $VISUAL or $EDITOR on that line; piped, prints file:line:text. -i ignores case. Stops at 2000 matches. Exits 1 with no match and 2 with a bad pattern.",
   "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]",
   "no tunnels open",
   "kept after exit",

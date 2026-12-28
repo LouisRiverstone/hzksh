@@ -448,6 +448,25 @@ takes no more memory; binary files are skipped. A line with code and a
 comment counts as code. <code>loc --json</code> prints the same as
 <code>{"languages": [...], "total": {...}}</code> for scripts.</p>
 
+<h2 id="seek">Searching the project</h2>
+<p><code>seek PATTERN</code> (or <code>seek PATTERN src</code>) looks for a
+regular expression in the project's files. In a git repository they are the
+ones git lists, so <code>.gitignore</code> is followed; elsewhere every file
+below, hidden folders left out. Binary files are skipped.</p>
+<p>At a terminal the matches open in a list as <code>file:line: text</code>,
+with the lines around the selected one beside it (on a screen at least 100
+columns wide). Enter opens <code>$VISUAL</code> or <code>$EDITOR</code> on that
+line: <code>+N</code>, or <code>-g file:line</code> for VS Code and Cursor.</p>
+<p>Piped or redirected it prints <code>file:line:text</code>, as
+<code>grep</code> does:</p>
+<pre><code>$ seek -i todo src | head -2
+src/main.rs:12:    // TODO: read the flags
+src/net.rs:40:    todo!()</code></pre>
+<p><code>-i</code> ignores case and <code>--</code> ends the options
+(<code>seek -- -x</code>). It stops at 2000 matches and says so, and searches
+each line up to 64&nbsp;KiB. It exits 1 with no match and 2 with a pattern that
+does not parse, saying the column.</p>
+
 <h2 id="hdiff">Reading a diff</h2>
 <p><code>hdiff old.conf new.conf</code> shows the two files side by side,
 line numbers on each side, with three lines around each change and a
