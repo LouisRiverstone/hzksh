@@ -297,74 +297,107 @@ impl ShellHighlighter {
     }
 
     fn paint(&self, line: &str) -> Painter {
-        let mut painter = Painter::default();
-        let mut expect_command = true;
-        let mut pos = 0;
-        while pos < line.len() {
-            let Some(c) = line[pos..].chars().next() else {
-                break;
-            };
-            let char_end = pos + c.len_utf8();
-            if c.is_whitespace() {
-                if c == '\n' {
-                    expect_command = true;
-                }
-                painter.push(Role::Plain, &line[pos..char_end]);
-                pos = char_end;
-                continue;
-            }
-            if c == '#' {
-                let end = line[pos..].find('\n').map_or(line.len(), |at| pos + at);
-                painter.push(Role::Comment, &line[pos..end]);
-                pos = end;
-                continue;
-            }
-            if is_operator(c) {
-                let len = line[pos..].chars().take_while(|c| is_operator(*c)).count();
-                let op = &line[pos..pos + len];
-                expect_command = starts_command(op);
-                painter.push(Role::Operator, op);
-                pos += len;
-                continue;
-            }
-            let end = word_end(line, pos);
-            let word = &line[pos..end];
-            if expect_command && is_assignment(word) {
-                paint_word(&mut painter, word, Role::Assignment);
-            } else if expect_command && crate::parse::KEYWORDS.contains(&word) {
-                painter.push(Role::Keyword, word);
-                // A command follows `then`, `do`, `{`...; a name follows
-                // `for`/`function`, a word `case`, a separator `fi`/`done`.
-                expect_command = !matches!(
-                    word,
-                    "for"
-                        | "select"
-                        | "function"
-                        | "case"
-                        | "in"
-                        | "fi"
-                        | "done"
-                        | "esac"
-                        | "}"
-                        | "[["
-                );
-            } else if expect_command {
-                let role = match word {
-                    "!" => Role::Operator,
-                    _ => self.command_role(word),
-                };
-                if word != "!" {
-                    painter.commands.push(unquote(word));
-                }
-                paint_word(&mut painter, word, role);
-                expect_command = word == "!" || PRECOMMANDS.contains(&word);
-            } else {
-                paint_word(&mut painter, word, self.argument_role(word));
-            }
-            pos = end;
-        }
-        painter
+        paint_with(
+            line,
+            |word| self.command_role(word),
+            |word| self.argument_role(word),
+        )
     }
+}
+
+/// The rules of the line's colors; how a command and an argument look is
+/// up to the caller.
+fn paint_with(
+    line: &str,
+    command_role: impl Fn(&str) -> Role,
+    argument_role: impl Fn(&str) -> Role,
+) -> Painter {
+    let mut painter = Painter::default();
+    let mut expect_command = true;
+    let mut pos = 0;
+    while pos < line.len() {
+        let Some(c) = line[pos..].chars().next() else {
+            break;
+        };
+        let char_end = pos + c.len_utf8();
+        if c.is_whitespace() {
+            if c == '\n' {
+                expect_command = true;
+            }
+            painter.push(Role::Plain, &line[pos..char_end]);
+            pos = char_end;
+            continue;
+        }
+        if c == '#' {
+            let end = line[pos..].find('\n').map_or(line.len(), |at| pos + at);
+            painter.push(Role::Comment, &line[pos..end]);
+            pos = end;
+            continue;
+        }
+        if is_operator(c) {
+            let len = line[pos..].chars().take_while(|c| is_operator(*c)).count();
+            let op = &line[pos..pos + len];
+            expect_command = starts_command(op);
+            painter.push(Role::Operator, op);
+            pos += len;
+            continue;
+        }
+        let end = word_end(line, pos);
+        let word = &line[pos..end];
+        if expect_command && is_assignment(word) {
+            paint_word(&mut painter, word, Role::Assignment);
+        } else if expect_command && crate::parse::KEYWORDS.contains(&word) {
+            painter.push(Role::Keyword, word);
+            // A command follows `then`, `do`, `{`...; a name follows
+            // `for`/`function`, a word `case`, a separator `fi`/`done`.
+            expect_command = !matches!(
+                word,
+                "for" | "select" | "function" | "case" | "in" | "fi" | "done" | "esac" | "}" | "[["
+            );
+        } else if expect_command {
+            let role = match word {
+                "!" => Role::Operator,
+                _ => command_role(word),
+            };
+            if word != "!" {
+                painter.commands.push(unquote(word));
+            }
+            paint_word(&mut painter, word, role);
+            expect_command = word == "!" || PRECOMMANDS.contains(&word);
+        } else {
+            paint_word(&mut painter, word, argument_role(word));
+        }
+        pos = end;
+    }
+    painter
+}
+
+/// Code the shell prints (a function's definition, an alias's value) in the
+/// command line's colors. Nothing is looked up in `PATH` or on disk, so
+/// every command is colored as one that exists.
+pub fn paint_code(code: &str, theme: &Theme) -> String {
+    let argument_role = |word: &str| match word.starts_with('-') {
+        true => Role::Option,
+        false => Role::Plain,
+    };
+    let paint = |text: &str| -> String {
+        paint_with(text, |_| Role::Command, argument_role)
+            .runs
+            .iter()
+            .map(|(role, run)| style(*role, theme).paint(run.as_str()).to_string())
+            .collect()
+    };
+    // `name () {`: after `()` the `{` would read as an argument, so the
+    // body is painted on its own.
+    let Some((name, body)) = code
+        .split_once(" () ")
+        .filter(|(name, _)| !name.contains('\n'))
+    else {
+        return paint(code);
+    };
+    let name = style(Role::Command, theme).paint(name);
+    let parens = style(Role::Operator, theme).paint("()");
+    format!("{name} {parens} {}", paint(body))
 }
 
 /// Whether typing `open` at `cursor` should also type its closer: not
@@ -674,6 +707,38 @@ mod tests {
     }
 
     use super::*;
+
+    fn visible(text: &str) -> String {
+        let mut out = String::new();
+        let mut chars = text.chars();
+        while let Some(c) = chars.next() {
+            if c != '\x1b' {
+                out.push(c);
+                continue;
+            }
+            chars.by_ref().find(|c| *c == 'm');
+        }
+        out
+    }
+
+    #[test]
+    fn printed_code_is_colored_without_changing_its_text() {
+        let code = "f () {\n    if ls -l; then\n        echo \"$HOME\" | nothing\n    fi\n}";
+        let theme = Theme::DARK;
+        let painted = paint_code(code, &theme);
+        assert_eq!(visible(&painted), code);
+        let shown = |role, text: &str| style(role, &theme).paint(text).to_string();
+        assert!(painted.starts_with(&shown(Role::Command, "f")));
+        for (role, text) in [
+            (Role::Keyword, "{"),
+            (Role::Keyword, "if"),
+            (Role::Command, "ls"),
+            (Role::Option, "-l"),
+            (Role::Command, "nothing"),
+        ] {
+            assert!(painted.contains(&shown(role, text)), "{text}: {painted:?}");
+        }
+    }
 
     fn roles(line: &str) -> Vec<(Role, String)> {
         let highlighter = ShellHighlighter {

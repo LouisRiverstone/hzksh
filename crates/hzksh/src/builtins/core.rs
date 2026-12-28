@@ -9,6 +9,7 @@ use hzksh_api::ui::Role;
 
 use super::io_error;
 use crate::ShellError;
+use crate::editor::highlight::paint_code;
 use crate::exec::redirect::StdIo;
 use crate::shell::Shell;
 
@@ -610,6 +611,10 @@ pub fn type_of(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
                         .get(name.as_str())
                         .map(|body| crate::parse::print::function(name, body))
                         .unwrap_or_default();
+                    let body = match color {
+                        true => paint_code(&body, &crate::theme::current_theme()),
+                        false => body,
+                    };
                     format!(
                         "{shown} is a {}\n{body}",
                         paint(Some(Role::Command), "shell function".into())
