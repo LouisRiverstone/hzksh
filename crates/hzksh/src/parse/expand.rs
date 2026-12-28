@@ -226,11 +226,18 @@ struct Expansion {
     /// False when the word was only unquoted expansions: an empty result then
     /// yields no argument at all.
     keep_empty: bool,
+    /// A separator ended the last field: the next text starts a new one.
+    pending_cut: bool,
 }
 
 impl Expansion {
+    /// Ends the current field, if there is one (an empty `""` counts).
+    fn cut(&mut self) {
+        self.pending_cut = !self.fields.is_empty();
+    }
+
     fn current(&mut self) -> &mut Field {
-        if self.fields.is_empty() {
+        if std::mem::take(&mut self.pending_cut) || self.fields.is_empty() {
             self.fields.push(Field::default());
         }
         let last = self.fields.len() - 1;
@@ -255,7 +262,7 @@ fn custom_ifs(env: &dyn ExpandEnv) -> Option<String> {
 /// `value` split on the characters of `ifs`. Runs of whitespace separators
 /// count as one; each other separator ends a field, so `a::b` with `IFS=:`
 /// gives `a`, ``, `b`. Whitespace around such a separator is part of it.
-fn split_ifs(value: &str, ifs: &str) -> Vec<String> {
+fn split_ifs(value: &str, ifs: &str) -> Split {
     let mut fields = Vec::new();
     let mut current = String::new();
     let mut pending = false;
@@ -284,23 +291,44 @@ fn split_ifs(value: &str, ifs: &str) -> Vec<String> {
     if pending {
         fields.push(current);
     }
-    fields
+    let separator = |c: char| ifs.contains(c);
+    let trimmed = value.trim_start_matches(|c: char| separator(c) && c.is_whitespace());
+    Split {
+        fields,
+        // Before another separator, the empty first field already ends the
+        // text in front.
+        leading: trimmed.len() < value.len() && !trimmed.starts_with(separator),
+        trailing: value.ends_with(separator),
+    }
+}
+
+/// The fields of a value, and whether separators at its ends part it from
+/// the text around it.
+struct Split {
+    fields: Vec<String>,
+    leading: bool,
+    trailing: bool,
 }
 
 impl Expansion {
-    /// Adds `pieces` as separate fields, the first one joining the current
-    /// field.
-    /// Adds the fields of a split expansion; with `glob` (posix mode)
-    /// their wildcards match files.
-    fn push_split(&mut self, pieces: Vec<String>, glob: bool) {
-        for (index, piece) in pieces.iter().enumerate() {
+    /// Adds the fields of a split expansion, joined to the text around it
+    /// unless a separator stands between; with `glob` (posix mode) their
+    /// wildcards match files.
+    fn push_split(&mut self, split: Split, glob: bool) {
+        if split.leading {
+            self.cut();
+        }
+        for (index, piece) in split.fields.iter().enumerate() {
             if index > 0 {
-                self.fields.push(Field::default());
+                self.cut();
             }
             match glob {
                 true => self.current().push_unquoted(piece),
                 false => self.current().push_quoted(piece),
             }
+        }
+        if split.trailing {
+            self.cut();
         }
     }
 }
@@ -777,6 +805,7 @@ fn expand_parts(
     let mut expansion = Expansion {
         fields: Vec::new(),
         keep_empty: false,
+        pending_cut: false,
     };
     for (index, part) in word.iter().enumerate() {
         match part {
@@ -812,7 +841,7 @@ fn expand_parts(
                         let ifs = custom_ifs(env);
                         for (index, item) in items.iter().enumerate() {
                             if index > 0 {
-                                expansion.fields.push(Field::default());
+                                expansion.cut();
                             }
                             match &ifs {
                                 Some(ifs) => expansion.push_split(split_ifs(item, ifs), true),
@@ -836,6 +865,8 @@ fn expand_parts(
                 let glob = !*quoted && env.posix();
                 match custom_ifs(env).filter(|_| split && !*quoted) {
                     Some(ifs) => expansion.push_split(split_ifs(&value, &ifs), glob),
+                    // Unquoted and empty: it adds no field.
+                    None if !*quoted && value.is_empty() => {}
                     None if glob => expansion.current().push_unquoted(&value),
                     None => expansion.current().push_quoted(&value),
                 }
@@ -854,6 +885,7 @@ fn expand_parts(
                 let glob = env.posix();
                 match custom_ifs(env) {
                     Some(ifs) => expansion.push_split(split_ifs(output, &ifs), glob),
+                    None if output.is_empty() => {}
                     // `IFS=` in posix mode: one field, still globbed.
                     None if glob && env.var("IFS").is_some_and(|ifs| ifs.is_empty()) => {
                         expansion.current().push_unquoted(output);
@@ -1223,6 +1255,7 @@ mod tests {
     #[derive(Default)]
     struct Env {
         vars: HashMap<String, String>,
+        posix: bool,
     }
 
     impl ExpandEnv for Env {
@@ -1234,6 +1267,9 @@ mod tests {
         }
         fn positional(&self) -> Vec<String> {
             vec!["a b".into(), String::new(), "c".into()]
+        }
+        fn posix(&self) -> bool {
+            self.posix
         }
         fn command_output(&mut self, source: &str) -> Result<String, ShellError> {
             match source {
@@ -1414,7 +1450,56 @@ mod tests {
         assert_eq!(expand("$V", &mut env).unwrap(), ["a", "b", "", "c"]);
         assert_eq!(expand("\"$V\"", &mut env).unwrap(), ["a:b::c"]);
         assert_eq!(expand("x$(list)", &mut env).unwrap(), ["xa b\nc"]);
-        assert_eq!(split_ifs("  a  b ", " \t\n"), ["a", "b"]);
+        assert_eq!(split_ifs("  a  b ", " \t\n").fields, ["a", "b"]);
+    }
+
+    /// Expected values are what bash prints for the same words.
+    #[test]
+    fn separators_at_the_ends_of_a_value_part_it_from_adjacent_text() {
+        let mut env = env();
+        env.set_var("IFS", " :");
+        let cases: [(&str, &str, &[&str]); 17] = [
+            (" a ", "p${x}q", &["p", "a", "q"]),
+            (":a:", "p${x}q", &["p", "a", "q"]),
+            (" : a", "p${x}q", &["p", "aq"]),
+            (" : a", "$x", &["", "a"]),
+            ("  ", "p${x}q", &["p", "q"]),
+            (":", "p${x}q", &["p", "q"]),
+            (" b", "\"\"$x", &["", "b"]),
+            ("b ", "$x\"\"", &["b", ""]),
+            (" b", "$EMPTY$x", &["b"]),
+            ("b ", "$x$EMPTY", &["b"]),
+            ("  ", "\"\"$x", &[""]),
+            ("  ", "$x", &[]),
+            (" a ", "$x$x", &["a", "a"]),
+            (" a ", "p$x$x", &["p", "a", "a"]),
+            ("a ", "$x\"$EMPTY\"", &["a", ""]),
+            (" a ", "p\"$x\"q", &["p a q"]),
+            ("a", "p${x}q", &["paq"]),
+        ];
+        for (value, word, expected) in cases {
+            env.set_var("x", value);
+            assert_eq!(
+                expand(word, &mut env).unwrap(),
+                expected,
+                "{value:?} {word}"
+            );
+        }
+    }
+
+    #[test]
+    fn command_output_and_positional_parameters_keep_their_edges() {
+        let mut env = env();
+        // `list` prints `a b\nc\n`; the trailing newline is dropped first.
+        assert_eq!(expand("x$(list)y", &mut env).unwrap(), ["xa", "b", "cy"]);
+        env.set_var("IFS", "a");
+        assert_eq!(expand("x$(list)y", &mut env).unwrap(), ["x", " b\ncy"]);
+        env.vars.remove("IFS");
+        env.posix = true;
+        assert_eq!(expand("p$@q", &mut env).unwrap(), ["pa", "b", "cq"]);
+        env.set_var("IFS", " ");
+        env.set_var("x", " ");
+        assert_eq!(expand("p$x$@", &mut env).unwrap(), ["p", "a", "b", "c"]);
     }
 
     #[test]
