@@ -1070,4 +1070,5 @@ whole = [
   "discharging",
   "full",
   "not charging",
+  "hzksh: an AI tool proposed this line; Enter runs it, Ctrl+C drops it",
 ]

@@ -93,6 +93,11 @@ const PAGES: &[(&str, &str, &str)] = &[
         include_str!("../../../docs/pages/wsl.html"),
     ),
     (
+        "ai.html",
+        "AI tools",
+        include_str!("../../../docs/pages/ai.html"),
+    ),
+    (
         "commands.html",
         "hzksh commands",
         include_str!("../../../docs/pages/commands.html"),
@@ -342,6 +347,7 @@ fn guide_for_man(facts: &[PluginFacts]) -> Vec<(String, String)> {
         "tools.html",
         "projects.html",
         "wsl.html",
+        "ai.html",
         "commands.html",
     ];
     PAGES

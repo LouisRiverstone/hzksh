@@ -2,6 +2,7 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod ai_sessions;
 pub mod autoload;
 pub mod builtins;
 mod bundle;

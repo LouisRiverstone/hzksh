@@ -1297,6 +1297,10 @@ fn interactive(shell: &mut Shell) -> i32 {
     let mut resumed = false;
     let mut last_prompt: Option<(PathBuf, i32, LeanPrompt)> = None;
     let mut menu_theme: Option<Theme> = None;
+    // Where `hzksh mcp` finds this shell.
+    let mut presence = shell
+        .history_session
+        .and_then(|session| crate::ai_sessions::Presence::new(&|name| shell.var(name), session));
     loop {
         notify_jobs(shell);
         update_size(shell);
@@ -1349,7 +1353,8 @@ fn interactive(shell: &mut Shell) -> i32 {
                 editor = editor.with_semantic_markers(markers);
             }
         }
-        if !resumed {
+        let fresh = !resumed;
+        if fresh {
             shell.fire(&HookEvent::Precmd);
         }
         announce_prompt(shell);
@@ -1382,6 +1387,27 @@ fn interactive(shell: &mut Shell) -> i32 {
         };
         if let Ok(mut secrets) = shared.secrets.write() {
             secrets.clone_from(&shell.secrets);
+        }
+        // A resumed prompt may accept its line at once: a proposal waits for
+        // a new one.
+        if fresh && let Some(presence) = presence.as_mut() {
+            presence.at(&shell.cwd);
+            if shell.next_line.is_none()
+                && let Some(line) = presence.take()
+            {
+                // Keys typed before the line showed must not run it.
+                let _ = nix::sys::termios::tcflush(
+                    std::io::stdin(),
+                    nix::sys::termios::FlushArg::TCIFLUSH,
+                );
+                eprintln!(
+                    "{}",
+                    crate::i18n::tr(
+                        "hzksh: an AI tool proposed this line; Enter runs it, Ctrl+C drops it"
+                    )
+                );
+                shell.next_line = Some(line);
+            }
         }
         if let Some(text) = shell.next_line.take() {
             let cursor = text.len();

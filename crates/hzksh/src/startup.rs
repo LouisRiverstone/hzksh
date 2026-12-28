@@ -97,6 +97,7 @@ commands:
   docs [TOPIC]             open the documentation installed with hzksh at TOPIC
   tips                     every tip of the day, marking those already shown
   tour                     a five-minute lesson in a practice shell
+  mcp                      server for AI tools (Model Context Protocol) on stdin and stdout
   ssh HOST                 this shell, with your config, on another Linux machine
   wsl profile              under WSL: a Windows Terminal profile for hzksh
 ";

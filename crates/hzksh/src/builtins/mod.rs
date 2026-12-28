@@ -24,7 +24,7 @@ pub mod hdiff;
 mod hl;
 mod http;
 mod imgcat;
-mod info;
+pub(crate) mod info;
 pub mod later;
 mod marks;
 mod meter;

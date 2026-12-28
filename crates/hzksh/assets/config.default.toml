@@ -382,3 +382,7 @@
 # long_command = true         # after a long command its duration (and exit code) shows bold for a moment
 # error_shake = true          # the prompt char shakes once when a command fails
 # segment_fade = true         # a late segment (git status) fades in from muted instead of switching at once
+
+# AI tools and the shell. `hzksh mcp` is the server they talk to.
+# [ai]
+# mcp_run = false             # true: they may run commands through it (`run`)

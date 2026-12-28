@@ -279,6 +279,17 @@ history says you never used (`z`, the palette, `dsh` if you use docker),
 never the same one twice; `hzksh tips` lists them and `[ui] tips = false`
 turns them off.
 
+## AI
+
+hzksh works with the AI tools already installed; it keeps no API key.
+
+`hzksh mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)
+server on stdin and stdout. Through it a tool reads the last session's context
+(secrets masked), `help`, `explain` and `doctor`, changes appearance settings
+in `config.toml` (checked, with a backup and a diff) and proposes a command,
+which waits at your next prompt for <kbd>Enter</kbd>. Running commands is off
+unless `[ai] mcp_run = true`.
+
 ## Updating
 
 Once a day, in the background, an interactive hzksh checks whether a newer
