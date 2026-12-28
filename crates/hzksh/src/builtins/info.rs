@@ -224,6 +224,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Copies its input (FILE, or standard input) to its output unchanged and shows on stderr how much went through, how fast and for how long; reading a file, also a bar, the share done and the time left. -l counts lines. Away from a terminal it only copies.",
     ),
     (
+        "seek",
+        "seek [-i] PATTERN [FOLDER]",
+        "Looks for the regex PATTERN in the files of FOLDER (the current one by default): in a git repository the files git lists, so .gitignore is followed; elsewhere every file below, hidden folders left out. Binary files are skipped. At a terminal the matches are listed with the lines around each beside them, and Enter opens $VISUAL or $EDITOR on that line; piped, prints file:line:text. -i ignores case. Stops at 2000 matches. Exits 1 with no match and 2 with a bad pattern.",
+    ),
+    (
         "loc",
         "loc [FOLDER] [--json]",
         "Counts files and lines of code, of comment and blank by language in FOLDER (the current one by default), most code first, reading the files side by side and in pieces. In a git repository the files are the ones git lists, so .gitignore is followed; elsewhere every file below, hidden folders left out. --json prints the same for scripts.",

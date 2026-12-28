@@ -46,7 +46,7 @@ struct Options {
 
 /// The column (counted in characters, from 1) where the regex engine's
 /// message puts its `^` under the pattern, and the reason on its last line.
-fn error_place(message: &str) -> (Option<usize>, String) {
+pub(super) fn error_place(message: &str) -> (Option<usize>, String) {
     let lines: Vec<&str> = message.lines().collect();
     let reason = lines
         .last()

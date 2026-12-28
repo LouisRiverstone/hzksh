@@ -41,6 +41,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("ts", "ts 1767000000"),
     ("meter", "meter ubuntu.iso | gzip > ubuntu.iso.gz"),
     ("loc", "loc src --json"),
+    ("seek", "seek -i todo src"),
     ("hdiff", "git diff | hdiff -u"),
     ("conv", "conv config.toml -t json"),
     (

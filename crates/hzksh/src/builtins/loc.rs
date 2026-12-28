@@ -275,7 +275,7 @@ pub fn count(reader: impl Read, language: &Language) -> std::io::Result<Option<L
 
 /// The files git lists under `root` (tracked, or new and not ignored);
 /// `None` outside a repository or without git.
-fn git_files(root: &Path) -> Option<Vec<PathBuf>> {
+pub(super) fn git_files(root: &Path) -> Option<Vec<PathBuf>> {
     let output = std::process::Command::new("git")
         .args([
             "ls-files",
@@ -303,7 +303,7 @@ fn git_files(root: &Path) -> Option<Vec<PathBuf>> {
 }
 
 /// Every file below `root`, hidden folders and links left out.
-fn walk(root: &Path) -> Vec<PathBuf> {
+pub(super) fn walk(root: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     let mut folders = vec![root.to_path_buf()];
     while let Some(folder) = folders.pop() {
