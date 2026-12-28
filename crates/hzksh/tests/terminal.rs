@@ -2237,3 +2237,28 @@ fn cheat_puts_the_picked_example_in_the_next_line() {
     term.send("\x01echo $((6*7))\r");
     term.wait_for("42tar -tf archive.tar");
 }
+
+/// A line proposed through `hzksh mcp` waits at the next prompt.
+#[test]
+fn a_line_proposed_by_an_ai_tool_waits_at_the_next_prompt() {
+    let mut term = Term::start("mcp-proposal");
+    let request = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"propose_command","arguments":{"command":"echo $((6*7))"}}}"#;
+    let mut server = Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .arg("mcp")
+        .env_clear()
+        .env("HOME", &term.home)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    writeln!(server.stdin.take().unwrap(), "{request}").unwrap();
+    let answer = server.wait_with_output().unwrap();
+    assert!(String::from_utf8_lossy(&answer.stdout).contains(r#""isError":false"#));
+    term.send("\r");
+    term.wait_for("an AI tool proposed this line");
+    term.settle();
+    // It waits for Enter.
+    assert!(!term.seen.contains("42"), "{}", term.seen);
+    term.send("\r");
+    term.wait_for("42");
+}

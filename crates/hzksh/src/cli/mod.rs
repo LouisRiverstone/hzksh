@@ -16,6 +16,7 @@ mod design;
 mod docs;
 mod history;
 mod icons;
+mod mcp;
 mod profile;
 mod rebuild;
 mod record;
@@ -104,7 +105,14 @@ fn env() -> Result<Env, ShellError> {
 
 /// What `hzksh <command> --help` prints. Part of the stable surface: the
 /// snapshot in `tests/fixtures/cli-help.txt` changes only on purpose.
-pub const USAGES: [(&str, &str); 28] = [
+pub const USAGES: [(&str, &str); 29] = [
+    (
+        "mcp",
+        "usage: hzksh mcp\n\
+                a Model Context Protocol server on stdin and stdout, for AI tools: the last\n\
+                session's context, help, explain, doctor, the config and a command proposed at\n\
+                the next prompt; running commands needs [ai] mcp_run = true",
+    ),
     (
         "clean",
         "usage: hzksh clean [--dry-run] [DIR...]\n\
@@ -248,7 +256,8 @@ pub const USAGES: [(&str, &str); 28] = [
 /// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
 /// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
-    const COMMANDS: [&str; 28] = [
+    const COMMANDS: [&str; 29] = [
+        "mcp",
         "bug-report",
         "clean",
         "keys",
@@ -360,6 +369,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "record" => record::run(&args[2..]),
         "bug-report" => bug_report::run(&args[2..]),
         "tour" => tour::run(&args[2..]),
+        "mcp" => mcp::run(&args[2..]),
         "docs" => docs::run(&args[2..]),
         "clean" => clean::run(&args[2..]),
         "tips" => {

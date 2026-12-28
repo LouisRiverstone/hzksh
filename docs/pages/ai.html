@@ -1,0 +1,24 @@
+<h1>AI tools</h1>
+
+<p>hzksh works with the AI tools already installed. No API key is kept by the
+shell, and nothing here sends anything on its own.</p>
+
+<h2><code>hzksh mcp</code>: let an AI tool work with your shell</h2>
+<p><code>hzksh mcp</code> is a
+<a href="https://modelcontextprotocol.io">Model Context Protocol</a> server on
+standard input and output. A tool that speaks the protocol starts it as
+<code>hzksh mcp</code> and gets these tools:</p>
+<table>
+<tr><td><code>shell_context</code></td><td>The folder and recent history of the session used last, its last failed command, the hzksh version, prompt design and theme. What looks like a secret is masked.</td></tr>
+<tr><td><code>help</code></td><td>The help of a builtin, or the list of builtins.</td></tr>
+<tr><td><code>explain</code></td><td>What each part of a command line does, as <code>explain</code> says it.</td></tr>
+<tr><td><code>doctor</code></td><td>The report of <code>hzksh doctor</code>.</td></tr>
+<tr><td><code>config_get</code></td><td>One key of <code>config.toml</code>, or the whole file, secrets masked.</td></tr>
+<tr><td><code>config_set</code></td><td>Changes one key, keeping comments: the value is checked first, the old file is kept as <code>config.toml.bak</code> and the diff comes back. Only <code>prompt</code>, <code>colors</code>, <code>icons</code>, <code>ui</code>, <code>editor</code>, <code>cd</code>, <code>terminal</code>, <code>diff</code>, <code>present</code>, <code>git</code> and turning a plugin on or off; anything that can start a program or lift a protection stays with you.</td></tr>
+<tr><td><code>propose_command</code></td><td>Puts one line at the next prompt of the open session used last. A note says it came from an AI tool; it runs only if you press <kbd>Enter</kbd>.</td></tr>
+<tr><td><code>run</code></td><td>Runs a command line with your aliases and functions, with a time limit. Off unless you turn it on.</td></tr>
+</table>
+<p><code>run</code> lets the tool execute anything you can. To allow it:</p>
+<pre><code>[ai]
+mcp_run = true</code></pre>
+<p>or <code>hzksh config set ai.mcp_run true</code>.</p>
