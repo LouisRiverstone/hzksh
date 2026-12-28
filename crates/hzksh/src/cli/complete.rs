@@ -89,6 +89,10 @@ impl Completer for Hzksh {
             (2, "stats", _) => plain(&["--here", "--days", "--top"]),
             (2, "suggest", _) => plain(&["--min", "--top"]),
             (2, "uninstall", _) => plain(&["--yes", "--purge"]),
+            (2, "ai", _) => plain(&["setup", "status", "remove"]),
+            (3, "ai", "setup" | "remove" | "status") => {
+                plain(&["claude", "codex", "opencode", "kiro", "all"])
+            }
             (3, "theme", "show") => themes(),
             (3, "design", "show") => plain(&crate::prompt::style::DESIGNS),
             // Anything else is a path (plugin directories, history files).

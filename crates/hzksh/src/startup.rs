@@ -98,6 +98,7 @@ commands:
   tips                     every tip of the day, marking those already shown
   tour                     a five-minute lesson in a practice shell
   mcp                      server for AI tools (Model Context Protocol) on stdin and stdout
+  ai setup|status|remove   register that server in Claude Code, Codex, opencode and Kiro
   ssh HOST                 this shell, with your config, on another Linux machine
   wsl profile              under WSL: a Windows Terminal profile for hzksh
 ";
@@ -728,6 +729,9 @@ fn finish(shell: &mut Shell, status: i32) -> i32 {
 /// Offers what the last daily check found, then starts the next check in
 /// the background. After an install the shell restarts on the new binary.
 fn offer_update(shell: &Shell) {
+    if crate::ai_sessions::inside_tool() {
+        return;
+    }
     let Some(state) = update::state_file(&|name| shell.var(name)) else {
         return;
     };

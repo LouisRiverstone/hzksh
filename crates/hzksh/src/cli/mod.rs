@@ -7,6 +7,7 @@ mod manifest;
 mod plugin;
 
 pub use plugin::TEMPLATE as PLUGIN_TEMPLATE;
+mod ai;
 mod bug_report;
 pub mod clean;
 pub mod complete;
@@ -105,7 +106,14 @@ fn env() -> Result<Env, ShellError> {
 
 /// What `hzksh <command> --help` prints. Part of the stable surface: the
 /// snapshot in `tests/fixtures/cli-help.txt` changes only on purpose.
-pub const USAGES: [(&str, &str); 29] = [
+pub const USAGES: [(&str, &str); 30] = [
+    (
+        "ai",
+        "usage: hzksh ai setup [claude|codex|opencode|kiro|all] [--yes]\n       \
+                hzksh ai status | remove [claude|codex|opencode|kiro|all] [--yes]\n\
+                registers `hzksh mcp` in the AI tools installed, with each tool's own command or\n\
+                in its config file (a .hzksh.bak copy is kept); it shows the change and asks first",
+    ),
     (
         "mcp",
         "usage: hzksh mcp\n\
@@ -256,7 +264,8 @@ pub const USAGES: [(&str, &str); 29] = [
 /// Handles `hzksh plugin ...`, `hzksh rebuild` and `hzksh update`; `None`
 /// for anything else, which the shell itself runs.
 pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCode> {
-    const COMMANDS: [&str; 29] = [
+    const COMMANDS: [&str; 30] = [
+        "ai",
         "mcp",
         "bug-report",
         "clean",
@@ -370,6 +379,7 @@ pub fn dispatch(args: &[String], compiled: &[Box<dyn Plugin>]) -> Option<ExitCod
         "bug-report" => bug_report::run(&args[2..]),
         "tour" => tour::run(&args[2..]),
         "mcp" => mcp::run(&args[2..]),
+        "ai" => ai::run(&args[2..]),
         "docs" => docs::run(&args[2..]),
         "clean" => clean::run(&args[2..]),
         "tips" => {
