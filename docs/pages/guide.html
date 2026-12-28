@@ -438,7 +438,12 @@ folders above, the nearest first.</p>
 <p>The <a href="reference.html">builtin reference</a> has the usage of each, what it does and an example; <code>help name</code> prints the same at the prompt.</p>
 <p>Plugins add more, such as <code>z</code>, <code>extract</code>,
 <code>history</code> and <code>nvm</code>. <code>type name</code> says what a
-name runs, and <code>declare -f name</code> prints a function's definition.</p>
+name runs, and <code>declare -f name</code> prints a function's definition.
+On a terminal, <code>type</code>, <code>declare -f</code> and <code>alias</code>
+color a function's body and an alias's value like the command line (an alias
+with a <code>'</code> in it stays plain). Into a pipe or a file, or with
+<code>NO_COLOR</code>, the output is plain, so
+<code>declare -f name > file</code> can be sourced back.</p>
 <h3>PATH and variables</h3>
 <pre><code>path add ~/bin ~/.cargo/bin   # to the front; one already there moves, never twice
 path add -a /opt/tools/bin    # to the end

@@ -7,14 +7,26 @@ use hzksh_api::Key;
 use super::core::quote;
 use super::io_error;
 use crate::ShellError;
+use crate::editor::highlight::paint_code;
 use crate::exec::redirect::StdIo;
 use crate::shell::{Shell, UserBinding};
 
 pub const BIND_INVALID_KEY: &str = "BIND_INVALID_KEY";
 
-/// `alias name='value'`: a line that defines it again.
-fn alias_line(name: &str, value: &str) -> String {
-    format!("alias {name}='{}'", value.replace('\'', r"'\''"))
+/// `alias name='value'`: a line that defines it again. With `color` the
+/// value is highlighted like a command line, unless its quotes need
+/// escaping.
+fn alias_line(name: &str, value: &str, color: bool) -> String {
+    if !color || value.contains('\'') {
+        return format!("alias {name}='{}'", value.replace('\'', r"'\''"));
+    }
+    let dim = nu_ansi_term::Style::new().dimmed();
+    format!(
+        "{}{}{}",
+        dim.paint(format!("alias {name}='")),
+        paint_code(value, &crate::theme::current_theme()),
+        dim.paint("'")
+    )
 }
 
 /// `alias`, `alias -p`, `alias name`, `alias name=value ...`
@@ -24,11 +36,12 @@ pub fn alias(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
     if rest.first().is_some_and(|arg| arg == "-p" || arg == "--") {
         rest = &rest[1..];
     }
+    let color = io.tty() && shell.var("NO_COLOR").is_none();
     if all {
         let mut entries: Vec<_> = shell.aliases.iter().collect();
         entries.sort_unstable();
         for (name, value) in entries {
-            writeln!(io.stdout, "{}", alias_line(name, value)).map_err(io_error)?;
+            writeln!(io.stdout, "{}", alias_line(name, value, color)).map_err(io_error)?;
         }
     }
     let mut status = 0;
@@ -39,7 +52,9 @@ pub fn alias(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
             continue;
         }
         match shell.aliases.get(arg) {
-            Some(value) => writeln!(io.stdout, "{}", alias_line(arg, value)).map_err(io_error)?,
+            Some(value) => {
+                writeln!(io.stdout, "{}", alias_line(arg, value, color)).map_err(io_error)?
+            }
             None => {
                 let line = crate::error::line(&format!("alias: {arg}: not found"), false);
                 io.stderr.write_all(line.as_bytes()).map_err(io_error)?;

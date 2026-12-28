@@ -1642,3 +1642,17 @@ fn builtins_pass_more_than_a_pipe_holds_to_each_other() {
     let status = "true | false | read x; echo ${PIPESTATUS[@]}";
     assert_eq!(hzksh_within_time(status), "0 1 1\n");
 }
+
+/// Highlighting is for terminals: what a pipe or a file gets is unchanged.
+#[test]
+fn printed_definitions_stay_plain_off_a_terminal() {
+    let script = "f(){ ls -l \"$HOME\"; }; alias q='ls -l'; type f; declare -f f; alias q; alias";
+    let body = "f () {\n    ls -l \"${HOME}\"\n}\n";
+    let line = "alias q='ls -l'\n";
+    let (out, ..) = hzksh(script);
+    assert!(
+        out.starts_with(&format!("f is a shell function\n{body}{body}{line}")),
+        "{out:?}"
+    );
+    assert!(out.contains(line) && !out.contains('\x1b'), "{out:?}");
+}

@@ -5,6 +5,7 @@ use std::io::Write;
 use super::io_error;
 use crate::ShellError;
 use crate::builtins::core::quote;
+use crate::editor::highlight::paint_code;
 use crate::exec::redirect::StdIo;
 use crate::exec::{VAR_READONLY, assign_declaration, split_declaration};
 use crate::shell::{Array, LetterCase, Shell, Var};
@@ -244,6 +245,7 @@ fn run(
                 status = 1;
             }
         }
+        let color = io.tty() && shell.var("NO_COLOR").is_none();
         for name in functions
             .into_iter()
             .filter(|n| names.is_empty() || names.contains(n))
@@ -251,6 +253,10 @@ fn run(
             let text = match names_only {
                 true => format!("declare -f {name}"),
                 false => crate::parse::print::function(name, &shell.functions[name]),
+            };
+            let text = match color && !names_only {
+                true => paint_code(&text, &crate::theme::current_theme()),
+                false => text,
             };
             writeln!(io.stdout, "{text}").map_err(io_error)?;
         }
