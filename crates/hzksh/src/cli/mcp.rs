@@ -47,6 +47,12 @@ pub fn run(args: &[String]) -> Result<(), ShellError> {
             format!("hzksh mcp: unknown argument {extra}"),
         ));
     }
+    if !ai_sessions::mcp_enabled(&config()) {
+        return Err(ShellError::new(
+            "MCP_OFF",
+            crate::i18n::tr("hzksh mcp is off: `hzksh ai setup` turns it on, or [ai] mcp = true"),
+        ));
+    }
     let mut out = std::io::stdout().lock();
     for line in std::io::stdin().lock().split(b'\n') {
         let Ok(line) = line else {

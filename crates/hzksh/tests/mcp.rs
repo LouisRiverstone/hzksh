@@ -12,6 +12,9 @@ use serde_json::{Value, json};
 
 /// Sends `lines` to one server and returns its answers.
 fn serve(home: &Path, lines: &[String]) -> Vec<Value> {
+    if !home.join(".config/hzksh/config.toml").exists() {
+        config(home, "");
+    }
     let mut child = Command::new(env!("CARGO_BIN_EXE_hzksh"))
         .arg("mcp")
         .env_clear()
@@ -52,9 +55,33 @@ fn call(home: &Path, name: &str, arguments: Value) -> (String, bool) {
     )
 }
 
+/// Writes `text` as the config, with the server turned on.
 fn config(home: &Path, text: &str) {
+    let text = match text.contains("[ai]\n") {
+        true => text.replacen("[ai]\n", "[ai]\nmcp = true\n", 1),
+        false => format!("{text}\n[ai]\nmcp = true\n"),
+    };
     std::fs::create_dir_all(home.join(".config/hzksh")).unwrap();
     std::fs::write(home.join(".config/hzksh/config.toml"), text).unwrap();
+}
+
+/// Without `[ai] mcp = true` the server does not start.
+#[test]
+fn the_server_is_off_until_the_config_turns_it_on() {
+    let home = TempDir::new("mcp-off");
+    let output = Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .arg("mcp")
+        .env_clear()
+        .env("HOME", &*home)
+        .env("PATH", "/usr/bin:/bin")
+        .current_dir(&*home)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(error.contains("hzksh ai setup"), "{error}");
 }
 
 #[test]

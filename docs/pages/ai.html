@@ -50,7 +50,8 @@ hzksh ai setup codex    # or claude, opencode, kiro
 hzksh ai status
 hzksh ai remove</code></pre>
 <p>Each change is shown and asked about first (<code>--yes</code> skips the
-question). The server is registered as <code>hzksh</code>, pointing at the
+question). The setup also turns on <code>[ai] mcp</code>, the switch of the
+server, and <code>hzksh ai remove</code> with no tool named turns it off. The server is registered as <code>hzksh</code>, pointing at the
 binary you run, with the argument <code>mcp</code>:</p>
 <table>
 <tr><td>Claude Code</td><td><code>claude mcp add --scope user</code></td></tr>
@@ -73,6 +74,15 @@ hints, asks nothing about updates and draws no animations.</p>
 <a href="https://modelcontextprotocol.io">Model Context Protocol</a> server on
 standard input and output. A tool that speaks the protocol starts it as
 <code>hzksh mcp</code> and gets these tools:</p>
+<p>The server is off until you turn it on, by <code>hzksh ai setup</code> or
+by hand:</p>
+<pre><code>[ai]
+mcp = true</code></pre>
+<p>Off, <code>hzksh mcp</code> exits at once saying how to turn it on, and no
+shell does anything for it. On, each interactive shell keeps a small file
+with its pid and folder in <code>~/.local/share/hzksh/sessions/</code>,
+written again only when the folder changes, and looks for a proposed line
+when it draws a prompt.</p>
 <table>
 <tr><td><code>shell_context</code></td><td>The folder and recent history of the session used last, its last failed command, the hzksh version, prompt design and theme. What looks like a secret is masked.</td></tr>
 <tr><td><code>help</code></td><td>The help of a builtin, or the list of builtins.</td></tr>

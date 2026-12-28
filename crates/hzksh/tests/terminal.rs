@@ -2241,19 +2241,32 @@ fn cheat_puts_the_picked_example_in_the_next_line() {
 /// A line proposed through `hzksh mcp` waits at the next prompt.
 #[test]
 fn a_line_proposed_by_an_ai_tool_waits_at_the_next_prompt() {
-    let mut term = Term::start("mcp-proposal");
+    let name = "mcp-proposal";
+    let xdg = Term::home_for(name).join("xdg");
+    std::fs::create_dir_all(xdg.join("hzksh")).unwrap();
+    std::fs::write(
+        xdg.join("hzksh/config.toml"),
+        "[update]\ncheck = false\n[prompt]\nadd_newline = false\ntransient = false\n\
+         [ai]\nmcp = true\n",
+    )
+    .unwrap();
+    let mut term = Term::start_with(name, &[("XDG_CONFIG_HOME", xdg.to_str().unwrap())]);
+    term.wait_for("❯");
+    term.settle();
     let request = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"propose_command","arguments":{"command":"echo $((6*7))"}}}"#;
     let mut server = Command::new(env!("CARGO_BIN_EXE_hzksh"))
         .arg("mcp")
         .env_clear()
         .env("HOME", &term.home)
+        .env("XDG_CONFIG_HOME", &xdg)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
     writeln!(server.stdin.take().unwrap(), "{request}").unwrap();
     let answer = server.wait_with_output().unwrap();
-    assert!(String::from_utf8_lossy(&answer.stdout).contains(r#""isError":false"#));
+    let said = String::from_utf8_lossy(&answer.stdout);
+    assert!(said.contains(r#""isError":false"#), "{said} {answer:?}");
     term.send("\r");
     term.wait_for("an AI tool proposed this line");
     term.settle();

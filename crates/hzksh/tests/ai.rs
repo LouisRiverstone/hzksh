@@ -84,10 +84,23 @@ fn config_files_are_shown_backed_up_edited_and_restored() {
         std::fs::read_to_string(&opencode).unwrap(),
         r#"{"theme": "x"}"#
     );
+    let shell_config = home.join(".config/hzksh/config.toml");
+    assert!(
+        said(&output).contains("[ai] mcp = true"),
+        "{}",
+        said(&output)
+    );
+    assert!(!shell_config.exists());
 
     let output = ai(&home, &["setup", "--yes"]);
     assert!(output.status.success(), "{}", said(&output));
     let read = |file: &Path| std::fs::read_to_string(file).unwrap();
+    // The server is turned on with the setup.
+    assert!(
+        read(&shell_config).contains("[ai]\nmcp = true"),
+        "{}",
+        read(&shell_config)
+    );
     assert!(read(&kiro).contains("\"other\"") && read(&kiro).contains("\"hzksh\""));
     assert!(read(&opencode).contains("\"theme\": \"x\"") && read(&opencode).contains("\"local\""));
     assert!(read(&codex).starts_with("# mine\nmodel = \"x\"\n\n[mcp_servers.hzksh]\n"));
@@ -110,6 +123,12 @@ fn config_files_are_shown_backed_up_edited_and_restored() {
     assert!(!read(&kiro).contains("hzksh") && read(&kiro).contains("\"other\""));
     assert!(!read(&opencode).contains("hzksh"));
     assert_eq!(read(&codex).trim_end(), "# mine\nmodel = \"x\"");
+    // And off when everything is removed.
+    assert!(
+        read(&shell_config).contains("mcp = false"),
+        "{}",
+        read(&shell_config)
+    );
 }
 
 #[test]

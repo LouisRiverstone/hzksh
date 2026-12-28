@@ -54,13 +54,15 @@ $ hzksh ai --help
 usage: hzksh ai setup [claude|codex|opencode|kiro|all] [--yes]
        hzksh ai status | remove [claude|codex|opencode|kiro|all] [--yes]
 registers `hzksh mcp` in the AI tools installed, with each tool's own command or
-in its config file (a .hzksh.bak copy is kept); it shows the change and asks first
+in its config file (a .hzksh.bak copy is kept) and turns on [ai] mcp; it shows
+the change and asks first. remove all turns [ai] mcp off
 
 $ hzksh mcp --help
 usage: hzksh mcp
 a Model Context Protocol server on stdin and stdout, for AI tools: the last
 session's context, help, explain, doctor, the config and a command proposed at
-the next prompt; running commands needs [ai] mcp_run = true
+the next prompt; off until [ai] mcp = true, running commands needs
+[ai] mcp_run = true
 
 $ hzksh clean --help
 usage: hzksh clean [--dry-run] [DIR...]

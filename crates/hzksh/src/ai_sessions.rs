@@ -47,6 +47,16 @@ pub fn inside_tool() -> bool {
     !cfg!(test) && started_by_tool(&var)
 }
 
+/// `[ai] mcp = true`: the person turned the MCP server on (`hzksh ai setup`
+/// does). Off, no shell writes or reads anything for it.
+pub fn mcp_enabled(config: &crate::config::Config) -> bool {
+    config
+        .section("ai")
+        .and_then(|ai| ai.get("mcp"))
+        .and_then(toml::Value::as_bool)
+        .unwrap_or(false)
+}
+
 /// A shell's own entry; removed when dropped.
 pub struct Presence {
     file: PathBuf,
