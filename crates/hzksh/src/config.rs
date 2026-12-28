@@ -164,6 +164,12 @@ impl Config {
                 _ => {}
             }
         }
+        // The `ai` plugin is configured by its own section, `[ai]`.
+        if let Some(ai) = table.get("ai").and_then(toml::Value::as_table) {
+            config
+                .plugin_configs
+                .insert("ai".to_owned(), PluginConfig::new(ai.clone()));
+        }
         config.table = table;
         config.source = text.to_owned();
         Ok(config)

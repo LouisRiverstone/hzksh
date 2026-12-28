@@ -1,7 +1,48 @@
 <h1>AI tools</h1>
 
-<p>hzksh works with the AI tools already installed. No API key is kept by the
-shell, and nothing here sends anything on its own.</p>
+<p>hzksh works with the AI tools already installed: Claude Code, Codex,
+opencode or Kiro. No API key is kept by the shell, and nothing here sends
+anything on its own.</p>
+
+<h2>Asking from the prompt</h2>
+<pre><code>ai "why is my disk full?"          # answers in the terminal
+ai cmd "files over 100 MB here"    # the command goes to the next line
+ai fix                             # explains the last failed command and corrects it</code></pre>
+<p>Words typed in the line turn into a command with <kbd>Alt</kbd>+<kbd>I</kbd>.
+A suggested command waits in the line: it only runs when you press
+<kbd>Enter</kbd>, and you can edit it first. In a script or a pipe
+<code>ai cmd</code> prints it. <code>ai fix</code> also sends what the failed
+command wrote when <code>[terminal] keep_output</code> is on and it was the
+last line. <kbd>Ctrl</kbd>+<kbd>C</kbd> stops the tool and everything it
+started.</p>
+
+<h2>Choosing the tool</h2>
+<pre><code>[ai]
+harness = "auto"            # or "claude", "codex", "opencode", "kiro"
+# command = "llm {prompt}"  # any other program
+# timeout = 120             # seconds</code></pre>
+<p><code>auto</code> takes the first installed of <code>claude</code>,
+<code>codex</code>, <code>opencode</code> and <code>kiro-cli</code>. Each one
+runs in its non-interactive mode, without tools that write or run:</p>
+<table>
+<tr><th>Tool</th><th>Run as</th></tr>
+<tr><td>Claude Code</td><td><code>claude -p --safe-mode --no-session-persistence --tools ""</code></td></tr>
+<tr><td>Codex</td><td><code>codex exec --sandbox read-only --skip-git-repo-check --ephemeral --color never -</code></td></tr>
+<tr><td>opencode</td><td><code>opencode run --agent plan "…"</code></td></tr>
+<tr><td>Kiro</td><td><code>kiro-cli chat --no-interactive "…"</code></td></tr>
+</table>
+<p><code>command</code> replaces them: <code>{prompt}</code> is where the
+question goes, and without it the question is sent to the program's input.
+Words are split at spaces, quotes keep theirs, and no shell runs it.
+<code>[plugins] ai = false</code> turns the command and the key off.</p>
+
+<h2>What is sent</h2>
+<p>The current folder, the system, that the shell is hzksh, the last command
+and its exit status, and your words. Environment variables are never part of
+it, and lines that look like secrets (the patterns that keep them out of the
+history, <code>[history] ignore</code> included) are sent as
+<code>[masked]</code>. The tool itself runs with your environment, as when you
+start it by hand.</p>
 
 <h2><code>hzksh ai setup</code>: register it in your AI tools</h2>
 <pre><code>hzksh ai setup          # every tool installed

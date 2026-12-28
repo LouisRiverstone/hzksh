@@ -69,6 +69,22 @@ pub trait Shell {
         let _ = text;
         false
     }
+    /// What the last typed line wrote, as plain text; `None` when the shell
+    /// does not keep it (`[terminal] keep_output` off) or it wrote nothing.
+    fn last_output(&self) -> Option<String> {
+        None
+    }
+    /// Puts `line` in the next prompt, to be edited or run with Enter;
+    /// `false` when there is no prompt (a script).
+    fn set_next_line(&mut self, line: &str) -> bool {
+        let _ = line;
+        false
+    }
+    /// Runs `body` with Ctrl+C only noted, for a command that waits in a
+    /// loop: what `body` is given says whether it was pressed.
+    fn interruptible(&mut self, body: &mut dyn FnMut(&dyn Fn() -> bool)) {
+        body(&|| false);
+    }
     /// Like [`Shell::pick`], with `preview` giving the lines shown beside
     /// the list for the selected value (a diff, a log), asked once per value.
     /// Lines starting with `+`, `-` or `@@` are colored as in a diff. A shell

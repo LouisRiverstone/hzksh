@@ -283,6 +283,21 @@ turns them off.
 
 hzksh works with the AI tools already installed; it keeps no API key.
 
+`ai` asks the first installed of `claude`, `codex`, `opencode` and `kiro-cli`
+in its non-interactive, read-only mode:
+
+```sh
+ai "why is my disk full?"          # answers in the terminal
+ai cmd "files over 100 MB here"    # the command goes to the next line
+ai fix                             # explains the last failed command and corrects it
+```
+
+`Alt+I` turns the words typed in the line into a command. Nothing suggested
+runs until you press Enter. Only the folder, the system, the last command and
+its status are sent, never environment variables, and what looks like a secret
+is masked. `[ai] harness` picks the tool, `[ai] command = "prog {prompt}"`
+uses any other, and `[ai] timeout` sets the wait in seconds.
+
 `hzksh mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)
 server on stdin and stdout. Through it a tool reads the last session's context
 (secrets masked), `help`, `explain` and `doctor`, changes appearance settings
@@ -763,6 +778,7 @@ fill = "·"
 | `command-not-found` | For a missing command, suggests up to 3 close names (`gti` → `git`), or the package that provides it. |
 | `autopair` | Types `(`, `[`, `{` and quotes in pairs; typing the closer moves past it and `Backspace` deletes an empty pair. Not before a word, after `\`, or for a quote after a letter (`don't`). |
 | `pr` | `gpr` lists the open pull requests (GitHub, with `gh`) or merge requests (GitLab, with `glab`, picked by the `origin` remote) with the state of their CI and the diff beside the list; Enter checks one out, Alt+O opens it in the browser. `gpr 12` checks out #12. Also the `pr` segment. |
+| `ai` | `ai "question"` asks the installed AI tool (Claude Code, Codex, opencode, Kiro or `[ai] command`), `ai cmd "words"` and `Alt+I` put the command for them in the next line, `ai fix` corrects the last failed command. Nothing runs without Enter. See [AI](#ai). |
 | `bgnotify` | A desktop notification when a command that ran 30 s or more ends, with its status and duration: Windows notifications under WSL, else `notify-send`. Editors, pagers and `ssh` are left out. Set `threshold`, `ignore` and `method` in `[plugins.bgnotify]`. |
 | `completions` | `Tab` completes files and commands, and the arguments of git, docker, npm/bun/pnpm/yarn (with the `package.json` scripts), cargo (`-p`, `--bin`, `--example`...), make targets, ssh/scp/rsync hosts, kill, systemctl units, kubectl resources, gh, helm, apt/dnf/pacman/apk packages, rustup and terraform. Other commands use the bash completion script their package installed, read only when that command is completed, or else their options and subcommands from their man page or `--help` (run only for installed programs), cached in `~/.cache/hzksh/help`. `hzksh <Tab>` offers hzksh's own commands, options, themes and designs. When nothing starts with what was typed, Tab offers what holds it (`out` finds `checkout`), then what holds its letters in order (`chk` finds `checkout`), with the matched letters highlighted. |
 

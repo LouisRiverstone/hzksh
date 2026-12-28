@@ -1,0 +1,18 @@
+[package]
+name = "hzksh-plugin-ai"
+description = "Asks the AI tools already installed: the ai command and Alt+I"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hzksh-api = { path = "../../hzksh-api" }
+nix = { version = "0.32.0", features = ["signal"] }
+
+[dev-dependencies]
+hzksh-testdir = { path = "../../hzksh-testdir" }

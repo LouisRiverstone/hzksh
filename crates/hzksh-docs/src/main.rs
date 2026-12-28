@@ -346,8 +346,8 @@ fn guide_for_man(facts: &[PluginFacts]) -> Vec<(String, String)> {
         "guide.html",
         "tools.html",
         "projects.html",
-        "wsl.html",
         "ai.html",
+        "wsl.html",
         "commands.html",
     ];
     PAGES
