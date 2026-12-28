@@ -390,4 +390,5 @@
 # harness = "auto"            # "claude", "codex", "opencode" or "kiro"; auto: the first installed
 # command = "llm {prompt}"    # any other program; without {prompt} the question goes to its input
 # timeout = 120               # seconds to wait for the answer
+# mcp = false                 # true: `hzksh mcp` answers (`hzksh ai setup` sets it); off, nothing runs for it
 # mcp_run = false             # true: they may run commands through it (`run`)

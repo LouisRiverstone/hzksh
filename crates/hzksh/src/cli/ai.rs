@@ -510,9 +510,29 @@ pub fn run(arguments: &[String]) -> Result<(), ShellError> {
             }
         }
     }
-    if !changes.is_empty() {
+    // `[ai] mcp` follows: on with a setup, off when everything is removed.
+    let config_file = crate::config::config_dir(&var).map(|dir| dir.join("config.toml"));
+    let enabled = config_file
+        .as_deref()
+        .is_some_and(|file| crate::ai_sessions::mcp_enabled(&crate::config::Config::load(file).0));
+    let switch = match add {
+        true => !enabled && !failed,
+        false => target == "all" && enabled,
+    };
+    if !changes.is_empty() || switch {
         for (tool, change) in &changes {
             println!("{}", describe(*tool, change));
+        }
+        if switch {
+            println!(
+                "{}",
+                match add {
+                    true => tr(
+                        "config.toml: [ai] mcp = true (hzksh mcp answers; each shell leaves a small file for it)"
+                    ),
+                    false => tr("config.toml: [ai] mcp = false (hzksh mcp stops answering)"),
+                }
+            );
         }
         if !yes && !confirmed()? {
             return Err(ShellError::new("AI_SETUP", ""));
@@ -525,6 +545,15 @@ pub fn run(arguments: &[String]) -> Result<(), ShellError> {
                     failed = true;
                 }
             }
+        }
+        if let Some(file) = config_file
+            .as_deref()
+            .filter(|_| switch && !(add && failed))
+        {
+            let source = std::fs::read_to_string(file).unwrap_or_default();
+            let (text, _) =
+                crate::cli::config::set_in(&source, "ai", "mcp", &toml::Value::Boolean(add));
+            crate::cli::config::save(file, &text)?;
         }
     } else if !failed {
         println!("{}", tr("nothing to change"));

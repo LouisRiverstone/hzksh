@@ -112,14 +112,16 @@ pub const USAGES: [(&str, &str); 30] = [
         "usage: hzksh ai setup [claude|codex|opencode|kiro|all] [--yes]\n       \
                 hzksh ai status | remove [claude|codex|opencode|kiro|all] [--yes]\n\
                 registers `hzksh mcp` in the AI tools installed, with each tool's own command or\n\
-                in its config file (a .hzksh.bak copy is kept); it shows the change and asks first",
+                in its config file (a .hzksh.bak copy is kept) and turns on [ai] mcp; it shows\n\
+                the change and asks first. remove all turns [ai] mcp off",
     ),
     (
         "mcp",
         "usage: hzksh mcp\n\
                 a Model Context Protocol server on stdin and stdout, for AI tools: the last\n\
                 session's context, help, explain, doctor, the config and a command proposed at\n\
-                the next prompt; running commands needs [ai] mcp_run = true",
+                the next prompt; off until [ai] mcp = true, running commands needs\n\
+                [ai] mcp_run = true",
     ),
     (
         "clean",

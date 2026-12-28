@@ -302,12 +302,14 @@ uses any other, and `[ai] timeout` sets the wait in seconds.
 server on stdin and stdout. Through it a tool reads the last session's context
 (secrets masked), `help`, `explain` and `doctor`, changes appearance settings
 in `config.toml` (checked, with a backup and a diff) and proposes a command,
-which waits at your next prompt for <kbd>Enter</kbd>. Running commands is off
-unless `[ai] mcp_run = true`.
+which waits at your next prompt for <kbd>Enter</kbd>. The server is off until
+`[ai] mcp = true`: until then no shell writes or reads anything for it.
+Running commands is off unless `[ai] mcp_run = true`.
 
 `hzksh ai setup` registers that server in Claude Code, Codex, opencode and
-Kiro (`hzksh ai status`, `hzksh ai remove`), showing each change and keeping a
-backup of the file it edits. Inside one of these tools the shell stays quiet:
+Kiro (`hzksh ai status`, `hzksh ai remove`) and turns on `[ai] mcp`, showing
+each change and keeping a backup of the file it edits; `hzksh ai remove`
+with no tool named turns it off again. Inside one of these tools the shell stays quiet:
 no tips, hints, update question or animations.
 
 ## Updating

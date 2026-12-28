@@ -1300,10 +1300,8 @@ fn interactive(shell: &mut Shell) -> i32 {
     let mut resumed = false;
     let mut last_prompt: Option<(PathBuf, i32, LeanPrompt)> = None;
     let mut menu_theme: Option<Theme> = None;
-    // Where `hzksh mcp` finds this shell.
-    let mut presence = shell
-        .history_session
-        .and_then(|session| crate::ai_sessions::Presence::new(&|name| shell.var(name), session));
+    // Where `hzksh mcp` finds this shell, only with `[ai] mcp = true`.
+    let mut presence: Option<crate::ai_sessions::Presence> = None;
     loop {
         notify_jobs(shell);
         update_size(shell);
@@ -1393,6 +1391,17 @@ fn interactive(shell: &mut Shell) -> i32 {
         }
         // A resumed prompt may accept its line at once: a proposal waits for
         // a new one.
+        if fresh {
+            match crate::ai_sessions::mcp_enabled(&shell.config) {
+                true if presence.is_none() => {
+                    presence = shell.history_session.and_then(|session| {
+                        crate::ai_sessions::Presence::new(&|name| shell.var(name), session)
+                    });
+                }
+                true => {}
+                false => presence = None,
+            }
+        }
         if fresh && let Some(presence) = presence.as_mut() {
             presence.at(&shell.cwd);
             if shell.next_line.is_none()
