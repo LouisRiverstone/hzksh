@@ -1101,6 +1101,24 @@ impl hzksh_api::Shell for Shell {
         text.lines().any(|line| self.secrets.found_in(line)) || self.secrets.found_in(text)
     }
 
+    fn last_output(&self) -> Option<String> {
+        self.capture.as_ref()?.last()
+    }
+
+    fn set_next_line(&mut self, line: &str) -> bool {
+        if self.job_control.is_none() {
+            return false;
+        }
+        self.next_line = Some(line.to_owned());
+        true
+    }
+
+    fn interruptible(&mut self, body: &mut dyn FnMut(&dyn Fn() -> bool)) {
+        use crate::exec::jobs;
+        jobs::clear_interrupt();
+        jobs::catching_interrupts(|| body(&jobs::interrupted));
+    }
+
     fn pick_with_preview(
         &mut self,
         pick: hzksh_api::Pick,

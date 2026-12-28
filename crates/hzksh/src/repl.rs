@@ -468,6 +468,9 @@ fn run_kept(shell: &mut Shell, line: &str) -> i32 {
         return run_line(shell, line);
     };
     if !on || !crate::capture::wanted(line, &skip) {
+        if let Some(capture) = shell.capture.as_mut() {
+            capture.skipped();
+        }
         return run_line(shell, line);
     }
     if shell.capture.is_none() {

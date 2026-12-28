@@ -2262,3 +2262,60 @@ fn a_line_proposed_by_an_ai_tool_waits_at_the_next_prompt() {
     term.send("\r");
     term.wait_for("42");
 }
+
+/// `ai fix` sends the failed command and its kept output to the tool and
+/// puts the correction in the next line; Alt+I turns the words typed into a
+/// command. Nothing suggested runs without Enter. A fake `claude` stands in.
+#[test]
+fn ai_suggests_commands_that_wait_in_the_line() {
+    let name = "ai";
+    let home = Term::home_for(name);
+    let xdg = home.join("xdg");
+    std::fs::create_dir_all(xdg.join("hzksh")).unwrap();
+    std::fs::write(
+        xdg.join("hzksh/config.toml"),
+        "[update]\ncheck = false\n[prompt]\nadd_newline = false\ntransient = false\n\
+         [terminal]\nkeep_output = true\n",
+    )
+    .unwrap();
+    let bin = home.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(
+        bin.join("claude"),
+        "#!/bin/sh\ncat >> \"$HOME/asked\"\nprintf 'Because.\\n```sh\\necho fixed-$((3*3))\\n```\\n'\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(
+        bin.join("claude"),
+        std::os::unix::fs::PermissionsExt::from_mode(0o755),
+    )
+    .unwrap();
+    let mut term = Term::start_with(name, &[("XDG_CONFIG_HOME", xdg.to_str().unwrap())]);
+    term.wait_for("❯");
+    term.settle();
+    term.run(
+        &format!(
+            "export PATH={}:/usr/bin:/bin; echo ready$((1+1))",
+            bin.display()
+        ),
+        "ready2",
+    );
+    term.run("sh -c 'echo boom$((2+2)); exit 3'", "boom4");
+    term.settle();
+    term.run("ai fix", "Because.");
+    term.settle();
+    let asked = std::fs::read_to_string(term.home.join("asked")).unwrap();
+    assert!(asked.contains("Its exit status: 3"), "{asked}");
+    assert!(asked.contains("What it wrote:\nboom4"), "{asked}");
+    term.send("\r");
+    term.wait_for("fixed-9");
+    term.settle();
+    term.send("say nine");
+    term.settle();
+    term.send("\x1bi");
+    term.wait_for("echo");
+    term.settle();
+    term.seen.clear();
+    term.send("\r");
+    term.wait_for("fixed-9");
+}

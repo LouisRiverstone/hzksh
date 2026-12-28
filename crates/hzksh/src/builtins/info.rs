@@ -1,6 +1,7 @@
 //! `help`, `caller` and `times`: what the shell is and is doing.
 
 use std::io::Write;
+use std::sync::Arc;
 
 use super::io_error;
 use crate::ShellError;
@@ -669,6 +670,14 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
     ),
 ];
 
+/// Commands of bundled plugins that `help` explains like a builtin, while the
+/// plugin is on.
+const PLUGIN_HELP: &[(&str, &str, &str)] = &[(
+    "ai",
+    "ai QUESTION | ai cmd DESCRIPTION | ai fix",
+    "Asks the AI tool already installed (claude, codex, opencode or kiro-cli, or [ai] command) in its non-interactive, read-only mode: hzksh holds no API key. ai QUESTION answers in the terminal; ai cmd DESCRIPTION, or Alt+I on words typed in the line, puts the command in the next line, which only runs with Enter; ai fix explains the last command that failed and puts a correction there, sending what it wrote when [terminal] keep_output is on. Sent: the folder, the system, the last command and its status, never environment variables, and what looks like a secret is masked.",
+)];
+
 /// The first sentence of a description, without its full stop (`。` too).
 fn first_sentence(description: &str) -> &str {
     let end = [". ", "。"]
@@ -693,14 +702,25 @@ pub(crate) fn canonical(name: &str) -> &str {
 /// `help [name...]`: the usage of builtins, or every builtin listed.
 /// A name that is not a builtin opens its manual page.
 pub fn help(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
-    if args.len() == 1 {
-        let width = HELP
+    // A script loads plugins only when something needs them.
+    let asks = |name: &String| PLUGIN_HELP.iter().any(|(n, _, _)| n == name);
+    if args.len() == 1 || args[1..].iter().any(asks) {
+        crate::startup::load_deferred_plugins(shell);
+    }
+    let plugins = Arc::clone(&shell.plugins);
+    let entries = HELP.iter().chain(
+        PLUGIN_HELP
             .iter()
+            .filter(|(name, _, _)| plugins.registry.commands.contains_key(*name)),
+    );
+    if args.len() == 1 {
+        let width = entries
+            .clone()
             .map(|(_, usage, _)| usage.len())
             .max()
             .unwrap_or(0)
             .min(44);
-        for (_, usage, description) in HELP {
+        for (_, usage, description) in entries {
             let description = crate::i18n::tr(description);
             writeln!(
                 io.stdout,
@@ -713,7 +733,7 @@ pub fn help(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     }
     let mut status = 0;
     for name in &args[1..] {
-        let Some((_, usage, description)) = HELP.iter().find(|(n, _, _)| *n == canonical(name))
+        let Some((_, usage, description)) = entries.clone().find(|(n, _, _)| *n == canonical(name))
         else {
             let line = format!("man {}", super::quote(name));
             let aliases = &shell.aliases;
@@ -791,7 +811,7 @@ mod tests {
             .iter()
             .filter_map(toml::Value::as_str)
             .collect();
-        for (name, _, description) in HELP {
+        for (name, _, description) in HELP.iter().chain(PLUGIN_HELP) {
             assert!(
                 whole.contains(description),
                 "{name}: add its description to en.toml `whole`"

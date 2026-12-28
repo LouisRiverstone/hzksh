@@ -198,6 +198,7 @@
 # command-not-found = true
 # z = true                      # `z foo` jumps to a frecent dir matching foo
 # extract = true                # `extract [-r] file.tar.gz`
+# ai = true                   # `ai`, `ai cmd`, `ai fix` and Alt+I, see [ai]
 # clipboard = true              # copypath, copyfile, clippaste, pasteimg
 # encode64 = true               # encode64/e64, decode64/d64
 # urltools = true               # urlencode, urldecode
@@ -383,6 +384,10 @@
 # error_shake = true          # the prompt char shakes once when a command fails
 # segment_fade = true         # a late segment (git status) fades in from muted instead of switching at once
 
-# AI tools and the shell. `hzksh mcp` is the server they talk to.
+# AI tools and the shell: the `ai` command and Alt+I ask one that is installed,
+# and `hzksh mcp` is the server they talk to.
 # [ai]
+# harness = "auto"            # "claude", "codex", "opencode" or "kiro"; auto: the first installed
+# command = "llm {prompt}"    # any other program; without {prompt} the question goes to its input
+# timeout = 120               # seconds to wait for the answer
 # mcp_run = false             # true: they may run commands through it (`run`)

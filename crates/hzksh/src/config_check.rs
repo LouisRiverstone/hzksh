@@ -39,6 +39,7 @@ fn explicit(section: &str, key: &str) -> Option<Want> {
     Some(match (section, key) {
         ("", "icons") | ("icons", "mode") => Want::OneOf(ICON_MODES),
         ("editor", "mode") => Want::OneOf(EDIT_MODES),
+        ("ai", "harness") => Want::OneOf(hzksh_plugin_ai::HARNESSES),
         ("prompt", "design" | "style") => Want::OneOf(&crate::prompt::style::DESIGNS),
         ("prompt", "blocks") => Want::OneOf(BLOCKS),
         ("prompt", "separator" | "head" | "tail") => Want::OneOf(&crate::prompt::style::SHAPES),

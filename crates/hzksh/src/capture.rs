@@ -50,6 +50,8 @@ pub struct Capture {
     sent: u64,
     /// Recent lines' output, newest first.
     pub kept: VecDeque<Vec<u8>>,
+    /// The last typed line's output is `kept[0]`.
+    fresh: bool,
 }
 
 pub(crate) fn window_size(fd: RawFd) -> Option<nix::libc::winsize> {
@@ -118,6 +120,7 @@ impl Capture {
             state,
             sent: 0,
             kept: VecDeque::new(),
+            fresh: false,
         })
     }
 
@@ -153,11 +156,23 @@ impl Capture {
             return;
         };
         let bytes = std::mem::take(&mut state.current);
-        if state.screen || bytes.is_empty() {
+        self.fresh = !(state.screen || bytes.is_empty());
+        if !self.fresh {
             return;
         }
         self.kept.push_front(bytes);
         self.kept.truncate(KEEP_LINES);
+    }
+
+    /// What the last typed line wrote; `None` when it wrote nothing or ran
+    /// outside the pty.
+    pub fn last(&self) -> Option<String> {
+        self.fresh.then(|| self.text(1)).flatten()
+    }
+
+    /// A line is running without the pty: nothing kept is the last one's.
+    pub fn skipped(&mut self) {
+        self.fresh = false;
     }
 
     /// The output of the `n`th line back (1 = the last), as plain text:

@@ -65,6 +65,18 @@ const TEXT: &[Row] = &[
             "项目与机器",
         ],
     ),
+    (
+        "AI tools",
+        [
+            "Ferramentas de IA",
+            "Herramientas de IA",
+            "Outils d'IA",
+            "KI-Werkzeuge",
+            "Strumenti di IA",
+            "AI ツール",
+            "AI 工具",
+        ],
+    ),
     ("WSL", ["WSL", "WSL", "WSL", "WSL", "WSL", "WSL", "WSL"]),
     (
         "hzksh commands",
