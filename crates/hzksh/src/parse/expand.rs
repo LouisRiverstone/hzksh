@@ -860,9 +860,16 @@ fn expand_parts(
                     // posix: unquoted `$@` splits and globs each item.
                     if split && !*quoted && env.posix() {
                         let ifs = custom_ifs(env);
+                        // Items are joined by the first `IFS` character: when
+                        // it is a blank, a separator opening the next item
+                        // belongs to the same boundary.
+                        let blank_join = ifs
+                            .as_deref()
+                            .is_some_and(|ifs| ifs.starts_with(char::is_whitespace));
                         for (index, item) in items.iter().enumerate() {
-                            if index > 0 {
+                            if index > 0 && !expansion.pending_cut {
                                 expansion.cut();
+                                expansion.cut_by_space |= blank_join;
                             }
                             match &ifs {
                                 Some(ifs) => expansion.push_split(split_ifs(item, ifs), true),
@@ -1277,6 +1284,7 @@ mod tests {
     struct Env {
         vars: HashMap<String, String>,
         posix: bool,
+        args: Option<Vec<String>>,
     }
 
     impl ExpandEnv for Env {
@@ -1287,7 +1295,9 @@ mod tests {
             self.vars.insert(name.into(), value.into());
         }
         fn positional(&self) -> Vec<String> {
-            vec!["a b".into(), String::new(), "c".into()]
+            self.args
+                .clone()
+                .unwrap_or_else(|| vec!["a b".into(), String::new(), "c".into()])
         }
         fn posix(&self) -> bool {
             self.posix
@@ -1522,6 +1532,43 @@ mod tests {
         env.set_var("IFS", " ");
         env.set_var("x", " ");
         assert_eq!(expand("p$x$@", &mut env).unwrap(), ["p", "a", "b", "c"]);
+    }
+
+    /// Expected fields are the ones `bash --posix` gives.
+    #[test]
+    fn a_blank_first_ifs_character_joins_unquoted_list_items() {
+        let mut env = env();
+        env.posix = true;
+        let cases: [(&str, &[&str], &str, &[&str]); 19] = [
+            (" :", &["a", ":b"], "$@", &["a", "b"]),
+            (" :", &["a", " :b"], "$@", &["a", "b"]),
+            (" :", &["a", "::b"], "$@", &["a", "", "b"]),
+            (" :", &["a", ":b"], "x$@", &["xa", "b"]),
+            (" :", &["a", ":b"], "$*", &["a", "b"]),
+            (" :", &["a", "", ":b"], "$@", &["a", "b"]),
+            (" :", &["", ":b"], "$@", &["b"]),
+            (" :", &["a ", ":b"], "$@", &["a", "b"]),
+            (" :", &["a:", ":b"], "$@", &["a", "", "b"]),
+            (" :", &["a :", ":b"], "$@", &["a", "", "b"]),
+            (" :", &["a", "b"], "x$@y", &["xa", "by"]),
+            (" \t:", &["a", ":b"], "$@", &["a", "b"]),
+            (": ", &["a", ":b"], "$@", &["a", "", "b"]),
+            (":", &["a", ":b"], "$@", &["a", "", "b"]),
+            (":\t", &["a", ":b"], "$@", &["a", "", "b"]),
+            (":", &[":"], "$@", &[""]),
+            (" ", &["a", "b c"], "$@", &["a", "b", "c"]),
+            (" :", &["a", "b"], "$@", &["a", "b"]),
+            (" :", &["a", ":b"], "\"$@\"", &["a", ":b"]),
+        ];
+        for (ifs, args, word, expected) in cases {
+            env.set_var("IFS", ifs);
+            env.args = Some(args.iter().map(|a| a.to_string()).collect());
+            assert_eq!(
+                expand(word, &mut env).unwrap(),
+                expected,
+                "{ifs:?} {args:?} {word}"
+            );
+        }
     }
 
     /// Expected fields are the ones bash gives.

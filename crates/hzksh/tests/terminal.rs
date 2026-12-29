@@ -2253,7 +2253,7 @@ fn a_line_proposed_by_an_ai_tool_waits_at_the_next_prompt() {
     let mut term = Term::start_with(name, &[("XDG_CONFIG_HOME", xdg.to_str().unwrap())]);
     term.wait_for("❯");
     term.settle();
-    let request = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"propose_command","arguments":{"command":"echo $((6*7))"}}}"#;
+    let request = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"propose_command","arguments":{"command":"echo $((6007*7))"}}}"#;
     let mut server = Command::new(env!("CARGO_BIN_EXE_hzksh"))
         .arg("mcp")
         .env_clear()
@@ -2270,10 +2270,11 @@ fn a_line_proposed_by_an_ai_tool_waits_at_the_next_prompt() {
     term.send("\r");
     term.wait_for("an AI tool proposed this line");
     term.settle();
-    // It waits for Enter.
-    assert!(!term.seen.contains("42"), "{}", term.seen);
+    // It waits for Enter. The prompt shows the folder, whose name may hold
+    // short numbers: the result is one no folder name is likely to hold.
+    assert!(!term.seen.contains("42049"), "{}", term.seen);
     term.send("\r");
-    term.wait_for("42");
+    term.wait_for("42049");
 }
 
 /// `ai fix` sends the failed command and its kept output to the tool and
