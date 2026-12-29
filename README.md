@@ -15,8 +15,8 @@ into the binary.
 - **Interactive.** Suggestions come from history and you accept them with
   `→`. The command line is highlighted as you type: unknown commands show in
   red. The functions and aliases that `type`, `declare -f` and `alias` print on
-  a terminal use the same colors (plain into a pipe or a file, or with
-  `NO_COLOR`). `Tab` opens a completion menu with descriptions, an icon for the kind
+  a terminal use the same colors, and so do `explain` and `snip list` (plain
+  into a pipe or a file, or with `NO_COLOR`). `Tab` opens a completion menu with descriptions, an icon for the kind
   of each candidate (program, alias, function, branch, host...), file icons and
   `LS_COLORS`, and the last prompt collapses to `❯ command`. Emacs or vi keys.
 - **Readable.** 11 prompt designs and 11 color themes that combine freely,
