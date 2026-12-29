@@ -6,9 +6,12 @@
 
 use std::io::Write;
 
+use hzksh_api::ui::{Colors, Role};
+
 use super::core::{Kind, kinds};
 use super::io_error;
 use crate::ShellError;
+use crate::editor::highlight::paint_code;
 use crate::exec::redirect::StdIo;
 use crate::i18n::tr;
 use crate::shell::Shell;
@@ -316,6 +319,26 @@ fn questions(shell: &Shell, line: &str) -> Vec<String> {
     why
 }
 
+/// `line` in the command line's colors when `colors` paints.
+fn code(line: &str, colors: &Colors) -> String {
+    match colors.enabled() {
+        true => paint_code(line, &crate::theme::current_theme()),
+        false => line.to_owned(),
+    }
+}
+
+/// One part and its meaning, in a column `width` wide; a wider part takes a
+/// line of its own. The padding stays outside the escapes.
+fn row(part: &str, meaning: &str, width: usize, colors: &Colors) -> String {
+    let count = part.chars().count();
+    let shown = colors.strong(None, part);
+    let meaning = colors.paint(Role::Muted, meaning);
+    match count > width {
+        true => format!("  {shown}\n  {:width$}  {meaning}", ""),
+        false => format!("  {shown}{:pad$}  {meaning}", "", pad = width - count),
+    }
+}
+
 pub fn explain(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     if args.len() < 2 {
         return Err(ShellError::new("BUILTIN_USAGE", USAGE));
@@ -334,15 +357,12 @@ pub fn explain(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
         .filter(|width| *width <= MAX_WIDTH)
         .max()
         .unwrap_or(0);
-    writeln!(io.stdout, "{line}").map_err(io_error)?;
+    let color = io.tty() && shell.var("NO_COLOR").is_none();
+    let colors = Colors::new(&*shell, color);
+    writeln!(io.stdout, "{}", code(&line, &colors)).map_err(io_error)?;
     for (part, meaning) in &lines {
         let meaning = meaning.split_whitespace().collect::<Vec<_>>().join(" ");
-        match part.chars().count() > width {
-            true => {
-                writeln!(io.stdout, "  {part}\n  {:width$}  {meaning}", "").map_err(io_error)?
-            }
-            false => writeln!(io.stdout, "  {part:<width$}  {meaning}").map_err(io_error)?,
-        }
+        writeln!(io.stdout, "{}", row(part, &meaning, width, &colors)).map_err(io_error)?;
     }
     let why = questions(shell, &line);
     if !why.is_empty() {
@@ -396,6 +416,29 @@ mod tests {
             redirect_meaning(">>", "log"),
             "adds the output to the end of log"
         );
+    }
+
+    /// `text` without its escape sequences.
+    fn visible(text: &str) -> String {
+        let mut pieces = text.split('\x1b');
+        let first = pieces.next().unwrap_or_default().to_owned();
+        pieces.fold(first, |out, piece| {
+            out + piece.split_once('m').map_or("", |(_, rest)| rest)
+        })
+    }
+
+    #[test]
+    fn color_keeps_the_text_and_the_columns() {
+        let (plain, color) = (Colors::default(), Colors::fallback());
+        assert_eq!(row("-l", "long", 4, &plain), "  -l    long");
+        assert_eq!(row("--all", "all", 4, &plain), "  --all\n        all");
+        assert_eq!(code("ls -l | wc", &plain), "ls -l | wc");
+        for part in ["-l", "--all", "é"] {
+            let painted = row(part, "it", 4, &color);
+            assert_ne!(painted, row(part, "it", 4, &plain));
+            assert_eq!(visible(&painted), row(part, "it", 4, &plain));
+        }
+        assert_eq!(visible(&code("ls -l | wc", &color)), "ls -l | wc");
     }
 
     #[test]

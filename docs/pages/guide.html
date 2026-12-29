@@ -443,7 +443,10 @@ On a terminal, <code>type</code>, <code>declare -f</code> and <code>alias</code>
 color a function's body and an alias's value like the command line (an alias
 with a <code>'</code> in it stays plain). Into a pipe or a file, or with
 <code>NO_COLOR</code>, the output is plain, so
-<code>declare -f name > file</code> can be sourced back.</p>
+<code>declare -f name > file</code> can be sourced back.
+<code>explain</code> and <code>snip list</code> follow the same rule: the line
+and the templates colored, the meanings and <code>(.hzksh.toml)</code>
+greyed.</p>
 <h3>PATH and variables</h3>
 <pre><code>path add ~/bin ~/.cargo/bin   # to the front; one already there moves, never twice
 path add -a /opt/tools/bin    # to the end
