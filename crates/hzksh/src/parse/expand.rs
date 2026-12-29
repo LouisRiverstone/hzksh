@@ -228,6 +228,9 @@ struct Expansion {
     keep_empty: bool,
     /// A separator ended the last field: the next text starts a new one.
     pending_cut: bool,
+    /// IFS whitespace at the end of a split value made that cut: a non-space
+    /// separator opening the next split value belongs to the same one.
+    cut_by_space: bool,
 }
 
 impl Expansion {
@@ -237,6 +240,7 @@ impl Expansion {
     }
 
     fn current(&mut self) -> &mut Field {
+        self.cut_by_space = false;
         if std::mem::take(&mut self.pending_cut) || self.fields.is_empty() {
             self.fields.push(Field::default());
         }
@@ -299,6 +303,8 @@ fn split_ifs(value: &str, ifs: &str) -> Split {
         // text in front.
         leading: trimmed.len() < value.len() && !trimmed.starts_with(separator),
         trailing: value.ends_with(separator),
+        trailing_space: spaced,
+        opens_with_separator: trimmed.starts_with(separator),
     }
 }
 
@@ -308,6 +314,10 @@ struct Split {
     fields: Vec<String>,
     leading: bool,
     trailing: bool,
+    /// The last field was ended by whitespace alone.
+    trailing_space: bool,
+    /// Past its leading whitespace, the value starts with a separator.
+    opens_with_separator: bool,
 }
 
 impl Expansion {
@@ -315,10 +325,15 @@ impl Expansion {
     /// unless a separator stands between; with `glob` (posix mode) their
     /// wildcards match files.
     fn push_split(&mut self, split: Split, glob: bool) {
+        let open = !self.fields.is_empty() && !self.pending_cut;
+        // `a ` then `:b` has one separator between them, not two.
+        let joined = usize::from(self.cut_by_space && split.opens_with_separator);
+        // A separator yields a field, even an empty one: the word stays.
+        self.keep_empty |= !split.fields.is_empty();
         if split.leading {
             self.cut();
         }
-        for (index, piece) in split.fields.iter().enumerate() {
+        for (index, piece) in split.fields.iter().enumerate().skip(joined) {
             if index > 0 {
                 self.cut();
             }
@@ -330,6 +345,11 @@ impl Expansion {
         if split.trailing {
             self.cut();
         }
+        self.cut_by_space = match split.fields.is_empty() {
+            // Empty or blank: blanks end an open field.
+            true => self.cut_by_space || (open && split.trailing),
+            false => split.trailing_space,
+        };
     }
 }
 
@@ -806,6 +826,7 @@ fn expand_parts(
         fields: Vec::new(),
         keep_empty: false,
         pending_cut: false,
+        cut_by_space: false,
     };
     for (index, part) in word.iter().enumerate() {
         match part {
@@ -1273,6 +1294,7 @@ mod tests {
         }
         fn command_output(&mut self, source: &str) -> Result<String, ShellError> {
             match source {
+                "colon" => Ok(":".into()),
                 "list" => Ok("a b\nc\n".into()),
                 "empty" => Ok(String::new()),
                 _ => Err(ShellError::new("CMD_NOT_FOUND", source)),
@@ -1500,6 +1522,67 @@ mod tests {
         env.set_var("IFS", " ");
         env.set_var("x", " ");
         assert_eq!(expand("p$x$@", &mut env).unwrap(), ["p", "a", "b", "c"]);
+    }
+
+    /// Expected fields are the ones bash gives.
+    #[test]
+    fn non_space_separators_yield_their_fields() {
+        let mut env = env();
+        let check = |env: &mut _, word: &str, fields: &[&str]| {
+            assert_eq!(expand(word, env).unwrap(), fields, "{word}");
+        };
+        env.set_var("IFS", ":");
+        env.set_var("one", ":");
+        env.set_var("two", "::");
+        env.set_var("lead", ":a");
+        env.set_var("tail", "a:");
+        env.set_var("a", "a");
+        env.set_var("none", "");
+        check(&mut env, "$one", &[""]);
+        check(&mut env, "$two", &["", ""]);
+        check(&mut env, "$none", &[]);
+        check(&mut env, "$lead", &["", "a"]);
+        check(&mut env, "$tail", &["a"]);
+        check(&mut env, "$a\":b\"", &["a:b"]);
+        check(&mut env, "${a}:b", &["a:b"]);
+        env.set_var("IFS", " :");
+        env.set_var("x", "a ");
+        env.set_var("y", ":b");
+        env.set_var("sy", " :b");
+        env.set_var("yy", "::b");
+        env.set_var("s", " ");
+        env.set_var("c", ":");
+        env.set_var("blank", "  ");
+        env.set_var("mid", "a : b");
+        env.set_var("edge", " : a");
+        check(&mut env, "$x$y", &["a", "b"]);
+        check(&mut env, "$x$sy", &["a", "b"]);
+        check(&mut env, "$x$none$s$y", &["a", "b"]);
+        check(&mut env, "$a$s$y", &["a", "b"]);
+        check(&mut env, "a$s$y", &["a", "b"]);
+        check(&mut env, "$x$yy", &["a", "", "b"]);
+        check(&mut env, "$x$c", &["a"]);
+        check(&mut env, "$x$c$y", &["a", "", "b"]);
+        check(&mut env, "$tail$y", &["a", "", "b"]);
+        check(&mut env, "$tail$s$y", &["a", "", "b"]);
+        check(&mut env, "$s$y", &["", "b"]);
+        check(&mut env, "$x\"\"$y", &["a", "", "b"]);
+        check(&mut env, "$x\"c\"$y", &["a", "c", "b"]);
+        check(&mut env, "$x\":b\"", &["a", ":b"]);
+        check(&mut env, "$blank", &[]);
+        check(&mut env, "$mid", &["a", "b"]);
+        check(&mut env, "$edge", &["", "a"]);
+        env.set_var("IFS", ":");
+        env.posix = true;
+        env.set_var("one", ":");
+        check(&mut env, "$one", &[""]);
+    }
+
+    #[test]
+    fn a_separator_only_command_output_is_one_empty_field() {
+        let mut env = env();
+        env.set_var("IFS", ":");
+        assert_eq!(expand("$(colon)", &mut env).unwrap(), [""]);
     }
 
     #[test]
