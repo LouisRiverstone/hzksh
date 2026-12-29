@@ -19,6 +19,7 @@ mod explain;
 mod fc;
 mod fix;
 pub mod flow;
+mod freq;
 pub mod getopts;
 pub mod hdiff;
 mod hl;
@@ -108,7 +109,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 144] = [
+    let core: [(&'static str, crate::shell::Builtin); 145] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -248,6 +249,7 @@ pub fn install(shell: &mut Shell) {
         ("bench", tools::bench),
         ("waitfor", waitfor::waitfor),
         ("hl", hl::hl),
+        ("freq", freq::freq),
         ("rx", rx::rx),
         ("cal", cal::cal),
         ("svc", svc::svc),

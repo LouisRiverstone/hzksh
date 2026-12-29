@@ -2,6 +2,7 @@
 name = "italiano"
 
 [phrases]
+"usage: cmd | freq [-n N]" = "uso: cmd | freq [-n N]"
 "usage: standup [DAYS]" = "uso: standup [GIORNI]"
 "standup: no git email; set one with: git config --global user.email you@example.com" = "standup: nessuna email git; impostala con: git config --global user.email tu@esempio.com"
 "tunnel: ssh is not installed (openssh-client)" = "tunnel: ssh non è installato (openssh-client)"
@@ -1031,6 +1032,7 @@ name = "italiano"
 "Prints a random UUID (version 4)." = "Stampa un UUID casuale (versione 4)."
 "Makes a random password, or made-up words with --words; -c copies it instead of printing." = "Crea una password casuale, o parole inventate con --words; -c la copia invece di mostrarla."
 "Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1." = "Aspetta che una porta si apra, un file compaia, un URL risponda, un processo finisca o un comando riesca, poi esegue il comando dopo --. -t rinuncia con stato 1."
+"Counts the equal lines of the input and lists them from the most to the least frequent, ties in the order they came; -n shows only the first N and empty lines do not count. At a terminal each line has its count, a bar against the most frequent and its share; piped, count, tab and line." = "Conta le righe uguali dell'input e le elenca dalla più alla meno frequente, a parità nell'ordine di arrivo; -n mostra solo le prime N e le righe vuote non contano. In un terminale ogni riga ha il conteggio, una barra rispetto alla più frequente e la sua quota; in una pipe, conteggio, tabulazione e riga."
 "Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates." = "Colora ciò che corrisponde a ogni pattern con un colore del tema, riga per riga man mano che arriva; -l colora i livelli di log e le date."
 "Lists the system's services and yours in a picker, the log beside; Enter shows the status and offers start, stop, restart, enable, disable and the log, with sudo only when needed." = "Elenca i servizi del sistema e i tuoi in un selettore, con il log accanto; Invio mostra lo stato e offre start, stop, restart, enable, disable e il log, con sudo solo quando serve."
 "svc: no service manager here: neither systemd nor OpenRC (rc-service) was found" = "svc: nessun gestore di servizi qui: non sono stati trovati né systemd né OpenRC (rc-service)"

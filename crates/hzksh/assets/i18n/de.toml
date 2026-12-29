@@ -2,6 +2,7 @@
 name = "Deutsch"
 
 [phrases]
+"usage: cmd | freq [-n N]" = "Aufruf: cmd | freq [-n N]"
 "usage: standup [DAYS]" = "Aufruf: standup [TAGE]"
 "standup: no git email; set one with: git config --global user.email you@example.com" = "standup: keine Git-E-Mail; festlegen mit: git config --global user.email du@beispiel.de"
 "tunnel: ssh is not installed (openssh-client)" = "tunnel: ssh ist nicht installiert (openssh-client)"
@@ -1031,6 +1032,7 @@ name = "Deutsch"
 "Prints a random UUID (version 4)." = "Gibt eine zufällige UUID (Version 4) aus."
 "Makes a random password, or made-up words with --words; -c copies it instead of printing." = "Erzeugt ein zufälliges Passwort oder mit --words erfundene Wörter; -c kopiert es, statt es anzuzeigen."
 "Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1." = "Wartet, bis ein Port offen ist, eine Datei erscheint, eine URL antwortet, ein Prozess endet oder ein Befehl gelingt, und führt dann den Befehl nach -- aus. -t gibt mit Status 1 auf."
+"Counts the equal lines of the input and lists them from the most to the least frequent, ties in the order they came; -n shows only the first N and empty lines do not count. At a terminal each line has its count, a bar against the most frequent and its share; piped, count, tab and line." = "Zählt die gleichen Zeilen der Eingabe und listet sie von der häufigsten zur seltensten, bei Gleichstand in der Reihenfolge ihres Eintreffens; -n zeigt nur die ersten N, leere Zeilen zählen nicht. Im Terminal hat jede Zeile ihre Anzahl, einen Balken im Vergleich zur häufigsten und ihren Anteil; in einer Pipe Anzahl, Tabulator und Zeile."
 "Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates." = "Färbt, was auf jedes Muster passt, in einer Farbe des Themes, Zeile für Zeile, sobald sie kommt; -l färbt Log-Stufen und Datumsangaben."
 "Lists the system's services and yours in a picker, the log beside; Enter shows the status and offers start, stop, restart, enable, disable and the log, with sudo only when needed." = "Listet die Dienste des Systems und deine in einer Auswahl, das Log daneben; Enter zeigt den Status und bietet start, stop, restart, enable, disable und das Log an, mit sudo nur wenn nötig."
 "svc: no service manager here: neither systemd nor OpenRC (rc-service) was found" = "svc: hier gibt es keinen Dienstmanager: weder systemd noch OpenRC (rc-service) gefunden"

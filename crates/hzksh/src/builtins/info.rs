@@ -94,6 +94,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1.",
     ),
     (
+        "freq",
+        "cmd | freq [-n N]",
+        "Counts the equal lines of the input and lists them from the most to the least frequent, ties in the order they came; -n shows only the first N and empty lines do not count. At a terminal each line has its count, a bar against the most frequent and its share; piped, count, tab and line.",
+    ),
+    (
         "hl",
         "hl [-l] [--color] PATTERN...",
         "Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates.",

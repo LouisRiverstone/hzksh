@@ -2,6 +2,7 @@
 name = "français"
 
 [phrases]
+"usage: cmd | freq [-n N]" = "usage : cmd | freq [-n N]"
 "usage: standup [DAYS]" = "usage : standup [JOURS]"
 "standup: no git email; set one with: git config --global user.email you@example.com" = "standup : aucune adresse e-mail git ; définissez-la avec : git config --global user.email vous@exemple.com"
 "tunnel: ssh is not installed (openssh-client)" = "tunnel : ssh n'est pas installé (openssh-client)"
@@ -1031,6 +1032,7 @@ name = "français"
 "Prints a random UUID (version 4)." = "Affiche un UUID aléatoire (version 4)."
 "Makes a random password, or made-up words with --words; -c copies it instead of printing." = "Crée un mot de passe aléatoire, ou des mots inventés avec --words ; -c le copie au lieu de l'afficher."
 "Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1." = "Attend qu'un port s'ouvre, qu'un fichier apparaisse, qu'une URL réponde, qu'un processus se termine ou qu'une commande réussisse, puis lance la commande après --. -t abandonne avec le statut 1."
+"Counts the equal lines of the input and lists them from the most to the least frequent, ties in the order they came; -n shows only the first N and empty lines do not count. At a terminal each line has its count, a bar against the most frequent and its share; piped, count, tab and line." = "Compte les lignes identiques de l'entrée et les liste de la plus à la moins fréquente, les égalités dans l'ordre d'arrivée ; -n n'affiche que les N premières et les lignes vides ne comptent pas. Dans un terminal, chaque ligne a son compte, une barre rapportée à la plus fréquente et sa part ; dans un tube, compte, tabulation et ligne."
 "Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates." = "Colore ce qui correspond à chaque motif d'une couleur du thème, ligne par ligne à mesure qu'elle arrive ; -l colore les niveaux de log et les dates."
 "Lists the system's services and yours in a picker, the log beside; Enter shows the status and offers start, stop, restart, enable, disable and the log, with sudo only when needed." = "Liste les services du système et les vôtres dans un sélecteur, le journal à côté ; Entrée montre l'état et propose start, stop, restart, enable, disable et le journal, avec sudo seulement quand il le faut."
 "svc: no service manager here: neither systemd nor OpenRC (rc-service) was found" = "svc : aucun gestionnaire de services ici : ni systemd ni OpenRC (rc-service) n'ont été trouvés"

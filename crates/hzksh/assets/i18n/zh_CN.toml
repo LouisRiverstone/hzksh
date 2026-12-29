@@ -2,6 +2,7 @@
 name = "简体中文"
 
 [phrases]
+"usage: cmd | freq [-n N]" = "用法：cmd | freq [-n N]"
 "usage: standup [DAYS]" = "用法: standup [天数]"
 "standup: no git email; set one with: git config --global user.email you@example.com" = "standup: git 没有邮箱；请用以下命令设置: git config --global user.email you@example.com"
 "tunnel: ssh is not installed (openssh-client)" = "tunnel：未安装 ssh（openssh-client）"
@@ -1031,6 +1032,7 @@ name = "简体中文"
 "Prints a random UUID (version 4)." = "输出一个随机 UUID（第 4 版）。"
 "Makes a random password, or made-up words with --words; -c copies it instead of printing." = "生成随机密码，或用 --words 生成虚构单词；-c 复制而不显示。"
 "Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1." = "等待端口打开、文件出现、URL 响应、进程结束或命令成功，然后运行 -- 之后的命令。-t 超时后以状态 1 放弃。"
+"Counts the equal lines of the input and lists them from the most to the least frequent, ties in the order they came; -n shows only the first N and empty lines do not count. At a terminal each line has its count, a bar against the most frequent and its share; piped, count, tab and line." = "统计输入中相同的行，按出现次数从多到少列出，次数相同的按出现先后排列；-n 只显示前 N 行，空行不计。在终端中，每行带有次数、相对于最多者的条形图和所占比例；在管道中输出次数、制表符和行。"
 "Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates." = "用主题颜色标出与每个模式匹配的内容，逐行即时输出；-l 标出日志级别和日期。"
 "Lists the system's services and yours in a picker, the log beside; Enter shows the status and offers start, stop, restart, enable, disable and the log, with sudo only when needed." = "在选择器中列出系统和你自己的服务，旁边显示日志；Enter 显示状态，并提供 start、stop、restart、enable、disable 和日志，仅在需要时使用 sudo。"
 "svc: no service manager here: neither systemd nor OpenRC (rc-service) was found" = "svc：这里没有服务管理器：既没有 systemd 也没有 OpenRC (rc-service)"
