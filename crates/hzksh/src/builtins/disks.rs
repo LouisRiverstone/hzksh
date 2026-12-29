@@ -89,7 +89,7 @@ pub fn gather(root: &Root, space: &dyn Fn(&Path) -> Option<Space>, drive: Option
 }
 
 /// `████████░░░░` filled to `percent`, `#` and `-` in ASCII.
-fn bar(percent: u64, ascii: bool) -> (String, String) {
+pub(super) fn bar(percent: u64, ascii: bool) -> (String, String) {
     let filled = ((percent.min(100) as usize * BAR) + 50) / 100;
     let (full, empty) = match ascii {
         true => ("#", "-"),

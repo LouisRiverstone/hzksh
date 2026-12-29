@@ -923,3 +923,17 @@ fn cheat_prints_built_in_your_own_and_snippet_examples() {
     );
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn freq_counts_equal_lines() {
+    assert_eq!(
+        hzksh("printf 'b\\na\\nb\\n' | freq"),
+        ("2\tb\n1\ta\n".to_string(), 0)
+    );
+    assert_eq!(
+        hzksh("printf 'a\\nb\\n' | freq -n 1"),
+        ("1\ta\n".to_string(), 0)
+    );
+    assert_eq!(hzksh("true | freq"), (String::new(), 1));
+    assert_eq!(hzksh("freq -n 0 </dev/null"), (String::new(), 2));
+}

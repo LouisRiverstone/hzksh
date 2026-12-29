@@ -2,6 +2,7 @@
 # `phrases` are replaced wherever they appear; `messages` are whole lines with {fields}.
 
 phrases = [
+  "usage: cmd | freq [-n N]",
   "usage: standup [DAYS]",
   "standup: no git email; set one with: git config --global user.email you@example.com",
   "tunnel: ssh is not installed (openssh-client)",
@@ -1034,6 +1035,7 @@ whole = [
   "Prints a random UUID (version 4).",
   "Makes a random password, or made-up words with --words; -c copies it instead of printing.",
   "Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1.",
+  "Counts the equal lines of the input and lists them from the most to the least frequent, ties in the order they came; -n shows only the first N and empty lines do not count. At a terminal each line has its count, a bar against the most frequent and its share; piped, count, tab and line.",
   "Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates.",
   "Lists the system's services and yours in a picker, the log beside; Enter shows the status and offers start, stop, restart, enable, disable and the log, with sudo only when needed.",
   "svc: no service manager here: neither systemd nor OpenRC (rc-service) was found",

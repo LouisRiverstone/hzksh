@@ -164,6 +164,17 @@ soon as it comes, so <code>tail -f app.log | hl -l</code> works. Colors are
 only used on a terminal without <code>NO_COLOR</code>; <code>--color</code>
 keeps them for <code>less -R</code>.</p>
 
+<h2 id="freq">Counting repeated lines</h2>
+<p><code>cmd | freq</code> counts the equal lines of the input and lists them
+from the most to the least frequent, ties in the order they came:
+<code>history | freq</code>, <code>git log --format=%an | freq</code>.
+<code>-n 10</code> shows only the first ten, and empty lines do not count. At a
+terminal each line has its count, a bar in the theme's colors against the most
+frequent one and its share of the total; into a pipe, or with
+<code>NO_COLOR</code>, it is <code>count&lt;TAB&gt;line</code>. It exits with 1
+when there is nothing to count; files are read with
+<code>freq &lt; file</code>.</p>
+
 <h2 id="rx">Trying a regular expression</h2>
 <p><code>rx PATTERN TEXT</code> (or <code>cmd | rx PATTERN</code> for each
 line) tries a pattern with the same engine as <code>[[ =~ ]]</code> and
