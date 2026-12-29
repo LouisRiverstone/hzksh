@@ -2,6 +2,8 @@
 name = "日本語"
 
 [phrases]
+"usage: standup [DAYS]" = "使い方: standup [日数]"
+"standup: no git email; set one with: git config --global user.email you@example.com" = "standup: git のメールアドレスがありません。次で設定してください: git config --global user.email you@example.com"
 "tunnel: ssh is not installed (openssh-client)" = "tunnel: ssh がインストールされていません (openssh-client)"
 "no message; tunnel needs a key or ssh-agent for the host (ssh-copy-id HOST)" = "メッセージなし。tunnel にはホスト用の鍵か ssh-agent が必要です (ssh-copy-id HOST)"
 "http: no request sent yet in this shell" = "http: このシェルではまだリクエストを送っていません"
@@ -175,6 +177,7 @@ name = "日本語"
 "the Windows GPU, through WSL (dxg)" = "WSL 経由の Windows の GPU (dxg)"
 
 [messages]
+"standup: no commits since {day}" = "standup: {day} 以降のコミットはありません"
 "tunnel: port {port} is taken, using {local}" = "tunnel: ポート {port} は使用中のため {local} を使います"
 "tunnel: ssh to {host} ended: {reason}" = "tunnel: {host} への ssh が終了しました: {reason}"
 "tunnel {id}: ssh to {host} ended: {reason}" = "tunnel {id}: {host} への ssh が終了しました: {reason}"
@@ -513,6 +516,7 @@ name = "日本語"
 "hzksh mcp is set up in {tools}" = "hzksh mcp は {tools} に設定されています"
 
 [whole]
+"Lists your commits (those of each repository's git user.email) since the last working day, in the repositories of proj and the one you are in, grouped by project. standup 7 looks at the last 7 days. Piped, one commit a line: project, hash, date and subject, separated by tabs." = "proj のリポジトリと現在のリポジトリから、直前の営業日以降の自分のコミット(各リポジトリの git user.email のもの)をプロジェクトごとに表示します。standup 7 は直近 7 日間を対象にします。パイプでは 1 行に 1 コミットで、プロジェクト、ハッシュ、日時、件名をタブ区切りで出力します。"
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "使い方: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
 "no tunnels open" = "開いているトンネルはありません"
 "kept after exit" = "終了後も残る"

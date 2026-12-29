@@ -2,6 +2,8 @@
 name = "español"
 
 [phrases]
+"usage: standup [DAYS]" = "uso: standup [DÍAS]"
+"standup: no git email; set one with: git config --global user.email you@example.com" = "standup: git no tiene correo; defínalo con: git config --global user.email usted@ejemplo.com"
 "tunnel: ssh is not installed (openssh-client)" = "tunnel: ssh no está instalado (openssh-client)"
 "no message; tunnel needs a key or ssh-agent for the host (ssh-copy-id HOST)" = "sin mensaje; tunnel necesita una clave o ssh-agent para el host (ssh-copy-id HOST)"
 "http: no request sent yet in this shell" = "http: todavía no se envió ninguna petición en este shell"
@@ -175,6 +177,7 @@ name = "español"
 "the Windows GPU, through WSL (dxg)" = "la GPU de Windows, a través de WSL (dxg)"
 
 [messages]
+"standup: no commits since {day}" = "standup: ningún commit desde {day}"
 "tunnel: port {port} is taken, using {local}" = "tunnel: el puerto {port} está ocupado, usando {local}"
 "tunnel: ssh to {host} ended: {reason}" = "tunnel: el ssh a {host} terminó: {reason}"
 "tunnel {id}: ssh to {host} ended: {reason}" = "tunnel {id}: el ssh a {host} terminó: {reason}"
@@ -513,6 +516,7 @@ name = "español"
 "hzksh mcp is set up in {tools}" = "hzksh mcp está configurado en {tools}"
 
 [whole]
+"Lists your commits (those of each repository's git user.email) since the last working day, in the repositories of proj and the one you are in, grouped by project. standup 7 looks at the last 7 days. Piped, one commit a line: project, hash, date and subject, separated by tabs." = "Lista sus commits (los del user.email de git de cada repositorio) desde el último día hábil, en los repositorios de proj y en el actual, agrupados por proyecto. standup 7 mira los últimos 7 días. En una tubería, un commit por línea: proyecto, hash, fecha y asunto, separados por tabuladores."
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "uso: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
 "no tunnels open" = "no hay túneles abiertos"
 "kept after exit" = "sigue tras salir"

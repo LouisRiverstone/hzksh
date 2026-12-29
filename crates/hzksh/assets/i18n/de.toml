@@ -2,6 +2,8 @@
 name = "Deutsch"
 
 [phrases]
+"usage: standup [DAYS]" = "Aufruf: standup [TAGE]"
+"standup: no git email; set one with: git config --global user.email you@example.com" = "standup: keine Git-E-Mail; festlegen mit: git config --global user.email du@beispiel.de"
 "tunnel: ssh is not installed (openssh-client)" = "tunnel: ssh ist nicht installiert (openssh-client)"
 "no message; tunnel needs a key or ssh-agent for the host (ssh-copy-id HOST)" = "keine Meldung; tunnel braucht einen Schlüssel oder ssh-agent für den Host (ssh-copy-id HOST)"
 "http: no request sent yet in this shell" = "http: in dieser Shell wurde noch keine Anfrage gesendet"
@@ -175,6 +177,7 @@ name = "Deutsch"
 "the Windows GPU, through WSL (dxg)" = "die GPU von Windows, über WSL (dxg)"
 
 [messages]
+"standup: no commits since {day}" = "standup: keine Commits seit {day}"
 "tunnel: port {port} is taken, using {local}" = "tunnel: Port {port} ist belegt, nehme {local}"
 "tunnel: ssh to {host} ended: {reason}" = "tunnel: ssh zu {host} wurde beendet: {reason}"
 "tunnel {id}: ssh to {host} ended: {reason}" = "tunnel {id}: ssh zu {host} wurde beendet: {reason}"
@@ -513,6 +516,7 @@ name = "Deutsch"
 "hzksh mcp is set up in {tools}" = "hzksh mcp ist eingerichtet in {tools}"
 
 [whole]
+"Lists your commits (those of each repository's git user.email) since the last working day, in the repositories of proj and the one you are in, grouped by project. standup 7 looks at the last 7 days. Piped, one commit a line: project, hash, date and subject, separated by tabs." = "Listet deine Commits (die der git-user.email jedes Repositorys) seit dem letzten Arbeitstag, in den Repositorys von proj und dem aktuellen, nach Projekt gruppiert. standup 7 nimmt die letzten 7 Tage. In einer Pipe ein Commit pro Zeile: Projekt, Hash, Datum und Betreff, durch Tabulatoren getrennt."
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "Aufruf: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
 "no tunnels open" = "keine Tunnel offen"
 "kept after exit" = "bleibt nach dem Beenden"

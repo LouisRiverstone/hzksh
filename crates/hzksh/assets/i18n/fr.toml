@@ -2,6 +2,8 @@
 name = "français"
 
 [phrases]
+"usage: standup [DAYS]" = "usage : standup [JOURS]"
+"standup: no git email; set one with: git config --global user.email you@example.com" = "standup : aucune adresse e-mail git ; définissez-la avec : git config --global user.email vous@exemple.com"
 "tunnel: ssh is not installed (openssh-client)" = "tunnel : ssh n'est pas installé (openssh-client)"
 "no message; tunnel needs a key or ssh-agent for the host (ssh-copy-id HOST)" = "aucun message ; tunnel a besoin d'une clé ou de ssh-agent pour l'hôte (ssh-copy-id HOST)"
 "http: no request sent yet in this shell" = "http : aucune requête envoyée pour l'instant dans ce shell"
@@ -175,6 +177,7 @@ name = "français"
 "the Windows GPU, through WSL (dxg)" = "le GPU de Windows, via WSL (dxg)"
 
 [messages]
+"standup: no commits since {day}" = "standup : aucun commit depuis le {day}"
 "tunnel: port {port} is taken, using {local}" = "tunnel : le port {port} est pris, utilisation de {local}"
 "tunnel: ssh to {host} ended: {reason}" = "tunnel : le ssh vers {host} s'est arrêté : {reason}"
 "tunnel {id}: ssh to {host} ended: {reason}" = "tunnel {id} : le ssh vers {host} s'est arrêté : {reason}"
@@ -513,6 +516,7 @@ name = "français"
 "hzksh mcp is set up in {tools}" = "hzksh mcp est configuré dans {tools}"
 
 [whole]
+"Lists your commits (those of each repository's git user.email) since the last working day, in the repositories of proj and the one you are in, grouped by project. standup 7 looks at the last 7 days. Piped, one commit a line: project, hash, date and subject, separated by tabs." = "Liste vos commits (ceux du user.email git de chaque dépôt) depuis le dernier jour ouvré, dans les dépôts de proj et celui où vous êtes, groupés par projet. standup 7 regarde les 7 derniers jours. Dans un tube, un commit par ligne : projet, hash, date et sujet, séparés par des tabulations."
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "usage : tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
 "no tunnels open" = "aucun tunnel ouvert"
 "kept after exit" = "gardé après la sortie"
