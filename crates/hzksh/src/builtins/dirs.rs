@@ -3,6 +3,8 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use hzksh_api::ui::{Colors, Role};
+
 use super::io_error;
 use crate::ShellError;
 use crate::exec::redirect::StdIo;
@@ -47,20 +49,41 @@ fn print_stack(
         true => crate::theme::icon_prefix(hzksh_api::icons::FOLDER),
         false => String::new(),
     };
+    let color = io.tty() && crate::error::no_color_unset();
+    let colors = Colors::new(shell, color);
+    let text = render(&entries, numbered, one_per_line, &icon, &colors);
+    io.stdout.write_all(text.as_bytes()).map_err(io_error)
+}
+
+/// The stack as `dirs` writes it, the current directory (the first) standing
+/// out and the numbers of `-v` dimmed.
+fn render(
+    entries: &[String],
+    numbered: bool,
+    one_per_line: bool,
+    icon: &str,
+    colors: &Colors,
+) -> String {
+    let painted = entries
+        .iter()
+        .enumerate()
+        .map(|(index, entry)| match index {
+            0 => colors.paint(Role::Accent, entry),
+            _ => entry.clone(),
+        });
     if numbered {
-        for (index, entry) in entries.iter().enumerate() {
-            writeln!(io.stdout, "{index:>2}  {icon}{entry}").map_err(io_error)?;
-        }
-        return Ok(());
+        return painted
+            .enumerate()
+            .map(|(index, entry)| {
+                let number = colors.paint(Role::Muted, &format!("{index:>2}"));
+                format!("{number}  {icon}{entry}\n")
+            })
+            .collect();
     }
     if one_per_line {
-        for entry in &entries {
-            writeln!(io.stdout, "{icon}{entry}").map_err(io_error)?;
-        }
-        return Ok(());
+        return painted.map(|entry| format!("{icon}{entry}\n")).collect();
     }
-    let separator = " ";
-    writeln!(io.stdout, "{}", entries.join(separator)).map_err(io_error)
+    format!("{}\n", painted.collect::<Vec<_>>().join(" "))
 }
 
 /// Position in the full stack of `+N` (from the left) or `-N` (from the
@@ -234,4 +257,47 @@ pub fn take(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         .map_err(|error| ShellError::new(TAKE_USAGE, format!("take: {target}: {error}")))?;
     shell.change_dir(Path::new(target), true)?;
     Ok(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn plain(text: &str) -> String {
+        text.split("\x1b[")
+            .enumerate()
+            .map(|(i, part)| match i {
+                0 => part,
+                _ => part.split_once('m').map_or(part, |(_, rest)| rest),
+            })
+            .collect()
+    }
+
+    fn stack() -> Vec<String> {
+        vec!["~/a".to_owned(), "/tmp".to_owned()]
+    }
+
+    #[test]
+    fn a_stack_without_color_is_bare() {
+        let colors = Colors::default();
+        assert_eq!(render(&stack(), false, false, "", &colors), "~/a /tmp\n");
+        assert_eq!(render(&stack(), false, true, "", &colors), "~/a\n/tmp\n");
+        assert_eq!(
+            render(&stack(), true, false, "", &colors),
+            " 0  ~/a\n 1  /tmp\n"
+        );
+    }
+
+    #[test]
+    fn color_marks_the_current_directory_and_keeps_the_text() {
+        let colors = Colors::fallback();
+        for (numbered, one_per_line) in [(false, false), (false, true), (true, false)] {
+            let painted = render(&stack(), numbered, one_per_line, "> ", &colors);
+            let bare = render(&stack(), numbered, one_per_line, "> ", &Colors::default());
+            assert_eq!(plain(&painted), bare);
+            assert!(painted.contains(&colors.paint(Role::Accent, "~/a")));
+            assert!(!painted.contains(&colors.paint(Role::Accent, "/tmp")));
+            assert_eq!(painted.contains(&colors.paint(Role::Muted, " 1")), numbered);
+        }
+    }
 }
