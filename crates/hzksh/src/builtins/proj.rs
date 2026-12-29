@@ -243,7 +243,7 @@ fn day(time: i64) -> String {
 }
 
 /// `~/projects/api` for a path under HOME.
-fn tilde(path: &Path, home: Option<&Path>) -> String {
+pub(super) fn tilde(path: &Path, home: Option<&Path>) -> String {
     crate::config_check::tilde(path, home)
 }
 
@@ -261,7 +261,7 @@ fn detail(repo: &Repo) -> String {
 
 /// The repositories to show: the cache, refreshed in the background when
 /// stale; with no cache, a scan now.
-fn load(shell: &Shell, refresh: bool) -> Vec<Repo> {
+pub(super) fn load(shell: &Shell, refresh: bool) -> Vec<Repo> {
     let home = shell.var("HOME").map(PathBuf::from).unwrap_or_default();
     let roots = roots(&shell.config, &home);
     let Some(file) = cache_file(shell) else {

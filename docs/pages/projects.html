@@ -84,6 +84,16 @@ the background. <code>proj --refresh</code> walks the folders now and
 folders deep, skipping hidden folders, <code>node_modules</code> and
 <code>target</code>; this list is apart from <code>[clean] roots</code>.</p>
 
+<h3 id="standup">What did I do?</h3>
+<p><code>standup</code> lists your commits since the last working day (on a
+Monday or a weekend, since Friday) in every repository <code>proj</code> knows
+and in the one you are in, on all branches, grouped by project.
+<code>standup 7</code> looks at the last 7 days, up to 365. "Yours" means
+authored with the <code>user.email</code> git has for that repository; merge
+commits and stashes are left out, and so are commits past the first 200 of a
+repository. Piped, each commit is one line: project, hash, date and time, and
+subject, separated by tabs. The status is 1 when there is nothing to list.</p>
+
 <h2>Functions and plugins in files</h2>
 <p>A function kept in <code>~/.config/hzksh/functions/&lt;name&gt;.sh</code>
 is read the first time <code>&lt;name&gt;</code> runs, so a long list of

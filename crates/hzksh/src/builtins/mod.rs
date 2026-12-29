@@ -49,6 +49,7 @@ mod sizes;
 pub mod snip;
 mod sql;
 mod sshp;
+mod standup;
 mod stopwatch;
 mod suggest;
 mod svc;
@@ -107,7 +108,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 143] = [
+    let core: [(&'static str, crate::shell::Builtin); 144] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -200,6 +201,7 @@ pub fn install(shell: &mut Shell) {
         ("imgcat", imgcat::imgcat),
         ("t", task::t),
         ("proj", proj::proj),
+        ("standup", standup::standup),
         ("onchange", onchange::onchange),
         ("each", each::each),
         ("serve", serve::serve),

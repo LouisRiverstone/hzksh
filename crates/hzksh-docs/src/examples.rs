@@ -157,6 +157,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("onchange", "onchange 'src/**/*.rs' -- cargo test"),
     ("t", "t test"),
     ("proj", "proj api"),
+    ("standup", "standup 7"),
     ("imgcat", "imgcat logo.png --width 40"),
     ("wslenv", "wslenv add GOPATH/p"),
     ("times", "times"),

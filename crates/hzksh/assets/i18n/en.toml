@@ -2,6 +2,8 @@
 # `phrases` are replaced wherever they appear; `messages` are whole lines with {fields}.
 
 phrases = [
+  "usage: standup [DAYS]",
+  "standup: no git email; set one with: git config --global user.email you@example.com",
   "tunnel: ssh is not installed (openssh-client)",
   "no message; tunnel needs a key or ssh-agent for the host (ssh-copy-id HOST)",
   "http: no request sent yet in this shell",
@@ -176,6 +178,7 @@ phrases = [
 ]
 
 messages = [
+  "standup: no commits since {day}",
   "tunnel: port {port} is taken, using {local}",
   "tunnel: ssh to {host} ended: {reason}",
   "tunnel {id}: ssh to {host} ended: {reason}",
@@ -516,6 +519,7 @@ messages = [
 
 # Whole lines only: titles, labels and the descriptions of `help`.
 whole = [
+  "Lists your commits (those of each repository's git user.email) since the last working day, in the repositories of proj and the one you are in, grouped by project. standup 7 looks at the last 7 days. Piped, one commit a line: project, hash, date and subject, separated by tabs.",
   "Looks for the regex PATTERN in the files of FOLDER (the current one by default): in a git repository the files git lists, so .gitignore is followed; elsewhere every file below, hidden folders left out. Binary files are skipped. At a terminal the matches are listed with the lines around each beside them, and Enter opens $VISUAL or $EDITOR on that line; piped, prints file:line:text. -i ignores case. Stops at 2000 matches. Exits 1 with no match and 2 with a bad pattern.",
   "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]",
   "no tunnels open",

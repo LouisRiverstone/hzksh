@@ -2,6 +2,8 @@
 name = "italiano"
 
 [phrases]
+"usage: standup [DAYS]" = "uso: standup [GIORNI]"
+"standup: no git email; set one with: git config --global user.email you@example.com" = "standup: nessuna email git; impostala con: git config --global user.email tu@esempio.com"
 "tunnel: ssh is not installed (openssh-client)" = "tunnel: ssh non è installato (openssh-client)"
 "no message; tunnel needs a key or ssh-agent for the host (ssh-copy-id HOST)" = "nessun messaggio; tunnel ha bisogno di una chiave o di ssh-agent per l'host (ssh-copy-id HOST)"
 "http: no request sent yet in this shell" = "http: nessuna richiesta ancora inviata in questa shell"
@@ -175,6 +177,7 @@ name = "italiano"
 "the Windows GPU, through WSL (dxg)" = "la GPU di Windows, tramite WSL (dxg)"
 
 [messages]
+"standup: no commits since {day}" = "standup: nessun commit dal {day}"
 "tunnel: port {port} is taken, using {local}" = "tunnel: la porta {port} è occupata, uso {local}"
 "tunnel: ssh to {host} ended: {reason}" = "tunnel: l'ssh verso {host} è terminato: {reason}"
 "tunnel {id}: ssh to {host} ended: {reason}" = "tunnel {id}: l'ssh verso {host} è terminato: {reason}"
@@ -513,6 +516,7 @@ name = "italiano"
 "hzksh mcp is set up in {tools}" = "hzksh mcp è configurato in {tools}"
 
 [whole]
+"Lists your commits (those of each repository's git user.email) since the last working day, in the repositories of proj and the one you are in, grouped by project. standup 7 looks at the last 7 days. Piped, one commit a line: project, hash, date and subject, separated by tabs." = "Elenca i tuoi commit (quelli dello user.email di git di ogni repository) dall'ultimo giorno lavorativo, nei repository di proj e in quello attuale, raggruppati per progetto. standup 7 guarda gli ultimi 7 giorni. In una pipe, un commit per riga: progetto, hash, data e oggetto, separati da tabulazioni."
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "uso: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
 "no tunnels open" = "nessun tunnel aperto"
 "kept after exit" = "resta dopo l'uscita"
