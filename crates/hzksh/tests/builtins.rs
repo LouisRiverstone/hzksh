@@ -96,6 +96,12 @@ fn a_huge_stack_index_is_out_of_range() {
 }
 
 #[test]
+fn a_piped_directory_stack_has_no_color() {
+    let source = "cd /; pushd /tmp >/dev/null; dirs | cat; dirs -v | cat; popd | cat";
+    assert_eq!(out(source), "/tmp /\n 0  /tmp\n 1  /\n/\n");
+}
+
+#[test]
 fn statuses_are_one_byte() {
     assert_eq!(out("f(){ return 256; }; f; echo $?"), "0\n");
     assert_eq!(out("f(){ return -1; }; f; echo $?"), "255\n");

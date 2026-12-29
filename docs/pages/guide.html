@@ -415,6 +415,11 @@ A directory really called <code>@api</code> in the current one still wins.
 Marks are kept in <code>~/.local/share/hzksh/marks.toml</code>. To list a
 directory when you enter it, set <code>list = true</code> under
 <code>[cd]</code>.</p>
+<p>In a terminal, <code>marks</code> shows the names and the
+<code>(missing)</code> note in the theme's colors. <code>dirs</code>,
+<code>pushd</code> and <code>popd</code> make the current directory stand out,
+and <code>dirs -v</code> dims the numbers. Into a pipe or a file, or with
+<code>NO_COLOR</code> set, the output is plain.</p>
 
 <h3 id="scratch">Scratch folders and going up</h3>
 <pre><code>scratch                        # a new empty folder, and you are in it

@@ -3,6 +3,8 @@
 
 use std::io::Write;
 
+use hzksh_api::ui::{Colors, Role};
+
 use super::io_error;
 use crate::ShellError;
 use crate::exec::redirect::StdIo;
@@ -47,15 +49,29 @@ pub fn list(shell: &mut Shell, _: &[String], io: &mut StdIo) -> Result<i32, Shel
         .map(|(name, _)| name.chars().count() + 1)
         .max()
         .unwrap_or(0);
+    let color = io.tty() && crate::error::no_color_unset();
+    let colors = Colors::new(&*shell, color);
     for (name, dir) in saved {
         let shown = crate::config_check::tilde(&dir, home.as_deref());
-        let gone = match dir.is_dir() {
-            true => String::new(),
-            false => format!("  {}", crate::i18n::tr("(missing)")),
-        };
-        writeln!(io.stdout, "{:<width$}  {shown}{gone}", format!("@{name}")).map_err(io_error)?;
+        let text = line(&name, &shown, !dir.is_dir(), width, &colors);
+        writeln!(io.stdout, "{text}").map_err(io_error)?;
     }
     Ok(0)
+}
+
+/// One line of `marks`. The padding stays outside the color, so the columns
+/// line up with it and without it.
+fn line(name: &str, shown: &str, gone: bool, width: usize, colors: &Colors) -> String {
+    let at = format!("@{name}");
+    let pad = " ".repeat(width.saturating_sub(at.chars().count()));
+    let gone = match gone {
+        true => format!(
+            "  {}",
+            colors.paint(Role::Error, &crate::i18n::tr("(missing)"))
+        ),
+        false => String::new(),
+    };
+    format!("{}{pad}  {shown}{gone}", colors.paint(Role::Accent, &at))
 }
 
 /// `unmark NAME...`
@@ -82,4 +98,45 @@ pub fn unmark(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, 
         Ok(())
     })?;
     Ok(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn plain(text: &str) -> String {
+        text.split("\x1b[")
+            .enumerate()
+            .map(|(i, part)| match i {
+                0 => part,
+                _ => part.split_once('m').map_or(part, |(_, rest)| rest),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_line_without_color_is_padded_and_bare() {
+        let colors = Colors::default();
+        let missing = crate::i18n::tr("(missing)");
+        assert_eq!(line("api", "~/api", false, 7, &colors), "@api     ~/api");
+        assert_eq!(
+            line("api", "~/api", true, 4, &colors),
+            format!("@api  ~/api  {missing}")
+        );
+    }
+
+    #[test]
+    fn color_keeps_the_text_and_the_columns() {
+        let colors = Colors::fallback();
+        for gone in [false, true] {
+            let painted = line("api", "~/api", gone, 7, &colors);
+            assert_eq!(
+                plain(&painted),
+                line("api", "~/api", gone, 7, &Colors::default())
+            );
+            assert!(painted.starts_with(&colors.paint(Role::Accent, "@api")));
+            let missing = colors.paint(Role::Error, &crate::i18n::tr("(missing)"));
+            assert_eq!(painted.ends_with(&missing), gone);
+        }
+    }
 }
