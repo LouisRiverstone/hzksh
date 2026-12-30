@@ -23,7 +23,9 @@ use nix::unistd::{ForkResult, Pid, fork, setpgid};
 
 use crate::ShellError;
 use crate::parse::arith::ARITH_ERROR;
-use crate::parse::ast::{AndOr, Command, Connector, Pipeline, Program, SimpleCommand};
+use crate::parse::ast::{
+    AndOr, Command, Connector, Pipeline, Program, RedirectKind, SimpleCommand,
+};
 use crate::parse::expand::{ExpandEnv, expand_command, expand_joined};
 use crate::parse::parse;
 use crate::shell::{Builtin, InProcess, Shell};
@@ -1084,11 +1086,16 @@ fn prepare(
         let args = expand_command(&command.words, &mut expander)?;
         let mut arrays = Vec::new();
         for assignment in &command.arrays {
-            arrays.push(expand_assignment(assignment, &mut expander)?);
+            arrays.push(expand_assignment(assignment, &mut expander).map_err(not_fatal)?);
         }
         let mut redirects = Vec::new();
         for redirect in &command.redirects {
-            let target = expand_joined(&redirect.target, &mut expander)?;
+            let target = expand_joined(&redirect.target, &mut expander).map_err(|error| {
+                match redirect.kind {
+                    RedirectKind::HereDoc | RedirectKind::HereString => not_fatal(error),
+                    _ => error,
+                }
+            })?;
             redirects.push((redirect.fd, redirect.kind, target, redirect.var.clone()));
         }
         Ok((done, assignments, args, redirects, arrays))
@@ -1432,6 +1439,21 @@ pub(crate) fn exit_code(status: std::process::ExitStatus) -> i32 {
     128 + status.signal().unwrap_or(0)
 }
 
+/// An arithmetic error that fails the command without stopping the script,
+/// also in posix mode: in an array assignment, a here-document or a
+/// here-string.
+const ARITH_NOT_FATAL: &str = "ARITH_NOT_FATAL";
+
+fn not_fatal(error: ShellError) -> ShellError {
+    match error.code {
+        ARITH_ERROR => ShellError {
+            code: ARITH_NOT_FATAL,
+            ..error
+        },
+        _ => error,
+    }
+}
+
 fn status_of(error: &ShellError) -> i32 {
     match error.code {
         CMD_NOT_FOUND => STATUS_NOT_FOUND,
@@ -1624,11 +1646,14 @@ fn run_stages(shell: &mut Shell, commands: &[Command], base: &Streams) -> i32 {
         let state = match prepare(shell, simple, stage_streams) {
             Err((error, streams)) => {
                 report(&streams.0[2], &error);
-                // A script stops at an unset variable (`set -u`), at an
-                // assignment to a readonly one and at an arithmetic error,
-                // which in a pipeline only fails that stage.
+                // A script stops at an unset variable (`set -u`) and at an
+                // assignment to a readonly one. In posix mode it also stops
+                // at an arithmetic error in a word or a file name, which in
+                // a pipeline only fails that stage. Without posix mode the
+                // script goes on, as it does where only the rest of the
+                // line is dropped.
                 let fatal = [crate::parse::expand::VAR_UNBOUND, VAR_READONLY].contains(&error.code)
-                    || (error.code == ARITH_ERROR && !several);
+                    || (error.code == ARITH_ERROR && !several && shell.options.posix);
                 if fatal && shell.job_control.is_none() {
                     shell.exit_requested = Some(STATUS_FAILURE);
                 }
@@ -1903,11 +1928,9 @@ fn finish_in_process(shell: &mut Shell, stage: Stage) -> i32 {
             for assigned in &stage.assignments {
                 if let Err(error) = assign_to(shell, assigned) {
                     report(&stage.streams.0[2], &error);
-                    // A script stops at `r=2` on a readonly `r`, and at
-                    // `n=1/0` on an integer `n`.
-                    if [VAR_READONLY, ARITH_ERROR].contains(&error.code)
-                        && shell.job_control.is_none()
-                    {
+                    // A script stops at `r=2` on a readonly `r`; `n=1/0`
+                    // on an integer `n` and `a[1/0]=1` only fail.
+                    if error.code == VAR_READONLY && shell.job_control.is_none() {
                         shell.exit_requested = Some(STATUS_FAILURE);
                     }
                     return STATUS_FAILURE;
