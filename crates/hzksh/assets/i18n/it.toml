@@ -3,7 +3,6 @@ name = "italiano"
 
 [phrases]
 "usage: dupes [-m SIZE] [FOLDER]" = "uso: dupes [-m DIMENSIONE] [CARTELLA]"
-"Lists the files with the same content below FOLDER (the current one by default), the most space wasted first; only files of the same size are read, compared by SHA-256. Links are not followed, another disk and .git are not entered and a file with two hard links counts once. -m SIZE (bytes, K, M or G) skips smaller files; empty ones never count. Piped, prints only the paths, an empty line between groups. Nothing is deleted." = "Elenca i file con lo stesso contenuto sotto FOLDER (la cartella corrente per impostazione predefinita), prima quello che spreca più spazio; vengono letti solo i file della stessa dimensione, confrontati con SHA-256. I collegamenti non vengono seguiti, non si entra in un altro disco né in .git e un file con due hard link conta una volta. -m SIZE (byte, K, M o G) salta i file più piccoli; quelli vuoti non contano mai. In una pipe mostra solo i percorsi, con una riga vuota tra i gruppi. Nulla viene cancellato."
 "usage: cmd | nums" = "uso: cmd | nums"
 "usage: cmd | freq [-n N]" = "uso: cmd | freq [-n N]"
 "usage: standup [DAYS]" = "uso: standup [GIORNI]"
@@ -527,6 +526,7 @@ name = "italiano"
 "hzksh mcp is set up in {tools}" = "hzksh mcp è configurato in {tools}"
 
 [whole]
+"Lists the files with the same content below FOLDER (the current one by default), the most space wasted first; only files of the same size are read, compared by SHA-256. Links are not followed, another disk and .git are not entered and a file with two hard links counts once. -m SIZE (bytes, K, M or G) skips smaller files; empty ones never count. Piped, prints only the paths, an empty line between groups. Nothing is deleted." = "Elenca i file con lo stesso contenuto sotto FOLDER (la cartella corrente per impostazione predefinita), prima quello che spreca più spazio; vengono letti solo i file della stessa dimensione, confrontati con SHA-256. I collegamenti non vengono seguiti, non si entra in un altro disco né in .git e un file con due hard link conta una volta. -m SIZE (byte, K, M o G) salta i file più piccoli; quelli vuoti non contano mai. In una pipe mostra solo i percorsi, con una riga vuota tra i gruppi. Nulla viene cancellato."
 "Lists your commits (those of each repository's git user.email) since the last working day, in the repositories of proj and the one you are in, grouped by project. standup 7 looks at the last 7 days. Piped, one commit a line: project, hash, date and subject, separated by tabs." = "Elenca i tuoi commit (quelli dello user.email di git di ogni repository) dall'ultimo giorno lavorativo, nei repository di proj e in quello attuale, raggruppati per progetto. standup 7 guarda gli ultimi 7 giorni. In una pipe, un commit per riga: progetto, hash, data e oggetto, separati da tabulazioni."
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "uso: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
 "no tunnels open" = "nessun tunnel aperto"

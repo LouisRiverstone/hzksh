@@ -3,7 +3,6 @@ name = "日本語"
 
 [phrases]
 "usage: dupes [-m SIZE] [FOLDER]" = "使い方: dupes [-m サイズ] [フォルダ]"
-"Lists the files with the same content below FOLDER (the current one by default), the most space wasted first; only files of the same size are read, compared by SHA-256. Links are not followed, another disk and .git are not entered and a file with two hard links counts once. -m SIZE (bytes, K, M or G) skips smaller files; empty ones never count. Piped, prints only the paths, an empty line between groups. Nothing is deleted." = "FOLDER（既定は現在のフォルダ）以下で内容が同じファイルを、無駄な容量が大きい順に一覧します。読み込むのは同じサイズのファイルだけで、SHA-256 で比較します。リンクはたどらず、別のディスクと .git には入らず、ハードリンクが 2 つあるファイルは 1 つと数えます。-m SIZE（バイト、K、M、G）より小さいファイルは除外し、空のファイルは数えません。パイプではパスだけを出力し、グループの間に空行を入れます。何も削除しません。"
 "usage: cmd | nums" = "使い方: cmd | nums"
 "usage: cmd | freq [-n N]" = "使い方: cmd | freq [-n N]"
 "usage: standup [DAYS]" = "使い方: standup [日数]"
@@ -527,6 +526,7 @@ name = "日本語"
 "hzksh mcp is set up in {tools}" = "hzksh mcp は {tools} に設定されています"
 
 [whole]
+"Lists the files with the same content below FOLDER (the current one by default), the most space wasted first; only files of the same size are read, compared by SHA-256. Links are not followed, another disk and .git are not entered and a file with two hard links counts once. -m SIZE (bytes, K, M or G) skips smaller files; empty ones never count. Piped, prints only the paths, an empty line between groups. Nothing is deleted." = "FOLDER（既定は現在のフォルダ）以下で内容が同じファイルを、無駄な容量が大きい順に一覧します。読み込むのは同じサイズのファイルだけで、SHA-256 で比較します。リンクはたどらず、別のディスクと .git には入らず、ハードリンクが 2 つあるファイルは 1 つと数えます。-m SIZE（バイト、K、M、G）より小さいファイルは除外し、空のファイルは数えません。パイプではパスだけを出力し、グループの間に空行を入れます。何も削除しません。"
 "Lists your commits (those of each repository's git user.email) since the last working day, in the repositories of proj and the one you are in, grouped by project. standup 7 looks at the last 7 days. Piped, one commit a line: project, hash, date and subject, separated by tabs." = "proj のリポジトリと現在のリポジトリから、直前の営業日以降の自分のコミット(各リポジトリの git user.email のもの)をプロジェクトごとに表示します。standup 7 は直近 7 日間を対象にします。パイプでは 1 行に 1 コミットで、プロジェクト、ハッシュ、日時、件名をタブ区切りで出力します。"
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "使い方: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
 "no tunnels open" = "開いているトンネルはありません"
