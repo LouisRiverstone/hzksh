@@ -1701,3 +1701,21 @@ fn lengths_of_arrays_and_arguments() {
         ("0 0 0\n".to_owned(), 0)
     );
 }
+
+#[test]
+fn appending_to_a_variable() {
+    let source = "s=ab; s+=cd; declare -l l=A; l+=B; a=(x y); a+=z; declare -i n=1; n+=2; \
+                  echo $s $l ${a[*]} $n; \
+                  s=ab; f() { local s=q; s+=w; echo $s; }; f; echo $s; \
+                  export e=1; e+=2; env | grep '^e='; \
+                  t=a; declare -n ref=t; ref+=b; echo $t; unset u; u+=x; echo $u; \
+                  SECONDS+=1; PWD+=x; RANDOM+=1; (s+=sub; echo $s); echo $s";
+    assert_eq!(
+        hzksh(source),
+        (
+            "abcd ab xz y 3\nqw\nab\ne=12\nab\nx\nabsub\nab\n".to_owned(),
+            0
+        )
+    );
+    assert_eq!(hzksh("readonly r=1; r+=x; echo after"), (String::new(), 1));
+}
