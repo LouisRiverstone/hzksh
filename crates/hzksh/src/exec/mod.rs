@@ -537,6 +537,10 @@ pub fn assign_to(shell: &mut Shell, assigned: &Assigned) -> Result<(), ShellErro
     match (&assigned.index, &assigned.value) {
         (None, Assignment::Text(value)) if !assigned.append => assign(shell, name, value),
         (None, Assignment::Text(value)) => {
+            // The common case grows the value where it is.
+            if !integer && !Shell::is_computed(name) && shell.vars.append(name, value) {
+                return Ok(());
+            }
             let current = shell.var(name).unwrap_or_default();
             let joined = match integer {
                 true => integer_value(shell, Some(&current), value)?,

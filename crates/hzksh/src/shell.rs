@@ -206,6 +206,22 @@ impl Vars {
         }
     }
 
+    /// `name+=suffix` in place, without copying the value. False, and
+    /// nothing changes, when the new value is not just the old one plus
+    /// `suffix`: unset, readonly, `declare -l`/`-u` or an array.
+    pub fn append(&mut self, name: &str, suffix: &str) -> bool {
+        let name = self.target(name).into_owned();
+        let Some(var) = self.map.get_mut(&name) else {
+            return false;
+        };
+        if var.readonly || var.case.is_some() || var.array.is_some() {
+            return false;
+        }
+        var.value.push_str(suffix);
+        self.note_assigned(&name);
+        true
+    }
+
     /// The variable that carries `export -f name` to child processes, in
     /// the form bash reads too.
     pub fn function_var(name: &str) -> String {
@@ -854,6 +870,38 @@ impl Shell {
         }
     }
 
+    /// Whether `var` works out `name` instead of reading the stored
+    /// variable. Keep in step with `var`.
+    pub fn is_computed(name: &str) -> bool {
+        name.parse::<usize>().is_ok()
+            || matches!(
+                name,
+                "?" | "$"
+                    | "0"
+                    | "#"
+                    | "@"
+                    | "*"
+                    | "!"
+                    | "-"
+                    | "HZKSH_PID"
+                    | "BASHPID"
+                    | "PWD"
+                    | "RANDOM"
+                    | "SRANDOM"
+                    | "SECONDS"
+                    | "HISTCMD"
+                    | "PPID"
+                    | "LINENO"
+                    | "EPOCHSECONDS"
+                    | "EPOCHREALTIME"
+                    | "HZKSH_SUBSHELL"
+                    | "BASH_SUBSHELL"
+                    | "FUNCNAME"
+                    | "BASH_SOURCE"
+                    | "BASH_LINENO"
+            )
+    }
+
     pub fn var(&self, name: &str) -> Option<String> {
         if let Ok(index) = name.parse::<usize>()
             && index > 0
@@ -1215,5 +1263,35 @@ impl hzksh_api::Shell for Shell {
 
     fn run(&mut self, line: &str) -> i32 {
         crate::exec::run_line(self, line)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn append_only_grows_a_plain_variable() {
+        let mut vars = Vars::default();
+        assert!(!vars.append("unset", "x"));
+        assert!(vars.get_var("unset").is_none());
+        vars.set("s", "ab");
+        assert!(vars.append("s", "cd"));
+        assert_eq!(vars.get("s"), Some("abcd"));
+        vars.set("r", "1");
+        vars.attributes("r").readonly = true;
+        vars.set("l", "a");
+        vars.attributes("l").case = Some(LetterCase::Lower);
+        vars.set_element("a", "0", "x");
+        vars.attributes("a").array = Some(Array::Indexed(BTreeMap::new()));
+        for name in ["r", "l", "a"] {
+            let before = vars.get_var(name).cloned();
+            assert!(!vars.append(name, "Z"), "{name}");
+            assert_eq!(vars.get_var(name).cloned(), before);
+        }
+        vars.set("OPTIND", "1");
+        vars.optind_assigned = false;
+        assert!(vars.append("OPTIND", "1"));
+        assert!(vars.optind_assigned);
     }
 }
