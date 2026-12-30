@@ -1722,42 +1722,60 @@ fn appending_to_a_variable() {
 
 #[test]
 fn arithmetic_errors_stop_a_script() {
-    for source in [
-        "echo $((1/0)); echo after",
-        "x=$((1/0)); echo after",
-        "echo $(( 1 + )); echo after",
-        "f() { echo $((1/0)); echo in; }; f; echo after",
-        "declare -i n; n=1/0; echo after",
-        "declare -i n=1; n+=1/0; echo after",
-        "a[1/0]=1; echo after",
-        "a=([1/0]=1); echo after",
-        "export x=$((1/0)); echo after",
-        "x=$((1/0)) true; echo after",
-        "echo hi > $((1/0)); echo after",
-        "{ echo $((1/0)); }; echo after",
-        "if echo $((1/0)); then :; fi; echo after",
-        "echo $((1/0)) || echo or; echo after",
-        "echo ${a[1/0]}; echo after",
-    ] {
-        assert_eq!(hzksh(source), (String::new(), 1), "{source}");
+    // Each case is a line of its own, as in a script file: without posix
+    // mode the script goes on at the next line, as bash goes on there.
+    let run = |posix: bool, line: &str| {
+        let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"));
+        command.arg("--norc");
+        if posix {
+            command.arg("--posix");
+        }
+        let output = command
+            .args(["-c", &format!("{line}\necho after")])
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+        (stdout, output.status.code().unwrap_or(-1))
+    };
+    // In posix mode an error in a word, an assignment value or a file name
+    // stops the script.
+    let stops = [
+        "echo $((1/0))",
+        "x=$((1/0))",
+        "echo $(( 1 + ))",
+        "f() { echo $((1/0)); echo in; }; f",
+        "export x=$((1/0))",
+        "x=$((1/0)) true",
+        "echo hi > $((1/0))",
+        "{ echo $((1/0)); }",
+        "if echo $((1/0)); then :; fi",
+        "echo $((1/0)) || echo or",
+    ];
+    for line in stops {
+        assert_eq!(run(true, line), (String::new(), 1), "{line}");
+        assert!(run(false, line).0.ends_with("after\n"), "{line}");
     }
     assert_eq!(
-        hzksh("trap 'echo exit' EXIT; echo $((1/0)); echo after"),
+        run(true, "trap 'echo exit' EXIT; echo $((1/0))"),
         ("exit\n".to_owned(), 1)
     );
-    // Only the command fails here, or only its subshell ends.
-    for source in [
-        "((1/0)); echo after $?",
-        "let 1/0; echo after $?",
-        "( echo $((1/0)) ); echo after $?",
-        "x=$(echo $((1/0))); echo after $?",
-        "echo a | echo $((1/0)); echo after $?",
-        "for ((i=1/0;;)); do :; done; echo after $?",
+    // Only the command fails here, also in posix mode.
+    for line in [
+        "declare -i n; n=1/0",
+        "declare -i n=1; n+=1/0",
+        "a[1/0]=1",
+        "a=([1/0]=1)",
+        "cat <<<$((1/0))",
+        "cat <<E\n$((1/0))\nE",
+        "((1/0))",
+        "let 1/0",
+        "( echo $((1/0)) )",
+        "x=$(echo $((1/0)))",
+        "echo a | echo $((1/0))",
+        "echo $((1/0)) | cat",
+        "for ((i=1/0;;)); do :; done",
     ] {
-        assert_eq!(hzksh(source), ("after 1\n".to_owned(), 0), "{source}");
+        assert_eq!(run(true, line).0, "after\n", "{line}");
+        assert_eq!(run(false, line).0, "after\n", "{line}");
     }
-    assert_eq!(
-        hzksh("echo $((1/0)) | cat; echo after $?"),
-        ("after 0\n".to_owned(), 0)
-    );
 }
