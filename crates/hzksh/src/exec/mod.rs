@@ -22,6 +22,7 @@ use nix::sys::wait::{WaitStatus, waitpid};
 use nix::unistd::{ForkResult, Pid, fork, setpgid};
 
 use crate::ShellError;
+use crate::parse::arith::ARITH_ERROR;
 use crate::parse::ast::{AndOr, Command, Connector, Pipeline, Program, SimpleCommand};
 use crate::parse::expand::{ExpandEnv, expand_command, expand_joined};
 use crate::parse::parse;
@@ -1623,10 +1624,12 @@ fn run_stages(shell: &mut Shell, commands: &[Command], base: &Streams) -> i32 {
         let state = match prepare(shell, simple, stage_streams) {
             Err((error, streams)) => {
                 report(&streams.0[2], &error);
-                // `set -u`: a script stops at an unset variable, and at an
-                // assignment to a readonly one.
-                let fatal = [crate::parse::expand::VAR_UNBOUND, VAR_READONLY];
-                if fatal.contains(&error.code) && shell.job_control.is_none() {
+                // A script stops at an unset variable (`set -u`), at an
+                // assignment to a readonly one and at an arithmetic error,
+                // which in a pipeline only fails that stage.
+                let fatal = [crate::parse::expand::VAR_UNBOUND, VAR_READONLY].contains(&error.code)
+                    || (error.code == ARITH_ERROR && !several);
+                if fatal && shell.job_control.is_none() {
                     shell.exit_requested = Some(STATUS_FAILURE);
                 }
                 Running::Done(status_of(&error))
@@ -1900,8 +1903,11 @@ fn finish_in_process(shell: &mut Shell, stage: Stage) -> i32 {
             for assigned in &stage.assignments {
                 if let Err(error) = assign_to(shell, assigned) {
                     report(&stage.streams.0[2], &error);
-                    // A script stops at `r=2` on a readonly `r`.
-                    if error.code == VAR_READONLY && shell.job_control.is_none() {
+                    // A script stops at `r=2` on a readonly `r`, and at
+                    // `n=1/0` on an integer `n`.
+                    if [VAR_READONLY, ARITH_ERROR].contains(&error.code)
+                        && shell.job_control.is_none()
+                    {
                         shell.exit_requested = Some(STATUS_FAILURE);
                     }
                     return STATUS_FAILURE;

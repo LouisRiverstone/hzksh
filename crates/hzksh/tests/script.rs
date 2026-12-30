@@ -1719,3 +1719,45 @@ fn appending_to_a_variable() {
     );
     assert_eq!(hzksh("readonly r=1; r+=x; echo after"), (String::new(), 1));
 }
+
+#[test]
+fn arithmetic_errors_stop_a_script() {
+    for source in [
+        "echo $((1/0)); echo after",
+        "x=$((1/0)); echo after",
+        "echo $(( 1 + )); echo after",
+        "f() { echo $((1/0)); echo in; }; f; echo after",
+        "declare -i n; n=1/0; echo after",
+        "declare -i n=1; n+=1/0; echo after",
+        "a[1/0]=1; echo after",
+        "a=([1/0]=1); echo after",
+        "export x=$((1/0)); echo after",
+        "x=$((1/0)) true; echo after",
+        "echo hi > $((1/0)); echo after",
+        "{ echo $((1/0)); }; echo after",
+        "if echo $((1/0)); then :; fi; echo after",
+        "echo $((1/0)) || echo or; echo after",
+        "echo ${a[1/0]}; echo after",
+    ] {
+        assert_eq!(hzksh(source), (String::new(), 1), "{source}");
+    }
+    assert_eq!(
+        hzksh("trap 'echo exit' EXIT; echo $((1/0)); echo after"),
+        ("exit\n".to_owned(), 1)
+    );
+    // Only the command fails here, or only its subshell ends.
+    for source in [
+        "((1/0)); echo after $?",
+        "let 1/0; echo after $?",
+        "( echo $((1/0)) ); echo after $?",
+        "x=$(echo $((1/0))); echo after $?",
+        "echo a | echo $((1/0)); echo after $?",
+        "for ((i=1/0;;)); do :; done; echo after $?",
+    ] {
+        assert_eq!(hzksh(source), ("after 1\n".to_owned(), 0), "{source}");
+    }
+    assert_eq!(
+        hzksh("echo $((1/0)) | cat; echo after $?"),
+        ("after 0\n".to_owned(), 0)
+    );
+}
