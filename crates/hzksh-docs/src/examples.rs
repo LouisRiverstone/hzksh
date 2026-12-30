@@ -57,6 +57,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("disks", "disks"),
     ("net", "net --public"),
     ("sizes", "sizes ~/projects"),
+    ("dupes", "dupes ~/Downloads"),
     ("new", "new deploy.sh Dockerfile"),
     ("scratch", "scratch keep ~/projects/demo"),
     ("up", "up src"),

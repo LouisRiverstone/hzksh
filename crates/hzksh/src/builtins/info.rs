@@ -169,6 +169,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Shows what takes the space in FOLDER (the current one by default), biggest first, measured on disk in parallel as hzksh clean measures: links are not followed and another disk is not entered. Enter goes into a folder, Backspace back up, Del moves the selected item to the trash after asking: only below HOME, and never what [clean] keep holds. Piped, prints the sizes.",
     ),
     (
+        "dupes",
+        "dupes [-m SIZE] [FOLDER]",
+        "Lists the files with the same content below FOLDER (the current one by default), the most space wasted first; only files of the same size are read, compared by SHA-256. Links are not followed, another disk and .git are not entered and a file with two hard links counts once. -m SIZE (bytes, K, M or G) skips smaller files; empty ones never count. Piped, prints only the paths, an empty line between groups. Nothing is deleted.",
+    ),
+    (
         "trash",
         "trash FILE... | list | restore NAME... | empty",
         "Moves files to the desktop's trash, lists it, puts them back or empties it.",

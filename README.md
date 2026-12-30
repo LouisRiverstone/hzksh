@@ -381,7 +381,9 @@ In a terminal, Tab marks what to free and it asks before running anything;
 build folders of projects go to the shell's trash. `sizes [FOLDER]` shows
 what takes the space in one folder, biggest first, measured the same way:
 Enter goes in, Backspace back up, Del moves an item to the trash after
-asking (only below HOME, never what `[clean] keep` holds).
+asking (only below HOME, never what `[clean] keep` holds). `dupes [FOLDER]`
+lists the files with the same content, the most space wasted first (`-m 1M`
+skips small ones); it never deletes.
 
 After an update renames a config key, the old name keeps working with a note
 at startup; `hzksh config migrate` rewrites it under the new name, keeping

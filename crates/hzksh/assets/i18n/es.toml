@@ -2,6 +2,7 @@
 name = "español"
 
 [phrases]
+"usage: dupes [-m SIZE] [FOLDER]" = "uso: dupes [-m TAMAÑO] [CARPETA]"
 "usage: cmd | nums" = "uso: cmd | nums"
 "usage: cmd | freq [-n N]" = "uso: cmd | freq [-n N]"
 "usage: standup [DAYS]" = "uso: standup [DÍAS]"
@@ -179,6 +180,12 @@ name = "español"
 "the Windows GPU, through WSL (dxg)" = "la GPU de Windows, a través de WSL (dxg)"
 
 [messages]
+"dupes: {path} is not a folder" = "dupes: {path} no es una carpeta"
+"dupes: files that could not be read, skipped: {count}" = "dupes: archivos que no se pudieron leer, omitidos: {count}"
+"checking {count} files…" = "comprobando {count} archivos…"
+"{size} in extra copies" = "{size} en copias de más"
+"1 group, {size} can be freed" = "1 grupo, se pueden liberar {size}"
+"{count} groups, {size} can be freed" = "{count} grupos, se pueden liberar {size}"
 "nums: lines without a number, skipped: {count}" = "nums: líneas sin número, ignoradas: {count}"
 "standup: no commits since {day}" = "standup: ningún commit desde {day}"
 "tunnel: port {port} is taken, using {local}" = "tunnel: el puerto {port} está ocupado, usando {local}"
@@ -519,6 +526,7 @@ name = "español"
 "hzksh mcp is set up in {tools}" = "hzksh mcp está configurado en {tools}"
 
 [whole]
+"Lists the files with the same content below FOLDER (the current one by default), the most space wasted first; only files of the same size are read, compared by SHA-256. Links are not followed, another disk and .git are not entered and a file with two hard links counts once. -m SIZE (bytes, K, M or G) skips smaller files; empty ones never count. Piped, prints only the paths, an empty line between groups. Nothing is deleted." = "Lista los archivos con el mismo contenido dentro de FOLDER (la carpeta actual por defecto), primero lo que más espacio desperdicia; solo se leen los archivos del mismo tamaño, comparados por SHA-256. No se siguen los enlaces, no se entra en otro disco ni en .git y un archivo con dos enlaces duros cuenta una vez. -m SIZE (bytes, K, M o G) omite los archivos menores; los vacíos nunca cuentan. En una tubería, muestra solo las rutas, con una línea vacía entre grupos. No se borra nada."
 "Lists your commits (those of each repository's git user.email) since the last working day, in the repositories of proj and the one you are in, grouped by project. standup 7 looks at the last 7 days. Piped, one commit a line: project, hash, date and subject, separated by tabs." = "Lista sus commits (los del user.email de git de cada repositorio) desde el último día hábil, en los repositorios de proj y en el actual, agrupados por proyecto. standup 7 mira los últimos 7 días. En una tubería, un commit por línea: proyecto, hash, fecha y asunto, separados por tabuladores."
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "uso: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
 "no tunnels open" = "no hay túneles abiertos"

@@ -2,6 +2,7 @@
 name = "Deutsch"
 
 [phrases]
+"usage: dupes [-m SIZE] [FOLDER]" = "Aufruf: dupes [-m GRÖSSE] [ORDNER]"
 "usage: cmd | nums" = "Aufruf: cmd | nums"
 "usage: cmd | freq [-n N]" = "Aufruf: cmd | freq [-n N]"
 "usage: standup [DAYS]" = "Aufruf: standup [TAGE]"
@@ -179,6 +180,12 @@ name = "Deutsch"
 "the Windows GPU, through WSL (dxg)" = "die GPU von Windows, über WSL (dxg)"
 
 [messages]
+"dupes: {path} is not a folder" = "dupes: {path} ist kein Ordner"
+"dupes: files that could not be read, skipped: {count}" = "dupes: nicht lesbare Dateien, übersprungen: {count}"
+"checking {count} files…" = "{count} Dateien werden geprüft…"
+"{size} in extra copies" = "{size} in überzähligen Kopien"
+"1 group, {size} can be freed" = "1 Gruppe, {size} können freigegeben werden"
+"{count} groups, {size} can be freed" = "{count} Gruppen, {size} können freigegeben werden"
 "nums: lines without a number, skipped: {count}" = "nums: Zeilen ohne Zahl, übersprungen: {count}"
 "standup: no commits since {day}" = "standup: keine Commits seit {day}"
 "tunnel: port {port} is taken, using {local}" = "tunnel: Port {port} ist belegt, nehme {local}"
@@ -519,6 +526,7 @@ name = "Deutsch"
 "hzksh mcp is set up in {tools}" = "hzksh mcp ist eingerichtet in {tools}"
 
 [whole]
+"Lists the files with the same content below FOLDER (the current one by default), the most space wasted first; only files of the same size are read, compared by SHA-256. Links are not followed, another disk and .git are not entered and a file with two hard links counts once. -m SIZE (bytes, K, M or G) skips smaller files; empty ones never count. Piped, prints only the paths, an empty line between groups. Nothing is deleted." = "Listet die Dateien mit gleichem Inhalt unter FOLDER auf (standardmäßig der aktuelle Ordner), den größten verschwendeten Platz zuerst; nur Dateien gleicher Größe werden gelesen und per SHA-256 verglichen. Links wird nicht gefolgt, andere Laufwerke und .git werden nicht betreten, und eine Datei mit zwei harten Links zählt einmal. -m SIZE (Bytes, K, M oder G) überspringt kleinere Dateien; leere zählen nie. In einer Pipe werden nur die Pfade ausgegeben, mit einer Leerzeile zwischen den Gruppen. Nichts wird gelöscht."
 "Lists your commits (those of each repository's git user.email) since the last working day, in the repositories of proj and the one you are in, grouped by project. standup 7 looks at the last 7 days. Piped, one commit a line: project, hash, date and subject, separated by tabs." = "Listet deine Commits (die der git-user.email jedes Repositorys) seit dem letzten Arbeitstag, in den Repositorys von proj und dem aktuellen, nach Projekt gruppiert. standup 7 nimmt die letzten 7 Tage. In einer Pipe ein Commit pro Zeile: Projekt, Hash, Datum und Betreff, durch Tabulatoren getrennt."
 "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]" = "Aufruf: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]"
 "no tunnels open" = "keine Tunnel offen"

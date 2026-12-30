@@ -941,6 +941,32 @@ fn freq_counts_equal_lines() {
 }
 
 #[test]
+fn dupes_lists_files_with_the_same_content() {
+    let dir = scratch("dupes");
+    std::fs::create_dir_all(dir.join("in/sub")).unwrap();
+    std::fs::create_dir_all(dir.join("alone")).unwrap();
+    std::fs::write(dir.join("in/a"), "same").unwrap();
+    std::fs::write(dir.join("in/sub/b"), "same").unwrap();
+    std::fs::write(dir.join("alone/c"), "same").unwrap();
+    let listed = |source: &str| {
+        let output = run(&dir, source);
+        let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+        (stdout, output.status.code())
+    };
+    assert_eq!(
+        listed("dupes in"),
+        ("in/a\nin/sub/b\n".to_string(), Some(0))
+    );
+    assert_eq!(listed("cd in; dupes"), ("a\nsub/b\n".to_string(), Some(0)));
+    assert_eq!(listed("dupes alone"), (String::new(), Some(1)));
+    assert_eq!(listed("dupes -x"), (String::new(), Some(2)));
+    let missing = run(&dir, "dupes nowhere");
+    assert_eq!(missing.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("is not a folder"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn nums_summarizes_the_numbers() {
     let (out, status) = hzksh("printf '1\\n2\\nx\\n3\\n' | nums 2>&1");
     assert_eq!(status, 0, "{out}");
