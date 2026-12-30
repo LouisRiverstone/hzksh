@@ -1656,3 +1656,31 @@ fn printed_definitions_stay_plain_off_a_terminal() {
     );
     assert!(out.contains(line) && !out.contains('\x1b'), "{out:?}");
 }
+
+#[test]
+fn redirected_builtins_read_and_write_what_they_were_given() {
+    let file = std::env::temp_dir().join(format!("hzksh-fd-views-{}", std::process::id()));
+    let _ = std::fs::remove_file(&file);
+    let source = format!(
+        "printf '1\\n2\\n' > {f}; while read -r l; do echo \"$l\"; done < {f}; \
+         while read -r l; do echo \"$l\"; done < {f} | cat; \
+         {{ exec echo block; }} > {f}; echo no",
+        f = file.display()
+    );
+    assert_eq!(hzksh(&source), ("1\n2\n1\n2\n".to_owned(), 0));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "block\n");
+    std::fs::remove_file(file).unwrap();
+}
+
+#[test]
+fn builtin_write_errors_still_fail_the_command() {
+    assert_eq!(
+        hzksh("echo a 2>/dev/null >/dev/full; echo $?; printf a 2>/dev/null >/dev/full; echo $?").0,
+        "1\n1\n"
+    );
+    // A reader that leaves early ends the writing side quietly.
+    assert_eq!(
+        hzksh("for ((i=0;i<20000;i++)); do echo $i; done 2>/dev/null | head -n 1").0,
+        "0\n"
+    );
+}

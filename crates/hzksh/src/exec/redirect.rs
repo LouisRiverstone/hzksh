@@ -354,17 +354,20 @@ fn open_for_write(path: &Path, append: bool) -> io::Result<File> {
 /// Streams of a builtin running inside the shell process.
 /// The shell's own fd 0, read without the buffer of `io::stdin()`: what a
 /// builtin does not read stays for the next command (`read` in a loop).
-/// One of the shell's own streams (0, 1 or 2), used directly instead of
-/// through `io::stdin()` / `io::stdout()` / `io::stderr()`. Those hold
+/// A descriptor borrowed by number. For the shell's own streams (0, 1 and 2)
+/// it is used instead of `io::stdin()` / `io::stdout()` / `io::stderr()`,
+/// which hold
 /// process-wide locks: a subshell forked while another thread held one
 /// would wait on it forever, since the owner does not exist in the child.
+/// [`StdIo`] also views the descriptors its `streams` own this way.
 pub struct ShellFd(pub i32);
 
 impl ShellFd {
     fn file(&self) -> std::mem::ManuallyDrop<File> {
         use std::os::fd::FromRawFd;
-        // SAFETY: fds 0-2 stay open for the whole life of the shell, and
-        // ManuallyDrop keeps this File from closing them.
+        // SAFETY: 0-2 stay open for the whole life of the shell. Any other
+        // number belongs to the `StdIo::streams` next to this view, which is
+        // dropped after it. ManuallyDrop keeps this File from closing it.
         std::mem::ManuallyDrop::new(unsafe { File::from_raw_fd(self.0) })
     }
 }
@@ -384,6 +387,9 @@ impl Write for ShellFd {
     }
 }
 
+/// Fields drop in this order: the views go before `streams`, which owns the
+/// descriptors they use. Only `exec cmd` takes `streams` from a live `StdIo`,
+/// after flushing and without writing to it again.
 pub struct StdIo {
     pub stdin: Box<dyn Read>,
     pub stdout: Box<dyn Write>,
@@ -395,28 +401,27 @@ pub struct StdIo {
 
 impl StdIo {
     pub fn from_streams(streams: Streams) -> Self {
-        let copy = streams.try_clone().unwrap_or_else(|_| Streams::inherit());
-        let [stdin, stdout, stderr] = streams.0;
-        let stdin: Box<dyn Read> = match stdin {
+        let view = |fd: &OwnedFd| ShellFd(fd.as_raw_fd());
+        let stdin: Box<dyn Read> = match &streams.0[0] {
             Io::Inherit => Box::new(ShellFd(0)),
-            Io::Fd(fd) => Box::new(File::from(fd)),
+            Io::Fd(fd) => Box::new(view(fd)),
         };
         // Line-buffered like `io::stdout()`: a line goes out in one write,
         // and the rest when the builtin's StdIo is dropped.
-        let stdout: Box<dyn Write> = match stdout {
+        let stdout: Box<dyn Write> = match &streams.0[1] {
             Io::Inherit => Box::new(RawOut::new(io::LineWriter::new(ShellFd(1)))),
-            Io::Fd(fd) => Box::new(RawOut::new(File::from(fd))),
+            Io::Fd(fd) => Box::new(RawOut::new(view(fd))),
         };
-        let stderr: Box<dyn Write> = match stderr {
+        let stderr: Box<dyn Write> = match &streams.0[2] {
             // Unbuffered like `io::stderr()`: `read -p` prompts show at once.
             Io::Inherit => Box::new(RawOut::new(ShellFd(2))),
-            Io::Fd(fd) => Box::new(RawOut::new(File::from(fd))),
+            Io::Fd(fd) => Box::new(RawOut::new(view(fd))),
         };
         StdIo {
             stdin,
             stdout,
             stderr,
-            streams: copy,
+            streams,
         }
     }
 

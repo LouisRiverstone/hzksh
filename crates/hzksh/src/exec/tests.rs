@@ -374,3 +374,22 @@ fn redirected_blocks_pass_their_descriptors_to_each_command() {
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn builtins_use_the_descriptors_they_were_given() {
+    let dir = temp_dir("fd-views");
+    let mut shell = language_shell();
+    let file = dir.join("f").display().to_string();
+    run_line(&mut shell, &format!("{{ echo a; printf b; }} > {file}"));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "a\nb");
+    assert_eq!(
+        out(&mut shell, &format!("{{ read l; echo $l; }} < {file}")),
+        "a\n"
+    );
+    assert_eq!(out(&mut shell, "printf 'a\\nb\\n' | count"), "2\n");
+    // `exec cmd` takes the streams of its `StdIo` away.
+    assert_eq!(out(&mut shell, "x=$(exec echo hi); echo $x"), "hi\n");
+    run_line(&mut shell, &format!("(exec echo sub) > {file}"));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "sub\n");
+    std::fs::remove_dir_all(dir).unwrap();
+}
