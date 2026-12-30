@@ -306,7 +306,7 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
     (
         "test",
         "test expr / [ expr ]",
-        "Checks files (-f -d -e -r -w -x...), strings (-z -n = !=), numbers (-eq -lt...) and variables (-v).",
+        "Checks files (-f -d -e -r -w -x...), strings (-z -n = !=), numbers (-eq -lt...), variables (-v) and set options (-o).",
     ),
     (
         "source",

@@ -61,6 +61,12 @@ const CASES: &[&str] = &[
     r#"x='b*'; [ -n "$(echo $x)" ] && echo $x"#,
     r#"echo a \
 b"#,
+    r#"set -e; [ -o errexit ] && echo on; set -o pipefail; test -o pipefail && echo pf"#,
+    r#"[ ! -o noglob ] && echo off; [ -o nosuchopt ]; echo $?; [ ! -o nosuchopt ]; echo $?"#,
+    r#"set -e; [ -o errexit -a -n x ] && echo a; [ x -a -o errexit ] && echo b; [ -n "" -o -n x ] && echo c"#,
+    r#"for w in -o "-o -o" "-o -o -o" "a -o b" "-o = -o" "x -o -o" "! -o" "-o errexit -a x" "-o errexit = x" "-o x -o" "-o a b"; do [ $w ]; echo $?; done"#,
+    r#"[ \( -o errexit \) ]; echo $?; [ \( -o \) -a x ]; echo $?; [ ! -o errexit -a x ]; echo $?"#,
+    r#"[ x -a \( -o \) ]; echo $?; [ \( -n \) -a x ]; echo $?; [ \( x -o -o \) -a y ]; echo $?; [ x -a -o \) ]; echo $?"#,
 ];
 
 #[test]

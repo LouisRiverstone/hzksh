@@ -118,8 +118,16 @@ pub fn modified(path: &str) -> Result<Option<std::time::SystemTime>, ShellError>
         .ok())
 }
 
-/// `-v name`: asks the shell whether a variable is set.
-pub type IsSet<'a> = &'a mut dyn FnMut(&str) -> bool;
+/// What `-v name` and `-o name` ask the shell.
+#[derive(Clone, Copy)]
+pub enum Query {
+    /// The variable is set.
+    Var,
+    /// The `set -o` option is on.
+    Option,
+}
+
+pub type Ask<'a> = &'a mut dyn FnMut(Query, &str) -> bool;
 
 const BINARY: &[&str] = &[
     "=", "==", "!=", "<", ">", "-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-nt", "-ot", "-ef",
@@ -134,6 +142,7 @@ fn is_unary(word: &str) -> bool {
         word,
         "-n" | "-z"
             | "-v"
+            | "-o"
             | "-t"
             | "-e"
             | "-f"
@@ -157,11 +166,12 @@ fn is_unary(word: &str) -> bool {
     )
 }
 
-fn unary(cwd: &Path, op: &str, operand: &str, is_set: IsSet<'_>) -> Result<bool, ShellError> {
+fn unary(cwd: &Path, op: &str, operand: &str, ask: Ask<'_>) -> Result<bool, ShellError> {
     match op {
         "-n" => Ok(!operand.is_empty()),
         "-z" => Ok(operand.is_empty()),
-        "-v" => Ok(is_set(operand)),
+        "-v" => Ok(ask(Query::Var, operand)),
+        "-o" => Ok(ask(Query::Option, operand)),
         "-t" => Ok(is_terminal(operand)),
         // `cwd.join("")` would be the directory itself: no file has an
         // empty name.
@@ -176,25 +186,26 @@ fn unary(cwd: &Path, op: &str, operand: &str, is_set: IsSet<'_>) -> Result<bool,
 /// Evaluates a `test` expression. Up to four words follow the POSIX rules
 /// by count; longer ones are parsed with `!`, `-a`, `-o` and parentheses
 /// (`!` binds tightest, `-o` loosest).
-pub fn evaluate(cwd: &Path, words: &[&str], is_set: IsSet<'_>) -> Result<bool, ShellError> {
+pub fn evaluate(cwd: &Path, words: &[&str], ask: Ask<'_>) -> Result<bool, ShellError> {
     match words {
         [] => Ok(false),
         [single] => Ok(!single.is_empty()),
-        ["!", rest @ ..] if rest.len() <= 2 => evaluate(cwd, rest, is_set).map(|value| !value),
-        [op, operand] if op.starts_with('-') => unary(cwd, op, operand, is_set),
+        ["!", rest @ ..] if rest.len() <= 2 => evaluate(cwd, rest, ask).map(|value| !value),
+        [op, operand] if op.starts_with('-') => unary(cwd, op, operand, ask),
         [left, op, right] if is_binary(op) => binary(cwd, left, op, right),
         [left, "-a", right] => Ok(!left.is_empty() && !right.is_empty()),
         [left, "-o", right] => Ok(!left.is_empty() || !right.is_empty()),
         ["(", inner, ")"] => Ok(!inner.is_empty()),
-        ["!", rest @ ..] if rest.len() == 3 => evaluate(cwd, rest, is_set).map(|value| !value),
-        ["(", a, b, ")"] => evaluate(cwd, &[a, b], is_set),
+        ["!", rest @ ..] if rest.len() == 3 => evaluate(cwd, rest, ask).map(|value| !value),
+        ["(", a, b, ")"] => evaluate(cwd, &[a, b], ask),
         [_, _] | [_, _, _] => Err(syntax(format!("unknown condition {}", words[1]))),
         _ => {
             let mut parser = Parser {
                 words,
                 pos: 0,
+                depth: 0,
                 cwd,
-                is_set,
+                ask,
             };
             let value = parser.or()?;
             match parser.words.get(parser.pos) {
@@ -208,8 +219,10 @@ pub fn evaluate(cwd: &Path, words: &[&str], is_set: IsSet<'_>) -> Result<bool, S
 struct Parser<'a, 'b> {
     words: &'a [&'a str],
     pos: usize,
+    /// How many `(` are open.
+    depth: usize,
     cwd: &'a Path,
-    is_set: IsSet<'b>,
+    ask: Ask<'b>,
 }
 
 impl<'a> Parser<'a, '_> {
@@ -259,16 +272,20 @@ impl<'a> Parser<'a, '_> {
         }
         if word == "(" {
             self.pos += 1;
+            self.depth += 1;
             let value = self.or()?;
+            self.depth -= 1;
             if self.peek() != Some(")") {
                 return Err(syntax("missing )"));
             }
             self.pos += 1;
             return Ok(value);
         }
-        if let Some(operand) = next.filter(|_| is_unary(word)) {
+        // `( -o )`: the `)` closes the group, so the operator is a string.
+        let closes = self.depth > 0 && next == Some(")") && after != Some(")");
+        if let Some(operand) = next.filter(|_| is_unary(word) && !closes) {
             self.pos += 2;
-            return unary(self.cwd, word, operand, &mut *self.is_set);
+            return unary(self.cwd, word, operand, &mut *self.ask);
         }
         self.pos += 1;
         Ok(!word.is_empty())
@@ -282,7 +299,10 @@ pub fn test(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     let cwd = shell.cwd.clone();
     let truth = match args[0] == "[" && words.pop() != Some("]") {
         true => Err(syntax("missing ]")),
-        false => evaluate(&cwd, &words, &mut |name| crate::exec::is_set(shell, name)),
+        false => evaluate(&cwd, &words, &mut |query, name| match query {
+            Query::Var => crate::exec::is_set(shell, name),
+            Query::Option => crate::builtins::options::is_on(&mut shell.options, name),
+        }),
     };
     match truth {
         Ok(truth) => Ok(i32::from(!truth)),
@@ -308,13 +328,36 @@ mod tests {
         assert!(check(&["1", "-eq", "1", "-a", "2", "-gt", "1"]));
         // An operator word as an operand of a comparison.
         assert!(check(&["-n", "=", "-n", "-a", "x"]));
-        assert!(evaluate(Path::new("/"), &["(", "a", "-o", "b"], &mut |_| false).is_err());
+        assert!(evaluate(Path::new("/"), &["(", "a", "-o", "b"], &mut |_, _| false).is_err());
     }
 
     use super::*;
 
     fn check(words: &[&str]) -> bool {
-        evaluate(Path::new("/"), words, &mut |_| false).unwrap()
+        evaluate(Path::new("/"), words, &mut |_, _| false).unwrap()
+    }
+
+    #[test]
+    fn option_test_is_unary_and_dash_o_between_words_stays_or() {
+        let on = |words: &[&str]| {
+            evaluate(Path::new("/"), words, &mut |query, name| {
+                matches!(query, Query::Option) && name == "errexit"
+            })
+            .unwrap()
+        };
+        assert!(on(&["-o", "errexit"]));
+        assert!(!on(&["-o", "nosuchopt"]));
+        assert!(on(&["!", "-o", "nosuchopt"]));
+        assert!(on(&["-o", "errexit", "-a", "-n", "x"]));
+        assert!(on(&["x", "-a", "-o", "errexit"]));
+        assert!(!on(&["", "-o", "-o", "nosuchopt"]));
+        assert!(on(&["a", "-o", "b"]));
+        assert!(on(&["-n", "a", "-o", "-n", ""]));
+        assert!(on(&["-o"]));
+        assert!(on(&["(", "-o", ")", "-a", "x"]));
+        assert!(on(&["(", "x", "-a", "-o", ")"]));
+        assert!(on(&["(", "-n", ")", "-a", "x"]));
+        assert!(!on(&["(", "-o", "errexit", ")", "-a", ""]));
     }
 
     #[test]
@@ -327,7 +370,7 @@ mod tests {
         assert!(check(&["a", "!=", "b"]));
         assert!(check(&["10", "-gt", "9"]));
         assert!(check(&["!", "1", "-eq", "2"]));
-        assert!(evaluate(Path::new("/"), &["a", "-eq", "1"], &mut |_| false).is_err());
+        assert!(evaluate(Path::new("/"), &["a", "-eq", "1"], &mut |_, _| false).is_err());
     }
 
     #[test]
@@ -336,6 +379,6 @@ mod tests {
         assert!(check(&["-e", "/bin/sh"]));
         assert!(check(&["-x", "/bin/sh"]));
         assert!(!check(&["-f", "/nonexistent"]));
-        assert!(evaluate(Path::new("/"), &["-q", "x"], &mut |_| false).is_err());
+        assert!(evaluate(Path::new("/"), &["-q", "x"], &mut |_, _| false).is_err());
     }
 }
