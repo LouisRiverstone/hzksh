@@ -144,7 +144,9 @@ fn integer(text: &str) -> Result<i64, ShellError> {
     if text.len() > 1 && text.starts_with('0') {
         return in_base(&text[1..], 8).ok_or_else(bad);
     }
-    text.parse().map_err(|_| bad())
+    // Past the largest integer the value wraps around, as in bash, so the
+    // smallest one can be written: `-9223372036854775808`.
+    in_base(text, 10).ok_or_else(bad)
 }
 
 /// Length of `[...]` at the start of `text`, nested brackets included.
@@ -649,6 +651,21 @@ mod tests {
         assert!(evaluate("65#1", &mut vars).is_err());
         vars.0.insert("m".into(), "010".into());
         assert_eq!(eval("m + 0", &mut vars), 8);
+    }
+
+    #[test]
+    fn decimals_past_the_largest_integer_wrap_around() {
+        let mut vars = Vars::default();
+        assert_eq!(eval("-9223372036854775808", &mut vars), i64::MIN);
+        assert_eq!(eval("9223372036854775808", &mut vars), i64::MIN);
+        assert_eq!(eval("18446744073709551616", &mut vars), 0);
+        assert_eq!(eval("18446744073709551617", &mut vars), 1);
+        assert_eq!(eval("99999999999999999999", &mut vars), 7766279631452241919);
+        assert_eq!(eval("-9223372036854775808 / -1", &mut vars), i64::MIN);
+        assert_eq!(eval("-9223372036854775808 % -1", &mut vars), 0);
+        vars.set("x", "9223372036854775808");
+        assert_eq!(eval("x", &mut vars), i64::MIN);
+        assert!(evaluate("12a", &mut vars).is_err());
     }
 
     #[test]
