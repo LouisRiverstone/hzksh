@@ -175,6 +175,17 @@ frequent one and its share of the total; into a pipe, or with
 when there is nothing to count; files are read with
 <code>freq &lt; file</code>.</p>
 
+<h2 id="nums">Summarizing numbers</h2>
+<p><code>cmd | nums</code> reads one number a line (the first field) and shows
+count, sum, min, max, mean, median, p90, p99 and the standard deviation:
+<code>du -sk * | nums</code>, <code>awk '{print $NF}' access.log | nums</code>.
+At a terminal the values are lined up, followed by a histogram from the
+smallest to the largest in the theme's colors; into a pipe, or with
+<code>NO_COLOR</code>, it is <code>name&lt;TAB&gt;value</code>. Lines without a
+number (a decimal comma is not one) are skipped, with a warning saying how
+many. It exits with 1 when no line has a number; files are read with
+<code>nums &lt; file</code>.</p>
+
 <h2 id="rx">Trying a regular expression</h2>
 <p><code>rx PATTERN TEXT</code> (or <code>cmd | rx PATTERN</code> for each
 line) tries a pattern with the same engine as <code>[[ =~ ]]</code> and

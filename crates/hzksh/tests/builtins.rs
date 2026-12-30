@@ -937,3 +937,19 @@ fn freq_counts_equal_lines() {
     assert_eq!(hzksh("true | freq"), (String::new(), 1));
     assert_eq!(hzksh("freq -n 0 </dev/null"), (String::new(), 2));
 }
+
+#[test]
+fn nums_summarizes_the_numbers() {
+    let (out, status) = hzksh("printf '1\\n2\\nx\\n3\\n' | nums 2>&1");
+    assert_eq!(status, 0, "{out}");
+    assert!(
+        out.starts_with("nums: lines without a number, skipped: 1\n"),
+        "{out}"
+    );
+    assert!(
+        out.contains("count\t3\n") && out.contains("mean\t2\n"),
+        "{out}"
+    );
+    assert_eq!(hzksh("true | nums"), (String::new(), 1));
+    assert_eq!(hzksh("nums a </dev/null"), (String::new(), 2));
+}

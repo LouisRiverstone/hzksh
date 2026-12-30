@@ -2,6 +2,7 @@
 name = "italiano"
 
 [phrases]
+"usage: cmd | nums" = "uso: cmd | nums"
 "usage: cmd | freq [-n N]" = "uso: cmd | freq [-n N]"
 "usage: standup [DAYS]" = "uso: standup [GIORNI]"
 "standup: no git email; set one with: git config --global user.email you@example.com" = "standup: nessuna email git; impostala con: git config --global user.email tu@esempio.com"
@@ -178,6 +179,7 @@ name = "italiano"
 "the Windows GPU, through WSL (dxg)" = "la GPU di Windows, tramite WSL (dxg)"
 
 [messages]
+"nums: lines without a number, skipped: {count}" = "nums: righe senza numero, saltate: {count}"
 "standup: no commits since {day}" = "standup: nessun commit dal {day}"
 "tunnel: port {port} is taken, using {local}" = "tunnel: la porta {port} è occupata, uso {local}"
 "tunnel: ssh to {host} ended: {reason}" = "tunnel: l'ssh verso {host} è terminato: {reason}"
@@ -1033,6 +1035,7 @@ name = "italiano"
 "Makes a random password, or made-up words with --words; -c copies it instead of printing." = "Crea una password casuale, o parole inventate con --words; -c la copia invece di mostrarla."
 "Waits until a port opens, a file appears, a URL answers, a process ends or a command works, then runs the command after --. -t gives up with status 1." = "Aspetta che una porta si apra, un file compaia, un URL risponda, un processo finisca o un comando riesca, poi esegue il comando dopo --. -t rinuncia con stato 1."
 "Counts the equal lines of the input and lists them from the most to the least frequent, ties in the order they came; -n shows only the first N and empty lines do not count. At a terminal each line has its count, a bar against the most frequent and its share; piped, count, tab and line." = "Conta le righe uguali dell'input e le elenca dalla più alla meno frequente, a parità nell'ordine di arrivo; -n mostra solo le prime N e le righe vuote non contano. In un terminale ogni riga ha il conteggio, una barra rispetto alla più frequente e la sua quota; in una pipe, conteggio, tabulazione e riga."
+"Summarizes the numbers of the input, one a line (the first field): count, sum, min, max, mean, median, p90, p99 and standard deviation. Lines without a number are skipped. At a terminal the values are lined up with a histogram below; piped, name, tab and value." = "Riassume i numeri dell'input, uno per riga (il primo campo): conteggio, somma, minimo, massimo, media, mediana, p90, p99 e deviazione standard. Le righe senza numero vengono saltate. In un terminale i valori sono allineati con un istogramma sotto; in una pipe, nome, tabulazione e valore."
 "Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates." = "Colora ciò che corrisponde a ogni pattern con un colore del tema, riga per riga man mano che arriva; -l colora i livelli di log e le date."
 "Lists the system's services and yours in a picker, the log beside; Enter shows the status and offers start, stop, restart, enable, disable and the log, with sudo only when needed." = "Elenca i servizi del sistema e i tuoi in un selettore, con il log accanto; Invio mostra lo stato e offre start, stop, restart, enable, disable e il log, con sudo solo quando serve."
 "svc: no service manager here: neither systemd nor OpenRC (rc-service) was found" = "svc: nessun gestore di servizi qui: non sono stati trovati né systemd né OpenRC (rc-service)"
