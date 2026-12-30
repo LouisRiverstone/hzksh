@@ -74,6 +74,17 @@ impl Array {
         }
     }
 
+    pub fn len(&self) -> usize {
+        match self {
+            Array::Indexed(map) => map.len(),
+            Array::Assoc(map) => map.len(),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
     pub fn keys(&self) -> Vec<String> {
         match self {
             Array::Indexed(map) => map.keys().map(usize::to_string).collect(),
