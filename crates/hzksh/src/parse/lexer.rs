@@ -1210,9 +1210,10 @@ fn braced_var(body: &str, quoted: bool) -> Result<Part, ShellError> {
         )
     };
     let is_name = |text: &str| !text.is_empty() && name_len(text) == text.len();
+    // Only the whole body: `${#-x}` and `${##x}` are `$#` with an operator.
     if let Some(name) = body
         .strip_prefix('#')
-        .filter(|n| is_name(n) || matches!(*n, "@" | "*"))
+        .filter(|n| is_name(n) || matches!(*n, "@" | "*" | "#" | "?" | "$" | "!" | "-"))
     {
         return Ok(Part::Var {
             name: name.to_owned(),
@@ -1416,6 +1417,26 @@ mod tests {
             .collect();
         assert_eq!(ops, [Op::Pipe, Op::And, Op::Semi, Op::Amp]);
         assert_eq!(words("ls -la")[1], vec![lit("-la")]);
+    }
+
+    #[test]
+    fn length_of_special_parameters() {
+        let part = |source: &str| match words(source)[0].as_slice() {
+            [Part::Var { name, op, .. }] => (name.clone(), op.clone()),
+            other => panic!("{source}: {other:?}"),
+        };
+        for name in ["#", "?", "$", "!", "-", "@", "*", "0", "10"] {
+            let found = part(&format!("${{#{name}}}"));
+            assert_eq!(found, (name.to_owned(), Some(VarOp::Length)), "{name}");
+        }
+        // Anything after the second character makes it `$#` with an operator.
+        for source in ["${#-x}", "${#?x}", "${#:-x}", "${##3}", "${###}", "${#%3}"] {
+            let (name, op) = part(source);
+            assert_eq!(name, "#", "{source}");
+            assert_ne!(op, Some(VarOp::Length), "{source}");
+        }
+        assert!(tokenize("${#!-x}").is_err());
+        assert!(tokenize("${#x?}").is_err());
     }
 
     #[test]

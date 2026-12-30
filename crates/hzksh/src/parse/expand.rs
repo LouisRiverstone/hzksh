@@ -751,7 +751,9 @@ fn var_value(
     );
     let (base, sub) = split_subscript(name);
     let whole_list = matches!(sub, Some("@" | "*"));
-    if !tests_value && !whole_list && value.is_none() && env.nounset() {
+    // `${#!}` without a background job is 0, even under `set -u`.
+    let empty_job = name == "!" && matches!(op, Some(VarOp::Length));
+    if !tests_value && !whole_list && !empty_job && value.is_none() && env.nounset() {
         let message = format!("{name}: unbound variable");
         return Err(ShellError::new(VAR_UNBOUND, message));
     }
@@ -1342,6 +1344,22 @@ mod tests {
         assert_eq!(expand("x${NAME}y", &mut env).unwrap(), ["xtwo wordsy"]);
         assert_eq!(expand("$UNSET $EMPTY end", &mut env).unwrap(), ["end"]);
         assert_eq!(expand("\"$UNSET\" ''", &mut env).unwrap(), ["", ""]);
+    }
+
+    #[test]
+    fn special_parameter_length() {
+        let mut env = env();
+        for (name, value) in [("#", "3"), ("?", "1"), ("$", "4321"), ("-", "hB")] {
+            env.set_var(name, value);
+        }
+        assert_eq!(
+            expand("${##} ${#?} ${#$} ${#-} ${#!}", &mut env).unwrap(),
+            ["1", "1", "4", "2", "0"]
+        );
+        assert_eq!(
+            expand("${#-x} ${#?msg} ${##3} ${#:+y}", &mut env).unwrap(),
+            ["3", "3", "y"]
+        );
     }
 
     #[test]
