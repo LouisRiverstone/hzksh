@@ -99,6 +99,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Counts the equal lines of the input and lists them from the most to the least frequent, ties in the order they came; -n shows only the first N and empty lines do not count. At a terminal each line has its count, a bar against the most frequent and its share; piped, count, tab and line.",
     ),
     (
+        "nums",
+        "cmd | nums",
+        "Summarizes the numbers of the input, one a line (the first field): count, sum, min, max, mean, median, p90, p99 and standard deviation. Lines without a number are skipped. At a terminal the values are lined up with a histogram below; piped, name, tab and value.",
+    ),
+    (
         "hl",
         "hl [-l] [--color] PATTERN...",
         "Paints what matches each pattern in a color of the theme, line by line as it comes; -l paints log levels and dates.",
