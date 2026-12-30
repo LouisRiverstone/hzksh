@@ -1447,8 +1447,14 @@ fn pipeline_streams(count: usize, base: &Streams) -> Result<Vec<Streams>, ShellE
             }
         };
         let stderr = base.0[2].try_clone().map_err(spawn_error)?;
-        // Descriptors 3 and up are the same for every stage.
-        let extra = base.try_clone().map_err(spawn_error)?.1;
+        // Descriptors 3 and up are the same for every stage. Only they are
+        // copied: copying all of `base` would also duplicate 0-2, per command.
+        let extra = base
+            .1
+            .iter()
+            .map(|(number, fd)| Ok((*number, fd.as_ref().map(OwnedFd::try_clone).transpose()?)))
+            .collect::<io::Result<_>>()
+            .map_err(spawn_error)?;
         all.push(Streams([stdin, stdout, stderr], extra));
     }
     Ok(all)
