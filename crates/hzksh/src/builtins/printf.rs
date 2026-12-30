@@ -98,35 +98,100 @@ pub(super) fn escapes(text: &str, in_b: bool) -> (String, bool) {
     (out, false)
 }
 
-/// An integer argument: decimal, `0x` hex, `0` octal, or `'c` (the code
-/// of the character).
-fn integer(arg: &str, errors: &mut Vec<String>) -> i64 {
-    let text = arg.trim();
+/// An integer argument as C's `strtoimax` reads it: blanks, a sign, then
+/// decimal, `0x` hex or `0` octal digits.
+struct Number {
+    negative: bool,
+    /// Without the sign. Past `u64::MAX` it stays just above it.
+    magnitude: u128,
+}
+
+/// The number at the start of `arg`, or the code of the character for `'c`.
+/// An argument that is not a whole number is an error, but still gives the
+/// digits it starts with, as in bash.
+fn number(arg: &str, errors: &mut Vec<String>) -> Number {
+    let mut number = Number {
+        negative: false,
+        magnitude: 0,
+    };
+    let text = arg.trim_start();
     if let Some(quoted) = text.strip_prefix(['\'', '"']) {
-        return quoted.chars().next().map_or(0, |c| i64::from(c as u32));
+        number.magnitude = quoted
+            .chars()
+            .next()
+            .map_or(0, |c| u128::from(u32::from(c)));
+        return number;
     }
-    if text.is_empty() {
-        return 0;
+    // A missing argument is 0.
+    if arg.is_empty() {
+        return number;
     }
-    let (negative, digits) = match text.strip_prefix('-') {
-        Some(rest) => (true, rest),
-        None => (false, text.strip_prefix('+').unwrap_or(text)),
-    };
-    let parsed = match digits
+    number.negative = text.starts_with('-');
+    let digits = text.strip_prefix(['-', '+']).unwrap_or(text);
+    let hex = digits
         .strip_prefix("0x")
-        .or_else(|| digits.strip_prefix("0X"))
-    {
-        Some(hex) => i64::from_str_radix(hex, 16),
-        None if digits.len() > 1 && digits.starts_with('0') => i64::from_str_radix(&digits[1..], 8),
-        None => digits.parse(),
+        .or_else(|| digits.strip_prefix("0X"));
+    let (radix, digits) = match hex {
+        Some(hex) => (16, hex),
+        None if digits.starts_with('0') => (8, digits),
+        None => (10, digits),
     };
-    match parsed {
-        Ok(value) if negative => value.wrapping_neg(),
-        Ok(value) => value,
-        Err(_) => {
-            errors.push(format!("printf: {arg}: invalid number"));
-            0
-        }
+    let length = digits
+        .find(|c: char| !c.is_digit(radix))
+        .unwrap_or(digits.len());
+    let past = u128::from(u64::MAX) + 1;
+    number.magnitude = digits[..length]
+        .chars()
+        .filter_map(|c| c.to_digit(radix))
+        .fold(0, |value, digit| {
+            past.min(value * u128::from(radix) + u128::from(digit))
+        });
+    if length == 0 || length < digits.len() {
+        let kind = match arg.as_bytes() {
+            [b'0', b'x', ..] => "hex ",
+            [b'0', second, ..] if second.is_ascii_digit() => "octal ",
+            _ => "",
+        };
+        errors.push(format!("printf: {arg}: invalid {kind}number"));
+    }
+    number
+}
+
+fn out_of_range(arg: &str, errors: &mut Vec<String>) {
+    // One warning for an argument: what is not a number comes first.
+    let said = format!("printf: {arg}: invalid ");
+    if !errors.last().is_some_and(|last| last.starts_with(&said)) {
+        errors.push(format!("printf: {arg}: Numerical result out of range"));
+    }
+}
+
+/// For `%d`, `%i` and `%(...)T`: held at the limits of `i64`.
+fn integer(arg: &str, errors: &mut Vec<String>) -> i64 {
+    let number = number(arg, errors);
+    let magnitude = i128::try_from(number.magnitude).unwrap_or(i128::MAX);
+    let value = if number.negative {
+        -magnitude
+    } else {
+        magnitude
+    };
+    i64::try_from(value).unwrap_or_else(|_| {
+        out_of_range(arg, errors);
+        if number.negative { i64::MIN } else { i64::MAX }
+    })
+}
+
+/// For `%u`, `%o`, `%x` and `%X`: up to `u64::MAX`, a negative one wrapped
+/// around.
+fn unsigned(arg: &str, errors: &mut Vec<String>) -> u64 {
+    let number = number(arg, errors);
+    let Ok(value) = u64::try_from(number.magnitude) else {
+        out_of_range(arg, errors);
+        return u64::MAX;
+    };
+    if number.negative {
+        value.wrapping_neg()
+    } else {
+        value
     }
 }
 
@@ -247,7 +312,7 @@ fn convert(
             pad(&spec_zero, sign(spec, value < 0), &digits, true)
         }
         'u' | 'o' | 'x' | 'X' => {
-            let value = integer(arg, errors) as u64;
+            let value = unsigned(arg, errors);
             let mut digits = match letter {
                 'o' => format!("{value:o}"),
                 'x' => format!("{value:x}"),
@@ -645,6 +710,87 @@ mod tests {
         assert_eq!(run("%*d|%.*s", &["4", "1", "2", "abc"]), "   1|ab");
         assert_eq!(run("100%%\\n", &[]), "100%\n");
         assert_eq!(run("%c%c", &["hello", "w"]), "hw");
+    }
+
+    /// The text and the warnings for one argument.
+    fn one(format: &str, arg: &str) -> (String, Vec<String>) {
+        let args = [arg.to_owned()];
+        let format: Vec<char> = format.chars().collect();
+        let (mut out, mut errors, mut next) = (String::new(), Vec::new(), 0);
+        let clock = Clock {
+            now: 0,
+            started: 0,
+            tz: Some("UTC"),
+        };
+        render(&format, &args, &mut next, &mut out, &mut errors, clock).unwrap();
+        (out, errors)
+    }
+
+    #[test]
+    fn integers_at_and_past_the_limits() {
+        for (format, arg, shown) in [
+            ("%d", "-0x8000000000000000", "-9223372036854775808"),
+            ("%d", "0x7fffffffffffffff", "9223372036854775807"),
+            ("%u", "18446744073709551615", "18446744073709551615"),
+            ("%u", "-18446744073709551615", "1"),
+            ("%u", "-1", "18446744073709551615"),
+            ("%x", "-1", "ffffffffffffffff"),
+            ("%d", " -0x10", "-16"),
+            ("%d", "-5", "-5"),
+            ("%d", "077", "63"),
+            ("%d", "", "0"),
+            ("%d", "'a", "97"),
+        ] {
+            assert_eq!(one(format, arg), (shown.to_owned(), vec![]), "{arg}");
+        }
+        for (format, arg, shown) in [
+            ("%d", "99999999999999999999", "9223372036854775807"),
+            ("%d", "-99999999999999999999", "-9223372036854775808"),
+            ("%d", "9223372036854775808", "9223372036854775807"),
+            ("%u", "18446744073709551616", "18446744073709551615"),
+            ("%u", "-18446744073709551616", "18446744073709551615"),
+            ("%x", "99999999999999999999", "ffffffffffffffff"),
+            ("%o", "-99999999999999999999", "1777777777777777777777"),
+            (
+                "%u",
+                "999999999999999999999999999999999999999999",
+                "18446744073709551615",
+            ),
+            ("%5.3d|", "99999999999999999999", "9223372036854775807|"),
+            ("%(%Y)T", "99999999999999999999", ""),
+        ] {
+            let message = format!("printf: {arg}: Numerical result out of range");
+            let (out, errors) = one(format, arg);
+            assert_eq!(errors, [message], "{arg}");
+            // A time that far has no date here.
+            if !shown.is_empty() {
+                assert_eq!(out, shown, "{arg}");
+            }
+        }
+    }
+
+    #[test]
+    fn integers_followed_by_something_else() {
+        for (format, arg, shown, kind) in [
+            ("%d", "12abc", "12", ""),
+            ("%x", "12abc", "c", ""),
+            ("%d", "1.5", "1", ""),
+            ("%d", "7 ", "7", ""),
+            ("%d", "  ", "0", ""),
+            ("%d", "-", "0", ""),
+            ("%d", "+-5", "0", ""),
+            ("%d", "abc", "0", ""),
+            ("%d", "-08", "0", ""),
+            ("%d", "-0x", "0", ""),
+            ("%u", "08", "0", "octal "),
+            ("%d", "012a", "10", "octal "),
+            ("%d", "0x", "0", "hex "),
+            ("%d", "0x12g", "18", "hex "),
+            ("%d", "99999999999999999999g", "9223372036854775807", ""),
+        ] {
+            let message = format!("printf: {arg}: invalid {kind}number");
+            assert_eq!(one(format, arg), (shown.to_owned(), vec![message]), "{arg}");
+        }
     }
 
     #[test]
