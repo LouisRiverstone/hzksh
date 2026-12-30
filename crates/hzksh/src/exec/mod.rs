@@ -126,6 +126,20 @@ impl ExpandEnv for Expander<'_> {
         }
     }
 
+    fn count(&self, name: &str) -> usize {
+        if let Some(special) = self.shell.special_array(name) {
+            return special.len();
+        }
+        match self.shell.vars.array(name) {
+            Some(array) => array.len(),
+            None => usize::from(self.shell.var(name).is_some()),
+        }
+    }
+
+    fn positional_count(&self) -> usize {
+        self.shell.positional.len()
+    }
+
     fn keys(&self, name: &str) -> Vec<String> {
         if let Some(special) = self.shell.special_array(name) {
             return (0..special.len()).map(|i| i.to_string()).collect();

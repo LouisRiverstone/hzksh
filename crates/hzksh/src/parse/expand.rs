@@ -58,6 +58,14 @@ pub trait ExpandEnv {
     fn values(&self, name: &str) -> Option<Vec<String>> {
         self.var(name).map(|value| vec![value])
     }
+    /// How many elements `values(name)` has, without copying them.
+    fn count(&self, name: &str) -> usize {
+        self.values(name).map_or(0, |values| values.len())
+    }
+    /// `${#@}`: how many positional parameters there are.
+    fn positional_count(&self) -> usize {
+        self.positional().len()
+    }
     /// Keys of `name`'s elements (`${!a[@]}`).
     fn keys(&self, name: &str) -> Vec<String> {
         self.var(name)
@@ -760,6 +768,15 @@ fn var_value(
     op: Option<&VarOp>,
     env: &mut dyn ExpandEnv,
 ) -> Result<String, ShellError> {
+    // `${#@}` and `${#a[@]}` only count: the list is never joined.
+    if let Some(VarOp::Length) = op {
+        if matches!(name, "@" | "*") {
+            return Ok(env.positional_count().to_string());
+        }
+        if let (base, Some("@" | "*")) = split_subscript(name) {
+            return Ok(env.count(base).to_string());
+        }
+    }
     let value = lookup(name, env)?;
     let tests_value = matches!(
         op,
@@ -770,7 +787,7 @@ fn var_value(
                 | VarOp::Error { .. }
         )
     );
-    let (base, sub) = split_subscript(name);
+    let (_, sub) = split_subscript(name);
     let whole_list = matches!(sub, Some("@" | "*"));
     // `${#!}` without a background job is 0, even under `set -u`.
     let empty_job = name == "!" && matches!(op, Some(VarOp::Length));
@@ -787,11 +804,6 @@ fn var_value(
     // With the colon, an empty value counts as unset.
     let present = |colon: bool| value.as_deref().is_some_and(|v| !colon || !v.is_empty());
     match op {
-        VarOp::Length if matches!(name, "@" | "*") => Ok(env.positional().len().to_string()),
-        VarOp::Length if whole_list => Ok(env
-            .values(base)
-            .map_or(0, |values| values.len())
-            .to_string()),
         VarOp::Length => Ok(value.unwrap_or_default().chars().count().to_string()),
         VarOp::Default { colon, .. } | VarOp::Assign { colon, .. } if present(*colon) => {
             Ok(value.unwrap_or_default())
@@ -1374,6 +1386,18 @@ mod tests {
         assert_eq!(expand("x${NAME}y", &mut env).unwrap(), ["xtwo wordsy"]);
         assert_eq!(expand("$UNSET $EMPTY end", &mut env).unwrap(), ["end"]);
         assert_eq!(expand("\"$UNSET\" ''", &mut env).unwrap(), ["", ""]);
+    }
+
+    #[test]
+    fn lengths_of_lists_count_the_items() {
+        let mut env = env();
+        env.array = Some(vec!["x y".into(), "z".into()]);
+        env.set_var("@", "a b  c");
+        env.set_var("*", "a b  c");
+        assert_eq!(
+            expand("${#a[@]} \"${#a[*]}\" ${#u[@]} ${#@} \"${#*}\"", &mut env).unwrap(),
+            ["2", "2", "0", "3", "3"]
+        );
     }
 
     #[test]

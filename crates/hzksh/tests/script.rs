@@ -1684,3 +1684,20 @@ fn builtin_write_errors_still_fail_the_command() {
         "0\n"
     );
 }
+
+#[test]
+fn lengths_of_arrays_and_arguments() {
+    let source = "a=(1 2 3); declare -a e; declare -A m=([x]=1 [y]=2); v=s; declare -n r=a; set -- p q; \
+                  echo ${#a[@]} ${#a[*]} ${#e[@]} ${#u[@]} ${#m[@]} ${#v[@]} ${#r[@]} ${#@} ${#*}; \
+                  b=(1 2); b[10]=x; unset 'b[0]'; echo ${#b[@]} \"${#b[*]}\"; \
+                  f() { echo ${#FUNCNAME[@]} ${#@}; }; f; set --; echo ${#@} ${#*}";
+    assert_eq!(
+        hzksh(source),
+        ("3 3 0 0 2 1 3 2 2\n2 2\n2 0\n0 0\n".to_owned(), 0)
+    );
+    // An unset or empty array has length 0 under `set -u` too.
+    assert_eq!(
+        hzksh("set -u; e=(); echo ${#u[@]} ${#e[@]} ${#@}"),
+        ("0 0 0\n".to_owned(), 0)
+    );
+}
