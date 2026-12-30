@@ -715,6 +715,8 @@ fn echo_server() -> (u16, std::thread::JoinHandle<String>) {
     let port = listener.local_addr().unwrap().port();
     let handle = std::thread::spawn(move || {
         let (stream, _) = listener.accept().unwrap();
+        // One request only: a second one is refused, not left in the backlog.
+        drop(listener);
         let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
         let mut head = String::new();
         let mut length = 0;

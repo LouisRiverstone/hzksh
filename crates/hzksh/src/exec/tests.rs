@@ -358,3 +358,19 @@ fn loop_control_outside_a_loop_fails() {
     run_line(&mut shell, "return 5");
     assert_eq!(out(&mut shell, "echo after"), "after\n");
 }
+
+#[test]
+fn redirected_blocks_pass_their_descriptors_to_each_command() {
+    let dir = temp_dir("stage-fds");
+    let mut shell = language_shell();
+    let file = dir.join("f").display().to_string();
+    run_line(&mut shell, &format!("{{ echo a; x=1; echo $x; }} > {file}"));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "a\n1\n");
+    run_line(&mut shell, &format!("{{ echo x >&3; }} 3>{file}"));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "x\n");
+    // A closed descriptor stays closed for the commands inside.
+    let line = format!("{{ {{ echo x >&3; }} 3>&-; echo $?; }} 3>{file} 2>/dev/null");
+    assert_eq!(out(&mut shell, &line), "1\n");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "");
+    std::fs::remove_dir_all(dir).unwrap();
+}
