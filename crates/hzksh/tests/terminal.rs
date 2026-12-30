@@ -2333,3 +2333,18 @@ fn ai_suggests_commands_that_wait_in_the_line() {
     term.send("\r");
     term.wait_for("fixed-9");
 }
+
+#[test]
+fn an_arithmetic_error_keeps_an_interactive_shell() {
+    let mut term = Term::start("arith");
+    for line in [
+        "echo $((1/0))\r",
+        "x=$((1 +))\r",
+        "declare -i n; n=1/0\r",
+        "echo still$((40+2))\r",
+    ] {
+        term.send(line);
+        term.settle();
+    }
+    term.wait_for("still42");
+}
