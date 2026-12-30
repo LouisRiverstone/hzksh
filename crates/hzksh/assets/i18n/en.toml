@@ -2,6 +2,8 @@
 # `phrases` are replaced wherever they appear; `messages` are whole lines with {fields}.
 
 phrases = [
+  "usage: dupes [-m SIZE] [FOLDER]",
+  "Lists the files with the same content below FOLDER (the current one by default), the most space wasted first; only files of the same size are read, compared by SHA-256. Links are not followed, another disk and .git are not entered and a file with two hard links counts once. -m SIZE (bytes, K, M or G) skips smaller files; empty ones never count. Piped, prints only the paths, an empty line between groups. Nothing is deleted.",
   "usage: cmd | nums",
   "usage: cmd | freq [-n N]",
   "usage: standup [DAYS]",
@@ -180,6 +182,12 @@ phrases = [
 ]
 
 messages = [
+  "dupes: {path} is not a folder",
+  "dupes: files that could not be read, skipped: {count}",
+  "checking {count} files…",
+  "{size} in extra copies",
+  "1 group, {size} can be freed",
+  "{count} groups, {size} can be freed",
   "nums: lines without a number, skipped: {count}",
   "standup: no commits since {day}",
   "tunnel: port {port} is taken, using {local}",

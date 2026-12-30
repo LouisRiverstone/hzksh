@@ -2,6 +2,8 @@
 name = "português (Brasil)"
 
 [phrases]
+"usage: dupes [-m SIZE] [FOLDER]" = "uso: dupes [-m TAMANHO] [PASTA]"
+"Lists the files with the same content below FOLDER (the current one by default), the most space wasted first; only files of the same size are read, compared by SHA-256. Links are not followed, another disk and .git are not entered and a file with two hard links counts once. -m SIZE (bytes, K, M or G) skips smaller files; empty ones never count. Piped, prints only the paths, an empty line between groups. Nothing is deleted." = "Lista os arquivos com o mesmo conteúdo abaixo de FOLDER (a pasta atual por padrão), o que mais desperdiça espaço primeiro; só arquivos do mesmo tamanho são lidos, comparados por SHA-256. Links não são seguidos, outro disco e .git não são percorridos e um arquivo com dois hard links conta uma vez. -m SIZE (bytes, K, M ou G) ignora os arquivos menores; os vazios nunca contam. Num pipe, mostra só os caminhos, com uma linha vazia entre os grupos. Nada é apagado."
 "usage: cmd | nums" = "uso: cmd | nums"
 "usage: cmd | freq [-n N]" = "uso: cmd | freq [-n N]"
 "usage: standup [DAYS]" = "uso: standup [DIAS]"
@@ -179,6 +181,12 @@ name = "português (Brasil)"
 "the Windows GPU, through WSL (dxg)" = "a GPU do Windows, pelo WSL (dxg)"
 
 [messages]
+"dupes: {path} is not a folder" = "dupes: {path} não é uma pasta"
+"dupes: files that could not be read, skipped: {count}" = "dupes: arquivos que não puderam ser lidos, ignorados: {count}"
+"checking {count} files…" = "conferindo {count} arquivos…"
+"{size} in extra copies" = "{size} em cópias a mais"
+"1 group, {size} can be freed" = "1 grupo, {size} podem ser liberados"
+"{count} groups, {size} can be freed" = "{count} grupos, {size} podem ser liberados"
 "nums: lines without a number, skipped: {count}" = "nums: linhas sem número, ignoradas: {count}"
 "standup: no commits since {day}" = "standup: nenhum commit desde {day}"
 "tunnel: port {port} is taken, using {local}" = "tunnel: a porta {port} está ocupada, usando {local}"

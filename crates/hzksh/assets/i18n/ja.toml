@@ -2,6 +2,8 @@
 name = "日本語"
 
 [phrases]
+"usage: dupes [-m SIZE] [FOLDER]" = "使い方: dupes [-m サイズ] [フォルダ]"
+"Lists the files with the same content below FOLDER (the current one by default), the most space wasted first; only files of the same size are read, compared by SHA-256. Links are not followed, another disk and .git are not entered and a file with two hard links counts once. -m SIZE (bytes, K, M or G) skips smaller files; empty ones never count. Piped, prints only the paths, an empty line between groups. Nothing is deleted." = "FOLDER（既定は現在のフォルダ）以下で内容が同じファイルを、無駄な容量が大きい順に一覧します。読み込むのは同じサイズのファイルだけで、SHA-256 で比較します。リンクはたどらず、別のディスクと .git には入らず、ハードリンクが 2 つあるファイルは 1 つと数えます。-m SIZE（バイト、K、M、G）より小さいファイルは除外し、空のファイルは数えません。パイプではパスだけを出力し、グループの間に空行を入れます。何も削除しません。"
 "usage: cmd | nums" = "使い方: cmd | nums"
 "usage: cmd | freq [-n N]" = "使い方: cmd | freq [-n N]"
 "usage: standup [DAYS]" = "使い方: standup [日数]"
@@ -179,6 +181,12 @@ name = "日本語"
 "the Windows GPU, through WSL (dxg)" = "WSL 経由の Windows の GPU (dxg)"
 
 [messages]
+"dupes: {path} is not a folder" = "dupes: {path} はフォルダではありません"
+"dupes: files that could not be read, skipped: {count}" = "dupes: 読み込めずにスキップしたファイル: {count}"
+"checking {count} files…" = "{count} 個のファイルを確認中…"
+"{size} in extra copies" = "余分なコピー {size}"
+"1 group, {size} can be freed" = "1 グループ、{size} を解放できます"
+"{count} groups, {size} can be freed" = "{count} グループ、{size} を解放できます"
 "nums: lines without a number, skipped: {count}" = "nums: 数値のない行をスキップしました: {count}"
 "standup: no commits since {day}" = "standup: {day} 以降のコミットはありません"
 "tunnel: port {port} is taken, using {local}" = "tunnel: ポート {port} は使用中のため {local} を使います"

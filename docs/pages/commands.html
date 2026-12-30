@@ -108,6 +108,21 @@ itself and never what <code>[clean] keep</code> holds (or a folder holding
 it). <code>trash restore</code> brings it back. <code>sizes | head</code>
 prints the list.</p>
 
+<h3 id="dupes">Files with the same content</h3>
+<p><code>dupes</code> (or <code>dupes ~/Downloads</code>) finds the files with
+the same content below a folder: downloads saved twice, copied photos, the
+same archive in several places. Only files of the same size are read, and
+compared by SHA-256. Each group shows its size, how many copies there are and
+how much the extra ones take, the most wasteful first. Links are not
+followed, another disk and <code>.git</code> are not entered, a file with two
+hard links counts once and empty files never count. <code>-m 1M</code> (bytes,
+<code>K</code>, <code>M</code> or <code>G</code>) skips smaller files, which
+helps with folders full of small ones or under <code>/mnt/c</code>.</p>
+<p>It only lists: deleting is up to you (<code>trash</code> or
+<code>rm</code>). Piped, it prints only the paths, below the folder as you gave
+it, with an empty line between groups (a name with a line break spans two
+lines). It returns 1 when nothing is repeated and 2 on wrong usage.</p>
+
 <h2>Finding what is slow</h2>
 <p><code>hzksh profile</code> loads your config and rc files and runs each
 prompt segment in the current directory, one at a time, then lists how long

@@ -13,6 +13,7 @@ mod cron;
 mod declare;
 mod dirs;
 mod disks;
+mod dupes;
 mod each;
 mod envs;
 mod explain;
@@ -110,7 +111,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 146] = [
+    let core: [(&'static str, crate::shell::Builtin); 147] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -245,6 +246,7 @@ pub fn install(shell: &mut Shell) {
         ("disks", disks::disks),
         ("net", net::net),
         ("sizes", sizes::sizes),
+        ("dupes", dupes::dupes),
         ("every", tools::every),
         ("retry", tools::retry),
         ("bench", tools::bench),
