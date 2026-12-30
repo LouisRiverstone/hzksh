@@ -135,16 +135,22 @@ pub fn lookup(name: &str, env: &mut dyn ExpandEnv) -> Result<Option<String>, She
         return Ok(env.values(base).map(|values| values.join(" ")));
     }
     if sub == "*" {
-        let separator = match env.var("IFS") {
-            Some(ifs) => ifs.chars().next().map(String::from).unwrap_or_default(),
-            None => " ".to_owned(),
-        };
+        let separator = star_separator(env);
         return Ok(env.values(base).map(|values| values.join(&separator)));
     }
     let Some(key) = element_key(base, sub, env)? else {
         return Ok(None);
     };
     Ok(env.element(base, &key))
+}
+
+/// What `"$*"` and `"${a[*]}"` put between items: the first `IFS`
+/// character, a space when `IFS` is unset, nothing when it is empty.
+fn star_separator(env: &dyn ExpandEnv) -> String {
+    match env.var("IFS") {
+        Some(ifs) => ifs.chars().next().map(String::from).unwrap_or_default(),
+        None => " ".to_owned(),
+    }
 }
 
 /// Assigns `name`, which may carry a subscript.
@@ -676,8 +682,9 @@ fn is_list(name: &str, quoted: bool) -> bool {
 }
 
 /// The words of a list (`"$@"`, `"${a[@]}"`, `"${!a[@]}"`), with a slice
-/// or a per-element operator applied. `None` when `name` is not a list or
-/// the operator works on the joined text (`${a[@]:-x}`).
+/// or a per-element operator applied. In quotes, `*` with such an operator
+/// gives one word: the changed items, joined. `None` when `name` is not a
+/// list or the operator works on the joined text (`${a[@]:-x}`).
 fn list_items(
     name: &str,
     op: Option<&VarOp>,
@@ -701,13 +708,24 @@ fn list_items(
             false => vec![names.join(" ")],
         }));
     }
-    if joined || !is_list(name, quoted) {
+    // `"${*#a}"`, `"${a[*]@Q}"`: item by item, then one word.
+    let (base, sub) = split_subscript(name);
+    // `"${s[*]:1}"` of a plain variable cuts characters, not items.
+    // shortcut: an array holding only element 0 looks the same here.
+    let scalar_slice = matches!(op, Some(VarOp::Slice { .. }))
+        && sub == Some("*")
+        && !env.is_assoc(base)
+        && env.keys(base) == ["0"];
+    let star = quoted
+        && (sub == Some("*") || name == "*")
+        && !scalar_slice
+        && !matches!(op, None | Some(VarOp::Transform('A')));
+    if joined || !(star || is_list(name, quoted)) {
         return Ok(None);
     }
     if let Some(VarOp::Transform('A')) = op {
         return Ok(Some(vec![assignment_for(name, env)]));
     }
-    let (base, sub) = split_subscript(name);
     let mut items = match (sub, op) {
         (None, _) => env.positional(),
         (Some(_), Some(VarOp::Indirect)) => env.keys(base),
@@ -730,6 +748,9 @@ fn list_items(
             }
             items = changed;
         }
+    }
+    if star {
+        return Ok(Some(vec![items.join(&star_separator(env))]));
     }
     Ok(Some(items))
 }
@@ -1287,6 +1308,8 @@ mod tests {
         vars: HashMap<String, String>,
         posix: bool,
         args: Option<Vec<String>>,
+        /// The one array, `a`.
+        array: Option<Vec<String>>,
     }
 
     impl ExpandEnv for Env {
@@ -1303,6 +1326,13 @@ mod tests {
         }
         fn posix(&self) -> bool {
             self.posix
+        }
+        fn values(&self, name: &str) -> Option<Vec<String>> {
+            self.array.clone().filter(|_| name == "a")
+        }
+        fn keys(&self, name: &str) -> Vec<String> {
+            let len = self.values(name).map_or(0, |values| values.len());
+            (0..len).map(|key| key.to_string()).collect()
         }
         fn command_output(&mut self, source: &str) -> Result<String, ShellError> {
             match source {
@@ -1344,6 +1374,84 @@ mod tests {
         assert_eq!(expand("x${NAME}y", &mut env).unwrap(), ["xtwo wordsy"]);
         assert_eq!(expand("$UNSET $EMPTY end", &mut env).unwrap(), ["end"]);
         assert_eq!(expand("\"$UNSET\" ''", &mut env).unwrap(), ["", ""]);
+    }
+
+    #[test]
+    fn quoted_star_applies_the_operator_to_each_item() {
+        let mut env = env();
+        env.args = Some(vec!["ab".into(), "ab".into()]);
+        env.set_var("0", "sh");
+        env.set_var("*", "ab ab");
+        env.set_var("#", "2");
+        for (source, expected) in [
+            ("\"${*/a/X}\"", "Xb Xb"),
+            ("\"${*//b/Y}\"", "aY aY"),
+            ("\"${*#a}\"", "b b"),
+            ("\"${*##a}\"", "b b"),
+            ("\"${*%b}\"", "a a"),
+            ("\"${*%%b}\"", "a a"),
+            ("\"${*^}\"", "Ab Ab"),
+            ("\"${*^^}\"", "AB AB"),
+            ("\"${*,,}\"", "ab ab"),
+            ("\"${*~}\"", "Ab Ab"),
+            ("\"${*~~}\"", "AB AB"),
+            ("\"${*@Q}\"", "'ab' 'ab'"),
+            ("\"${*@U}\"", "AB AB"),
+            ("\"${*:2}\"", "ab"),
+            ("\"${*:1:1}\"", "ab"),
+            ("\"${*:0}\"", "sh ab ab"),
+            ("\"${*: -1}\"", "ab"),
+            ("\"${*:5}\"", ""),
+            ("\"${*}\"", "ab ab"),
+            ("\"${*:-z}\"", "ab ab"),
+            ("\"${*:+y}\"", "y"),
+            ("\"${#*}\"", "2"),
+        ] {
+            assert_eq!(expand(source, &mut env).unwrap(), [expected], "{source}");
+        }
+        assert_eq!(
+            expand("${*/a/X} \"${@/a/X}\"", &mut env).unwrap(),
+            ["Xb", "Xb", "Xb", "Xb"]
+        );
+        for (ifs, replaced, sliced) in [("-", "Xb-Xb", "ab-ab"), ("", "XbXb", "abab")] {
+            env.set_var("IFS", ifs);
+            assert_eq!(expand("\"${*/a/X}\"", &mut env).unwrap(), [replaced]);
+            assert_eq!(expand("\"${*:1}\"", &mut env).unwrap(), [sliced]);
+        }
+        env.vars.remove("IFS");
+        env.args = Some(Vec::new());
+        for source in ["\"${*@Q}\"", "\"${*/a/b}\"", "\"${*#a}\""] {
+            assert_eq!(expand(source, &mut env).unwrap(), [""], "{source}");
+        }
+    }
+
+    #[test]
+    fn quoted_array_star_applies_the_operator_to_each_item() {
+        let mut env = env();
+        env.array = Some(vec!["ab".into(), "ab".into()]);
+        for (source, expected) in [
+            ("\"${a[*]/a/X}\"", "Xb Xb"),
+            ("\"${a[*]#a}\"", "b b"),
+            ("\"${a[*]^}\"", "Ab Ab"),
+            ("\"${a[*]@Q}\"", "'ab' 'ab'"),
+            ("\"${a[*]:1}\"", "ab"),
+            ("\"${a[*]:0:1}\"", "ab"),
+            ("\"${!a[*]}\"", "0 1"),
+            ("\"${a[*]}\"", "ab ab"),
+            ("\"${a[*]:-z}\"", "ab ab"),
+            ("\"${#a[*]}\"", "2"),
+        ] {
+            assert_eq!(expand(source, &mut env).unwrap(), [expected], "{source}");
+        }
+        assert_eq!(expand("\"${!a[@]}\"", &mut env).unwrap(), ["0", "1"]);
+        env.set_var("IFS", "-");
+        assert_eq!(expand("\"${!a[*]}\"", &mut env).unwrap(), ["0-1"]);
+        env.array = Some(vec!["abc".into()]);
+        assert_eq!(expand("\"${a[*]:1}\"", &mut env).unwrap(), ["bc"]);
+        env.array = None;
+        for source in ["\"${a[*]@Q}\"", "\"${!a[*]}\"", "\"${a[*]:1}\""] {
+            assert_eq!(expand(source, &mut env).unwrap(), [""], "{source}");
+        }
     }
 
     #[test]
