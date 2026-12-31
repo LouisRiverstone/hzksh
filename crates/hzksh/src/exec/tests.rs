@@ -393,3 +393,39 @@ fn builtins_use_the_descriptors_they_were_given() {
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "sub\n");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn at_a_gives_the_attributes_of_a_variable() {
+    let mut shell = language_shell();
+    let setup = "declare -a a=(x y); declare -A m; declare -i n; declare -ilx q=1; \
+                 readonly q; declare -n r=q; export E=1; declare -u U=a; s=1";
+    run_line(&mut shell, setup);
+    for (source, expected) in [
+        ("${a@a}", "a"),
+        ("${a[1]@a}", "a"),
+        ("${m@a}", "A"),
+        ("${n@a}", "i"),
+        ("${q@a}", "irxl"),
+        ("${r@a}", "irxl"),
+        ("${E@a} ${U@a}", "x u"),
+        ("${s@a}|${unset@a}|${?@a}", "||"),
+    ] {
+        let line = format!("echo \"{source}\"");
+        assert_eq!(out(&mut shell, &line), format!("{expected}\n"), "{source}");
+    }
+    for (source, expected) in [
+        ("\"${a[@]@a}\"", "<a><a>"),
+        ("\"${a[*]@a}\"", "<a a>"),
+        ("\"${m[@]@a}\"", "<A>"),
+        ("\"${n[@]@a}\"", "<i>"),
+        ("x \"${s[@]@a}\"", "<x>"),
+    ] {
+        let line = format!("printf '<%s>' {source}");
+        assert_eq!(out(&mut shell, &line), expected, "{source}");
+    }
+    let line = "f() { local -i l=1; echo ${l@a}; }; f; set -- p q; echo \"${1@a}|${@@a}\"";
+    assert_eq!(out(&mut shell, line), "i\n| \n");
+    let line = "(set -u; echo ${unset@a}; echo no) 2>/dev/null; echo $?";
+    assert_ne!(out(&mut shell, line), "0\n");
+    assert!(!out(&mut shell, line).contains("no"));
+}
