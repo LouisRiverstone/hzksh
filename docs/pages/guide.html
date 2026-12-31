@@ -465,7 +465,10 @@ env diff                      # exported variables added (+), changed (~), remov
 <p>Because <code>path add</code> never writes a directory twice, reloading
 <code>~/.hzkshrc</code> leaves <code>$PATH</code> as it was. A changed
 <code>*PATH</code> in <code>env diff</code> shows only the directories added and
-removed.</p>
+removed. On a terminal both use the theme's colors: <code>path list</code> marks
+missing and empty entries as errors and greys repeats, and <code>env diff</code>
+tells additions, changes and removals apart. Into a pipe or a file, or with
+<code>NO_COLOR</code>, the output is plain.</p>
 <p><code>envs</code> shows each exported variable with its value beside it,
 and the whole value (a folder a line for <code>PATH</code>) on the right.
 Values that look like secrets, by the same patterns that keep a line out of
