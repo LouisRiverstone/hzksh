@@ -3,6 +3,8 @@
 use std::collections::BTreeMap;
 use std::io::Write;
 
+use hzksh_api::ui::{Colors, Role};
+
 use super::io_error;
 use crate::ShellError;
 use crate::exec::redirect::StdIo;
@@ -94,20 +96,43 @@ pub fn path(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             Ok(0)
         }
         None | Some("list") => {
+            let colors = Colors::new(&*shell, io.tty() && crate::error::no_color_unset());
             let mut seen: Vec<&str> = Vec::new();
             for part in current.split(':') {
                 let note = match () {
-                    _ if part.is_empty() => "  (empty: the current directory)",
-                    _ if seen.iter().any(|dir| same(dir, part)) => "  (again)",
-                    _ if !std::path::Path::new(part).is_dir() => "  (missing)",
-                    _ => "",
+                    _ if part.is_empty() => Note::Empty,
+                    _ if seen.iter().any(|dir| same(dir, part)) => Note::Again,
+                    _ if !std::path::Path::new(part).is_dir() => Note::Missing,
+                    _ => Note::None,
                 };
                 seen.push(part);
-                writeln!(io.stdout, "{part}{note}").map_err(io_error)?;
+                writeln!(io.stdout, "{}", path_line(part, note, &colors)).map_err(io_error)?;
             }
             Ok(0)
         }
         Some(_) => Err(usage(PATH_USAGE)),
+    }
+}
+
+/// What `path list` says about an entry.
+#[derive(Clone, Copy)]
+enum Note {
+    None,
+    Empty,
+    Again,
+    Missing,
+}
+
+/// One line of `path list`. A repeat is greyed whole: it has no effect.
+fn path_line(part: &str, note: Note, colors: &Colors) -> String {
+    match note {
+        Note::None => part.to_owned(),
+        Note::Empty => format!(
+            "{part}  {}",
+            colors.paint(Role::Error, "(empty: the current directory)")
+        ),
+        Note::Again => colors.paint(Role::Muted, &format!("{part}  (again)")),
+        Note::Missing => format!("{part}  {}", colors.paint(Role::Error, "(missing)")),
     }
 }
 
@@ -153,14 +178,12 @@ pub fn env_diff(shell: &mut Shell, _: &[String], io: &mut StdIo) -> Result<i32, 
         .exported()
         .filter(|(name, _)| !matches!(*name, "PWD" | "OLDPWD" | "SHLVL" | "_"))
         .collect();
+    let colors = Colors::new(&*shell, io.tty() && crate::error::no_color_unset());
     let mut changed = false;
     for (name, value) in &now {
         let line = match before.get(*name) {
-            None => format!("+ {name}={value}"),
-            Some(old) if old != value => match name.ends_with("PATH") {
-                true => format!("~ {name}: {}", list_change(old, value)),
-                false => format!("~ {name}={value}  (was {old})"),
-            },
+            None => diff_line(Diff::Added(value), name, &colors),
+            Some(old) if old != value => diff_line(Diff::Changed(old, value), name, &colors),
             Some(_) => continue,
         };
         changed = true;
@@ -174,23 +197,51 @@ pub fn env_diff(shell: &mut Shell, _: &[String], io: &mut StdIo) -> Result<i32, 
             continue;
         }
         changed = true;
-        writeln!(io.stdout, "- {name}").map_err(io_error)?;
+        let line = diff_line(Diff::Removed, name, &colors);
+        writeln!(io.stdout, "{line}").map_err(io_error)?;
     }
     Ok(i32::from(!changed))
 }
 
+/// How an exported variable differs from the one the shell started with.
+enum Diff<'a> {
+    Added(&'a str),
+    Changed(&'a str, &'a str),
+    Removed,
+}
+
+/// One line of `env diff`. Values are never painted.
+fn diff_line(diff: Diff, name: &str, colors: &Colors) -> String {
+    let sign = |role, sign| colors.paint(role, sign);
+    let shown = colors.paint(Role::Accent, name);
+    match diff {
+        Diff::Added(value) => format!("{} {shown}={value}", sign(Role::Ok, "+")),
+        Diff::Changed(old, new) if name.ends_with("PATH") => format!(
+            "{} {shown}: {}",
+            sign(Role::Accent, "~"),
+            list_change(old, new, colors)
+        ),
+        Diff::Changed(old, new) => format!(
+            "{} {shown}={new}  {}",
+            sign(Role::Accent, "~"),
+            colors.paint(Role::Muted, &format!("(was {old})"))
+        ),
+        Diff::Removed => format!("{} {shown}", sign(Role::Error, "-")),
+    }
+}
+
 /// What changed in a `:` list: `+dir` added, `-dir` removed.
-fn list_change(old: &str, new: &str) -> String {
+fn list_change(old: &str, new: &str, colors: &Colors) -> String {
     let old: Vec<&str> = old.split(':').collect();
     let new: Vec<&str> = new.split(':').collect();
     let added = new
         .iter()
         .filter(|dir| !old.contains(dir))
-        .map(|dir| format!("+{dir}"));
+        .map(|dir| colors.paint(Role::Ok, &format!("+{dir}")));
     let removed = old
         .iter()
         .filter(|dir| !new.contains(dir))
-        .map(|dir| format!("-{dir}"));
+        .map(|dir| colors.paint(Role::Error, &format!("-{dir}")));
     let parts: Vec<String> = added.chain(removed).collect();
     match parts.is_empty() {
         true => "same directories, new order".to_owned(),
@@ -226,7 +277,55 @@ mod tests {
 
     #[test]
     fn list_change_names_added_and_removed() {
-        assert_eq!(list_change("/a:/b", "/c:/a"), "+/c -/b");
-        assert_eq!(list_change("/a:/b", "/b:/a"), "same directories, new order");
+        let plain = Colors::default();
+        assert_eq!(list_change("/a:/b", "/c:/a", &plain), "+/c -/b");
+        assert_eq!(
+            list_change("/a:/b", "/b:/a", &plain),
+            "same directories, new order"
+        );
+    }
+
+    #[test]
+    fn without_color_the_lines_are_plain_text() {
+        let plain = Colors::default();
+        assert_eq!(path_line("/a", Note::None, &plain), "/a");
+        assert_eq!(path_line("/a", Note::Again, &plain), "/a  (again)");
+        assert_eq!(path_line("/a", Note::Missing, &plain), "/a  (missing)");
+        assert_eq!(
+            path_line("", Note::Empty, &plain),
+            "  (empty: the current directory)"
+        );
+        assert_eq!(diff_line(Diff::Added("1"), "A", &plain), "+ A=1");
+        assert_eq!(
+            diff_line(Diff::Changed("1", "2"), "A", &plain),
+            "~ A=2  (was 1)"
+        );
+        assert_eq!(diff_line(Diff::Removed, "A", &plain), "- A");
+        assert_eq!(
+            diff_line(Diff::Changed("/y", "/x"), "PATH", &plain),
+            "~ PATH: +/x -/y"
+        );
+    }
+
+    #[test]
+    fn color_marks_problems_and_changes() {
+        let colors = Colors::fallback();
+        let paint = |role, text| colors.paint(role, text);
+        assert_eq!(
+            path_line("/a", Note::Missing, &colors),
+            format!("/a  {}", paint(Role::Error, "(missing)"))
+        );
+        assert_eq!(
+            path_line("/a", Note::Again, &colors),
+            paint(Role::Muted, "/a  (again)")
+        );
+        assert_eq!(
+            diff_line(Diff::Added("1"), "A", &colors),
+            format!("{} {}=1", paint(Role::Ok, "+"), paint(Role::Accent, "A"))
+        );
+        assert_eq!(
+            list_change("/y", "/x", &colors),
+            format!("{} {}", paint(Role::Ok, "+/x"), paint(Role::Error, "-/y"))
+        );
     }
 }
