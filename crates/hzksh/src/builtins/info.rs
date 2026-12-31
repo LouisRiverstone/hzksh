@@ -174,6 +174,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Lists the files with the same content below FOLDER (the current one by default), the most space wasted first; only files of the same size are read, compared by SHA-256. Links are not followed, another disk and .git are not entered and a file with two hard links counts once. -m SIZE (bytes, K, M or G) skips smaller files; empty ones never count. Piped, prints only the paths, an empty line between groups. Nothing is deleted.",
     ),
     (
+        "dirdiff",
+        "dirdiff [-q] A B",
+        "Lists what differs between the folders A and B: - is only in A, + only in B and ~ a file with other content. Files of the same size are compared byte by byte; of other sizes, not read. Links are not followed (their targets are compared), another disk and .git are not entered and a folder on one side only is listed once. Piped, prints only these lines. -q prints nothing. Exits 0 when the folders are equal, 1 when they differ and 2 when they cannot be compared. Nothing is copied or changed.",
+    ),
+    (
         "trash",
         "trash FILE... | list | restore NAME... | empty",
         "Moves files to the desktop's trash, lists it, puts them back or empties it.",

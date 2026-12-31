@@ -96,7 +96,7 @@ fn scan(root: &Path, min: u64) -> Option<(Vec<(u64, PathBuf)>, usize)> {
 }
 
 /// A file read until Ctrl+C: a large one does not hold the shell.
-struct Interruptible(File);
+pub(super) struct Interruptible(pub(super) File);
 
 impl Read for Interruptible {
     fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
@@ -150,7 +150,7 @@ fn groups(root: &Path, files: Vec<(u64, PathBuf)>) -> Option<(Vec<Group>, usize)
 }
 
 /// A file name for the screen: nothing in it drives the terminal.
-fn on_screen(path: &Path) -> String {
+pub(super) fn on_screen(path: &Path) -> String {
     let name = crate::bytes::from_os(path.as_os_str());
     crate::bytes::visible(&name).replace(|c: char| c.is_control(), "?")
 }

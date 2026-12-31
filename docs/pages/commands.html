@@ -123,6 +123,24 @@ helps with folders full of small ones or under <code>/mnt/c</code>.</p>
 it, with an empty line between groups (a name with a line break spans two
 lines). It returns 1 when nothing is repeated and 2 on wrong usage.</p>
 
+<h3 id="dirdiff">What differs between two folders</h3>
+<p><code>dirdiff ~/project ~/backup/project</code> compares two folders: a
+backup and its original, two copies of a project, a build folder before and
+after, a folder under <code>/mnt/c</code> and its Linux copy. It lists
+<code>-</code> what is only in the first, <code>+</code> what is only in the
+second and <code>~</code> the files with other content; a folder that exists
+on one side only is listed once. Files of the same size are compared byte by
+byte, of other sizes are not read. Links are not followed (their targets are
+compared), another disk and <code>.git</code> are not entered.</p>
+<p>In a terminal it shows both sizes of each file that differs and a count at
+the end. Piped, it prints only those lines, so
+<code>dirdiff a b | grep '^~'</code> keeps the changed ones. As
+<code>diff</code>, it returns 0 when the folders are equal, 1 when they differ
+and 2 when they cannot be compared (wrong usage, not a folder, something
+unreadable); <code>-q</code> prints nothing. It only reads: nothing is copied
+or deleted. To see what changed inside one file, use
+<code>hdiff a/file b/file</code>.</p>
+
 <h2>Finding what is slow</h2>
 <p><code>hzksh profile</code> loads your config and rc files and runs each
 prompt segment in the current directory, one at a time, then lists how long
