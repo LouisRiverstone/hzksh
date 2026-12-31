@@ -866,7 +866,8 @@ the shell (`echo x >&3`, `exec 3>&-` closes it), `cmd 2>&-`, `read l <&7`,
 Words expand braces (`file{1,2}.txt`, `{01..10}`, `{a..e}`) and every
 parameter form: `${v:-default}` and `${v-default}`, `${v#prefix}`,
 `${v%%suffix}`, `${v/old/new}`, `${v//old/new}`, `${v:1:3}`, `${v^^}`,
-`${v,,}`, `${v:?message}`, `${!name}` and `"${@:2}"`.
+`${v,,}`, `${v:?message}`, `${!name}`, `"${@:2}"` and `${v@a}` (the
+variable's attributes).
 
 `[[ ... ]]` tests without splitting or globbing: `==` and `!=` match a
 pattern, `=~` a regular expression (the match goes to `BASH_REMATCH`),

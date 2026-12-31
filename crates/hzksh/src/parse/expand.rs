@@ -85,6 +85,10 @@ pub trait ExpandEnv {
     fn is_assoc(&self, _name: &str) -> bool {
         false
     }
+    /// `${name@a}`: the variable's attribute letters, empty without any.
+    fn attributes(&self, _name: &str) -> String {
+        String::new()
+    }
     /// Names of every set variable (`${!prefix*}`).
     fn var_names(&self) -> Vec<String> {
         Vec::new()
@@ -734,6 +738,20 @@ fn list_items(
     if let Some(VarOp::Transform('A')) = op {
         return Ok(Some(vec![assignment_for(name, env)]));
     }
+    if let (Some(_), Some(VarOp::Transform('a'))) = (sub, op) {
+        // One per element; a declared array without elements still says
+        // what it is, and a variable without attributes gives no word.
+        let letters = env.attributes(base);
+        let count = match letters.is_empty() {
+            true => 0,
+            false => env.count(base).max(1),
+        };
+        let items = vec![letters; count];
+        return Ok(Some(match star {
+            true => vec![items.join(&star_separator(env))],
+            false => items,
+        }));
+    }
     let mut items = match (sub, op) {
         (None, _) => env.positional(),
         (Some(_), Some(VarOp::Indirect)) => env.keys(base),
@@ -741,6 +759,8 @@ fn list_items(
     };
     match op {
         None | Some(VarOp::Indirect) => {}
+        // Positional parameters have no attributes.
+        Some(VarOp::Transform('a')) => items.iter_mut().for_each(String::clear),
         Some(VarOp::Slice { offset, length }) => {
             let (offset, length) = slice_bounds(offset, length.as_ref(), env)?;
             // `${@:0}` starts at `$0`.
@@ -839,6 +859,8 @@ fn var_value(
             Some(_) => assignment_for(name, env),
             None => String::new(),
         }),
+        // An unset variable may still have attributes (`declare -i n`).
+        VarOp::Transform('a') => Ok(env.attributes(split_subscript(name).0)),
         VarOp::Transform(_) => Ok(value.unwrap_or_default()),
         // Handled by `transform`.
         VarOp::TrimPrefix { .. }
@@ -1447,6 +1469,16 @@ mod tests {
         for source in ["\"${*@Q}\"", "\"${*/a/b}\"", "\"${*#a}\""] {
             assert_eq!(expand(source, &mut env).unwrap(), [""], "{source}");
         }
+    }
+
+    #[test]
+    fn attributes_of_an_environment_without_any_are_empty() {
+        let mut env = env();
+        env.array = Some(vec!["x".into()]);
+        for source in ["\"${NAME@a}\"", "\"${unset@a}\"", "\"${a[*]@a}\""] {
+            assert_eq!(expand(source, &mut env).unwrap(), [""], "{source}");
+        }
+        assert!(expand("\"${a[@]@a}\"", &mut env).unwrap().is_empty());
     }
 
     #[test]

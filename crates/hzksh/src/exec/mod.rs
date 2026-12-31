@@ -98,6 +98,19 @@ impl ExpandEnv for Expander<'_> {
         self.shell.positional.clone()
     }
 
+    fn attributes(&self, name: &str) -> String {
+        match self.shell.vars.get_var(name) {
+            // The letters of `declare -p`, without the reference one: `-n`
+            // is left only on a reference that has no target.
+            Some(var) => crate::builtins::declare::flags_of(var)
+                .chars()
+                .filter(|flag| !matches!(flag, '-' | 'n'))
+                .collect(),
+            None if self.shell.special_array(name).is_some() => "a".to_owned(),
+            None => String::new(),
+        }
+    }
+
     fn nounset(&self) -> bool {
         self.shell.options.nounset
     }

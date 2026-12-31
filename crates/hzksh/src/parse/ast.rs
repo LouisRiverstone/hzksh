@@ -64,7 +64,7 @@ pub enum VarOp {
     Names { at: bool },
     /// `${X@Q}` and friends: `Q` quoted for reuse as input, `E` escapes
     /// decoded, `U` / `u` / `L` upper, first upper and lower case, `A` an
-    /// assignment that recreates X.
+    /// assignment that recreates X, `a` its attribute letters.
     Transform(char),
 }
 

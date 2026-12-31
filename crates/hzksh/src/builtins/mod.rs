@@ -10,7 +10,7 @@ mod complete;
 mod conv;
 mod core;
 mod cron;
-mod declare;
+pub(crate) mod declare;
 mod dirs;
 mod disks;
 mod dupes;

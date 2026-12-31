@@ -77,7 +77,7 @@ fn parse_flags<'a>(
     Ok((change, rest))
 }
 
-fn flags_of(var: &Var) -> String {
+pub(crate) fn flags_of(var: &Var) -> String {
     let indexed = matches!(var.array, Some(Array::Indexed(_)));
     let assoc = matches!(var.array, Some(Array::Assoc(_)));
     let flags: String = [
