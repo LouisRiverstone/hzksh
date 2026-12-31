@@ -3,6 +3,7 @@
 
 phrases = [
   "usage: dupes [-m SIZE] [FOLDER]",
+  "usage: dirdiff [-q] A B",
   "usage: cmd | nums",
   "usage: cmd | freq [-n N]",
   "usage: standup [DAYS]",
@@ -187,6 +188,13 @@ messages = [
   "{size} in extra copies",
   "1 group, {size} can be freed",
   "{count} groups, {size} can be freed",
+  "{count} same",
+  "{count} differ",
+  "{count} only in B",
+  "{count} only in A",
+  "comparing {count} entries…",
+  "dirdiff: files that could not be read, skipped: {count}",
+  "dirdiff: {path} is not a folder",
   "nums: lines without a number, skipped: {count}",
   "standup: no commits since {day}",
   "tunnel: port {port} is taken, using {local}",
@@ -530,6 +538,7 @@ messages = [
 # Whole lines only: titles, labels and the descriptions of `help`.
 whole = [
   "Lists the files with the same content below FOLDER (the current one by default), the most space wasted first; only files of the same size are read, compared by SHA-256. Links are not followed, another disk and .git are not entered and a file with two hard links counts once. -m SIZE (bytes, K, M or G) skips smaller files; empty ones never count. Piped, prints only the paths, an empty line between groups. Nothing is deleted.",
+  "Lists what differs between the folders A and B: - is only in A, + only in B and ~ a file with other content. Files of the same size are compared byte by byte; of other sizes, not read. Links are not followed (their targets are compared), another disk and .git are not entered and a folder on one side only is listed once. Piped, prints only these lines. -q prints nothing. Exits 0 when the folders are equal, 1 when they differ and 2 when they cannot be compared. Nothing is copied or changed.",
   "Lists your commits (those of each repository's git user.email) since the last working day, in the repositories of proj and the one you are in, grouped by project. standup 7 looks at the last 7 days. Piped, one commit a line: project, hash, date and subject, separated by tabs.",
   "Looks for the regex PATTERN in the files of FOLDER (the current one by default): in a git repository the files git lists, so .gitignore is followed; elsewhere every file below, hidden folders left out. Binary files are skipped. At a terminal the matches are listed with the lines around each beside them, and Enter opens $VISUAL or $EDITOR on that line; piped, prints file:line:text. -i ignores case. Stops at 2000 matches. Exits 1 with no match and 2 with a bad pattern.",
   "usage: tunnel [LOCAL:]PORT[@HOST] [--keep] | tunnel list | tunnel close [N]",

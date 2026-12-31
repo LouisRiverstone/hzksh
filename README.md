@@ -383,7 +383,9 @@ what takes the space in one folder, biggest first, measured the same way:
 Enter goes in, Backspace back up, Del moves an item to the trash after
 asking (only below HOME, never what `[clean] keep` holds). `dupes [FOLDER]`
 lists the files with the same content, the most space wasted first (`-m 1M`
-skips small ones); it never deletes.
+skips small ones); it never deletes. `dirdiff A B`
+lists what differs between two folders, as a backup and its original: `-`
+only in A, `+` only in B, `~` other content; it copies nothing.
 
 After an update renames a config key, the old name keeps working with a note
 at startup; `hzksh config migrate` rewrites it under the new name, keeping

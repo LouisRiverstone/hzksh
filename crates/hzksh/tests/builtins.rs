@@ -967,6 +967,32 @@ fn dupes_lists_files_with_the_same_content() {
 }
 
 #[test]
+fn dirdiff_lists_what_differs_between_two_folders() {
+    let dir = scratch("dirdiff");
+    std::fs::create_dir_all(dir.join("a/gone")).unwrap();
+    std::fs::create_dir_all(dir.join("b")).unwrap();
+    std::fs::write(dir.join("a/f"), "one").unwrap();
+    std::fs::write(dir.join("b/f"), "two").unwrap();
+    std::fs::write(dir.join("b/new"), "").unwrap();
+    let listed = |source: &str| {
+        let output = run(&dir, source);
+        let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+        (stdout, output.status.code())
+    };
+    assert_eq!(
+        listed("dirdiff a b"),
+        ("~ f\n- gone/\n+ new\n".to_string(), Some(1))
+    );
+    assert_eq!(listed("dirdiff a a"), (String::new(), Some(0)));
+    assert_eq!(listed("dirdiff -q a b"), (String::new(), Some(1)));
+    assert_eq!(listed("dirdiff a"), (String::new(), Some(2)));
+    let missing = run(&dir, "dirdiff a nowhere");
+    assert_eq!(missing.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("is not a folder"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn nums_summarizes_the_numbers() {
     let (out, status) = hzksh("printf '1\\n2\\nx\\n3\\n' | nums 2>&1");
     assert_eq!(status, 0, "{out}");
