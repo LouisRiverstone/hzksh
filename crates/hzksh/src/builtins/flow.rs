@@ -121,6 +121,68 @@ pub fn shift(shell: &mut Shell, args: &[String], _: &mut StdIo) -> Result<i32, S
     Ok(0)
 }
 
+/// The descriptor `read` and `mapfile` take their input from.
+fn input_descriptor(from_fd: Option<&std::fs::File>, io: &StdIo) -> std::os::fd::RawFd {
+    use std::os::fd::AsRawFd;
+    match (from_fd, &io.streams.0[0]) {
+        (Some(file), _) => file.as_raw_fd(),
+        (None, crate::exec::redirect::Io::Fd(fd)) => fd.as_raw_fd(),
+        (None, crate::exec::redirect::Io::Inherit) => 0,
+    }
+}
+
+fn lseek(fd: std::os::fd::RawFd, offset: i64) -> nix::Result<i64> {
+    // SAFETY: borrowed for this call only; `fd` stays open meanwhile.
+    let borrowed = unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) };
+    nix::unistd::lseek(borrowed, offset, nix::unistd::Whence::SeekCur)
+}
+
+/// A regular file that lets the reader go back: what was read past the
+/// line can be given back. Never a pipe or a terminal.
+fn seekable_file(fd: std::os::fd::RawFd) -> bool {
+    // SAFETY: as in `lseek`.
+    let borrowed = unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) };
+    nix::sys::stat::fstat(borrowed)
+        .is_ok_and(|stat| stat.st_mode & nix::libc::S_IFMT == nix::libc::S_IFREG)
+        && lseek(fd, 0).is_ok()
+}
+
+/// Reads a file a block at a time and, on drop, moves its offset back to
+/// just after what was taken, so the next command starts there.
+struct Lookahead<'a> {
+    input: std::io::BufReader<&'a mut dyn Read>,
+    fd: std::os::fd::RawFd,
+}
+
+impl Read for Lookahead<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.input.read(buf)
+    }
+}
+
+impl Drop for Lookahead<'_> {
+    fn drop(&mut self) {
+        let unused = self.input.buffer().len();
+        if let Ok(unused @ 1..) = i64::try_from(unused) {
+            // Nothing else to do if it fails: the bytes cannot be returned.
+            let _ = lseek(self.fd, -unused);
+        }
+    }
+}
+
+/// Runs `run` on `input`, read in blocks when `fd` is a [`seekable_file`].
+fn in_blocks<T>(
+    input: &mut dyn Read,
+    fd: std::os::fd::RawFd,
+    run: impl FnOnce(&mut dyn Read) -> T,
+) -> T {
+    if !seekable_file(fd) {
+        return run(input);
+    }
+    let input = std::io::BufReader::with_capacity(4096, input);
+    run(&mut Lookahead { input, fd })
+}
+
 /// Reads one line, a byte at a time: whatever follows the newline stays in
 /// the stream for the next command (`while read line`). `None` at end of
 /// input with nothing read.
@@ -185,8 +247,8 @@ fn char_width(lead: u8) -> usize {
     }
 }
 
-/// Reads up to the delimiter, `count` characters or the deadline, a byte
-/// at a time (the rest stays in the stream).
+/// Reads up to the delimiter, `count` characters or the deadline, asking
+/// `input` for a byte at a time (the rest stays in the stream).
 fn read_limited(input: &mut dyn Read, limits: &Limits) -> std::io::Result<ReadEnd> {
     let mut line = Vec::new();
     let (mut chars, mut pending) = (0usize, 0usize);
@@ -382,6 +444,7 @@ pub fn mapfile(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
     let mut from_fd = input_fd
         .map(|text| input_from_fd(shell, io, &text, args[0].as_str()))
         .transpose()?;
+    let fd = input_descriptor(from_fd.as_ref(), io);
     let input: &mut dyn Read = match from_fd.as_mut() {
         Some(file) => file,
         None => &mut *io.stdin,
@@ -392,27 +455,37 @@ pub fn mapfile(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32
     }
     let mut stored = 0usize;
     let mut seen = 0usize;
-    while max == 0 || stored < max {
-        let Some((line, ended)) = read_record(input, delimiter).map_err(super::io_error)? else {
-            break;
-        };
-        seen += 1;
-        if seen <= skip {
-            continue;
+    let mut lines = |input: &mut dyn Read| -> Result<(), ShellError> {
+        while max == 0 || stored < max {
+            let Some((line, ended)) = read_record(input, delimiter).map_err(super::io_error)?
+            else {
+                break;
+            };
+            seen += 1;
+            if seen <= skip {
+                continue;
+            }
+            let mut line = crate::bytes::decode_vec(line);
+            if !trim && ended {
+                line.push(char::from(delimiter));
+            }
+            let index = start + stored;
+            stored += 1;
+            if let Some(callback) = &callback
+                && stored.is_multiple_of(every)
+            {
+                let call = format!("{callback} {index} {}", super::quote(&line));
+                crate::exec::run_line(shell, &call);
+            }
+            shell.vars.set_element(name, &index.to_string(), &line);
         }
-        let mut line = crate::bytes::decode_vec(line);
-        if !trim && ended {
-            line.push(char::from(delimiter));
-        }
-        let index = start + stored;
-        stored += 1;
-        if let Some(callback) = &callback
-            && stored.is_multiple_of(every)
-        {
-            let call = format!("{callback} {index} {}", super::quote(&line));
-            crate::exec::run_line(shell, &call);
-        }
-        shell.vars.set_element(name, &index.to_string(), &line);
+        Ok(())
+    };
+    // A `-C` callback may read the same input, or point it elsewhere:
+    // then nothing is read ahead.
+    match callback {
+        None => in_blocks(input, fd, lines)?,
+        Some(_) => lines(input)?,
     }
     Ok(0)
 }
@@ -587,11 +660,7 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     let mut from_fd = input_fd
         .map(|text| input_from_fd(shell, io, text, "read"))
         .transpose()?;
-    let fd = match (&from_fd, &io.streams.0[0]) {
-        (Some(file), _) => std::os::fd::AsRawFd::as_raw_fd(file),
-        (None, crate::exec::redirect::Io::Fd(fd)) => std::os::fd::AsRawFd::as_raw_fd(fd),
-        (None, crate::exec::redirect::Io::Inherit) => 0,
-    };
+    let fd = input_descriptor(from_fd.as_ref(), io);
     let terminal =
         nix::unistd::isatty(unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) }).unwrap_or(false);
     // `-e` on a terminal: the line editor, with `-i` text already typed.
@@ -628,9 +697,9 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
                 Some(file) => file,
                 None => &mut *io.stdin,
             };
-            let end = read_limited(input, &limits).map_err(super::io_error);
+            let end = in_blocks(input, fd, |input| read_limited(input, &limits));
             drop(mode);
-            end
+            end.map_err(super::io_error)
         }
     };
     let (line, status) = match end? {
@@ -670,4 +739,33 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         shell.vars.set(name, &fields.next().unwrap_or_default());
     }
     Ok(status)
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+    use std::io::Seek;
+    use std::os::fd::AsRawFd;
+
+    #[test]
+    fn a_file_read_in_blocks_ends_after_what_was_taken() {
+        let dir = crate::fsx::private_temp_dir("hzksh-readblk").unwrap();
+        let path = dir.join("f");
+        let long = "x".repeat(5000);
+        std::fs::write(&path, format!("one\n{long}\nlast")).unwrap();
+        let mut file = std::fs::File::open(&path).unwrap();
+        let fd = file.as_raw_fd();
+        assert!(seekable_file(fd));
+        let line = in_blocks(&mut file, fd, |input| read_line(input, b'\n')).unwrap();
+        assert_eq!(line.unwrap(), b"one");
+        assert_eq!(file.stream_position().unwrap(), 4);
+        let line = in_blocks(&mut file, fd, |input| read_line(input, b'\n')).unwrap();
+        assert_eq!(line.unwrap(), long.as_bytes());
+        assert_eq!(file.stream_position().unwrap(), 5005);
+        let (reader, _writer) = nix::unistd::pipe().unwrap();
+        assert!(!seekable_file(reader.as_raw_fd()));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

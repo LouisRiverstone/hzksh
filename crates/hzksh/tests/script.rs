@@ -279,6 +279,34 @@ fn read_mapfile_and_pipestatus() {
     assert_eq!(hzksh(script).0, expected);
 }
 
+/// A file is read in blocks: the offset left behind is that of a reader
+/// that took one byte at a time.
+#[test]
+fn read_and_mapfile_leave_a_file_after_what_they_took() {
+    let dir = std::env::temp_dir().join(format!("hzksh-readblk-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = r#"cd "$1"; printf '1\n2\n3\n4\n' > f
+        { read -r a; head -n1; read -r b; echo "$a|$b"; } < f
+        exec 3<f; read -u 3 x; read -u 3 y; echo "$x$y"; cat <&3
+        { mapfile -t -n 2 m; cat; } < f
+        { mapfile -t -s 1 -n 1 m; read -r a; echo "${m[0]} $a"; } < f
+        { read -N 3 a; read -n 1 b; echo "[$a][$b]"; cat; } < f
+        printf 'a b\0c\0' > z; { read -r -d '' a; mapfile -d '' -t m; } < z; echo "$a,${m[*]}"
+        printf 'x\0y\nend' > e; { read -r a; read -r b; echo "$? $a $b"; } < e
+        printf '%05000d\\\nTAIL\nnext\n' 0 > l; { read a; read b; } < l; echo ${#a} ${a: -5} $b
+        cb() { echo "cb $1 $2"; }; mapfile -t -c 2 -C cb m < f
+        read -t 5 a < f; read -r b <<< here; echo "$a $b""#;
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+        .args(["--norc", "-c", script, "t"])
+        .arg(&dir)
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    let expected = "2\n1|3\n12\n3\n4\n3\n4\n2 3\n[1\n2][]\n3\n4\n\
+                    a b,c\n1 xy end\n5004 0TAIL next\ncb 1 2\ncb 3 4\n1 here\n";
+    assert_eq!(String::from_utf8_lossy(&output.stdout), expected);
+}
+
 #[test]
 fn process_substitution() {
     let script = r#"diff <(printf 'a\nb\n') <(printf 'a\nc\n') >/dev/null; echo diff=$?
