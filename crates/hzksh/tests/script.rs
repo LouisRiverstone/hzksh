@@ -111,6 +111,42 @@ fn local_dash_gives_the_set_options_back() {
 }
 
 #[test]
+fn return_at_the_top_of_an_executed_script_is_an_error() {
+    let dir = hzksh_testdir::TempDir::at(
+        std::env::temp_dir().join(format!("hzksh-return-{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |name: &str, text: &str| {
+        let path = dir.join(name);
+        std::fs::write(&path, text).unwrap();
+        path.display().to_string()
+    };
+    let probe = write(
+        "s.sh",
+        "if (return 0 2>/dev/null); then echo sourced; else echo run; fi\n",
+    );
+    let lib = write("lib.sh", "echo lib; return 0; echo no\n");
+    let main = write(
+        "main.sh",
+        &format!("echo a\nreturn 3\n. {lib}\nf() {{ return 5; }}; f; echo $?\n"),
+    );
+    let run = |args: &[&str]| {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_hzksh"))
+            .args(args)
+            .env("HOME", &*dir)
+            .output()
+            .unwrap();
+        let out = String::from_utf8_lossy(&output.stdout).into_owned();
+        (out, output.status.code())
+    };
+    assert_eq!(run(&[&probe]).0, "run\n");
+    assert_eq!(run(&["-c", &format!(". {probe}")]).0, "sourced\n");
+    assert_eq!(run(&[&main]), ("a\nlib\n5\n".to_owned(), Some(0)));
+    assert_eq!(run(&["--posix", &main]), ("a\n".to_owned(), Some(2)));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn traps_run_on_err_exit_and_signals() {
     let (out, status) = hzksh("trap 'echo bye $?' EXIT; trap 'echo err' ERR; false; exit 4");
     assert_eq!((out.as_str(), status), ("err\nbye 4\n", 4));
