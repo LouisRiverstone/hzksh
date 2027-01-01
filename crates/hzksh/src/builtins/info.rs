@@ -3,6 +3,8 @@
 use std::io::Write;
 use std::sync::Arc;
 
+use hzksh_api::ui::{Colors, Role};
+
 use super::io_error;
 use crate::ShellError;
 use crate::exec::redirect::StdIo;
@@ -729,6 +731,24 @@ pub(crate) fn canonical(name: &str) -> &str {
     }
 }
 
+/// A usage line in color: the name stands out, the rest is quieter in the
+/// list and painted as options in `help NAME`. Padding stays with the caller,
+/// outside the escapes.
+fn usage_line(usage: &str, colors: &Colors, list: bool) -> String {
+    if !colors.enabled() {
+        return usage.to_owned();
+    }
+    let role = if list { Role::Muted } else { Role::Option };
+    match usage.split_once(' ') {
+        Some((name, rest)) => format!(
+            "{} {}",
+            colors.strong(Some(Role::Command), name),
+            colors.paint(role, rest)
+        ),
+        None => colors.strong(Some(Role::Command), usage),
+    }
+}
+
 /// `help [name...]`: the usage of builtins, or every builtin listed.
 /// A name that is not a builtin opens its manual page.
 pub fn help(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
@@ -743,6 +763,7 @@ pub fn help(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             .iter()
             .filter(|(name, _, _)| plugins.registry.commands.contains_key(*name)),
     );
+    let colors = Colors::new(&*shell, io.tty() && crate::error::no_color_unset());
     if args.len() == 1 {
         let width = entries
             .clone()
@@ -752,9 +773,12 @@ pub fn help(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             .min(44);
         for (_, usage, description) in entries {
             let description = crate::i18n::tr(description);
+            let pad = width.saturating_sub(usage.chars().count());
             writeln!(
                 io.stdout,
-                "{usage:<width$}  {}",
+                "{}{:pad$}  {}",
+                usage_line(usage, &colors, true),
+                "",
                 first_sentence(&description)
             )
             .map_err(io_error)?;
@@ -773,6 +797,7 @@ pub fn help(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
             continue;
         };
         let description = crate::i18n::tr(description);
+        let usage = usage_line(usage, &colors, false);
         writeln!(io.stdout, "{usage}\n    {description}").map_err(io_error)?;
     }
     Ok(status)
@@ -849,6 +874,23 @@ mod tests {
         }
         assert_eq!(first_sentence("Prints. More."), "Prints");
         assert_eq!(first_sentence("表示する。-P は"), "表示する");
+    }
+
+    #[test]
+    fn help_usage_takes_the_theme_colors() {
+        let usage = "cd [-L|-P] [dir | -]";
+        assert_eq!(usage_line(usage, &Colors::default(), true), usage);
+        let colors = Colors::fallback();
+        let name = colors.strong(Some(Role::Command), "cd");
+        let rest = "[-L|-P] [dir | -]";
+        for (list, role) in [(true, Role::Muted), (false, Role::Option)] {
+            let line = usage_line(usage, &colors, list);
+            assert_eq!(line, format!("{name} {}", colors.paint(role, rest)));
+            // Without the escapes the text is the same, so columns line up.
+            assert_eq!(crate::prompt::strip_sgr(&line), usage);
+        }
+        let alone = usage_line("times", &colors, true);
+        assert_eq!(alone, colors.strong(Some(Role::Command), "times"));
     }
 
     #[test]
