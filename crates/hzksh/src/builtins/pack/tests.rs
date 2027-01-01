@@ -37,6 +37,21 @@ fn done(work: &Path) {
 }
 
 #[test]
+fn checksum_verdicts_take_the_theme_colors() {
+    let plain = Colors::default();
+    assert_eq!(verdict_line("f", "matches", true, &plain), "f: matches");
+    assert_eq!(verdict_line("f", "differs", false, &plain), "f: differs");
+    let colors = Colors::fallback();
+    let good = verdict_line("f", "matches", true, &colors);
+    let mark_color = format!("\x1b[{}m", colors.sgr(Role::Ok));
+    assert!(good.starts_with(&mark_color), "{good:?}");
+    assert!(good.ends_with("\x1b[0m f: matches"), "{good:?}");
+    let bad = verdict_line("f", "differs", false, &colors);
+    assert!(bad.starts_with(&format!("\x1b[{}m", colors.sgr(Role::Error))));
+    assert!(bad.ends_with(" f: differs\x1b[0m"), "{bad:?}");
+}
+
+#[test]
 fn pack_runs_the_program_for_the_extension() {
     let (mut shell, work, _root) = shell("formats", &["tar", "gzip", "zstd", "zip"]);
     std::fs::create_dir_all(work.join("src")).unwrap();
