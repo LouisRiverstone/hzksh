@@ -12,7 +12,7 @@ use crate::shell::{Options, Shell};
 const SET_BAD_OPTION: &str = "SET_BAD_OPTION";
 
 /// Long names of the options, for `-o name`.
-const NAMED: [&str; 7] = [
+const NAMED: [&str; 9] = [
     "errexit",
     "nounset",
     "xtrace",
@@ -20,6 +20,8 @@ const NAMED: [&str; 7] = [
     "noclobber",
     "noglob",
     "posix",
+    "allexport",
+    "errtrace",
 ];
 
 fn option<'a>(options: &'a mut Options, name: &str) -> Option<&'a mut bool> {
@@ -31,6 +33,8 @@ fn option<'a>(options: &'a mut Options, name: &str) -> Option<&'a mut bool> {
         "noclobber" | "C" => Some(&mut options.noclobber),
         "noglob" | "f" => Some(&mut options.noglob),
         "posix" => Some(&mut options.posix),
+        "allexport" | "a" => Some(&mut options.allexport),
+        "errtrace" | "E" => Some(&mut options.errtrace),
         _ => None,
     }
 }
@@ -173,8 +177,18 @@ fn list_options(shell: &mut Shell, io: &mut StdIo) -> Result<i32, ShellError> {
     Ok(0)
 }
 
-/// `set [-+euxC] [-+o name] [--] [args...]`. With no arguments, lists the
-/// variables; `-o` alone lists the options.
+/// `+o` alone: the `set` commands that put the options back as they are.
+fn print_restore(shell: &mut Shell, io: &mut StdIo) -> Result<i32, ShellError> {
+    for name in NAMED {
+        let on = option(&mut shell.options, name).is_some_and(|flag| *flag);
+        let sign = if on { '-' } else { '+' };
+        writeln!(io.stdout, "set {sign}o {name}").map_err(io_error)?;
+    }
+    Ok(0)
+}
+
+/// `set [-+aeEfuxC] [-+o name] [--] [args...]`. With no arguments, lists the
+/// variables; `-o` alone lists the options and `+o` prints them as commands.
 pub fn set(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
     if args.len() == 1 {
         return list_variables(shell, io);
@@ -206,7 +220,10 @@ pub fn set(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, Sh
                 continue;
             }
             let Some(name) = rest.get(consumed) else {
-                return list_options(shell, io);
+                return match on {
+                    true => list_options(shell, io),
+                    false => print_restore(shell, io),
+                };
             };
             switch(&mut shell.options, name, on)?;
             consumed += 1;

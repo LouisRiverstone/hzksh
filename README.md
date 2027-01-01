@@ -845,7 +845,10 @@ any size flows from one builtin to the next.
 the first failing command, `-u` makes unset variables an error, `-x` prints
 each command before it runs, `-o pipefail` fails a pipeline when any of its
 commands fails, `-C` keeps `>` from overwriting files (`>|` still does),
-and `-f` turns globbing off. `shopt -s` / `-u` sets `nullglob` (a glob
+`-f` turns globbing off, `-a` exports every variable assigned from then on
+(`set -a; . ./.env; set +a`) and `-E` takes the `ERR` trap into functions
+and subshells. `set +o` prints the commands that restore the options
+(`o=$(set +o); ...; eval "$o"`). `shopt -s` / `-u` sets `nullglob` (a glob
 without matches expands to nothing instead of an error), `dotglob`
 (wildcards match hidden names), `nocaseglob` and `nocasematch` (`case`,
 `[[ == ]]` and `=~` ignore case); `extglob` and `globstar` are always on.

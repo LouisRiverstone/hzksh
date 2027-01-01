@@ -321,6 +321,22 @@ pub const VAR_READONLY: &str = "VAR_READONLY";
 /// Assigns a variable the way `name=value` does: a readonly variable is an
 /// error and an integer one (`declare -i`) gets the value as arithmetic.
 pub fn assign(shell: &mut Shell, name: &str, value: &str) -> Result<(), ShellError> {
+    assign_value(shell, name, value)?;
+    export_if_all(shell, name);
+    Ok(())
+}
+
+/// `set -a`: a variable just assigned is exported.
+pub fn export_if_all(shell: &mut Shell, name: &str) {
+    if !shell.options.allexport {
+        return;
+    }
+    let (name, _) = crate::parse::expand::split_subscript(name);
+    let name = shell.vars.target(name).into_owned();
+    shell.vars.export(&name, None);
+}
+
+fn assign_value(shell: &mut Shell, name: &str, value: &str) -> Result<(), ShellError> {
     // `printf -v 'a[1]'`: one element of an array.
     if let (base, Some(index)) = crate::parse::expand::split_subscript(name) {
         if shell.vars.is_readonly(base) {
@@ -542,6 +558,12 @@ fn integer_value(
 
 /// Applies an expanded assignment: text, element, appended or whole array.
 pub fn assign_to(shell: &mut Shell, assigned: &Assigned) -> Result<(), ShellError> {
+    apply_assigned(shell, assigned)?;
+    export_if_all(shell, &assigned.name);
+    Ok(())
+}
+
+fn apply_assigned(shell: &mut Shell, assigned: &Assigned) -> Result<(), ShellError> {
     let name = assigned.name.as_str();
     if shell.vars.is_readonly(name) {
         return Err(ShellError::new(
@@ -661,8 +683,10 @@ fn capture_nested(shell: &mut Shell, source: &str) -> Result<String, ShellError>
     let saved_cwd = shell.cwd.clone();
     let saved_options = shell.options;
     let saved_handled = shell.failure_handled;
-    // A subshell starts without the traps of its parent.
-    let saved_traps = std::mem::take(&mut shell.traps);
+    // A subshell starts without the traps of its parent, but `ERR` with
+    // `set -E`.
+    let inherited = shell.traps.inherited(shell.options.errtrace);
+    let saved_traps = std::mem::replace(&mut shell.traps, inherited);
     // `$(break)` or `$(return)` must not reach the loop or function around.
     let saved_loops = std::mem::take(&mut shell.loop_depth);
     let base = Streams(
@@ -804,8 +828,12 @@ fn on_failure(shell: &mut Shell, status: i32, base: &Streams) {
     if shell.condition_depth > 0 || shell.failure_handled || shell.exit_requested.is_some() {
         return;
     }
-    shell.failure_handled = true;
-    crate::builtins::trap::run_err(shell, base);
+    // Without `set -E` a function does not run the `ERR` trap of its caller,
+    // which sees the function fail instead.
+    if shell.options.errtrace || shell.calls.len() <= shell.traps.err_depth {
+        shell.failure_handled = true;
+        crate::builtins::trap::run_err(shell, base);
+    }
     if shell.options.errexit && shell.exit_requested.is_none() {
         shell.exit_requested = Some(status);
     }
