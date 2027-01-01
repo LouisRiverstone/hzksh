@@ -283,7 +283,7 @@ mod tests {
         run("ana@x.org", &["checkout", "-q", "-b", "side"]);
         commit("ana@x.org", "two");
         run("ana@x.org", &["checkout", "-q", "main"]);
-        let mut subjects: Vec<String> = mine(&dir, 0)
+        let mut subjects: Vec<String> = mine(&dir, 100_000_000)
             .unwrap()
             .into_iter()
             .map(|commit| commit.subject)

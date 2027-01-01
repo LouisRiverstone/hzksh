@@ -399,7 +399,7 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
     ),
     (
         "set",
-        "set [-euxfC] [-o option] [--] [args...]",
+        "set [-aeuxfCE] [-o option] [--] [args...]",
         "Turns options on (-) or off (+), or sets the positional parameters. -o alone lists the options.",
     ),
     (
