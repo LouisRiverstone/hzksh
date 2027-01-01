@@ -142,6 +142,21 @@ unreadable); <code>-q</code> prints nothing. It only reads: nothing is copied
 or deleted. To see what changed inside one file, use
 <code>hdiff a/file b/file</code>.</p>
 
+<h3 id="tree">The folder as a tree</h3>
+<p><code>tree</code> (or <code>tree src</code>) draws a folder, folders first.
+In a git repository it shows only what git lists, so <code>node_modules</code>,
+<code>target</code> and the rest of <code>.gitignore</code> stay out; elsewhere
+everything but hidden folders. <code>-L 2</code> stops two levels down,
+<code>-d</code> shows only folders and <code>-a</code> shows everything,
+ignored and hidden included, but <code>.git</code>. Links are shown with their
+target and not followed, and another disk is not entered.</p>
+<p>In a terminal folders have the theme's icon and color, and a count ends the
+list. Piped, it prints only the tree, ready to paste into a document. It stops
+at 2000 lines and says how many are left. Options it does not know
+(<code>-J</code>, <code>-I</code>, <code>-h</code>...) go to the system's
+<code>tree</code> when it is installed; <code>command tree</code> runs it
+directly.</p>
+
 <h2>Finding what is slow</h2>
 <p><code>hzksh profile</code> loads your config and rc files and runs each
 prompt segment in the current directory, one at a time, then lists how long

@@ -993,6 +993,26 @@ fn dirdiff_lists_what_differs_between_two_folders() {
 }
 
 #[test]
+fn tree_draws_the_folder() {
+    let dir = scratch("tree");
+    std::fs::create_dir_all(dir.join("p/src")).unwrap();
+    std::fs::write(dir.join("p/src/main.rs"), "").unwrap();
+    std::fs::write(dir.join("p/README"), "").unwrap();
+    let output = run(&dir, "tree -L 1 p | cat");
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "p\n├── src/\n└── README\n"
+    );
+    let bogus = run(&dir, "PATH=/nowhere; tree --bogus");
+    assert_eq!(bogus.status.code(), Some(2));
+    let missing = run(&dir, "tree nowhere");
+    assert_eq!(missing.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("is not a folder"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn nums_summarizes_the_numbers() {
     let (out, status) = hzksh("printf '1\\n2\\nx\\n3\\n' | nums 2>&1");
     assert_eq!(status, 0, "{out}");
