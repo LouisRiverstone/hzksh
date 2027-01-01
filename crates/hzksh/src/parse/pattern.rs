@@ -494,7 +494,8 @@ fn wants_hidden(component: &str) -> bool {
 /// one, and `**` as a whole component descends into subdirectories.
 pub fn glob(pattern: &str, cwd: &Path, options: GlobOptions) -> Vec<String> {
     let absolute = pattern.starts_with('/');
-    let components: Vec<&str> = pattern.split('/').filter(|c| !c.is_empty()).collect();
+    let mut components: Vec<&str> = pattern.split('/').filter(|c| !c.is_empty()).collect();
+    components.dedup_by(|a, b| *a == "**" && *b == "**");
     let root = if absolute {
         PathBuf::from("/")
     } else {
@@ -522,12 +523,13 @@ fn walk(
     out: &mut Vec<String>,
 ) {
     let Some((component, tail)) = rest.split_first() else {
-        if !want_dir || dir.is_dir() {
+        // The current folder is not a result (`**/` with no folder above).
+        if !shown.is_empty() && (!want_dir || dir.is_dir()) {
             let mut path = shown.trim_end_matches('/').to_owned();
             if path.is_empty() {
                 path = shown.to_owned();
             }
-            if want_dir {
+            if want_dir && !path.ends_with('/') {
                 path.push('/');
             }
             out.push(path);
@@ -536,6 +538,14 @@ fn walk(
     };
     let join = |name: &str| format!("{shown}{name}/");
     if *component == "**" {
+        // A final `**` is the folder it starts in and everything below.
+        if tail.is_empty() && !want_dir {
+            if !shown.is_empty() {
+                out.push(shown.to_owned());
+            }
+            below(dir, shown, options, out);
+            return;
+        }
         // Zero directories, then every visible directory below.
         walk(dir, shown, tail, want_dir, options, out);
         for (name, path) in entries(dir) {
@@ -574,6 +584,19 @@ fn walk(
             continue;
         }
         walk(&path, &join(&name), tail, want_dir, options, out);
+    }
+}
+
+/// Every visible file, folder and link under `dir`; links are not followed.
+fn below(dir: &Path, shown: &str, options: GlobOptions, out: &mut Vec<String>) {
+    for (name, path) in entries(dir) {
+        if name.starts_with('.') && !options.dotglob {
+            continue;
+        }
+        out.push(format!("{shown}{name}"));
+        if path.is_dir() && !path.is_symlink() {
+            below(&path, &format!("{shown}{name}/"), options, out);
+        }
     }
 }
 
@@ -695,6 +718,43 @@ mod tests {
             [format!("{}/a/x.rs", dir.display())]
         );
         assert!(glob_default("nope*", &dir).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn globstar_like_bash() {
+        let dir = hzksh_testdir::TempDir::at(
+            std::env::temp_dir().join(format!("hzksh-globstar-{}", std::process::id())),
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("a/b/c")).unwrap();
+        assert_eq!(glob_default("**/", &dir), ["a/", "a/b/", "a/b/c/"]);
+        for path in ["a/x.txt", "a/b/y.txt", "a/b/c/z.txt", "a/.hidden"] {
+            std::fs::write(dir.join(path), "").unwrap();
+        }
+        let all = ["a", "a/b", "a/b/c", "a/b/c/z.txt", "a/b/y.txt", "a/x.txt"];
+        assert_eq!(glob_default("**", &dir), all);
+        assert_eq!(glob_default("**/**", &dir), all);
+        let mut under_a = vec!["a/"];
+        under_a.extend(&all[1..]);
+        assert_eq!(glob_default("a/**", &dir), under_a);
+        assert_eq!(glob_default("*/**", &dir), under_a);
+        assert_eq!(glob_default("a/**/", &dir), ["a/", "a/b/", "a/b/c/"]);
+        assert_eq!(
+            glob_default("**/*.txt", &dir),
+            ["a/b/c/z.txt", "a/b/y.txt", "a/x.txt"]
+        );
+        std::fs::create_dir(dir.join("e")).unwrap();
+        assert_eq!(glob_default("e/**", &dir), ["e/"]);
+        assert!(glob_default("**", &dir.join("e")).is_empty());
+        assert!(glob_default("**/", &dir.join("e")).is_empty());
+        std::os::unix::fs::symlink("../a", dir.join("e/link")).unwrap();
+        assert_eq!(glob_default("**", &dir.join("e")), ["link"]);
+        let dotglob = GlobOptions {
+            dotglob: true,
+            ..GlobOptions::default()
+        };
+        assert!(glob("**", &dir, dotglob).contains(&"a/.hidden".to_owned()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

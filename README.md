@@ -853,8 +853,9 @@ without matches expands to nothing instead of an error), `dotglob`
 `TERM`, `PIPE`, `TSTP`, `CONT`, `TTIN`, `TTOU` and `XFSZ`; `trap '' PIPE` ignores
 the signal, and the programs started after it keep ignoring it.
 
-Globs know `*`, `?`, `**` (any depth), `[a-z]`, `[!x]`, POSIX classes
-(`[[:alpha:]]`, `[[:digit:]]`, `[[:upper:]]`...) and extended groups:
+Globs know `*`, `?`, `**` (any depth: `**/` the folders, `**` everything
+below), `[a-z]`, `[!x]`, POSIX classes (`[[:alpha:]]`, `[[:digit:]]`,
+`[[:upper:]]`...) and extended groups:
 `@(a|b)` one of them, `?(x)` optional, `*(x)` and `+(x)` repeated, `!(x)`
 anything but. The same patterns work in `case`, `[[ == ]]` and
 `${v%pattern}`. `$'a\tb'` decodes backslash escapes (`\n`, `\e`, `\x41`,
