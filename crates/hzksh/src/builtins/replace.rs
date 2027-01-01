@@ -372,15 +372,18 @@ fn targets(
                 if contents(&root).is_err() {
                     left_out.push(typed.clone());
                 }
-                vec![(root, PathBuf::from(typed))]
+                vec![(root.clone(), PathBuf::from(typed))]
             }
         };
+        let inside = root.canonicalize().unwrap_or_else(|_| root.clone());
         for (path, name) in found {
             let real = path.canonicalize().unwrap_or_else(|_| path.clone());
             // A link is not followed, so it must not hide the file it
             // leads to.
             let link = path.symlink_metadata().is_ok_and(|meta| meta.is_symlink());
-            if !link && seen.insert(real) {
+            // git still lists what is under a folder that became a link to
+            // somewhere else: nothing outside what was asked is written.
+            if !link && real.starts_with(&inside) && seen.insert(real) {
                 out.push((path, name));
             }
         }
@@ -624,6 +627,21 @@ mod tests {
         assert_eq!(files.len(), 1);
         assert_eq!(left_out, ["link"]);
         assert!(targets(&shell, &["nope".to_owned()], &mut Vec::new()).is_err());
+        // A listed folder that became a link elsewhere is not written into.
+        std::fs::create_dir_all(dir.join("repo")).unwrap();
+        std::fs::create_dir_all(dir.join("repo/sub")).unwrap();
+        std::fs::write(dir.join("repo/sub/text"), "foo\n").unwrap();
+        let git = |args: &[&str]| {
+            let mut command = std::process::Command::new("git");
+            command.arg("-C").arg(dir.join("repo")).args(args);
+            assert!(command.status().unwrap().success());
+        };
+        git(&["init", "-q"]);
+        git(&["add", "sub/text"]);
+        std::fs::remove_dir_all(dir.join("repo/sub")).unwrap();
+        std::os::unix::fs::symlink(&dir, dir.join("repo/sub")).unwrap();
+        let files = targets(&shell, &["repo".to_owned()], &mut Vec::new()).unwrap();
+        assert!(files.is_empty(), "{files:?}");
         std::fs::remove_dir_all(dir).unwrap();
     }
 
