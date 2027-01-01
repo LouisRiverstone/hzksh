@@ -1,5 +1,7 @@
 //! `undo`: puts back the last file operation typed at the prompt.
 //!
+//! `replace` hands it the files it is about to write over.
+//!
 //! Before an external `mv`, `rm`, `mkdir`, `chmod`, `chown`, `chgrp` or `cp`
 //! starts, the shell notes what it is about to change and keeps a copy of
 //! each small file it removes or overwrites; once it ends, what really
@@ -449,6 +451,55 @@ pub fn before(shell: &mut Shell, args: &[String]) {
         store,
         actions,
     });
+}
+
+/// The most the copies of one rewrite may take; `None` when `undo` will
+/// not record it (a script, not at the prompt, turned off).
+pub fn rewrites_limit(shell: &Shell) -> Option<u64> {
+    let interactive = shell.job_control.is_some() && shell.subshell == 0;
+    if !(interactive || shell.undo.forced) || !shell.sources.is_empty() {
+        return None;
+    }
+    let (enabled, max) = settings(shell);
+    store(shell).filter(|_| enabled).map(|_| max / 10)
+}
+
+/// Keeps a copy of each file the shell itself is about to write over
+/// (`replace`); [`after`] saves those that changed. `false` when nothing
+/// will be kept, all or none.
+pub fn note_rewrites(shell: &mut Shell, line: &str, paths: &[PathBuf]) -> bool {
+    let (Some(limit), Some(store)) = (rewrites_limit(shell), store(shell)) else {
+        return false;
+    };
+    let id = new_id();
+    let mut keeper = Keeper {
+        dir: store.join(&id),
+        limit,
+        used: 0,
+        count: 0,
+    };
+    let actions: Option<Vec<Pending>> = paths
+        .iter()
+        .map(|path| {
+            let before = Some((stamp(path)?, keeper.keep(path, false)?));
+            Some(Pending::Copy {
+                path: path.clone(),
+                before,
+            })
+        })
+        .collect();
+    let Some(actions) = actions.filter(|actions| !actions.is_empty()) else {
+        let _ = std::fs::remove_dir_all(&keeper.dir);
+        return false;
+    };
+    shell.undo.planned.push(Planned {
+        id,
+        line: line.to_owned(),
+        cwd: shell.cwd.clone(),
+        store,
+        actions,
+    });
+    true
 }
 
 /// Copies files into a record's folder, within the size allowed.

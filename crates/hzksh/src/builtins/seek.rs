@@ -99,7 +99,7 @@ fn next_line(reader: &mut impl BufRead, line: &mut Vec<u8>) -> std::io::Result<b
 
 /// A reader of a regular file that is not binary (no zero byte in its
 /// first piece).
-fn text_file(path: &Path) -> Option<BufReader<std::fs::File>> {
+pub(super) fn text_file(path: &Path) -> Option<BufReader<std::fs::File>> {
     // Links are left out, and a pipe would wait for a writer.
     if !std::fs::symlink_metadata(path).ok()?.is_file() {
         return None;
@@ -112,7 +112,7 @@ fn text_file(path: &Path) -> Option<BufReader<std::fs::File>> {
 }
 
 /// The files under `root`, in the order of their names.
-fn files(root: &Path) -> Vec<PathBuf> {
+pub(super) fn files(root: &Path) -> Vec<PathBuf> {
     let mut files = loc::git_files(root).unwrap_or_else(|| loc::walk(root));
     files.sort();
     // git lists a file in conflict once for each side.

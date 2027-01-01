@@ -577,6 +577,8 @@ replaced comes back too), a removed file returns with its mode and time, a new
 empty folder leaves, a mode or owner goes back to what it was, and a file
 <code>cp</code> overwrote is the old one again. <code>undo list</code> shows the
 last 20, with the folder and the time.</p>
+<p>The files <a href="tools.html#replace"><code>replace</code></a> writes at the
+prompt come back the same way.</p>
 <p>Before one of those programs starts, the shell notes what it will change and
 keeps a copy of each file it removes or overwrites; only what really changed is
 saved. It only does what it can promise: a command with an option it does not

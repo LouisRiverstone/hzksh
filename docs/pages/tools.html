@@ -494,6 +494,31 @@ src/net.rs:40:    todo!()</code></pre>
 each line up to 64&nbsp;KiB. It exits 1 with no match and 2 with a pattern that
 does not parse, saying the column.</p>
 
+<h2 id="replace">Replacing across the project</h2>
+<p><code>replace PATTERN REPLACEMENT [PATH...]</code> is the other half of
+<code>seek</code>: it swaps a regular expression in every file of the project
+(the same files <code>seek</code> searches), or in the folders and files given.
+<code>$1</code>, <code>${name}</code> and <code>$$</code> work in the
+replacement; <code>-F</code> takes both as plain text and <code>-i</code> ignores
+case.</p>
+<p>At a terminal each file's changed lines are shown as <code>hdiff</code> shows
+them, and nothing is written until you answer <code>y</code>. Piped or
+redirected it prints <code>file:line:new text</code> and writes nothing unless
+<code>-y</code> is given. <code>-n</code> only shows.</p>
+<pre><code>$ replace -F oldName newName src | cat
+src/main.rs:12:    let newName = read();
+replace: nothing changed: -y replaces without asking</code></pre>
+<p><code>^</code> and <code>$</code> are the ends of each line, and CRLF line
+ends stay as they are. A pattern crosses lines only with a <code>\n</code>
+written in it (or a class that takes one, such as <code>\s</code>). Binary
+files, links and files over 10&nbsp;MiB are left alone, one run takes up to
+2000 files, and a file that changed after it was shown stays as it is. An
+editor with one of the files open will report that it changed.</p>
+<p>At the prompt <a href="guide.html#undo"><code>undo</code></a> puts the files
+back, while their copies fit in a tenth of <code>[undo] max_size</code>. It
+exits 1 with no match or a no, and 2 with a pattern that does not parse, saying
+the column.</p>
+
 <h2 id="hdiff">Reading a diff</h2>
 <p><code>hdiff old.conf new.conf</code> shows the two files side by side,
 line numbers on each side, with three lines around each change and a
