@@ -95,11 +95,8 @@ fn space_check(vars: &dyn Fn(&str) -> Option<String>) -> Option<Check> {
     if crate::wsl::distro(vars).is_some() {
         return None;
     }
-    let stat = nix::sys::statvfs::statvfs(vars("HOME")?.as_str()).ok()?;
-    let block = stat.fragment_size();
-    let total = stat.blocks() * block;
-    let free = stat.blocks_available() * block;
-    let used = total.saturating_sub(stat.blocks_free() * block);
+    let space = crate::sysread::space(std::path::Path::new(&vars("HOME")?))?;
+    let (total, free, used) = (space.total, space.available, space.used);
     let full = total > 0 && used * 10 > total * 9;
     full.then(|| {
         Check::new(
@@ -379,12 +376,10 @@ fn wsl_health(vars: &dyn Fn(&str) -> Option<String>) -> Vec<Check> {
 /// shrink when they are deleted.
 fn disk_checks(distro: &str) -> Vec<Check> {
     let mut checks = Vec::new();
-    let Ok(stat) = nix::sys::statvfs::statvfs("/") else {
+    let Some(space) = crate::sysread::space(std::path::Path::new("/")) else {
         return checks;
     };
-    let block = stat.fragment_size();
-    let total = stat.blocks() * block;
-    let used = total.saturating_sub(stat.blocks_free() * block);
+    let (total, used) = (space.total, space.used);
     let gb = |bytes: u64| format!("{:.1} GB", bytes as f64 / 1e9);
     if total > 0 && used * 10 > total * 9 {
         checks.push(Check::new(

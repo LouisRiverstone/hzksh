@@ -472,13 +472,19 @@ impl Space {
 /// The file system holding `path`; None when it cannot be asked.
 pub fn space(path: &Path) -> Option<Space> {
     let stat = nix::sys::statvfs::statvfs(path).ok()?;
-    let block = stat.fragment_size();
-    let total = stat.blocks() * block;
-    let free = stat.blocks_free() * block;
+    // The block counts are u64 on Linux and u32 on macOS.
+    #[allow(clippy::useless_conversion)]
+    let [block, blocks, free, available] = [
+        u64::from(stat.fragment_size()),
+        u64::from(stat.blocks()),
+        u64::from(stat.blocks_free()),
+        u64::from(stat.blocks_available()),
+    ];
+    let total = blocks * block;
     Some(Space {
         total,
-        available: stat.blocks_available() * block,
-        used: total.saturating_sub(free),
+        available: available * block,
+        used: total.saturating_sub(free * block),
     })
 }
 
