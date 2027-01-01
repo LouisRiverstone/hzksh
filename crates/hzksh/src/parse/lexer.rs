@@ -661,6 +661,27 @@ impl Lexer {
         value
     }
 
+    /// The control character of `\cX`, as bash has it: `\c?` is DEL and
+    /// `\c\\` takes both backslashes. Nothing at the end, before the
+    /// closing quote or before a character that is not ASCII.
+    fn control(&mut self) -> Option<char> {
+        let next = self.peek().filter(|c| c.is_ascii() && *c != '\'')?;
+        if next != '\\' {
+            self.pos += 1;
+        } else {
+            // A `\'` after `\c` is still an escaped quote.
+            match self.chars.get(self.pos + 1) {
+                Some('\\') => self.pos += 2,
+                Some('\'') => {}
+                _ => self.pos += 1,
+            }
+        }
+        Some(match next {
+            '?' => '\x7f',
+            other => char::from(other.to_ascii_uppercase() as u8 & 0x1f),
+        })
+    }
+
     fn ansi_escape(&mut self, c: char, text: &mut String) {
         let simple = match c {
             'n' => Some('\n'),
@@ -676,6 +697,12 @@ impl Lexer {
         };
         if let Some(simple) = simple {
             text.push(simple);
+            return;
+        }
+        if c == 'c'
+            && let Some(control) = self.control()
+        {
+            text.push(control);
             return;
         }
         let code = match c {
@@ -1437,6 +1464,20 @@ mod tests {
         }
         assert!(tokenize("${#!-x}").is_err());
         assert!(tokenize("${#x?}").is_err());
+    }
+
+    #[test]
+    fn control_escapes() {
+        for (source, expected) in [
+            (r"a\cAb\c[z", "a\x01b\x1bz"),
+            (r"\ca\c?", "\x01\x7f"),
+            (r"x\c\\y", "x\x1cy"),
+            (r"x\c", r"x\c"),
+            (r"\cé", r"\cé"),
+            (r"a\c@x", "a"),
+        ] {
+            assert_eq!(decode_escapes(source), expected, "{source}");
+        }
     }
 
     #[test]
