@@ -95,6 +95,13 @@ fn test_builtin_in_conditions() {
 }
 
 #[test]
+fn transform_e_decodes_control_escapes() {
+    let mut shell = shell();
+    let source = r#"x='a\cAb'; printf %s "${x@E}""#;
+    assert_eq!(out(&mut shell, source), "a\x01b");
+}
+
+#[test]
 fn test_t_checks_for_a_terminal() {
     let mut shell = shell();
     assert_eq!(run_line(&mut shell, "[ -t 99 ]"), 1);

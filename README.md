@@ -859,7 +859,7 @@ below), `[a-z]`, `[!x]`, POSIX classes (`[[:alpha:]]`, `[[:digit:]]`,
 `@(a|b)` one of them, `?(x)` optional, `*(x)` and `+(x)` repeated, `!(x)`
 anything but. The same patterns work in `case`, `[[ == ]]` and
 `${v%pattern}`. `$'a\tb'` decodes backslash escapes (`\n`, `\e`, `\x41`,
-`\u00e9`).
+`\u00e9`, `\cA`).
 
 Redirections reach any descriptor: `exec 3>log` opens fd 3 for the rest of
 the shell (`echo x >&3`, `exec 3>&-` closes it), `cmd 2>&-`, `read l <&7`,
