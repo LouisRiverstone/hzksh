@@ -8,6 +8,8 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use hzksh_api::ui::{Colors, Role};
+
 use super::io_error;
 use crate::ShellError;
 use crate::digest::{self, Algorithm};
@@ -227,15 +229,43 @@ pub fn checksum(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i3
             (true, Some(file)) => tr(&format!("matches {file}")).into_owned(),
             (false, Some(file)) => tr(&format!("DOES NOT MATCH {file}")).into_owned(),
         };
-        match want == sum {
-            true => writeln!(io.stdout, "{name}: {line}").map_err(io_error)?,
-            false => {
-                writeln!(io.stderr, "{name}: {line}").map_err(io_error)?;
-                status = 1;
-            }
+        // Each stream decides by its own output.
+        let ok = want == sum;
+        let tty = match ok {
+            true => io.tty(),
+            false => io.stderr_tty(),
+        };
+        let colors = Colors::new(&*shell, tty && crate::error::no_color_unset());
+        let line = verdict_line(name, &line, ok, &colors);
+        if ok {
+            writeln!(io.stdout, "{line}").map_err(io_error)?;
+            continue;
         }
+        writeln!(io.stderr, "{line}").map_err(io_error)?;
+        status = 1;
     }
     Ok(status)
+}
+
+/// `checksum`'s answer for one file: in color, a mark and the theme's Ok or
+/// Error; otherwise the text alone.
+fn verdict_line(name: &str, line: &str, ok: bool, colors: &Colors) -> String {
+    use hzksh_api::icons::{MSG_FAIL, MSG_OK};
+    let text = format!("{name}: {line}");
+    if !colors.enabled() {
+        return text;
+    }
+    let (glyph, plain) = match ok {
+        true => (MSG_OK, "✓"),
+        false => (MSG_FAIL, "✗"),
+    };
+    let icons = crate::theme::current_icons();
+    let drawn = icons.render(glyph);
+    let mark = if drawn.is_empty() { plain } else { &drawn };
+    match ok {
+        true => format!("{} {text}", colors.paint(Role::Ok, mark)),
+        false => colors.paint(Role::Error, &format!("{mark} {text}")),
+    }
 }
 
 /// The sum `SHA256SUMS` (or `FILE.sha256`) next to `path` lists for it.
