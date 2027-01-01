@@ -26,11 +26,15 @@ fn count(args: &[String], default: usize) -> Result<usize, ShellError> {
 
 /// `return [status]`: leaves the function (or the sourced file).
 pub fn return_(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, ShellError> {
-    if shell.calls.is_empty() && shell.sources.is_empty() {
+    if shell.calls.is_empty() && shell.sources.len() <= shell.script_sources {
         let _ = writeln!(
             io.stderr,
             "hzksh: return: can only return from a function or a sourced file"
         );
+        // A special builtin failing ends a posix script.
+        if shell.options.posix && shell.job_control.is_none() {
+            shell.exit_requested = Some(2);
+        }
         return Ok(2);
     }
     let status = match args.get(1) {

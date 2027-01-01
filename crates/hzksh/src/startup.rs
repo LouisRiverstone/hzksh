@@ -649,6 +649,7 @@ fn run_shell(raw: &[String], plugins: &'static [Box<dyn Plugin>]) -> ExitCode {
     if let Some(script) = &args.script {
         // A script written for sh or bash runs with their rules.
         shell.options.posix |= crate::rc::wants_posix(script);
+        shell.script_sources = 1;
         return match source_file(&mut shell, script) {
             Ok(status) => status_code(finish(&mut shell, status)),
             Err(error) => {

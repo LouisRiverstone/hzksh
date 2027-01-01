@@ -667,6 +667,9 @@ pub struct Shell {
     pub flow: Option<Flow>,
     /// One frame per running function: values `local` hid, to restore.
     pub local_frames: Vec<Vec<(String, Option<Var>)>>,
+    /// How many of `sources` are the script being run, not a `source`:
+    /// `return` does not leave those.
+    pub script_sources: usize,
     /// `local -`: function depth and the options to give back there.
     pub local_options: Vec<(usize, Options)>,
     /// `eval`, `source` and `$(...)` running inside one another.
@@ -814,6 +817,7 @@ impl Shell {
             invocation_flags: String::new(),
             flow: None,
             local_frames: Vec::new(),
+            script_sources: 0,
             local_options: Vec::new(),
             nesting: 0,
             loop_depth: 0,
