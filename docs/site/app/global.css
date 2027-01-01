@@ -1,0 +1,232 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+/*
+ * Colors of the hzksh prompt: a near-black terminal, gray segments, the blue
+ * of the directory as the one accent, the green of the git branch and of ❯,
+ * the teal of the rust segment. Light mode keeps the hues, darker.
+ */
+@theme {
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, 'SFMono-Regular', monospace;
+
+  --color-fd-background: #f7f7f6;
+  --color-fd-foreground: #1c1c1d;
+  --color-fd-muted: #ececeb;
+  --color-fd-muted-foreground: #58585b;
+  --color-fd-popover: #ffffff;
+  --color-fd-popover-foreground: #1c1c1d;
+  --color-fd-card: #ffffff;
+  --color-fd-card-foreground: #1c1c1d;
+  --color-fd-border: #dcdcda;
+  --color-fd-primary: #0a6aab;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-secondary: #e6e6e4;
+  --color-fd-secondary-foreground: #1c1c1d;
+  --color-fd-accent: #e6e6e4;
+  --color-fd-accent-foreground: #1c1c1d;
+  --color-fd-ring: #0a6aab;
+
+  --color-hz-green: #3f8a12;
+  --color-hz-teal: #0b7d7d;
+  --color-hz-segment: #e6e6e4;
+}
+
+.dark {
+  --color-fd-background: #0b0b0c;
+  --color-fd-foreground: #d6d6d4;
+  --color-fd-muted: #18181a;
+  --color-fd-muted-foreground: #8e8e8c;
+  --color-fd-popover: #141416;
+  --color-fd-popover-foreground: #d6d6d4;
+  --color-fd-card: #131315;
+  --color-fd-card-foreground: #d6d6d4;
+  --color-fd-border: #2a2a2c;
+  --color-fd-primary: #3ea3e8;
+  --color-fd-primary-foreground: #061320;
+  --color-fd-secondary: #2f2f30;
+  --color-fd-secondary-foreground: #d6d6d4;
+  --color-fd-accent: #232325;
+  --color-fd-accent-foreground: #ececea;
+  --color-fd-ring: #3ea3e8;
+
+  --color-hz-green: #7fc934;
+  --color-hz-teal: #1fb0b0;
+  --color-hz-segment: #2f2f30;
+}
+
+:root {
+  --fd-layout-width: 1320px;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+
+/* Brand: the prompt character and the version, as in the shell. */
+.hz-brand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+.hz-brand-char {
+  color: var(--color-hz-green);
+}
+.hz-brand-version {
+  font-size: 0.75rem;
+  color: var(--color-fd-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keys and inline code read like the terminal. */
+.prose kbd {
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--color-fd-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--color-fd-muted);
+  white-space: nowrap;
+}
+
+/* Prompt designs and themes. */
+.hz-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+.hz-gallery figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.hz-gallery img {
+  /* At their own size: the smaller shots stay sharp instead of blown up. */
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  align-self: flex-start;
+  border-radius: 6px;
+  border: 1px solid var(--color-fd-border);
+  background: #0b0b0c;
+}
+.hz-gallery figcaption {
+  font-size: 0.85rem;
+  color: var(--color-fd-muted-foreground);
+}
+
+/* Home */
+.hz-home {
+  width: 100%;
+  max-width: var(--fd-layout-width);
+  margin: 0 auto;
+  padding: 4rem 1.5rem 5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3rem;
+}
+@media (min-width: 1024px) {
+  .hz-home {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: center;
+    padding-top: 6rem;
+  }
+}
+.hz-hero h1 {
+  font-family: var(--font-mono);
+  font-size: clamp(2.5rem, 6vw, 3.75rem);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.hz-lead {
+  margin: 1.25rem 0 0;
+  max-width: 34rem;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--color-fd-muted-foreground);
+  text-wrap: pretty;
+}
+.hz-install {
+  margin: 2rem 0 0;
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 8px;
+  background: var(--color-fd-card);
+}
+.hz-install > span {
+  color: var(--color-hz-green);
+  user-select: none;
+}
+.hz-actions {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.hz-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border-radius: 8px;
+  border: 1px solid var(--color-fd-border);
+  font-weight: 500;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out;
+}
+.hz-button:hover {
+  background: var(--color-fd-accent);
+}
+.hz-primary {
+  background: var(--color-fd-primary);
+  border-color: var(--color-fd-primary);
+  color: var(--color-fd-primary-foreground);
+}
+.hz-primary:hover {
+  background: color-mix(in oklch, var(--color-fd-primary) 88%, black);
+}
+.hz-link {
+  padding: 0 0.5rem;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-fd-muted-foreground);
+}
+.hz-link:hover {
+  color: var(--color-fd-foreground);
+}
+.hz-button:focus-visible,
+.hz-link:focus-visible {
+  outline: 2px solid var(--color-fd-ring);
+  outline-offset: 2px;
+}
+.hz-terminal {
+  margin: 0;
+  border-radius: 10px;
+  border: 1px solid var(--color-fd-border);
+  background: #0b0b0c;
+  overflow: hidden;
+}
+.hz-terminal img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
