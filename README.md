@@ -372,6 +372,10 @@ shell itself fails, it leaves a report in `~/.local/state/hzksh/crash`, and
 what `doctor` says, your config with private values masked and the latest
 internal error) for you to read and paste; nothing is sent.
 
+When a script or a config that looks right fails, `chars deploy.sh` (or `cmd |
+chars`) shows the `\r`, no-break and zero width spaces, byte order marks,
+controls and curly quotes that do not show, and changes nothing.
+
 When the disk fills up, `hzksh clean` lists what builds up (build folders of
 projects, tool caches, Docker and Podman (native on Linux too), package
 caches and system leftovers on Ubuntu, Mint, Debian, Fedora, Arch, openSUSE,

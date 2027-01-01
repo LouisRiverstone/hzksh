@@ -186,6 +186,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Draws the folder as a tree, folders first. In a git repository only what git lists, so .gitignore is followed; elsewhere everything but hidden folders. -L N stops N levels down, -d shows only folders and -a shows everything but .git. Links are not followed and another disk is not entered. Piped, prints only the tree, without color. Stops at 2000 lines. Options it does not know go to the system's tree.",
     ),
     (
+        "chars",
+        "chars [FILE...] | cmd | chars",
+        "Shows what does not show in FILE (or in the piped text) and breaks scripts and configs: \\r line ends, a byte order mark, no-break and zero width spaces, direction marks, control characters, bytes that are not UTF-8, and curly quotes and dashes copied from documents. Only those lines are listed, each mark in color, then the line endings, trailing spaces and a missing final newline. Piped, prints file:line:column: kind. Exits 1 when something suspect is found, 0 when clean and 2 on wrong usage or a file that cannot be read. Nothing is changed.",
+    ),
+    (
         "trash",
         "trash FILE... | list | restore NAME... | empty",
         "Moves files to the desktop's trash, lists it, puts them back or empties it.",
