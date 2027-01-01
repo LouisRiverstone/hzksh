@@ -164,6 +164,7 @@ fn start_coproc(
         ForkResult::Parent { child } => child,
         ForkResult::Child => {
             shell.subshell += 1;
+            crate::builtins::trap::enter_subshell(shell);
             if !shell.keep_group {
                 let _ = nix::unistd::setpgid(Pid::from_raw(0), Pid::from_raw(0));
             }
@@ -175,6 +176,7 @@ fn start_coproc(
                 let _ = nix::unistd::close(fd);
             }
             let status = super::run_commands(shell, std::slice::from_ref(body), &child_streams);
+            let status = crate::builtins::trap::leave_subshell(shell, &child_streams, status);
             std::process::exit(status);
         }
     };
@@ -513,6 +515,7 @@ pub fn fork_stage(
         }
         Ok(ForkResult::Child) => {
             shell.subshell += 1;
+            crate::builtins::trap::enter_subshell(shell);
             for fd in others {
                 // SAFETY: these are the other stages' pipe ends, copies the
                 // child does not use; closing them here touches nothing else.
@@ -523,6 +526,7 @@ pub fn fork_stage(
             }
             shell.job_control = None;
             let status = run_in_shell(shell, command, streams);
+            let status = crate::builtins::trap::leave_subshell(shell, streams, status);
             // Nothing is buffered in `io::stdout()` (see `ShellFd`).
             std::process::exit(status);
         }

@@ -227,6 +227,7 @@ fn process_substitution(
     match unsafe { nix::unistd::fork() } {
         Ok(nix::unistd::ForkResult::Child) => {
             shell.subshell += 1;
+            crate::builtins::trap::enter_subshell(shell);
             drop(ours);
             // Only its own end of the pipe: an inherited end of a pipeline
             // pipe would keep that pipe open after its reader is gone.
@@ -251,6 +252,7 @@ fn process_substitution(
             // Their descriptors are closed already.
             std::mem::forget(std::mem::take(&mut shell.proc_subs));
             let status = run_program(shell, &program, &Streams::inherit());
+            let status = crate::builtins::trap::leave_subshell(shell, &Streams::inherit(), status);
             std::process::exit(status);
         }
         Ok(nix::unistd::ForkResult::Parent { child }) => {
@@ -1867,12 +1869,14 @@ fn run_background(shell: &mut Shell, and_or: &AndOr, base: &Streams) -> i32 {
         Ok(ForkResult::Parent { child }) => child,
         Ok(ForkResult::Child) => {
             shell.subshell += 1;
+            crate::builtins::trap::enter_subshell(shell);
             if !shell.keep_group {
                 let _ = setpgid(Pid::from_raw(0), Pid::from_raw(0));
             }
             jobs::reset_signals();
             shell.job_control = None;
             let (status, _) = run_and_or(shell, and_or, base);
+            let status = crate::builtins::trap::leave_subshell(shell, base, status);
             // Builtins wrote through `ShellFd`: nothing is buffered in
             // `io::stdout()`, and locking it here could hang (see `ShellFd`).
             std::process::exit(status);
