@@ -73,6 +73,29 @@ fn err_reaches_functions_and_substitutions_only_with_set_e_upper() {
 }
 
 #[test]
+fn an_exit_trap_set_in_a_subshell_runs_when_it_ends() {
+    let script = "( trap 'echo A' EXIT; echo in ); ( trap 'echo B' EXIT; exit 2 ); echo $?; \
+        ( trap 'echo C $?' EXIT; false ); { trap 'echo E' EXIT; echo p; } | cat; echo end";
+    assert_eq!(hzksh(script).0, "in\nA\nB\n2\nC 1\np\nE\nend\n");
+    assert_eq!(hzksh("{ trap 'echo X' EXIT; } & wait").0, "X\n");
+    assert_eq!(hzksh("( trap 'exit 7' EXIT ); echo $?").0, "7\n");
+    assert_eq!(hzksh("trap 'echo bye' EXIT; ( : ); echo a").0, "a\nbye\n");
+    let script = "echo $(trap 'echo D' EXIT; echo v)";
+    assert_eq!(hzksh(script).0, "v D\n");
+}
+
+#[test]
+fn a_subshell_starts_without_the_traps_outside() {
+    let trap = "trap 'echo ERR' ERR; ( false; echo sub )";
+    assert_eq!(hzksh(trap).0, "sub\n");
+    assert_eq!(hzksh(&format!("set -E; {trap}")).0, "ERR\nsub\n");
+    let ignored = "trap '' USR1; ( kill -USR1 $BASHPID; echo alive )";
+    assert_eq!(hzksh(ignored).0, "alive\n");
+    let listed = "trap 'echo x' USR1; trap | cat";
+    assert_eq!(hzksh(listed).0, "trap -- 'echo x' USR1\n");
+}
+
+#[test]
 fn traps_run_on_err_exit_and_signals() {
     let (out, status) = hzksh("trap 'echo bye $?' EXIT; trap 'echo err' ERR; false; exit 4");
     assert_eq!((out.as_str(), status), ("err\nbye 4\n", 4));

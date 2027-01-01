@@ -62,6 +62,9 @@ pub struct Traps {
     /// How many functions deep the `ERR` trap was set: without `set -E`,
     /// deeper functions do not run it.
     pub err_depth: usize,
+    /// In a forked subshell, what the parent had set: `trap` still lists it
+    /// until the subshell sets a trap of its own.
+    listed: BTreeMap<String, String>,
 }
 
 impl Traps {
@@ -84,6 +87,46 @@ impl Traps {
             jobs::set_ignored(signal, ignored);
         }
     }
+}
+
+/// A forked subshell starts: ignored signals stay ignored and `ERR` stays
+/// under `set -E`; the other traps of the parent are gone.
+pub fn enter_subshell(shell: &mut Shell) {
+    let mut old = std::mem::take(&mut shell.traps);
+    let errtrace = shell.options.errtrace;
+    let mut new = Traps {
+        running: old.running,
+        err_depth: old.err_depth,
+        ..Traps::default()
+    };
+    for (name, action) in &old.actions {
+        if !action.is_empty() && !(name == ERR && errtrace) {
+            continue;
+        }
+        new.actions.insert(name.clone(), action.clone());
+        if let Some((_, Some(signal))) = condition(name)
+            && let Some(saved) = old.saved.remove(&signal)
+        {
+            new.saved.insert(signal, saved);
+        }
+    }
+    new.listed = match old.listed.is_empty() {
+        true => std::mem::take(&mut old.actions),
+        false => std::mem::take(&mut old.listed),
+    };
+    old.undo();
+    shell.traps = new;
+}
+
+/// A forked subshell ends with `status`: its own `EXIT` trap runs, and an
+/// `exit` inside it changes the status.
+pub fn leave_subshell(shell: &mut Shell, base: &Streams, status: i32) -> i32 {
+    let status = shell.exit_requested.take().unwrap_or(status);
+    shell.flow = None;
+    shell.last_status = status;
+    shell.traps.running = false;
+    run_exit(shell, base);
+    shell.exit_requested.take().unwrap_or(status)
 }
 
 /// Canonical name of a condition: `int`, `SIGINT` and `2` give `INT`,
@@ -146,7 +189,11 @@ fn set(
 }
 
 fn list(traps: &Traps, names: &[&str], io: &mut StdIo) -> Result<i32, ShellError> {
-    for (name, action) in &traps.actions {
+    let actions = match traps.listed.is_empty() {
+        true => &traps.actions,
+        false => &traps.listed,
+    };
+    for (name, action) in actions {
         if !names.is_empty() && !names.contains(&name.as_str()) {
             continue;
         }
@@ -188,6 +235,7 @@ pub fn trap(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         [] => return Ok(0),
     };
     let mut status = 0;
+    shell.traps.listed.clear();
     for name in names {
         let Some((canonical, signal)) = condition(name) else {
             let message = format!("trap: {name}: invalid signal specification");

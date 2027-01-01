@@ -854,7 +854,8 @@ without matches expands to nothing instead of an error), `dotglob`
 `[[ == ]]` and `=~` ignore case); `extglob` and `globstar` are always on.
 `trap` runs commands on `EXIT`, on `ERR` and on signals such as `INT`,
 `TERM`, `PIPE`, `TSTP`, `CONT`, `TTIN`, `TTOU` and `XFSZ`; `trap '' PIPE` ignores
-the signal, and the programs started after it keep ignoring it.
+the signal, and the programs started after it keep ignoring it. A subshell starts without
+the traps outside, and a trap set inside `( )` runs when that subshell ends.
 
 Globs know `*`, `?`, `**` (any depth: `**/` the folders, `**` everything
 below), `[a-z]`, `[!x]`, POSIX classes (`[[:alpha:]]`, `[[:digit:]]`,
