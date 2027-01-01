@@ -41,6 +41,7 @@ fn unary(shell: &mut Shell, op: &str, word: &Word) -> Result<bool, ShellError> {
         "-z" => Ok(value.is_empty()),
         "-n" => Ok(!value.is_empty()),
         "-v" => Ok(crate::exec::is_set(shell, &value)),
+        "-R" => Ok(shell.vars.get_own(&value).is_some_and(|var| var.reference)),
         "-t" => Ok(is_terminal(&value)),
         "-o" => Ok(crate::builtins::options::is_on(&mut shell.options, &value)),
         _ if value.is_empty() => Ok(false),

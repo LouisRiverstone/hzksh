@@ -116,6 +116,14 @@ fn printf_star_width_and_status() {
 }
 
 #[test]
+fn reference_condition() {
+    let mut shell = shell();
+    let source = "x=1; declare -n r=x; [ -R r ]; echo $?; [ -R x ]; echo $?; \
+                  [ -R nothing ]; echo $?; [[ -R r ]]; echo $?; [[ ! -R x ]]; echo $?";
+    assert_eq!(out(&mut shell, source), "0\n1\n1\n0\n0\n");
+}
+
+#[test]
 fn test_t_checks_for_a_terminal() {
     let mut shell = shell();
     assert_eq!(run_line(&mut shell, "[ -t 99 ]"), 1);

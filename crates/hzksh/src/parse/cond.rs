@@ -6,10 +6,10 @@ use super::ast::{CondExpr, Part, Word, unquoted_text};
 use super::lexer::{CondToken, PARSE_UNEXPECTED_TOKEN};
 use crate::ShellError;
 
-/// Operators that take one operand: file tests, `-z`, `-n`, `-v`, `-t`.
-const UNARY: [&str; 25] = [
+/// Operators that take one operand: file tests, `-z`, `-n`, `-v`, `-R`, `-t`.
+const UNARY: [&str; 26] = [
     "-e", "-f", "-d", "-L", "-h", "-s", "-p", "-S", "-r", "-w", "-x", "-u", "-g", "-b", "-c", "-z",
-    "-n", "-v", "-t", "-a", "-o", "-k", "-O", "-G", "-N",
+    "-n", "-v", "-t", "-a", "-o", "-k", "-O", "-G", "-N", "-R",
 ];
 
 /// Operators between two operands.

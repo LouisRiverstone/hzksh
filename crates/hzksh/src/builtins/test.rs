@@ -125,6 +125,8 @@ pub enum Query {
     Var,
     /// The `set -o` option is on.
     Option,
+    /// `-R name`: a `declare -n` reference?
+    Reference,
 }
 
 pub type Ask<'a> = &'a mut dyn FnMut(Query, &str) -> bool;
@@ -142,6 +144,7 @@ fn is_unary(word: &str) -> bool {
         word,
         "-n" | "-z"
             | "-v"
+            | "-R"
             | "-o"
             | "-t"
             | "-e"
@@ -171,6 +174,7 @@ fn unary(cwd: &Path, op: &str, operand: &str, ask: Ask<'_>) -> Result<bool, Shel
         "-n" => Ok(!operand.is_empty()),
         "-z" => Ok(operand.is_empty()),
         "-v" => Ok(ask(Query::Var, operand)),
+        "-R" => Ok(ask(Query::Reference, operand)),
         "-o" => Ok(ask(Query::Option, operand)),
         "-t" => Ok(is_terminal(operand)),
         // `cwd.join("")` would be the directory itself: no file has an
@@ -301,6 +305,7 @@ pub fn test(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         true => Err(syntax("missing ]")),
         false => evaluate(&cwd, &words, &mut |query, name| match query {
             Query::Var => crate::exec::is_set(shell, name),
+            Query::Reference => shell.vars.get_own(name).is_some_and(|var| var.reference),
             Query::Option => crate::builtins::options::is_on(&mut shell.options, name),
         }),
     };
@@ -358,6 +363,19 @@ mod tests {
         assert!(on(&["(", "x", "-a", "-o", ")"]));
         assert!(on(&["(", "-n", ")", "-a", "x"]));
         assert!(!on(&["(", "-o", "errexit", ")", "-a", ""]));
+    }
+
+    #[test]
+    fn reference_test_is_unary() {
+        let reference = |words: &[&str]| {
+            evaluate(Path::new("/"), words, &mut |query, name| {
+                matches!(query, Query::Reference) && name == "r"
+            })
+            .unwrap()
+        };
+        assert!(reference(&["-R", "r"]));
+        assert!(!reference(&["-R", "x"]));
+        assert!(reference(&["!", "-R", "x"]));
     }
 
     #[test]
