@@ -147,9 +147,14 @@ fn local_without_a_value_is_unset() {
 
 #[test]
 fn printf_rejects_what_does_not_fit_an_int() {
+    // A `*` argument that large is warned about and ignored, as in bash.
+    for (source, shown) in [
+        ("printf '%*d\\n' 99999999999 1", "1\n"),
+        ("printf '%.*f\\n' 99999999999 1", "1.000000\n"),
+    ] {
+        assert_eq!(hzksh(source), (shown.to_owned(), 1), "{source}");
+    }
     for source in [
-        "printf '%*d\\n' 99999999999 1",
-        "printf '%.*f\\n' 99999999999 1",
         "printf '%99999999999d\\n' 1",
         "printf '%.99999999999f\\n' 1",
     ] {

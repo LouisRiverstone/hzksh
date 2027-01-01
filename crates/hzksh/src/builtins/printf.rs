@@ -61,7 +61,8 @@ pub(super) fn escapes(text: &str, in_b: bool) -> (String, bool) {
             // `%b` takes `\0nnn`; the format itself takes `\nnn`.
             '0' if in_b => (8, 3),
             '0'..='7' if !in_b => (8, 2),
-            'c' => return (out, true),
+            // In the format `\c` is text.
+            'c' if in_b => return (out, true),
             _ => (0, 0),
         };
         if radix == 0 {
@@ -352,26 +353,32 @@ fn convert(
 }
 
 /// Reads a number (or `*`, taken from the arguments) at `chars[*index]`.
-/// A width or precision past `i32::MAX` is an error, as C's `printf` has it.
+/// A negative `*` stays negative. A literal past `i32::MAX` is an error, as
+/// C's `printf` has it; such an argument is only warned about and ignored.
 fn number_at(
     chars: &[char],
     index: &mut usize,
     args: &[String],
     next: &mut usize,
-) -> Result<Option<usize>, ShellError> {
-    let too_large = || ShellError::new(PRINTF_USAGE, "printf: Numerical result out of range");
+    errors: &mut Vec<String>,
+) -> Result<Option<i64>, ShellError> {
     if chars.get(*index) == Some(&'*') {
-        use std::num::IntErrorKind::{NegOverflow, PosOverflow};
         *index += 1;
-        let value = match args.get(*next).map(|a| a.trim().parse::<i32>()) {
-            Some(Ok(value)) => value.max(0),
-            Some(Err(error)) if matches!(error.kind(), PosOverflow | NegOverflow) => {
-                return Err(too_large());
-            }
-            _ => 0,
-        };
+        let given = args.get(*next);
         *next += 1;
-        return Ok(Some(value.unsigned_abs() as usize));
+        let Some(arg) = given else {
+            return Ok(Some(0));
+        };
+        if arg.is_empty() {
+            errors.push("printf: : invalid number".to_owned());
+        }
+        let number = number(arg, errors);
+        let Ok(value) = i32::try_from(number.magnitude) else {
+            out_of_range(arg, errors);
+            return Ok(None);
+        };
+        let value = i64::from(value);
+        return Ok(Some(if number.negative { -value } else { value }));
     }
     let start = *index;
     while chars.get(*index).is_some_and(char::is_ascii_digit) {
@@ -381,8 +388,9 @@ fn number_at(
     if digits.is_empty() {
         return Ok(None);
     }
-    let value = digits.parse::<i32>().map_err(|_| too_large())?;
-    Ok(Some(value.unsigned_abs() as usize))
+    let too_large = |_| ShellError::new(PRINTF_USAGE, "printf: Numerical result out of range");
+    let value = digits.parse::<i32>().map_err(too_large)?;
+    Ok(Some(i64::from(value)))
 }
 
 /// Digits past which every `f64` is zeros; Rust's `format!` also refuses a
@@ -476,11 +484,7 @@ fn render(
             literal.push('%');
             continue;
         }
-        let (decoded, stop) = escapes(&std::mem::take(&mut literal), false);
-        out.push_str(&decoded);
-        if stop {
-            return Ok(true);
-        }
+        out.push_str(&escapes(&std::mem::take(&mut literal), false).0);
         let mut spec = Spec::default();
         while let Some(&flag) = format.get(index) {
             match flag {
@@ -493,10 +497,17 @@ fn render(
             }
             index += 1;
         }
-        spec.width = number_at(format, &mut index, args, next)?;
+        if let Some(width) = number_at(format, &mut index, args, next, errors)? {
+            spec.left |= width < 0;
+            spec.width = Some(width.unsigned_abs() as usize);
+        }
         if format.get(index) == Some(&'.') {
             index += 1;
-            spec.precision = Some(number_at(format, &mut index, args, next)?.unwrap_or(0));
+            // A bare `.` is 0; a negative or ignored `*` is no precision.
+            let star = format.get(index) == Some(&'*');
+            let precision = number_at(format, &mut index, args, next, errors)?;
+            let bare = (!star).then_some(0);
+            spec.precision = precision.or(bare).and_then(|n| usize::try_from(n).ok());
         }
         if format.get(index) == Some(&'(') {
             let Some(close) = format[index..].iter().position(|c| *c == ')') else {
@@ -520,8 +531,13 @@ fn render(
             ));
         };
         index += 1;
-        let arg = args.get(*next).map_or("", String::as_str);
+        let given = args.get(*next);
         *next += 1;
+        // An empty number is warned about; a missing one is just 0.
+        if "diouxXeEfFgGaA".contains(letter) && given.is_some_and(String::is_empty) {
+            errors.push("printf: : invalid number".to_owned());
+        }
+        let arg = given.map_or("", String::as_str);
         let Some((text, stop)) = convert(&spec, letter, arg, errors) else {
             let message = format!("printf: %{letter}: invalid directive");
             return Err(ShellError::new(PRINTF_USAGE, message));
@@ -531,9 +547,8 @@ fn render(
             return Ok(true);
         }
     }
-    let (decoded, stop) = escapes(&literal, false);
-    out.push_str(&decoded);
-    Ok(stop)
+    out.push_str(&escapes(&literal, false).0);
+    Ok(false)
 }
 
 /// `printf [-v name] format [args...]`. The format repeats while arguments
@@ -738,7 +753,6 @@ mod tests {
             ("%d", " -0x10", "-16"),
             ("%d", "-5", "-5"),
             ("%d", "077", "63"),
-            ("%d", "", "0"),
             ("%d", "'a", "97"),
         ] {
             assert_eq!(one(format, arg), (shown.to_owned(), vec![]), "{arg}");
@@ -812,5 +826,55 @@ mod tests {
         assert_eq!(run("%b|", &["x\\ny\\0101"]), "x\nyA|");
         assert_eq!(run("%b%s", &["stop\\chere", "never"]), "stop");
         assert_eq!(run("%q", &["a b"]), "a\\ b");
+    }
+
+    #[test]
+    fn star_width_and_precision() {
+        assert_eq!(run("[%*d]", &["-5", "3"]), "[3    ]");
+        assert_eq!(run("[%-*d]", &["-3", "7"]), "[7  ]");
+        assert_eq!(run("[%.*s]", &["-1", "abc"]), "[abc]");
+        let warned = |format: &str, args: &[&str]| {
+            let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
+            let format: Vec<char> = format.chars().collect();
+            let (mut out, mut errors, mut next) = (String::new(), Vec::new(), 0);
+            let clock = Clock {
+                now: 0,
+                started: 0,
+                tz: Some("UTC"),
+            };
+            render(&format, &args, &mut next, &mut out, &mut errors, clock).unwrap();
+            (out, errors)
+        };
+        assert_eq!(
+            warned("[%*s]", &["abc", "x"]),
+            ("[x]".into(), vec!["printf: abc: invalid number".into()])
+        );
+        assert_eq!(
+            warned("[%*d]", &["3000000000", "5"]),
+            (
+                "[5]".into(),
+                vec!["printf: 3000000000: Numerical result out of range".into()]
+            )
+        );
+    }
+
+    #[test]
+    fn empty_numbers_are_warned_about() {
+        let message = "printf: : invalid number".to_owned();
+        for format in ["%d", "%i", "%u", "%o", "%x", "%X"] {
+            assert_eq!(one(format, ""), ("0".into(), vec![message.clone()]));
+        }
+        assert_eq!(one("%f", ""), ("0.000000".into(), vec![message]));
+        for format in ["%s", "%c", "%b"] {
+            assert_eq!(one(format, ""), (String::new(), vec![]));
+        }
+        assert_eq!(run("[%d]", &[]), "[0]");
+    }
+
+    #[test]
+    fn backslash_c_is_text_in_the_format() {
+        assert_eq!(run("a\\cb|", &[]), "a\\cb|");
+        assert_eq!(run("a\\c%s", &["x"]), "a\\cx");
+        assert_eq!(run("%b|", &["a\\cb"]), "a");
     }
 }
