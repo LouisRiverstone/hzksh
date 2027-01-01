@@ -52,10 +52,10 @@ pub fn state(output: &str) -> Option<State> {
     if output.contains("only 'skip'ped commits left") {
         return Some(State::OnlySkipped);
     }
-    if let Some(line) = output
-        .lines()
-        .find(|line| line.ends_with(" is the first bad commit"))
-    {
+    // Newer git quotes the term: `<hash> is the first 'bad' commit`.
+    if let Some(line) = output.lines().find(|line| {
+        line.ends_with(" is the first bad commit") || line.ends_with(" is the first 'bad' commit")
+    }) {
         let hash = line.split(' ').next().unwrap_or_default();
         return Some(State::Found(hash.to_owned()));
     }
@@ -291,6 +291,8 @@ mod tests {
         );
         let found = "abcdef0123 is the first bad commit\ncommit abcdef0123\n";
         assert_eq!(state(found), Some(State::Found("abcdef0123".to_owned())));
+        let quoted = "abcdef0123 is the first 'bad' commit\ncommit abcdef0123\n";
+        assert_eq!(state(quoted), Some(State::Found("abcdef0123".to_owned())));
         let skipped = "There are only 'skip'ped commits left to test.\nThe first bad commit could be any of:\n";
         assert_eq!(state(skipped), Some(State::OnlySkipped));
         assert_eq!(state("fatal: bad revision"), None);

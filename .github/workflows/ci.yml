@@ -18,11 +18,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
-      - name: Plugin API docs build without warnings
-        run: cargo doc -p hzksh-api --no-deps
-        env:
-          RUSTDOCFLAGS: -D warnings
+      # The documentation (hzksh-docs and the plugin API reference) is built
+      # and checked by the docs workflow, not here.
+      - run: cargo test --workspace --exclude hzksh-docs
 
   # Builds main and the PR on the same runner and fails when the PR makes
   # startup, the prompt or a keystroke more than 30% slower, or a script

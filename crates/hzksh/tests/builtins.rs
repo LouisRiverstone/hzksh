@@ -21,7 +21,11 @@ fn run(dir: &std::path::Path, source: &str) -> Output {
         .current_dir(dir)
         .env("HOME", dir)
         .env("LC_ALL", "C")
+        // CI runners set these; the tests' HOME must be the only source.
         .env_remove("XDG_DATA_HOME")
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("XDG_STATE_HOME")
+        .env_remove("XDG_CACHE_HOME")
         .output()
         .unwrap()
 }
@@ -97,8 +101,9 @@ fn a_huge_stack_index_is_out_of_range() {
 
 #[test]
 fn a_piped_directory_stack_has_no_color() {
-    let source = "cd /; pushd /tmp >/dev/null; dirs | cat; dirs -v | cat; popd | cat";
-    assert_eq!(out(source), "/tmp /\n 0  /tmp\n 1  /\n/\n");
+    // Not /tmp: it is HOME here when TMPDIR is unset, and then shows as ~.
+    let source = "cd /; pushd /usr >/dev/null; dirs | cat; dirs -v | cat; popd | cat";
+    assert_eq!(out(source), "/usr /\n 0  /usr\n 1  /\n/\n");
 }
 
 #[test]
