@@ -244,14 +244,15 @@ pub fn echo(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         rest = &rest[1..];
     }
     let joined = rest.join(" ");
-    let (text, stopped) = match escapes {
+    let (mut text, stopped) = match escapes {
         true => unescape(&joined),
         false => (joined, false),
     };
-    write!(io.stdout, "{text}").map_err(io_error)?;
+    // One buffer, one write(2): a redirected stdout has no buffer.
     if newline && !stopped {
-        writeln!(io.stdout).map_err(io_error)?;
+        text.push('\n');
     }
+    io.stdout.write_all(text.as_bytes()).map_err(io_error)?;
     Ok(0)
 }
 
@@ -724,6 +725,42 @@ mod tests {
         assert_eq!(quote("a b"), "'a b'");
         assert_eq!(quote("it's"), r"'it'\''s'");
         assert_eq!(quote(""), "''");
+    }
+
+    /// Keeps each write apart, to count them.
+    #[derive(Clone, Default)]
+    struct Writes(std::rc::Rc<std::cell::RefCell<Vec<String>>>);
+
+    impl Write for Writes {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            let part = String::from_utf8_lossy(buf).into_owned();
+            self.0.borrow_mut().push(part);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn echo_writes_each_line_once() {
+        let mut shell = Shell::new(crate::shell::Vars::from_env(), std::env::temp_dir());
+        let cases: [(&[&str], &str); 5] = [
+            (&["a", "b"], "a b\n"),
+            (&["-n", "a"], "a"),
+            (&["-e", r"a\cb"], "a"),
+            (&[], "\n"),
+            (&["--", "x"], "-- x\n"),
+        ];
+        for (args, expected) in cases {
+            let writes = Writes::default();
+            let mut io = StdIo::from_streams(crate::exec::redirect::Streams::inherit());
+            io.stdout = Box::new(writes.clone());
+            let args: Vec<String> = ["echo"].iter().chain(args).map(|a| a.to_string()).collect();
+            assert_eq!(echo(&mut shell, &args, &mut io).ok(), Some(0));
+            assert_eq!(*writes.0.borrow(), [expected]);
+        }
     }
 }
 
