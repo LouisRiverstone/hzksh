@@ -175,8 +175,16 @@ impl Summary {
                 "invisible characters",
             ),
             (self.control, "1 control character", "control characters"),
-            (self.invalid, "1 byte that is not UTF-8", "bytes that are not UTF-8"),
-            (self.lookalike, "1 lookalike character", "lookalike characters"),
+            (
+                self.invalid,
+                "1 byte that is not UTF-8",
+                "bytes that are not UTF-8",
+            ),
+            (
+                self.lookalike,
+                "1 lookalike character",
+                "lookalike characters",
+            ),
         ] {
             match count {
                 0 => {}
@@ -532,7 +540,10 @@ mod tests {
     #[test]
     fn files_and_no_options() {
         let args = |words: &[&str]| words.iter().map(|w| w.to_string()).collect::<Vec<_>>();
-        assert_eq!(parse(&args(&["a", "-", "--", "-x"])), Some(vec!["a", "-", "-x"]));
+        assert_eq!(
+            parse(&args(&["a", "-", "--", "-x"])),
+            Some(vec!["a", "-", "-x"])
+        );
         assert_eq!(parse(&args(&["-x"])), None);
     }
 }
