@@ -96,6 +96,21 @@ fn a_subshell_starts_without_the_traps_outside() {
 }
 
 #[test]
+fn local_dash_gives_the_set_options_back() {
+    let script = "f() { local -; set -e; echo \"in $-\"; }; f; echo \"out $-\"";
+    assert_eq!(hzksh(script).0, "in ec\nout c\n");
+    let script = "f() { local -; set -u +e -o pipefail; shopt -s nullglob; }; set -e; f; \
+        echo $-; set -o | grep -E 'nounset|pipefail'; shopt nullglob";
+    assert_eq!(
+        hzksh(script).0,
+        "ec\nnounset     off\npipefail    off\nnullglob        on\n"
+    );
+    let script = "g() { local -; set -u; }; f() { set -f; g; echo $-; }; f";
+    assert_eq!(hzksh(script).0, "fc\n");
+    assert_eq!(hzksh("local -").1, 1);
+}
+
+#[test]
 fn traps_run_on_err_exit_and_signals() {
     let (out, status) = hzksh("trap 'echo bye $?' EXIT; trap 'echo err' ERR; false; exit 4");
     assert_eq!((out.as_str(), status), ("err\nbye 4\n", 4));

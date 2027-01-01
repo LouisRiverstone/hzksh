@@ -475,6 +475,10 @@ pub fn call_function(shell: &mut Shell, body: &Command, args: &[String], streams
     }
     shell.calls.pop();
     shell.traps.err_depth = shell.traps.err_depth.min(shell.calls.len());
+    let depth = shell.local_frames.len();
+    if let Some((_, before)) = shell.local_options.pop_if(|(at, _)| *at == depth) {
+        shell.options.restore_set(before);
+    }
     if let Some(frame) = shell.local_frames.pop() {
         for (name, previous) in frame.into_iter().rev() {
             shell.vars.restore(&name, previous);

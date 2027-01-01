@@ -97,7 +97,8 @@ greet() {
 (cd /tmp &amp;&amp; ls)                     # subshell
 [ -o errexit ] || set -e            # is a set option on?
 set -Eeuo pipefail                  # strict mode; -E: the ERR trap reaches functions
-set -a; . ./.env; set +a            # export everything the file assigns</code></pre>
+set -a; . ./.env; set +a            # export everything the file assigns
+f() { local -; set -u; ...; }       # the set options come back when f returns</code></pre>
 <p><kbd>Ctrl+C</kbd> stops a running loop. A line with an unfinished block or quote
 asks for the next line. Inside <code>if</code>, <code>for</code>,
 <code>while</code>, <code>case</code> or <code>{</code> the next line starts

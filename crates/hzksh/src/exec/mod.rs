@@ -684,6 +684,7 @@ fn capture_nested(shell: &mut Shell, source: &str) -> Result<String, ShellError>
     let saved_vars = shell.vars.clone();
     let saved_cwd = shell.cwd.clone();
     let saved_options = shell.options;
+    let saved_local_options = shell.local_options.clone();
     let saved_handled = shell.failure_handled;
     // A subshell starts without the traps of its parent, but `ERR` with
     // `set -E`.
@@ -722,6 +723,7 @@ fn capture_nested(shell: &mut Shell, source: &str) -> Result<String, ShellError>
     std::mem::replace(&mut shell.traps, saved_traps).undo();
     shell.exit_requested = None;
     shell.options = saved_options;
+    shell.local_options = saved_local_options;
     shell.failure_handled = saved_handled;
     shell.loop_depth = saved_loops;
     shell.flow = None;
