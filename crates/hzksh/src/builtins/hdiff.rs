@@ -687,7 +687,7 @@ impl Hunk {
 
 /// The columns to draw in: `-w`, else `$COLUMNS` (git sets it for its
 /// pager), else the terminal's, else 80.
-fn columns(shell: &Shell, given: Option<usize>) -> usize {
+pub(super) fn columns(shell: &Shell, given: Option<usize>) -> usize {
     given
         .or_else(|| shell.var("COLUMNS").and_then(|text| text.parse().ok()))
         .filter(|columns| *columns > 0)

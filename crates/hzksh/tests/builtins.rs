@@ -364,6 +364,29 @@ fn hdiff_compares_files_and_reads_unified_diffs() {
 }
 
 #[test]
+fn replace_writes_only_with_yes_away_from_a_terminal() {
+    let dir = scratch("replace");
+    let work = dir.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::write(work.join("x"), "foo\n").unwrap();
+    let output = run(&work, "replace foo bar | cat; echo \"status $?\"");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "x:1:bar\nstatus 0\n"
+    );
+    assert!(String::from_utf8_lossy(&output.stderr).contains("-y replaces without asking"));
+    assert_eq!(std::fs::read_to_string(work.join("x")).unwrap(), "foo\n");
+    let output = run(&work, "replace '(' y x");
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("column 1"));
+    assert_eq!(run(&work, "replace nada x").status.code(), Some(1));
+    assert_eq!(run(&work, "replace a b nope").status.code(), Some(2));
+    assert_eq!(run(&work, "replace a").status.code(), Some(2));
+    assert_eq!(run(&work, "replace -y foo bar x").status.code(), Some(0));
+    assert_eq!(std::fs::read_to_string(work.join("x")).unwrap(), "bar\n");
+}
+
+#[test]
 fn color_shows_a_color_in_every_notation() {
     let dir = scratch("color");
     let output = run(
