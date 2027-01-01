@@ -271,6 +271,7 @@ fn run_for(
         let mut status = 0;
         for item in items {
             shell.vars.set(var, &item);
+            super::export_if_all(shell, var);
             status = run_program(shell, body, streams);
             if !next_iteration(shell) {
                 break;
@@ -471,6 +472,7 @@ pub fn call_function(shell: &mut Shell, body: &Command, args: &[String], streams
         crate::builtins::trap::run_return(shell, streams);
     }
     shell.calls.pop();
+    shell.traps.err_depth = shell.traps.err_depth.min(shell.calls.len());
     if let Some(frame) = shell.local_frames.pop() {
         for (name, previous) in frame.into_iter().rev() {
             shell.vars.restore(&name, previous);

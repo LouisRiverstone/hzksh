@@ -710,7 +710,7 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
     };
     let Some(line) = line else {
         for name in &names {
-            shell.vars.set(name, "");
+            store(shell, name, "");
         }
         if let Some(array) = array {
             shell.vars.set_list(array, Vec::new(), false);
@@ -731,14 +731,20 @@ pub fn read(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         return Ok(status);
     }
     if names.is_empty() {
-        shell.vars.set("REPLY", &whole());
+        store(shell, "REPLY", &whole());
         return Ok(status);
     }
     let mut fields = split_fields(&line, &ifs, names.len()).into_iter();
     for name in &names {
-        shell.vars.set(name, &fields.next().unwrap_or_default());
+        store(shell, name, &fields.next().unwrap_or_default());
     }
     Ok(status)
+}
+
+/// A variable `read` fills, exported under `set -a`.
+fn store(shell: &mut Shell, name: &str, value: &str) {
+    shell.vars.set(name, value);
+    crate::exec::export_if_all(shell, name);
 }
 
 #[cfg(test)]

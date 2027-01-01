@@ -36,6 +36,43 @@ fn set_u_rejects_unset_variables_but_not_defaults() {
 }
 
 #[test]
+fn set_strict_mode_header_stops_at_the_first_failure() {
+    let (out, status) = hzksh("set -Eeuo pipefail; echo $-; false; echo x");
+    assert_eq!((out.as_str(), status), ("euEc\n", 1));
+    let (out, status) = hzksh("set -Eeuo pipefail; false | true; echo after");
+    assert_eq!((out.as_str(), status), ("", 1));
+}
+
+#[test]
+fn set_a_exports_what_is_assigned() {
+    let script = "set -a; HZ_A=1; read HZ_B <<<2; for HZ_C in 3; do :; done; \
+        set +a; HZ_D=4; env | grep '^HZ_[ABCD]=' | sort";
+    assert_eq!(hzksh(script).0, "HZ_A=1\nHZ_B=2\nHZ_C=3\n");
+}
+
+#[test]
+fn set_plus_o_prints_commands_that_restore_the_options() {
+    let script = "o=$(set +o); set -e; set -o pipefail; eval \"$o\"; \
+        echo \"[$-]\"; set -o | grep -E 'pipefail|allexport|errtrace'";
+    assert_eq!(
+        hzksh(script).0,
+        "[c]\npipefail    off\nallexport   off\nerrtrace    off\n"
+    );
+}
+
+#[test]
+fn err_reaches_functions_and_substitutions_only_with_set_e_upper() {
+    let trap = "trap 'echo ERR' ERR; f() { false; echo in; }; g() { false; }; ";
+    let run = |rest: &str| hzksh(&format!("{trap}{rest}")).0;
+    assert_eq!(run("f; g"), "in\nERR\n");
+    assert_eq!(run("x=$(false; echo in); echo $x"), "in\n");
+    assert_eq!(run("set -E; f; g"), "ERR\nin\nERR\nERR\n");
+    assert_eq!(run("set -E; x=$(false; echo in); echo $x"), "ERR\nin\n");
+    let own = "h() { trap 'echo own' ERR; false; echo in; }; h";
+    assert_eq!(hzksh(own).0, "own\nin\n");
+}
+
+#[test]
 fn traps_run_on_err_exit_and_signals() {
     let (out, status) = hzksh("trap 'echo bye $?' EXIT; trap 'echo err' ERR; false; exit 4");
     assert_eq!((out.as_str(), status), ("err\nbye 4\n", 4));

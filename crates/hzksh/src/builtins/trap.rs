@@ -59,9 +59,22 @@ pub struct Traps {
     saved: HashMap<Signal, (SigAction, bool)>,
     /// A trap is running: failures inside it do not fire `ERR` again.
     running: bool,
+    /// How many functions deep the `ERR` trap was set: without `set -E`,
+    /// deeper functions do not run it.
+    pub err_depth: usize,
 }
 
 impl Traps {
+    /// The traps a subshell starts with: none, or `ERR` under `set -E`.
+    pub fn inherited(&self, errtrace: bool) -> Traps {
+        let mut traps = Traps::default();
+        if let Some(action) = self.actions.get(ERR).filter(|_| errtrace) {
+            traps.actions.insert(ERR.to_owned(), action.clone());
+            traps.running = self.running;
+        }
+        traps
+    }
+
     /// Puts back every signal disposition these traps changed, for a
     /// subshell's traps once it ends.
     pub fn undo(mut self) {
@@ -186,6 +199,9 @@ pub fn trap(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, S
         match action {
             "-" => reset(&mut shell.traps, canonical, signal),
             _ => set(&mut shell.traps, action, canonical, signal)?,
+        }
+        if canonical == ERR {
+            shell.traps.err_depth = shell.calls.len();
         }
     }
     Ok(status)

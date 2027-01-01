@@ -422,6 +422,10 @@ pub struct Options {
     pub autocd: bool,
     /// `-e`: a failing command ends the shell.
     pub errexit: bool,
+    /// `-a`: every assigned variable is exported.
+    pub allexport: bool,
+    /// `-E`: functions and subshells run the `ERR` trap too.
+    pub errtrace: bool,
     /// `-u`: expanding an unset variable is an error.
     pub nounset: bool,
     /// `-x`: each command is printed before it runs.
@@ -453,6 +457,8 @@ impl Default for Options {
     fn default() -> Self {
         Options {
             autocd: true,
+            allexport: false,
+            errtrace: false,
             errexit: false,
             nounset: false,
             xtrace: false,
@@ -473,11 +479,13 @@ impl Options {
     /// The flags that are on, as `$-` shows them.
     pub fn flags(&self) -> String {
         [
+            (self.allexport, 'a'),
             (self.errexit, 'e'),
             (self.nounset, 'u'),
             (self.xtrace, 'x'),
             (self.noclobber, 'C'),
             (self.noglob, 'f'),
+            (self.errtrace, 'E'),
         ]
         .iter()
         .filter(|(on, _)| *on)
