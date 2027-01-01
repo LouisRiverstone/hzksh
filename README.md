@@ -385,7 +385,10 @@ asking (only below HOME, never what `[clean] keep` holds). `dupes [FOLDER]`
 lists the files with the same content, the most space wasted first (`-m 1M`
 skips small ones); it never deletes. `dirdiff A B`
 lists what differs between two folders, as a backup and its original: `-`
-only in A, `+` only in B, `~` other content; it copies nothing.
+only in A, `+` only in B, `~` other content; it copies nothing. `tree
+[FOLDER]` draws a folder as a tree, folders first, following `.gitignore` in
+a git repository (`-L 2` for two levels, `-d` folders only, `-a` all but
+`.git`); options it does not know go to the system's `tree`.
 
 After an update renames a config key, the old name keeps working with a note
 at startup; `hzksh config migrate` rewrites it under the new name, keeping

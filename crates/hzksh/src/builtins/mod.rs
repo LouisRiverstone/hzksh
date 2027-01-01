@@ -61,6 +61,7 @@ mod sysinfo;
 mod task;
 mod tools;
 pub mod trash;
+mod tree;
 pub mod tunnel;
 pub mod undo;
 mod vars;
@@ -112,7 +113,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 148] = [
+    let core: [(&'static str, crate::shell::Builtin); 149] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -249,6 +250,7 @@ pub fn install(shell: &mut Shell) {
         ("sizes", sizes::sizes),
         ("dupes", dupes::dupes),
         ("dirdiff", dirdiff::dirdiff),
+        ("tree", tree::tree),
         ("every", tools::every),
         ("retry", tools::retry),
         ("bench", tools::bench),

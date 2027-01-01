@@ -181,6 +181,11 @@ pub(crate) const HELP: &[(&str, &str, &str)] = &[
         "Lists what differs between the folders A and B: - is only in A, + only in B and ~ a file with other content. Files of the same size are compared byte by byte; of other sizes, not read. Links are not followed (their targets are compared), another disk and .git are not entered and a folder on one side only is listed once. Piped, prints only these lines. -q prints nothing. Exits 0 when the folders are equal, 1 when they differ and 2 when they cannot be compared. Nothing is copied or changed.",
     ),
     (
+        "tree",
+        "tree [-L N] [-a] [-d] [FOLDER]",
+        "Draws the folder as a tree, folders first. In a git repository only what git lists, so .gitignore is followed; elsewhere everything but hidden folders. -L N stops N levels down, -d shows only folders and -a shows everything but .git. Links are not followed and another disk is not entered. Piped, prints only the tree, without color. Stops at 2000 lines. Options it does not know go to the system's tree.",
+    ),
+    (
         "trash",
         "trash FILE... | list | restore NAME... | empty",
         "Moves files to the desktop's trash, lists it, puts them back or empties it.",
