@@ -102,6 +102,20 @@ fn transform_e_decodes_control_escapes() {
 }
 
 #[test]
+fn printf_star_width_and_status() {
+    let mut shell = shell();
+    assert_eq!(
+        out(&mut shell, "printf -v x '%*s' -3 a; echo \"$x.\""),
+        "a  .\n"
+    );
+    assert_eq!(out(&mut shell, "printf '%d' ''; echo \" $?\""), "0 1\n");
+    assert_eq!(
+        out(&mut shell, "printf '[%*d]' 3000000000 5; echo $?"),
+        "[5]1\n"
+    );
+}
+
+#[test]
 fn test_t_checks_for_a_terminal() {
     let mut shell = shell();
     assert_eq!(run_line(&mut shell, "[ -t 99 ]"), 1);
