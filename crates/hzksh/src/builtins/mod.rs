@@ -3,6 +3,7 @@
 mod alias;
 mod ask;
 mod cal;
+mod chars;
 mod cheat;
 mod codec;
 mod color;
@@ -113,7 +114,7 @@ pub fn help_name(name: &str) -> &str {
 
 /// Registers every core builtin.
 pub fn install(shell: &mut Shell) {
-    let core: [(&'static str, crate::shell::Builtin); 149] = [
+    let core: [(&'static str, crate::shell::Builtin); 150] = [
         (":", core::colon),
         ("true", core::colon),
         ("false", core::falsy),
@@ -251,6 +252,7 @@ pub fn install(shell: &mut Shell) {
         ("dupes", dupes::dupes),
         ("dirdiff", dirdiff::dirdiff),
         ("tree", tree::tree),
+        ("chars", chars::chars),
         ("every", tools::every),
         ("retry", tools::retry),
         ("bench", tools::bench),

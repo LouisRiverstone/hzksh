@@ -1013,6 +1013,22 @@ fn tree_draws_the_folder() {
 }
 
 #[test]
+fn chars_shows_what_does_not_show() {
+    let dir = scratch("chars");
+    std::fs::write(dir.join("clean"), "ok\n").unwrap();
+    let output = run(&dir, "printf 'a\\r\\nb\\n' | chars");
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "-:1:2: cr\n");
+    let clean = run(&dir, "chars clean");
+    assert_eq!(clean.status.code(), Some(0));
+    assert!(clean.stdout.is_empty());
+    let missing = run(&dir, "chars nowhere clean");
+    assert_eq!(missing.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("nowhere"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn nums_summarizes_the_numbers() {
     let (out, status) = hzksh("printf '1\\n2\\nx\\n3\\n' | nums 2>&1");
     assert_eq!(status, 0, "{out}");

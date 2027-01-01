@@ -157,6 +157,21 @@ at 2000 lines and says how many are left. Options it does not know
 <code>tree</code> when it is installed; <code>command tree</code> runs it
 directly.</p>
 
+<h3 id="chars">What does not show in a file</h3>
+<p><code>chars deploy.sh</code> (or <code>cmd | chars</code>) finds what an
+editor hides and a script or a config trips on: the <code>\r</code> of a file
+saved on Windows, a byte order mark, no-break and zero width spaces, direction
+marks, control characters, bytes that are not UTF-8, and the curly quotes and
+dashes that come from copying out of a document.</p>
+<p>In a terminal it lists only those lines, each mark in the theme's error
+color (<code>␍</code>, <code>&lt;NBSP&gt;</code>, <code>&lt;U+200B&gt;</code>),
+up to 200 a file, then a line with the line endings, trailing spaces and a
+missing final newline. Piped, it prints <code>file:line:column: kind</code>,
+with <code>-</code> for the input. It returns 1 when it finds something suspect
+(trailing spaces and a missing newline are not), 0 when the text is clean and 2
+on wrong usage or a file it cannot read, so it works in a pre-commit hook.
+Files with a zero byte are binary and skipped. Nothing is changed.</p>
+
 <h2>Finding what is slow</h2>
 <p><code>hzksh profile</code> loads your config and rc files and runs each
 prompt segment in the current directory, one at a time, then lists how long
