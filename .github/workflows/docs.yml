@@ -18,9 +18,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The "What changed" page reads the merges between the tags.
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
       # hzksh-docs writes the pages from the code (plugin tables, config,
       # builtins) in every language; the Fumadocs site turns them into MDX.
       - name: Pages from the code
