@@ -476,6 +476,19 @@ impl Default for Options {
 }
 
 impl Options {
+    /// The `set` options of `before`, keeping the `shopt` ones as they are.
+    pub fn restore_set(&mut self, before: Options) {
+        *self = Options {
+            autocd: self.autocd,
+            nullglob: self.nullglob,
+            failglob: self.failglob,
+            dotglob: self.dotglob,
+            nocaseglob: self.nocaseglob,
+            nocasematch: self.nocasematch,
+            ..before
+        };
+    }
+
     /// The flags that are on, as `$-` shows them.
     pub fn flags(&self) -> String {
         [
@@ -654,6 +667,8 @@ pub struct Shell {
     pub flow: Option<Flow>,
     /// One frame per running function: values `local` hid, to restore.
     pub local_frames: Vec<Vec<(String, Option<Var>)>>,
+    /// `local -`: function depth and the options to give back there.
+    pub local_options: Vec<(usize, Options)>,
     /// `eval`, `source` and `$(...)` running inside one another.
     pub nesting: usize,
     /// Loops being run, for `break`/`continue` outside of one.
@@ -799,6 +814,7 @@ impl Shell {
             invocation_flags: String::new(),
             flow: None,
             local_frames: Vec::new(),
+            local_options: Vec::new(),
             nesting: 0,
             loop_depth: 0,
             options: Options::default(),

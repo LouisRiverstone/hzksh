@@ -86,6 +86,14 @@ pub fn local(shell: &mut Shell, args: &[String], io: &mut StdIo) -> Result<i32, 
     }
     for arg in &args[1..] {
         let (name, value, append) = crate::exec::split_declaration(arg);
+        // `local -`: the `set` options come back with the function's end.
+        if name == "-" {
+            let depth = shell.local_frames.len();
+            if shell.local_options.last().is_none_or(|(at, _)| *at < depth) {
+                shell.local_options.push((depth, shell.options));
+            }
+            continue;
+        }
         if shell.vars.is_readonly(name) {
             return Err(usage(format!("local: {name}: readonly variable")));
         }
