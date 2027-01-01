@@ -48,7 +48,15 @@ cargo run -p hzksh-docs -- site            # site/index.html
 cargo doc -p hzksh-api --no-deps && cp -r target/doc site/api
 ```
 
-The `docs` workflow builds the same site on every push to `main` and publishes it there.
+The published site at https://louisriverstone.github.io/hzksh/ is a
+[Fumadocs](https://fumadocs.dev) app in `docs/site/` built from those same
+pages: `bun run content` turns them into MDX and `bun run build` exports it.
+The `docs` workflow does both on every push to `main`:
+
+```sh
+cargo run -p hzksh-docs -- target/site
+cd docs/site && bun install && bun run content && bun run build   # docs/site/out
+```
 
 The site is also in the shell's other languages, each in its folder
 (`site/pt-BR/`, `site/es/`, `site/fr/`, `site/de/`, `site/it/`, `site/ja/`,

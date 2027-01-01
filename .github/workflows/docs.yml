@@ -20,17 +20,29 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Site pages
-        run: cargo run -q -p hzksh-docs -- site
+      - uses: oven-sh/setup-bun@v2
+      # hzksh-docs writes the pages from the code (plugin tables, config,
+      # builtins) in every language; the Fumadocs site turns them into MDX.
+      - name: Pages from the code
+        run: cargo run -q -p hzksh-docs -- target/site
+      - name: Site
+        working-directory: docs/site
+        env:
+          DOCS_BASE_PATH: /hzksh
+        run: |
+          bun install --frozen-lockfile
+          bun run content ../../target/site
+          bun run build
       - name: Plugin API reference
         run: |
           cargo doc -p hzksh-api --no-deps
-          cp -r target/doc site/api
+          mkdir -p docs/site/out/api
+          cp -r target/doc/. docs/site/out/api/
         env:
           RUSTDOCFLAGS: -D warnings
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: docs/site/out
 
   # Publishing makes the site public. It runs only once the repository
   # variable DOCS_PAGES is "true" and GitHub Pages is set to "GitHub Actions".

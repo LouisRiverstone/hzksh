@@ -1,0 +1,10 @@
+/node_modules
+/.source
+/.next/
+/out/
+*.tsbuildinfo
+next-env.d.ts
+# Written by `bun run content` from the hzksh-docs output.
+/content/
+/public/
+/lib/generated.json
