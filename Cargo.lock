@@ -1494,7 +1494,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "criterion",
  "crossterm",
@@ -1652,14 +1652,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-api"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "toml",
 ]
 
 [[package]]
 name = "hzksh-docs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh",
  "hzksh-api",
@@ -1669,7 +1669,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-lang-common"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-seg-common",
@@ -1679,7 +1679,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-ai"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-testdir",
@@ -1688,14 +1688,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-aliases"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
 ]
 
 [[package]]
 name = "hzksh-plugin-auto-env"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-seg-common",
@@ -1705,14 +1705,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-autopair"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
 ]
 
 [[package]]
 name = "hzksh-plugin-bat"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-testdir",
@@ -1720,7 +1720,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-bgnotify"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-seg-duration",
@@ -1730,21 +1730,21 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-clipboard"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
 ]
 
 [[package]]
 name = "hzksh-plugin-colored-man-pages"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
 ]
 
 [[package]]
 name = "hzksh-plugin-command-not-found"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-testdir",
@@ -1752,14 +1752,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-common-aliases"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
 ]
 
 [[package]]
 name = "hzksh-plugin-completions"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gix",
  "hzksh-api",
@@ -1771,7 +1771,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-direnv-load"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-seg-common",
@@ -1781,14 +1781,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-dirhistory"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
 ]
 
 [[package]]
 name = "hzksh-plugin-dotenv"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-testdir",
@@ -1797,14 +1797,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-encode64"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
 ]
 
 [[package]]
 name = "hzksh-plugin-extract"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "bzip2",
  "flate2",
@@ -1818,7 +1818,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-fzf"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-plugin-z",
@@ -1826,7 +1826,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-git"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gix",
  "hzksh-api",
@@ -1835,7 +1835,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-git-auto-fetch"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-seg-common",
@@ -1845,14 +1845,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-gitignore"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
 ]
 
 [[package]]
 name = "hzksh-plugin-history"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "jiff 0.2.46",
@@ -1860,14 +1860,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-history-substring-search"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
 ]
 
 [[package]]
 name = "hzksh-plugin-jsontools"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "serde_json",
@@ -1876,7 +1876,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-magic-enter"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-testdir",
@@ -1884,7 +1884,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-notes"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-testdir",
@@ -1892,7 +1892,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-nvm"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-testdir",
@@ -1900,14 +1900,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-per-directory-history"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
 ]
 
 [[package]]
 name = "hzksh-plugin-pr"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-seg-common",
@@ -1916,7 +1916,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-ssh-agent"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-testdir",
@@ -1924,21 +1924,21 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-sudo"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
 ]
 
 [[package]]
 name = "hzksh-plugin-tmux"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
 ]
 
 [[package]]
 name = "hzksh-plugin-tool-aliases"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-testdir",
@@ -1947,14 +1947,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-urltools"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
 ]
 
 [[package]]
 name = "hzksh-plugin-venv"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "toml",
@@ -1962,7 +1962,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-web-search"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-testdir",
@@ -1970,7 +1970,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-you-should-use"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "toml",
@@ -1978,7 +1978,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-plugin-z"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-testdir",
@@ -1986,21 +1986,21 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-aws"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-aws-eb"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-azure"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
  "serde_json",
@@ -2008,14 +2008,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-battery"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-bazel"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2023,7 +2023,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-bun"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2031,7 +2031,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-cc"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2039,14 +2039,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-chezmoi"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-cmake"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2054,7 +2054,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-common"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-testdir",
@@ -2063,28 +2063,28 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-container"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-context"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-cpu-arch"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-crystal"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2092,7 +2092,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-dart"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2100,7 +2100,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-deno"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2108,14 +2108,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-direnv"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-disk-usage"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
  "nix",
@@ -2123,14 +2123,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-docker-context"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-dotnet"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2138,14 +2138,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-duration"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-elixir"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2153,7 +2153,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-elm"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2161,7 +2161,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-erlang"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2169,7 +2169,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-flutter"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2177,14 +2177,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-gcloud"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-git"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "gix",
  "hzksh-api",
@@ -2193,7 +2193,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-gleam"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2201,7 +2201,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-go"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2209,7 +2209,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-google-app-cred"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
  "serde_json",
@@ -2217,7 +2217,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-gradle"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2225,7 +2225,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-haskell"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2233,7 +2233,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-helm"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2241,21 +2241,21 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-hg"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-ip"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-java"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2263,21 +2263,21 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-jj"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-jobs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-julia"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2285,7 +2285,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-kotlin"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2293,7 +2293,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-kube"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
  "toml",
@@ -2301,7 +2301,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-laravel"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2309,21 +2309,21 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-lf"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-load"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-lua"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2331,7 +2331,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-maven"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2339,21 +2339,21 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-mc"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-media"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-meson"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2361,7 +2361,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-nim"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2369,21 +2369,21 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-nix-shell"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-nnn"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-node"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2391,14 +2391,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-nordvpn"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-ocaml"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2406,7 +2406,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-odin"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2414,21 +2414,21 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-openstack"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-os-icon"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-package"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2436,7 +2436,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-perl"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2444,7 +2444,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-php"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2452,7 +2452,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-poetry"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2461,21 +2461,21 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-proxy"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-public-ip"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-pulumi"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
  "sha1dc",
@@ -2483,7 +2483,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-python"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2491,7 +2491,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-r"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2499,21 +2499,21 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-ram"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-ranger"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-ruby"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2521,7 +2521,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-rust"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2530,7 +2530,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-scala"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2538,42 +2538,42 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-sdkman"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-status"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-sudo"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-svn"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-swap"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-swift"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2581,7 +2581,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-taskwarrior"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
  "rusqlite",
@@ -2589,14 +2589,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-temperature"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-terraform"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-lang-common",
  "hzksh-seg-common",
@@ -2604,7 +2604,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-time"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
  "jiff 0.2.46",
@@ -2612,7 +2612,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-timewarrior"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
  "jiff 0.2.46",
@@ -2620,21 +2620,21 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-todo"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-toolbox"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-ts"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2642,14 +2642,14 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-uptime"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-uv"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2658,56 +2658,56 @@ dependencies = [
 
 [[package]]
 name = "hzksh-seg-vagrant"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-vim-shell"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-vpn-ip"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-wifi"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-wsl"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-xplr"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-yazi"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-seg-common",
 ]
 
 [[package]]
 name = "hzksh-seg-zig"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "hzksh-api",
  "hzksh-lang-common",
@@ -2715,7 +2715,7 @@ dependencies = [
 
 [[package]]
 name = "hzksh-testdir"
-version = "1.0.0"
+version = "1.0.1"
 
 [[package]]
 name = "indexmap"
