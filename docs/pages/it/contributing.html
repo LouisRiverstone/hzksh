@@ -1,0 +1,143 @@
+<h1>Aprire una pull request</h1>
+<p>Ogni modifica arriva su <code>main</code> tramite una pull request, una per ogni passo
+della roadmap (issue #1). Questa pagina dice come creare il branch, cosa controllare
+prima del push, come scrivere il commit e la pull request, e quando viene
+unita. Pull request, commit e commenti nel codice sono scritti in inglese.</p>
+
+<h2 id="branch">Branch</h2>
+<ul>
+  <li>Parti da un <code>main</code> aggiornato:
+  <code>git checkout main &amp;&amp; git pull</code>.</li>
+  <li>Chiama il branch <code>&lt;type&gt;/&lt;item&gt;-&lt;slug&gt;</code>, dove
+  l'item è il numero della roadmap: <code>feat/135-project-tasks</code>,
+  <code>fix/126-dir-as-command</code>. Senza un item:
+  <code>docs/pr-guide</code>.</li>
+  <li>Tipi: <code>feat</code> (nuovo comportamento), <code>fix</code> (un bug),
+  <code>perf</code>, <code>refactor</code> (nessun cambio di comportamento),
+  <code>docs</code>, <code>test</code>, <code>chore</code> (aumenti di versione,
+  strumenti).</li>
+  <li>Un passo per branch. Non impilare i branch: eliminare un branch base già unito
+  chiude la pull request costruita su di esso.</li>
+  <li>Mai committare su <code>main</code>, mai fare force-push di un branch condiviso,
+  e mai spostare o riscrivere un tag già inviato con push.</li>
+</ul>
+
+<h2 id="before-pushing">Prima del push</h2>
+<p>Esegui il gate. È lo stesso controllo che esegue la CI, e mentre la CI è spenta è
+l'unico:</p>
+<pre><code>set -o pipefail
+bash scripts/gate.sh --fix        # fmt, clippy -D warnings, every test, the API docs,
+                                  # cargo audit, speed and memory against the last release
+bash scripts/gate.sh --no-bench   # the same without the speed check, while iterating
+bash scripts/gate.sh --slower-ok  # reports the speed without failing, for a change slower on purpose</code></pre>
+<p>Deve finire con <code>GATE OK</code>. Non passarlo in
+<code>tail</code> senza <code>pipefail</code>: nasconde un fallimento.</p>
+<p>Il controllo di velocità compila l'ultima release una volta in
+<code>target/bench-base/&lt;tag&gt;</code> e la conserva, poi esegue copie fresche
+di entrambi i binari a turno (un binario appena scritto dal linker si avvia fino a 0,3 ms
+più lentamente di una sua copia, e questo faceva sembrare più lenta ogni nuova build). Fallisce quando l'avvio o un benchmark è più lento di oltre il 30%, o uno
+script o la memoria di <code>hzksh -c true</code> (la mediana del picco RSS di 15
+esecuzioni: una singola esecuzione varia di circa l'8% a seconda di cosa contiene la page cache) di oltre
+il 10%. Nella PR di'
+quando hai usato <code>--slower-ok</code>, e perché.</p>
+<p>La stessa modifica porta anche:</p>
+<ul>
+  <li><strong>Test.</strong> Un test unitario per ogni pezzo di logica (un parser,
+  una regola, una conversione), e un test di terminale in
+  <code>crates/hzksh/tests/terminal.rs</code> per ciò che si vede solo al
+  prompt (tasti, menu, domande). I test girano con una
+  <code>HOME</code> temporanea, creano file solo al suo interno e non mandano mai segnali a un processo
+  che non hanno avviato. Ciò che un test avvia, lo ferma anche, da una guard il cui
+  <code>Drop</code> gira anche quando un'asserzione fallisce: il
+  <code>Term</code> dei test di terminale uccide la shell e ciò che resta nella sua sessione
+  (job in background, timer) e rimuove la sua <code>HOME</code>. Una cartella o un
+  file sotto <code>std::env::temp_dir()</code> viene da
+  <code>hzksh_testdir::TempDir</code> (la dev-dependency
+  <code>crates/hzksh-testdir</code>, anche dietro <code>temp()</code> negli helper di test
+  <code>seg-common</code> e <code>lang-common</code>):
+  <code>TempDir::new("name")</code> crea una
+  <code>hzksh-name-&lt;pid&gt;</code> vuota, <code>TempDir::at(path)</code> si limita a
+  proteggere un percorso che il test crea da sé, ed entrambi lo rimuovono al
+  <code>Drop</code>, non in un'ultima riga che l'asserzione fallita salta. Fa deref
+  a <code>Path</code>; un helper restituisce la guard, non un suo
+  <code>PathBuf</code>, altrimenti la cartella è già sparita quando l'helper ritorna.
+  Il gate fallisce quando i test lasciano un nuovo <code>hzksh-*</code> in
+  <code>TMPDIR</code>.</li>
+  <li><strong>Traduzioni.</strong> Il testo che l'utente legge va in
+  <code>crates/hzksh/assets/i18n/en.toml</code> e negli altri sette
+  cataloghi, con gli stessi <code>{fields}</code>. Le descrizioni dei
+  builtin in <code>help</code> vanno nell'elenco <code>whole</code>. I nomi di
+  comandi, opzioni, chiavi di configurazione e codici di uscita non si traducono mai.</li>
+  <li><strong>Documentazione.</strong> La guida utente
+  (<code>docs/pages/</code>), il README e i valori predefiniti commentati in
+  <code>crates/hzksh/assets/config.default.toml</code> cambiano insieme al
+  comportamento. Un nuovo sottocomando <code>hzksh</code> aggiorna anche lo snapshot
+  dell'aiuto: <code>HZKSH_BLESS=1 cargo test -p hzksh --test cli</code>.</li>
+  <li><strong>Nessun altro file Markdown.</strong> <code>README.md</code> è
+  l'unico file <code>.md</code> del repository. Le note per i revisori vanno nella
+  pull request; le note per chi legge il codice vanno nei commenti di documentazione.</li>
+  <li><strong>Formulazione neutra.</strong> Codice, commenti, documentazione e pull
+  request descrivono cosa fa hzksh senza nominare altre shell interattive
+  né i loro framework e temi. Confrontarsi con <code>bash</code> per il
+  comportamento degli script va bene.</li>
+</ul>
+
+<h2 id="commit">Commit</h2>
+<ul>
+  <li>Di norma un commit per pull request; più commit vanno bene quando ognuno
+  compila e supera il gate.</li>
+  <li>Oggetto: <code>&lt;type&gt;: &lt;what the user can now do or no longer
+  hits&gt;</code>, minuscolo dopo i due punti, senza punto finale:
+  <code>feat: t lists the project's tasks with what each one runs</code>.</li>
+  <li>Nessun trailer di co-autore IA e nessuna riga "generated with". I co-autori
+  umani restano.</li>
+</ul>
+
+<h2 id="pull-request">Pull request</h2>
+<p>Base <code>main</code>. Il titolo è l'oggetto del commit. Il corpo ha
+queste sezioni, in quest'ordine; ometti quelle che sarebbero vuote, tranne
+Database:</p>
+<pre><code>## Why
+What was wrong or missing, for whom, in one or two sentences. "Item N of
+the roadmap (#1)." Never "Closes #1": the roadmap stays open.
+
+## What changed
+- One line per behavior the user sees, not per file.
+
+## Decisions / trade-offs
+- Each choice a reviewer could question, with the reason and what it costs.
+
+## How to test
+- [ ] `scripts/gate.sh` → `GATE OK` (say "run locally" while the CI is off).
+- [ ] A command or keystroke, and what it prints. Each box was checked by
+      the author before opening the pull request.
+
+## Database
+Migrations, or "Nothing", after checking the diff.
+
+## Out of scope
+What a reviewer might expect here and is left for later.</code></pre>
+<ul>
+  <li>Di' cosa non è stato verificato e perché ("qui non c'è sshd: provato con un
+  <code>ssh</code> finto").</li>
+  <li>I numeri vengono da misurazioni fatte in questa modifica, mai stime
+  presentate come risultati.</li>
+  <li>Parole semplici: niente "seamless", "robust", "leverage", niente elenchi di lodi.
+  Un revisore deve poter controllare ogni frase.</li>
+</ul>
+
+<h2 id="merging">Merge</h2>
+<ul>
+  <li>Una pull request viene unita quando il gate passa e ogni casella di
+  <em>How to test</em> è spuntata. Il commit di merge è
+  <code>Merge #N: &lt;title&gt;</code>; mentre la CI è spenta termina con
+  <code>[skip ci]</code>, così il merge non avvia esecuzioni a pagamento.</li>
+  <li>Il branch viene eliminato dopo il merge, e la voce della roadmap viene spuntata
+  con il numero della pull request: <code>- [x] **135. Project tasks** (#190)</code>.</li>
+  <li>Le release sono separate: <code>scripts/bump.sh X.Y.Z</code> ne avvia una
+  (una pull request <code>chore: release X.Y.Z</code>), <code>scripts/release.sh</code>
+  la compila e firma in locale, e una release viene pubblicata solo con il
+  via libera del proprietario. Il titolo del commit di merge è il titolo della pull request, quindi
+  è ciò che mostra la pagina <a href="changes.html">Cosa è cambiato</a>: scrivilo
+  per la persona che usa la shell.</li>
+</ul>

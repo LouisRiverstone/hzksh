@@ -4,7 +4,7 @@
 opencode or Kiro. No API key is kept by the shell, and nothing here sends
 anything on its own.</p>
 
-<h2>Asking from the prompt</h2>
+<h2 id="asking-from-the-prompt">Asking from the prompt</h2>
 <pre><code>ai "why is my disk full?"          # answers in the terminal
 ai cmd "files over 100 MB here"    # the command goes to the next line
 ai fix                             # explains the last failed command and corrects it</code></pre>
@@ -16,7 +16,7 @@ command wrote when <code>[terminal] keep_output</code> is on and it was the
 last line. <kbd>Ctrl</kbd>+<kbd>C</kbd> stops the tool and everything it
 started.</p>
 
-<h2>Choosing the tool</h2>
+<h2 id="choosing-the-tool">Choosing the tool</h2>
 <pre><code>[ai]
 harness = "auto"            # or "claude", "codex", "opencode", "kiro"
 # command = "llm {prompt}"  # any other program
@@ -36,7 +36,7 @@ question goes, and without it the question is sent to the program's input.
 Words are split at spaces, quotes keep theirs, and no shell runs it.
 <code>[plugins] ai = false</code> turns the command and the key off.</p>
 
-<h2>What is sent</h2>
+<h2 id="what-is-sent">What is sent</h2>
 <p>The current folder, the system, that the shell is hzksh, the last command
 and its exit status, and your words. Environment variables are never part of
 it, and lines that look like secrets (the patterns that keep them out of the
@@ -44,7 +44,7 @@ history, <code>[history] ignore</code> included) are sent as
 <code>[masked]</code>. The tool itself runs with your environment, as when you
 start it by hand.</p>
 
-<h2><code>hzksh ai setup</code>: register it in your AI tools</h2>
+<h2 id="hzksh-ai-setup-register-it-in-your-ai-tools"><code>hzksh ai setup</code>: register it in your AI tools</h2>
 <pre><code>hzksh ai setup          # every tool installed
 hzksh ai setup codex    # or claude, opencode, kiro
 hzksh ai status
@@ -69,7 +69,7 @@ alone, and the lines to add are shown.</p>
 <code>CODEX_SANDBOX</code> or <code>OPENCODE</code>), it shows no tips or
 hints, asks nothing about updates and draws no animations.</p>
 
-<h2><code>hzksh mcp</code>: let an AI tool work with your shell</h2>
+<h2 id="hzksh-mcp-let-an-ai-tool-work-with-your-shell"><code>hzksh mcp</code>: let an AI tool work with your shell</h2>
 <p><code>hzksh mcp</code> is a
 <a href="https://modelcontextprotocol.io">Model Context Protocol</a> server on
 standard input and output. A tool that speaks the protocol starts it as

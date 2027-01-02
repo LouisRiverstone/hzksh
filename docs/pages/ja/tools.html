@@ -1,0 +1,399 @@
+<h1>ツール</h1>
+
+<p>本来ならスクリプトや別のプログラムが必要な作業のためのコマンドです: git の選択画面、多数の処理の同時実行や変更時の再実行、フォルダの共有、画像、JSON、エンコードとタイムスタンプ、リマインダー、ポート。</p>
+
+<h2 id="git">選択画面で使う Git</h2>
+<p>いくつかの git エイリアスは、引数なしで実行すると、プレビュー付きの一覧を開きます。</p>
+<ul>
+  <li><code>gsw</code> は、新しい順に並ぶブランチ (最後のコミット付き) を選んで切り替えます。</li>
+  <li><code>glog</code> はコミットを選んで表示し、そのハッシュをコピーします。</li>
+  <li><code>gstash</code> は stash を選び、apply、pop、show、drop を提示します。</li>
+  <li><code>gadd</code> はステージするファイルを、<code>grestore</code> は変更を破棄するファイルを (確認のうえ) 選びます。各ファイルの差分が一覧の横に表示され、<kbd>Tab</kbd> で複数に印を付けます。</li>
+  <li><code>gfixup</code> はステージした変更が属するコミットを選び、<code>git commit --fixup</code> と autosquash リベースを実行します。そのコミットがすでにプッシュ済みなら先に確認します。</li>
+  <li><code>gconf</code> は merge、rebase、cherry-pick、revert でコンフリクトしたファイルを一覧表示し、各ファイルの <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code> &hellip; <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code> の部分と行番号を一覧の横に表示します。<kbd>Enter</kbd> は最初のマーカーの位置でファイルを <code>$VISUAL</code> か <code>$EDITOR</code> で開きます。<kbd>Alt</kbd>+<kbd>O</kbd> はそのファイルのすべてのコンフリクトで自分の側を、<kbd>Alt</kbd>+<kbd>T</kbd> は相手の側を採り、git が自動でマージした部分はそのままです。マーカーがなくなったファイルは確認のうえ <code>git add</code> し、残りがなくなると続行方法を示します: <code>git merge --continue</code>、<code>git rebase --continue</code>、<code>git cherry-pick --continue</code>、<code>git revert --continue</code>。rebase 中の「自分の側」は、git の呼び方どおり、リベース先のブランチです。</li>
+  <li><code>gwt</code> はリポジトリの worktree を、ブランチ、変更の有無、最後のコミットとともに一覧表示し、状態と最近のコミットを横に表示します。<kbd>Enter</kbd> でその中に移動します。<kbd>Alt</kbd>+<kbd>N</kbd> はまだチェックアウトしていないブランチを選び、リポジトリの隣のフォルダ (<code>app</code> の隣の <code>feat/x</code> 用に <code>app-feat-x</code>) に worktree を作って移動します。<kbd>Del</kbd> は確認のうえ削除します。メインの worktree と、未コミットの変更があるものは削除しません。リンクされた worktree 内では、プロンプトの git セグメントがブランチの後にフォルダ名を表示します。</li>
+  <li><code>gbisect GOOD BAD -- COMMAND</code> は、<code>git bisect run</code> のように、GOOD と BAD の間で何かを壊したコミットを探します。チェックアウトした各コミットで COMMAND を実行し (状態 0 は good、125 はそのコミットを飛ばし、それ以外は bad)、各ステップで残りのおおよその数を示します。最初の bad コミットで終わり、その差分を表示します。<code>-- COMMAND</code> がなければ、各ステップでそのコミットが good かを尋ねます。Ctrl+C を含め、何が起きても最後に <code>git bisect reset</code> を実行して開始時のブランチに戻ります。未コミットの変更がある場合や、別の bisect が進行中の場合は開始しません。</li>
+  <li><code>gblame FILE</code> はファイルの各行を、行番号、最後に変更したコミット、作者、日付とともに一覧表示し、そのコミットの差分を横に表示します。<kbd>Enter</kbd> はそのコミットより前のファイル (親の blame を、当時のファイル名で) を表示し、さらにさかのぼれます。<kbd>Alt</kbd>+<kbd>C</kbd> はハッシュをコピーします。未コミットの行はその旨を表示します。オプション付きやパイプの場合は <code>git blame</code> を実行します。</li>
+</ul>
+<p>引数を付けると、<code>git switch</code>、<code>git log --oneline --decorate --graph</code>、<code>git stash</code>、<code>git add</code>、<code>git restore</code>、<code>git commit --fixup</code>、<code>git worktree</code> を実行します。</p>
+
+<p><code>standup</code> は逆の方向で、すべてのリポジトリから、前の営業日以降の<a
+href="projects.html#standup">自分がコミットした内容</a>を表示します。</p>
+
+<h2 id="new">テンプレートから新しいファイルを作る</h2>
+<p><code>new deploy.sh</code> は <code>#!/bin/sh</code> と <code>set -eu</code> を入れたファイルを作り、実行できるようにします。<code>new main.rs</code>、<code>new index.html</code>、
+<code>new Dockerfile</code>、<code>new .editorconfig</code> なども、種類ごとのテンプレートから作ります。テンプレートはまずファイル名全体で、次に拡張子で選びます。組み込みのものは
+<code>*.sh</code>、<code>*.bash</code>、<code>*.py</code>、<code>*.rs</code>、
+<code>*.go</code>、<code>*.html</code>、<code>Dockerfile</code>、<code>Makefile</code>、
+<code>.editorconfig</code>、<code>.gitignore</code> です (<code>new --list</code> で表示します)。
+<code>#!</code> で始まるテンプレートはファイルに実行権限を付け、中の
+<code>&#123;&#123;name}}</code> は拡張子を除いたファイル名になります。</p>
+<p><code>~/.config/hzksh/templates/</code> のファイルは、同じ名前付けで、テンプレートを追加するか組み込みのものを置き換えます: すべての <code>.sh</code> には <code>templates/sh</code>、その名前のファイルには <code>templates/Dockerfile</code>、テンプレートのない種類には
+<code>templates/txt</code> です。<code>new</code> は上書きしません。既存のファイルはそのまま残し、その旨を表示します。テンプレートのないファイルは空で作ります。途中のフォルダも作ります。</p>
+
+<h2 id="each">多数の項目にコマンドを実行する</h2>
+<p><code>each -j4 'cwebp {} -o {.}.webp' *.png</code> は項目ごとにコマンドを、4 つずつ並行して実行します (<code>-j</code> がなければ CPU の数だけ)。項目を指定しない場合は stdin から
+1 行ずつ読みます: <code>git ls-files '*.md' | each 'markdownlint {}'</code>。コマンド内の
+<code>{}</code> は項目、<code>{.}</code> は拡張子を除いた項目、<code>{/}</code> はフォルダを除いた名前、
+<code>{//}</code> はそのフォルダで、いずれもシェル向けに引用されます。どれもなければ項目は末尾に付きます。各実行の出力は分けて保持し、終了時にまとめて出力するので、行が混ざりません。端末では進み具合を 1 行で表示し (<code>37/120, 2
+failed</code>)、最後に失敗したものを終了状態とともに示します。<code>each</code> は 1 を返します。
+<kbd>Ctrl+C</kbd> はすべての実行を停止します。</p>
+
+<h2 id="onchange">ファイルの変更で再実行する</h2>
+<p><code>onchange 'src/**/*.rs' -- cargo test</code> はコマンドを実行し、監視中のファイルが変わるたびに、<kbd>Ctrl+C</kbd> まで再実行します。パターンがなければ現在のフォルダ以下のすべてのファイルを監視します。git が無視するファイルと、<code>.git</code>、
+<code>node_modules</code>、<code>target</code> は監視しません。保存が落ち着くのを待ち、画面を消して (<code>--no-clear</code> で残します)、変わったファイル名を示し、各実行の最後に
+<code>✓ 3s</code> または <code>✗ exit 101 after 3s</code> を表示します。コマンドの実行中に変更があると、そのコマンドと起動されたすべてを停止して再実行します。ファイルシステムのイベントではなく定期的な比較を使うので、WSL の <code>/mnt/c</code> や macOS でも動きます。確認の間隔はツリーの大きさに応じて長くなります。監視中のフォルダに書き込むコマンドは自分自身を再起動します。パターンを別の場所に向けるか、そのファイルを
+<code>.gitignore</code> に追加してください。</p>
+
+<h2 id="serve">フォルダをネットワークで共有する</h2>
+<p><code>serve</code> は現在のフォルダを <kbd>Ctrl+C</kbd> まで HTTP で公開します
+(<code>serve dist</code> で別のフォルダ)。ポートは 8000、使用中なら次の空きです
+(<code>--port 3000</code> で指定)。このマシン向けとネットワーク向けのアドレス、その QR コードを表示するので、同じ Wi-Fi のスマートフォンはカメラで開けます。フォルダには
+<code>index.html</code>、なければ内容の一覧を返します。読み取るだけで、フォルダの外は表示せず、各リクエストを記録します。公開中の内容はネットワーク上の誰でも読めます。
+<code>--local</code> はこのマシンだけに応答します。WSL の既定の NAT ネットワークでは、ネットワークアドレスは仮想マシンのもので、ほかの機器からはアクセスできません。
+<code>.wslconfig</code> の <code>networkingMode=mirrored</code> で Windows のアドレスを共有します。<code>qr TEXT</code> は任意の文字列の QR コードを描きます。</p>
+
+<h2 id="http">手軽な HTTP リクエスト</h2>
+<p><code>http :3000/api</code> は、インストール済みの <code>curl</code> で
+<code>http://localhost:3000/api</code> を呼び出します。スキームのない URL には
+<code>http://</code> が付きます。URL の後の <code>name=text</code> と <code>name:=json</code> は
+JSON の本文を作ります (<code>http POST :3000/users
+name=ana age:=30 admin:=true</code> は
+<code>{"name":"ana","age":30,"admin":true}</code> を送ります)。<code>name==value</code> はクエリ文字列に追加し、<code>Header:value</code> はヘッダーを設定します。本文があり、メソッドを指定しなければ <code>POST</code>、それ以外は <code>GET</code> です。</p>
+<p>端末では、ステータス行が分類ごとの色で表示され、続いてヘッダーと本文が、JSON なら字下げと色付きで表示されます。パイプすると本文だけが受け取ったまま出力されます
+(<code>http :3000/api | json .items</code>)。4xx と 5xx の応答は状態 1 になります。
+<code>http --last</code> は、このシェルの直前のリクエストをヘッダーも含めて再送します。</p>
+<p><code>Authorization</code> や <code>Cookie</code> ヘッダー、あるいはトークン、キー、シークレット、パスワードのような名前を持つ行は履歴に残さず、その値を含む以降の行も残しません。ヘッダーと本文は標準入力で curl に渡すので、プロセス一覧には表示されません。知らないオプション (<code>http --form ...</code>) を指定すると、<code>PATH</code> にある
+<code>http</code> プログラムを代わりに実行します。</p>
+
+<h2 id="pictures">端末で画像を表示する</h2>
+<p><code>imgcat photo.png</code> は PNG や JPEG を端末の幅に合わせて描画します
+(<code>--width 40</code> で列数を減らせます)。端末が対応する方式を使います: kitty プロトコル
+(kitty、Ghostty)、iTerm2 のもの (iTerm2、WezTerm)、sixel (Windows Terminal 1.22 以降、
+foot、xterm、mlterm。ほかに判断材料がなければ端末に問い合わせます)。tmux の中、パイプ、どれも描画できない端末では、画像ごとに 1 行になります:
+<code>[image 800×600, PNG, 120 KB]</code>。GIF、WebP、BMP もこの行になります。
+<code>HZKSH_IMAGES=kitty</code>、<code>iterm</code>、<code>sixel</code>、
+<code>off</code> で手動で指定します。</p>
+<p>シェル自身のファイル一覧 (<code>fzf</code> なしの <kbd>Ctrl+T</kbd>。幅 100 列以上の端末) では、プレビューが選択中の画像を同じように描き、<code>pdftoppm</code> がインストールされていれば
+PDF の 1 ページ目も描きます。</p>
+
+<h2 id="pull-and-merge-requests">プルリクエストとマージリクエスト</h2>
+<p><code>gpr</code> はリポジトリの開いているプルリクエストを、チェックの状態とともに一覧表示し、選択中のものの差分を横に表示します。Enter でチェックアウトし、Alt+O でブラウザーで開きます。
+<code>gpr 12</code> は #12 を直接チェックアウトし、パイプすると <code>gpr</code> は一覧を出力します。<code>origin</code> リモートに応じて GitHub には <code>gh</code>、GitLab には
+<code>glab</code> を実行するので、どちらかがインストール済みでログインしている必要があります。</p>
+<p><code>pr</code> プロンプトセグメント (<code>[prompt] left</code> か <code>right</code> に追加します) は、現在のブランチのリクエストの番号と状態を表示します: 承認済み、CI 失敗、ドラフト、マージ済み、クローズ (開いて待ち状態の間は番号だけ)。バックグラウンドで取得して
+<code>~/.cache/hzksh/pr</code> に 5 分間保持するので、プロンプトがネットワークを待つことはありません。<code>gh</code> や <code>glab</code> がない、またはログインしていない場合は表示されません。</p>
+
+
+<h2 id="json-and-tables">JSON と表</h2>
+<p><code>json</code> は、ファイルや標準入力の JSON ドキュメントから値を取り出します。ほかのプログラムは不要です。</p>
+<pre><code>json .items[0].name data.json      # "first"
+curl -s api | json -r .items[].id  # every id, as plain text
+json keys package.json             # the keys, one per line
+json length &lt; list.json           # how many items</code></pre>
+<p>パスは <code>.a.b</code>、<code>[0]</code>、最後の項目の <code>[-1]</code>、すべての項目の
+<code>[]</code>、空白を含むキーの <code>.["a key"]</code> を読めます。何にも当たらないパスは
+<code>null</code> を出力して 1 で終了するので、<code>if json .error reply.json; then</code> が使えます。出力はテーマの色が付きます。<code>-c</code> は 1 行で出力します。</p>
+<p><code>table</code> は列を揃えます。空白区切りの単語 (<code>ps -o pid,comm | table</code>)、
+<code>-s ,</code> の CSV (引用されたフィールドはそのまま)、または JSON です。オブジェクトの配列はキーごとに 1 列になります。数値の列は右寄せで、<code>--no-header</code> は 1 行目を塗りません。</p>
+
+<h2 id="highlighting-output">出力をハイライトする</h2>
+<p><code>cmd | hl error warn 'id=\d+'</code> は各パターンに一致する部分をテーマの色で塗ります。
+2 つが同じ文字に当たる場合は、最初のパターンの色です。パターンは正規表現で、大文字を含まないものは大文字小文字を区別せず、グループを含むものはグループだけを塗ります:
+<code>hl 'user=(\w+)'</code>。<code>hl -l</code> はログレベル (<code>ERROR</code>、
+<code>WARN</code>、<code>INFO</code>、<code>DEBUG</code>、小文字の
+<code>level=warn</code> や <code>[info]</code>) と日付と時刻を塗ります。行は届くたびに出力するので、<code>tail -f app.log | hl -l</code> が使えます。色は <code>NO_COLOR</code> のない端末でだけ使います。<code>--color</code> は <code>less -R</code> 向けに色を保ちます。</p>
+
+<h2 id="freq">繰り返し行を数える</h2>
+<p><code>cmd | freq</code> は入力の同じ行を数え、多い順 (同数は現れた順) に一覧表示します:
+<code>history | freq</code>、<code>git log --format=%an | freq</code>。
+<code>-n 10</code> は最初の 10 件だけで、空行は数えません。端末では各行に件数、最も多いものに対するテーマ色のバー、全体に占める割合が付きます。パイプや <code>NO_COLOR</code> では
+<code>count&lt;TAB&gt;line</code> です。数えるものがなければ 1 で終了します。ファイルは
+<code>freq &lt; file</code> で読み込みます。</p>
+
+<h2 id="nums">数値を集計する</h2>
+<p><code>cmd | nums</code> は 1 行に 1 つの数値 (最初のフィールド) を読み、件数、合計、最小、最大、平均、中央値、p90、p99、標準偏差を表示します:
+<code>du -sk * | nums</code>、<code>awk '{print $NF}' access.log | nums</code>。端末では値が揃えて表示され、続いて最小から最大までのヒストグラムをテーマの色で表示します。パイプや <code>NO_COLOR</code> では <code>name&lt;TAB&gt;value</code> です。数値のない行
+(小数点がカンマのものは数値ではありません) は飛ばし、件数を警告します。数値のある行がなければ 1 で終了します。ファイルは <code>nums &lt; file</code> で読み込みます。</p>
+
+<h2 id="rx">正規表現を試す</h2>
+<p><code>rx PATTERN TEXT</code> (各行には <code>cmd | rx PATTERN</code>) は、
+<code>[[ =~ ]]</code> や <code>hl</code> と同じエンジンでパターンを試します。一致した行は、一致部分をグループごとの色でテーマの色で塗って表示し、その下に位置 (0 から数えた文字数) と、番号と名前ごとの各グループを示します。<code>-</code> は一致に参加しなかったグループです。</p>
+<pre><code>$ rx '(?&lt;year&gt;\d{4})-(\d\d)' 'on 2026-12'
+on 2026-12
+  [3..10] "2026-12"
+    1 year "2026"
+    2 "12"</code></pre>
+<p><code>-g</code> は行内のすべての一致を表示し、<code>-i</code> は大文字小文字を無視し、
+<code>-r '$2/${year}'</code> は置換後の行を追加します。解析できないパターンは列を示してその下に <code>^</code> を付けます。何も一致しなければ 1 で終了します。</p>
+
+<h2 id="conv">データを変換する</h2>
+<p><code>conv config.toml -t json</code> はファイルを読み、同じデータを別の形式で出力します:
+JSON、TOML、YAML、<code>.env</code> です。ファイル名から形式がわからない場合やデータがパイプから来る場合は、<code>-f</code> で入力の形式を指定します:
+<code>curl -s URL | conv -f json -t toml</code>。キーの順序は保たれます。JSON は字下げされ、端末ではテーマの色が付きます。</p>
+<p>YAML は設定ファイルの書き方で読みます: マッピング、リスト、プレーンと引用されたスカラー、コメント、<code>|</code> と <code>&gt;</code> のブロック、1 行の <code>[a, b]</code> と
+<code>{a: 1}</code>。アンカー、エイリアス、タグ、1 ファイル内の複数ドキュメントは受け付けません。解析できない場合は場所を示します。</p>
+<pre><code>$ conv deploy.yaml -t json
+hzksh: conv: deploy.yaml:12:9: anchors and aliases are not supported</code></pre>
+<p>ある形式で表せないものもエラーです。TOML には null がなく
+(<code>conv: TOML has no null: server.proxy</code>)、<code>.env</code> は名前と単純な値しか持てません。<code>.env</code> の読み込みは <code>dotenv</code> プラグインと同じ規則です。</p>
+
+<h2 id="sql">ファイルに SQL を実行する</h2>
+<p><code>sql sales.csv 'select region, sum(total) from sales group by 1'</code> は、
+hzksh に内蔵の SQLite で SQL を実行します。何もインストールする必要はありません。CSV、
+TSV、JSON のファイルは、ファイル名を付けたメモリ上の表になります
+(<code>sales.csv</code> は <code>sales</code>、<code>2026.csv</code> は
+<code>t_2026</code>)。1 行ずつ読み、CSV の最初の行が列名です。数値として読めるセルは数値になり (<code>01234</code> は文字列のまま)、空のセルは <code>NULL</code> です。最初の行に
+<code>,</code> より <code>;</code> が多い <code>.csv</code> は <code>;</code> で区切ります。JSON はオブジェクトの配列、それを 1 つ持つオブジェクト、または 1 行 1 オブジェクトです。後で現れたキーは列を追加し、入れ子の値は <code>json_extract</code> 用の JSON 文字列のままです。</p>
+<p>SQLite のファイル (<code>.db</code>、<code>.sqlite</code>、または同じ形式で始まるファイル) は読み取り専用で開きます。最初のものが <code>main</code>、ほかはそれぞれの名前で接続され、CSV や
+JSON の表と結合できます
+(<code>sql app.db users.csv 'select * from users u join accounts a on
+a.email = u.email'</code>)。結果は表か、ほかのプログラム向けに <code>--json</code> や
+<code>--csv</code> にできます。クエリがなければ、表、列、SQL の単語を Tab で補完するプロンプトが開きます。<code>.tables</code> は表を一覧表示し、<code>.quit</code> か Ctrl+D で終了します。パイプで渡すと、クエリを標準入力から読みます。</p>
+
+<h2 id="cal">カレンダー</h2>
+<p><code>cal</code> は今月を表示し、今日をテーマのアクセントカラーで示します。
+<code>cal -3</code> は前月と翌月を加え、<code>cal 2027</code> (または <code>cal -y</code>) は
+1 年全体、<code>cal 3 2027</code> は 1 か月を表示します。週の始まりはロケールに従い、
+<code>LC_ALL</code>、<code>LC_TIME</code>、<code>LANG</code> から読みます。<code>pt_BR</code> と
+<code>en_US</code> は日曜、<code>de_DE</code> と <code>en_GB</code> は月曜、地域がない場合
+(<code>C.UTF-8</code>) は日曜です。<code>-m</code> と <code>-s</code> で月曜か日曜を指定します。月と曜日の名前はメッセージの言語に従います。</p>
+<p>組み込みコマンドがシステムの <code>cal</code> の代わりになるのは、これらの形式だけです。ほかのオプション (<code>-j</code>、<code>-w</code>、<code>-n 6</code>...) と、世界の多くでユリウス暦が使われていた 1753 年より前の年は、インストール済みの <code>cal</code> プログラムにそのまま渡します。<code>command cal</code> は常にそのプログラムを実行します。</p>
+
+<h2 id="reminders-and-commands-for-later">リマインダーと後で実行するコマンド</h2>
+<p><code>remind 10m stretch your legs</code> は、時間になるとプロンプトで知らせ、
+<code>[plugins.bgnotify] method</code> の方式でデスクトップにも通知します (WSL では Windows の通知)。<code>later 5m make deploy</code> はその時間に、このシェルのバックグラウンドジョブとしてコマンドを実行するので、関数やエイリアスが使えます。遅延は <code>90s</code>、
+<code>10m</code>、<code>1h</code>、<code>2d</code> のように書きます。<code>later list</code> は待機中のものを予定時刻とともに表示し、<code>later cancel 2</code> は 1 つを止めます。どちらもシェルの終了とともに終わります。シェルより長く残す必要があるものは、<code>at</code> かシステムのタイマーを使ってください。</p>
+
+<h3 id="timer">タイマー、ポモドーロ、ストップウォッチ</h3>
+<p><code>timer 25m 'take a break'</code> はバックグラウンドでカウントダウンします。終わると端末のベルを鳴らし、プロンプトとデスクトップで知らせます (テキストを指定しなければ「時間です」)。<code>timer list</code> は動作中のタイマーと残り時間を表示し、
+<code>timer cancel</code> は最初に終わるものを止めます (<code>timer cancel 2</code> で指定)。既定で右側にある <code>timer</code> セグメントは、最も近いタイマーの残り時間を
+<code>⏲ 24m</code> のように表示します。<code>later list</code> にもタイマーが表示されます。</p>
+<p><code>pomodoro</code> は、バックグラウンドで集中と休憩を交互に繰り返します。既定は 25 分と
+5 分です (ほかの値は <code>pomodoro 50m/10m</code>)。4 回目の集中の後は長い休憩で、休憩
+3 回分か、指定した 3 番目の長さになります (<code>pomodoro 25m/5m/20m</code>)。切り替えのたびにベルを鳴らし、プロンプトとデスクトップで次の段階を知らせます。もう一度
+<code>pomodoro</code> を実行すると段階と残り時間を表示し、<code>pomodoro stop</code> で終了し、
+<code>pomodoro stats</code> は今日と今週 (月曜から) に完了した集中の回数を数えます。
+<code>pomodoro</code> セグメントは段階と残り時間を <code>◔ focus 18m</code> のように表示します。
+<code>later list</code> にもポモドーロが表示されます。</p>
+<p><code>notifs</code> はシェルが表示した通知を新しい順に一覧表示します: タイマー、リマインダー、
+<code>later</code> のコマンド (状態付き)、<code>waitfor</code>、ポモドーロ、長いコマンドの終了
+(<code>bgnotify</code> プラグイン) で、それぞれ日時、発生元、状態が付きます。Enter は通知を出したコマンドを再実行します。パイプすると出力します。直近 200 件は
+<code>~/.local/state/hzksh/notifs</code> に保持します。</p>
+<p><code>stopwatch</code> は Enter まで 1 行で時間を数えます。Space を押すたびに、その区間の時間と合計を記録します。</p>
+<pre><code>lap 1  00:42.1  (00:42.1)
+lap 2  00:38.7  (01:20.8)
+total  01:31.0</code></pre>
+
+<h2 id="waiting-for-something">何かを待つ</h2>
+<p><code>waitfor port 5432</code> はポートで何かが待ち受けるまで待ちます
+(別のホストは <code>db:5432</code>)。<code>waitfor file build/ok</code> はファイルができるまで、
+<code>waitfor url http://localhost:3000</code> はアドレスが 400 未満の状態を返すまで、
+<code>waitfor pid 1234</code> はプロセスが終わるまで、<code>waitfor cmd 'pg_isready'</code> はコマンドが成功するまで待ちます。端末では待っている時間を表示します。<code>--</code> の後は条件が満たされたときに実行します:
+<code>waitfor port 5432 -- npm run migrate</code>。<code>-t 60s</code> は 1 分で状態 1 を返して諦めます。10 秒を超える待機は、<code>bgnotify</code> と同じ方法のデスクトップ通知で終わります。素の <code>http://</code> アドレスはシェル自体が確認します。
+<code>https://</code> は <code>curl</code> か <code>wget</code> が必要で、なければその旨を表示します。代わりにポートを待ってください。</p>
+
+<h2 id="services">サービス</h2>
+<p><code>svc</code> は systemd のサービスを、システムと自分のもの
+(<code>systemctl --user</code>。<code>user:</code> が付きます) について、状態とログの最後の行を横に表示しながら一覧表示します。Enter で状態を表示し、start、stop、restart、enable、
+disable、ログを提示します。<code>sudo</code> は root でない場合のシステムサービスにだけ付けます。選択画面を使わない場合は <code>svc restart nginx.service</code>、
+<code>svc stop pipewire.service --user</code>、<code>svc logs cron.service</code>、
+<code>svc list</code> (パイプに <code>svc</code> が出力するのも同じ) です。OpenRC がサービスを動かしている環境 (Alpine) では <code>rc-status</code>、<code>rc-service</code>、
+<code>rc-update</code> を使います。systemd のない WSL では、
+<code>/etc/wsl.conf</code> に何を追加するかを示します。</p>
+
+<h2 id="cron">スケジュール</h2>
+<p><code>cron</code> は crontab の行と systemd のタイマー (システムと自分のもの) を 1 つの選択画面に、近い順に一覧表示します。次回の実行をわかりやすい言葉
+(<code>today 18:00</code>、<code>tomorrow 09:00</code>、それ以外は日付) で示し、タイマーは前回の実行結果と終了状態も示します。crontab の行で Del を押すと、確認のうえ削除します。タイマーは <code>svc</code> で無効にします。<code>cron | grep
+backup</code> は一覧を出力します。</p>
+<pre><code>cron add 'every day 9:00' ~/bin/backup.sh
+cron add '*/15 * * * *' 'cd ~/site &amp;&amp; git pull -q'
+cron add @hourly ~/bin/sync
+cron rm</code></pre>
+<p><code>cron add</code> はスケジュールを確認し、行とその次の 3 回の実行を表示して、「はい」と答えた場合だけ書き込みます (<code>-y</code> はスクリプト向けに確認を省きます。端末がなく <code>-y</code> もなければ何も書き込みません)。スケジュールは cron の 5 フィールド、
+<code>@hourly</code>、<code>@daily</code>、<code>@weekly</code>、<code>@reboot</code> のような名前、または簡単な言葉です: <code>every day 9:00</code>、
+<code>every 15 minutes</code>、<code>every 2 hours</code>、
+<code>every monday 8:30</code>、<code>weekdays 6pm</code>、ポルトガル語の同じもの
+(<code>todo dia 9:00</code>、<code>a cada 15 minutos</code>)。
+<code>cron rm</code> は削除する行を選びます。表の読み書きには <code>crontab</code> を使います。インストールされていなければ何も書き込まず、必要なパッケージをメッセージで示します。</p>
+
+<h2 id="ports-and-processes">ポートとプロセス</h2>
+<p><code>port 3000</code> はポートで待ち受けているもの (コマンド、pid、実行フォルダ) を示し、停止するか尋ねます。<code>port 3000 --kill</code> は尋ねずに停止します。ほかのユーザーのプロセスが使っている場合は、その旨と、それを特定するコマンドを示します。<code>kill</code> の後の Tab は、自分のプロセスを負荷の高い順に、コマンドライン、pid、CPU、メモリとともに候補に出し、選ぶと pid が入ります。</p>
+<p><code>ptree</code> はプロセスをツリーで表示し、<code>sysinfo</code> と同じように
+<code>/proc</code> から読んだ CPU とメモリを添えます。カーネルスレッドは除きます。
+<code>ptree node</code> は名前かコマンドラインに <code>node</code> を含むプロセスの枝だけを、
+<code>ptree 4242</code> はその pid の枝を表示します。選択画面では Enter で pid を出力し、
+Del でプロセスを停止します。確認で <kbd>b</kbd> を選ぶと枝全体を停止します。まず TERM、
+3 秒後も残るものには KILL を送ります。PID 1、このシェル、このシェルの親プロセスは停止しません。パイプすると、各プロセスの pid、CPU、メモリ、コマンドラインを出力します。</p>
+<p><code>whouses</code> は、ファイル、ポート、フォルダが使用中である理由を示します。
+<code>whouses report.xlsx</code> はファイルを開いているプロセス、<code>whouses 5432</code>
+(または <code>:5432</code>) はポートで待ち受けているもの、<code>whouses /mnt/usb</code> はフォルダのアンマウントを妨げているすべて (その下の開いているファイル、現在のフォルダがそこにあるプロセス、そこから実行されたプログラムやマップされたファイル) です。各行に
+pid、名前、使い方 (<code>fd 4</code>、<code>folder</code>、<code>program</code>、
+<code>mapped</code>) が出ます。<code>/proc/*/fd</code> と <code>/proc/net</code> を読みます。ほかのユーザーのプロセスには root が必要で、自分のものが何も見つからなければその旨を表示します。</p>
+<p>プログラムが開いている間に削除されたファイルは、閉じるまで容量を使い続けます。
+<code>whouses --deleted</code> はそれらのファイルを大きい順に、プロセスと、ディスクに残している合計とともに一覧表示します。100 MB を超えると <code>disks</code> がそれに触れ、
+<code>hzksh clean</code> は「システム」に一覧表示します。</p>
+
+<h2 id="logs">システムログ</h2>
+<p><code>logs</code> は、どこで動いても同じ方法でシステムログを検索します: systemd が動く環境では
+journald、動かない環境 (Alpine や systemd のない WSL) では <code>/var/log</code> のファイルです。<code>logs nginx</code> はユニットの行を表示します (<code>/var/log/nginx/</code>
+の専用ファイル、または <code>syslog</code> や <code>messages</code> の
+<code>nginx[pid]:</code> の行)。どのユニット名でもない単語はパターンになるので、
+<code>logs timeout</code> はすべてを検索します。<code>-p err</code> はエラー以上、
+<code>--since 10m</code> は新しいもの (<code>s</code>、<code>m</code>、<code>h</code>、
+<code>d</code>)、<code>-n 50</code> は最後の 50 行 (<code>--since</code> がなければ既定は 200)
+を残し、ユニットの後のパターンはさらに絞り込みます。</p>
+<pre><code>logs nginx -p warning --since 1h 'upstream|timed out'
+logs -f sshd Failed</code></pre>
+<p>行は <code>hl -l</code> と同じように塗ります。レベルと日付はそれぞれの色、パターンはエラー色です。<code>-f</code> は Ctrl+C まで追い続け、ファイルがローテートされると最初から読み直します。</p>
+
+<h2 id="pack">アーカイブ、チェックサム、パスワード</h2>
+<p><code>pack site.tar.zst public/</code> は <code>extract</code> の逆です。名前で形式を選び
+(<code>.tar.gz</code>、<code>.tar.zst</code>、<code>.tar.xz</code>、
+<code>.tar.bz2</code>、<code>.tar</code>、<code>.zip</code>、<code>.7z</code>)、それを作るプログラムを実行します (<code>tar</code> と <code>gzip</code>、<code>zstd</code>、
+<code>xz</code>、<code>bzip2</code>、<code>zip</code>、<code>7z</code>)。インストールされていないものは何かを書き込む前に名前を示し、既存のアーカイブは上書きしません。</p>
+<p><code>checksum ubuntu.iso</code> は SHA-256 を出力し、ファイルの隣に
+<code>SHA256SUMS</code> (または <code>ubuntu.iso.sha256</code>) があれば比較します。
+<code>checksum ubuntu.iso 5e3b…</code> は指定した値と比較し、その長さでアルゴリズムを選びます。<code>-a md5|sha1|sha256|sha512</code> で指定します。値が違えば状態は 1 です。端末ではテーマの色で ✓ か ✗ を表示します。</p>
+<p><code>uuid</code> はランダムな UUID を出力します (<code>-n 5</code> で 5 個)。
+<code>genpass</code> はシステムの乱数源から 24 文字のパスワードを作ります (長さは
+<code>-n 40</code>)。<code>--words</code> は読み上げやすい造語にし、<code>-c</code> は表示せずにクリップボードにコピーします。</p>
+
+<h2 id="codec">エンコード、トークン、タイムスタンプ</h2>
+<p><code>codec b64 'hello'</code> は base64 にエンコードします。ほかの形式は
+<code>b64url</code> (URL で安全な文字、パディングなし)、<code>hex</code>、<code>url</code>
+(パーセントエンコード) で、<code>codec -d hex 6869</code> はデコードします。テキストがなければ標準入力を読むので、バイナリファイルも扱えます: <code>codec b64 &lt; key.der</code>。ほかに何もインストールする必要はありません。形式に合わないテキストは状態 1 になります。</p>
+<p><code>jwt "$TOKEN"</code> (または <code>echo "$TOKEN" | jwt</code>。先頭の
+<code>Bearer</code> は付いていてもかまいません) は、トークンのヘッダーとペイロードを色付きの
+JSON で表示し、続いて <code>exp</code>、<code>iat</code>、<code>nbf</code> をローカルのタイムゾーンの日付として、現在との差とともに示します
+(<code>expired 3 h ago</code>、<code>expires in 20 min</code>)。署名は検証せず、最後の行は常にそう表示します。</p>
+<p><code>ts 1767000000</code> は 1970 年からの秒、12 桁以上ならミリ秒で指定した時刻を、ローカルの日付と UTC、現在との差とともに表示します。<code>ts now</code> (または <code>ts</code>) は現在の秒とミリ秒を返し、<code>ts '2026-12-26 10:00'</code> は逆方向です。オフセットのない日付はローカルのタイムゾーン (<code>$TZ</code> が設定されていればそれ) で読みます。別の
+<code>ts</code> (各行の前に時刻を付けるもの) がインストールされている場合、引数なしの
+<code>cmd | ts</code> と <code>ts -s</code> はそれを実行します。</p>
+
+<h2 id="meter">パイプの進行状況</h2>
+<p><code>cat big.iso | meter | gzip &gt; big.iso.gz</code> はデータをそのまま流し、通った量、速度、時間を stderr に表示します。ファイルを指定すると (<code>meter big.iso | gzip &gt; big.iso.gz</code>
+や <code>meter &lt; big.iso</code>)、サイズがわかるので、バー、完了割合、残り時間も表示します。<code>meter -l</code> は行を数えます
+(<code>tail -f app.log | meter -l &gt; /dev/null</code>)。データは分割して流すので、どんな大きさのファイルでもメモリ使用量は同じです。stderr が端末でなければコピーするだけで、読み手が早く終了すると (<code>meter x | head</code>) 同じく終了します。</p>
+
+<h2 id="loc">コードの行数</h2>
+<p><code>loc</code> (または <code>loc src</code>) は言語ごとに、ファイル数と、コード、コメント、空行の行数を、コードの多い順に数え、最後に合計を示します。</p>
+<pre><code>language  files   code  comment  blank
+Rust         96  41210     3120   5034
+TOML         12    310       64     40
+total       108  41520     3184   5074</code></pre>
+<p>git リポジトリでは git が一覧にするファイル (追跡中、または新規で無視されていないもの) が対象なので、<code>.gitignore</code> は git の読み方どおりに適用されます。それ以外の場所では、隠しフォルダを除く以下のすべてのファイルです。ファイルは CPU ごとに 1 スレッドで並行して、分割して読むので、大きいファイルや非常に長い行でもメモリは増えません。バイナリファイルは飛ばします。コードとコメントがある行はコードに数えます。<code>loc --json</code> は
+<code>{"languages": [...], "total": {...}}</code> の形で、スクリプト向けに出力します。</p>
+
+<h2 id="seek">プロジェクトを検索する</h2>
+<p><code>seek PATTERN</code> (または <code>seek PATTERN src</code>) は、プロジェクトのファイルから正規表現を検索します。git リポジトリでは git が一覧にするファイルが対象なので、
+<code>.gitignore</code> に従います。それ以外の場所では、隠しフォルダを除く以下のすべてのファイルです。バイナリファイルは飛ばします。</p>
+<p>端末では、一致した箇所が <code>file:line: text</code> の一覧で開き、選択中の行の前後を横に表示します (幅 100 列以上の画面)。Enter は <code>$VISUAL</code> か <code>$EDITOR</code> でその行を開きます: <code>+N</code>、VS Code と Cursor では <code>-g file:line</code> です。</p>
+<p>パイプやリダイレクトでは、<code>grep</code> のように <code>file:line:text</code> を出力します。</p>
+<pre><code>$ seek -i todo src | head -2
+src/main.rs:12:    // TODO: read the flags
+src/net.rs:40:    todo!()</code></pre>
+<p><code>-i</code> は大文字小文字を無視し、<code>--</code> はオプションの終わりを示します
+(<code>seek -- -x</code>)。2000 件で止まってその旨を表示し、各行は 64&nbsp;KiB まで検索します。一致がなければ 1、解析できないパターンは列を示して 2 で終了します。</p>
+
+<h2 id="replace">プロジェクト全体で置換する</h2>
+<p><code>replace PATTERN REPLACEMENT [PATH...]</code> は <code>seek</code> と対になるもので、プロジェクトのすべてのファイル (<code>seek</code> が検索するのと同じファイル)、または指定したフォルダやファイルで、正規表現の一致を置き換えます。置換文字列では <code>$1</code>、
+<code>${name}</code>、<code>$$</code> が使えます。<code>-F</code> は両方をプレーンテキストとして扱い、
+<code>-i</code> は大文字小文字を無視します。</p>
+<p>端末では、各ファイルの変更行を <code>hdiff</code> と同じように表示し、<code>y</code> と答えるまで何も書き込みません。パイプやリダイレクトでは <code>file:line:new text</code> を出力し、
+<code>-y</code> がなければ何も書き込みません。<code>-n</code> は表示だけです。</p>
+<pre><code>$ replace -F oldName newName src | cat
+src/main.rs:12:    let newName = read();
+replace: nothing changed: -y replaces without asking</code></pre>
+<p><code>^</code> と <code>$</code> は各行の両端で、CRLF の行末はそのまま保たれます。パターンが行をまたぐのは、<code>\n</code> を書いた場合 (または <code>\s</code> のように改行を含むクラス) だけです。バイナリファイル、リンク、10&nbsp;MiB を超えるファイルは変更せず、1 回の実行は 2000 ファイルまでで、表示後に変更されたファイルはそのままです。そのファイルを開いているエディターは、変更されたことを知らせます。</p>
+<p>プロンプトでは <a href="guide.html#undo"><code>undo</code></a> でファイルを戻せます。コピーが
+<code>[undo] max_size</code> の 10 分の 1 に収まる場合に限ります。一致がないか「いいえ」の場合は 1、解析できないパターンは列を示して 2 で終了します。</p>
+
+<h2 id="hdiff">差分を読む</h2>
+<p><code>hdiff old.conf new.conf</code> は 2 つのファイルを左右に並べ、両側に行番号、各変更の前後 3 行を表示し、省いた箇所には <code>⋯</code> を示します。削除された行はエラー色、追加は成功色で、変更された行は変わった部分だけを反転表示します (<code>let x = <b>42</b>;</code> の横に <code>let x = <b>1</b>;</code>)。幅が 100 列未満の画面では、古い行を新しい行の上に置きます。<code>-w COLUMNS</code> で幅を指定します。<code>diff</code> と同じく、ファイルが同じなら 0、違えば 1 で終了します。比較は <code>diff</code> や git と同じ方法 (Myers) で、シェルに実装されています。</p>
+<p><code>git diff | hdiff -u</code> は、どのツールの unified diff も同じように、ファイルを順に表示します。差分でない行 (<code>git show</code> のコミットのヘッダーなど) はそのまま通し、ツールが付けた色は先に取り除きます。</p>
+<p><code>config.toml</code> で <code>[diff] git_pager = true</code> にすると、シェルで入力した
+<code>git diff</code> と <code>git show</code> は <code>hdiff</code> (その後 <code>less</code>) で表示されます。このシェルから実行する git にだけ、git の <code>GIT_CONFIG_COUNT</code> 変数で設定します。<code>~/.gitconfig</code> は変更せず、ほかのコマンド用にそこで設定したページャーは引き続き動きます。</p>
+
+<h2 id="color">色</h2>
+<p><code>color '#ff8800'</code> (または <code>f80</code>、
+<code>'rgb(255, 136, 0)'</code>、あるいは端末の 256 色の番号 0 から 255。3 桁までの数字だけは常にその番号とみなすので、<code>color 300</code> は 16 進として読まず拒否します) は、色見本と、同じ色のさまざまな書き方を表示します。</p>
+<pre><code>#ff8800
+rgb(255, 136, 0)
+hsl(32, 100%, 50%)
+oklch(0.744 0.181 56.5)
+256: 208 (#ff8700)</code></pre>
+<p>256 色のうち最も近いものは、見た目が最も近い色 (OKLab で測定) で、端末ごとに描き方が異なる最初の 16 色は除きます。truecolor がない場合、見本自体はその最も近い色で描きます。</p>
+<p><code>color test</code> は端末が描くものを表示します: 端末が対応すると言うもの
+(<code>COLORTERM</code> と <code>TERM</code> から)、16 色、256 色、truecolor でのみ滑らかな色相のグラデーション、太字、薄字、斜体、下線、波線と色付き下線、打ち消し線、反転です。
+<code>color theme</code> は現在のテーマの各色を <code>[colors]</code> のキー、値、サンプルとともに一覧表示するので、どのキーを変えればよいかがわかります。</p>
+
+<h2 id="sysinfo">システムの概要</h2>
+<p><code>sysinfo</code> はテーマの色で、アイコンモードが許せば各行にアイコンを付けて表示します。</p>
+<pre><code>me@box
+──────────
+os        Ubuntu 24.04.1 LTS
+kernel    6.6.87.2-microsoft-standard-WSL2
+uptime    3h 12m
+cpu       AMD Ryzen 7 5800X 8-Core Processor (16 threads)
+gpu       the Windows GPU, through WSL (dxg)
+memory    4.1 GB of 15.6 GB (27%)
+disk      120.3 GB of 1006.9 GB (12%)  /home/me/projects
+battery   76% (discharging)
+terminal  Windows Terminal (xterm-256color)
+shell     hzksh 0.10.0
+theme     dark
+font      GeistMono Nerd Font (Nerd Font icons)
+wsl       WSL 2 (Ubuntu), WSLg 1.0.66
+windows   Windows 11 Pro 24H2 (build 26100)</code></pre>
+<p>すべて <code>/proc</code>、<code>/sys</code>、<code>/etc/os-release</code>、端末自身の設定ファイル (kitty、Alacritty、Ghostty、foot。WSL では Windows Terminal の
+<code>settings.json</code>) から取得し、プログラムは実行しません。例外は Windows のバージョンで、初回にレジストリに問い合わせて保持します。メモリやディスクが 90% を超えるとエラー色になります。<code>gpu</code> 行は <code>/sys/class/drm</code> の各グラフィックカードをメーカーとドライバー (<code>NVIDIA (nvidia)</code>) で示します。通常何もない WSL では、
+<code>/dev/dxg</code> は WSLg が描画に使う Windows の GPU を表します。<code>battery</code>
+行は <code>/sys/class/power_supply</code> のマシンのバッテリーの残量と状態を示し、充電中でなく 10% 以下ならエラー色です。表示するものがなければ、どちらも省きます。
+<code>sysinfo --json</code> は同じ内容を 1 つの JSON オブジェクトで出力します。サイズはバイト、稼働時間は秒、<code>gpus</code> はリストで、<code>wsl_gpu</code> と
+<code>battery_percent</code> / <code>battery_status</code> があります。</p>
+
+<h2 id="net">ネットワーク</h2>
+<p><code>net</code> は起動しているかアドレスを持つ各インターフェースを、状態、ハードウェアアドレス、アドレス (IPv4 が先) とともに一覧表示し、続いてデフォルトゲートウェイ、使用中のネームサーバー、検索ドメインを表示します。</p>
+<pre><code>eth0  up  00:15:5d:15:b9:88
+      172.28.147.26/20
+      fe80::215:5dff:fe15:b988/64
+lo    up
+      127.0.0.1/8
+      ::1/128
+
+gateway  172.28.144.1 (eth0)
+dns      127.0.0.53 (systemd-resolved, asking 1.1.1.1, 9.9.9.9)
+wsl      NAT networking: Windows is 172.28.144.1 from here</code></pre>
+<p><code>/sys/class/net</code>、<code>/proc/net/route</code>、
+<code>/proc/net/ipv6_route</code>、<code>/etc/resolv.conf</code> (systemd-resolved の場合は転送先のサーバーも) を読み、アドレスは C ライブラリの <code>getifaddrs</code> から取得します。プログラムは実行せず、ネットワークには何も出ません。WSL では最後の行に、ネットワークが
+NAT か mirrored か (<code>.wslconfig</code> の <code>networkingMode</code> から) と、内部から見た Windows のアドレスを示します。</p>
+<p><code>net --public</code> はパブリックアドレスも問い合わせます。<code>net</code> がネットワークを使うのはこのときだけです。<code>[net] public_ip_url</code> (既定は
+<code>https://api.ipify.org</code>) に問い合わせ、応答はアドレスだけである必要があります。
+<code>http://</code> のアドレスはシェル自体が、<code>https://</code> は <code>curl</code> か
+<code>wget</code> を通して問い合わせます。5 秒以内にアドレスが返らなければ、<code>net</code> はその旨を表示して 1 で終了します。</p>
+<p><code>net --json</code> は同じ内容を、スクリプト向けの 1 つの JSON オブジェクトで出力します:
+<code>interfaces</code> (name、<code>up</code>、<code>mac</code>、
+<code>addresses</code>)、<code>gateways</code>、<code>dns</code>
+(<code>servers</code>、<code>search</code>、<code>upstream</code>)、
+<code>wsl_networking</code>、そして
+<code>--public</code> も指定しない限り null の <code>public</code> です: <code>net --json | jq -r
+'.gateways[0].address'</code>。</p>
+
+<h2 id="disks">ディスク</h2>
+<p><code>disks</code> はマウントされたディスクを、デバイスごとに 1 回、テーマの色の使用率バーとともに一覧表示します。</p>
+<pre><code>/       ext4  ██░░░░░░░░░░░░░░░░░░  70.0 GB of 955.0 GB (8%)  /dev/sdd
+/mnt/c  9p    ███████████████████░  460.0 GB of 476.0 GB (97%)  C:\
+
+Windows C:, where ext4.vhdx lives: 16.0 GB free of 476.0 GB
+
+! /mnt/c is 97% full: 16.0 GB left
+! the WSL disk has room for 885.0 GB more, but C: has only 16.0 GB: ...</code></pre>
+<p>マウントは <code>/proc/self/mounts</code> から取得し、メモリとカーネルのファイルシステム
+(<code>tmpfs</code>、<code>proc</code>、<code>cgroup</code>...)、コンテナのレイヤー
+(<code>overlay</code>)、snap、<code>/usr/lib/wsl</code> と <code>/mnt/wslg</code> の下の
+WSL 自身のマウントは除きます。90% を超えるとバーとサイズがエラー色になり、残りを警告で示します。アイコンが ASCII の場合、バーは <code>#</code> と <code>-</code> で描きます。</p>
+<p>WSL では、ディストリビューションの仮想ディスク (<code>ext4.vhdx</code>) は Windows のドライブ内で大きくなります。シェルがすでに知っている Windows ユーザーのフォルダがあるドライブで、それ以外は <code>C:</code> です。<code>disks</code> はその空き容量を表示し、ドライブが 90% を超え、仮想ディスクがそれ以上に大きくなり得る場合は警告します。その場合は両側で書き込みに失敗します。そのために Windows で何かを実行することはありません。</p>
+<p><code>disks --json</code> は 1 つの JSON オブジェクトを出力します: <code>disks</code> はそれぞれ <code>mount</code>、<code>device</code>、<code>type</code> と、バイト単位の
+<code>total</code>、<code>used</code>、<code>available</code>、および <code>percent</code> を持ち、
+<code>windows</code> は <code>ext4.vhdx</code> のドライブを同じ形で、WSL 以外では null です。</p>

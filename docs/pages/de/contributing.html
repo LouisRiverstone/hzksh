@@ -1,0 +1,143 @@
+<h1>Einen Pull-Request öffnen</h1>
+<p>Jede Änderung erreicht <code>main</code> über einen Pull-Request, einen pro Schritt
+der Roadmap (Issue #1). Diese Seite sagt, wie man einen Branch anlegt, was man vor dem
+Pushen prüft, wie man Commit und Pull-Request schreibt und wann er
+gemergt wird. Pull-Requests, Commits und Code-Kommentare werden auf Englisch geschrieben.</p>
+
+<h2 id="branch">Branch</h2>
+<ul>
+  <li>Beginne von einem aktuellen <code>main</code>:
+  <code>git checkout main &amp;&amp; git pull</code>.</li>
+  <li>Nenne den Branch <code>&lt;type&gt;/&lt;item&gt;-&lt;slug&gt;</code>, wobei
+  item die Nummer der Roadmap ist: <code>feat/135-project-tasks</code>,
+  <code>fix/126-dir-as-command</code>. Ohne item:
+  <code>docs/pr-guide</code>.</li>
+  <li>Typen: <code>feat</code> (neues Verhalten), <code>fix</code> (ein Fehler),
+  <code>perf</code>, <code>refactor</code> (keine Verhaltensänderung),
+  <code>docs</code>, <code>test</code>, <code>chore</code> (Versionssprünge,
+  Werkzeuge).</li>
+  <li>Ein Schritt pro Branch. Staple keine Branches: das Löschen eines gemergten Basis-Branches
+  schließt den darauf aufgebauten Pull-Request.</li>
+  <li>Committe nie auf <code>main</code>, mache nie einen Force-Push auf einen geteilten Branch,
+  und verschiebe oder überschreibe nie einen gepushten Tag.</li>
+</ul>
+
+<h2 id="before-pushing">Vor dem Pushen</h2>
+<p>Führe das Gate aus. Es ist dieselbe Prüfung, die die CI ausführt, und solange die CI aus ist, ist es
+die einzige:</p>
+<pre><code>set -o pipefail
+bash scripts/gate.sh --fix        # fmt, clippy -D warnings, every test, the API docs,
+                                  # cargo audit, speed and memory against the last release
+bash scripts/gate.sh --no-bench   # the same without the speed check, while iterating
+bash scripts/gate.sh --slower-ok  # reports the speed without failing, for a change slower on purpose</code></pre>
+<p>Es muss mit <code>GATE OK</code> enden. Leite es nicht ohne <code>pipefail</code> in
+<code>tail</code>: das verbirgt einen Fehler.</p>
+<p>Die Geschwindigkeitsprüfung baut das letzte Release einmal in
+<code>target/bench-base/&lt;tag&gt;</code>, behält es und führt dann abwechselnd frische Kopien
+beider Binärdateien aus (eine gerade vom Linker geschriebene Binärdatei startet bis zu 0,3 ms
+langsamer als eine Kopie davon, was jeden neuen Build langsamer aussehen ließ). Sie schlägt fehl, wenn Start oder ein Benchmark mehr als 30% langsamer ist oder ein
+Skript oder der Speicher von <code>hzksh -c true</code> (der Median des maximalen RSS aus 15
+Läufen: ein einzelner Lauf schwankt um etwa 8% je nach Inhalt des Page-Cache) mehr
+als 10%. Sage im PR, wenn du
+<code>--slower-ok</code> benutzt hast, und warum.</p>
+<p>Dieselbe Änderung bringt auch mit:</p>
+<ul>
+  <li><strong>Tests.</strong> Einen Unit-Test für jedes Stück Logik (einen Parser,
+  eine Regel, eine Umwandlung) und einen Terminal-Test in
+  <code>crates/hzksh/tests/terminal.rs</code> für das, was sich nur am
+  Prompt zeigt (Tasten, Menüs, Fragen). Tests laufen mit einem temporären
+  <code>HOME</code>, legen nur darin Dateien an und senden nie ein Signal an einen Prozess,
+  den sie nicht gestartet haben. Was ein Test startet, beendet er auch, durch einen Guard, dessen
+  <code>Drop</code> auch läuft, wenn eine Assertion fehlschlägt: das
+  <code>Term</code> der Terminal-Tests beendet die Shell und was in ihrer Sitzung übrig ist
+  (Hintergrundjobs, Timer) und entfernt ihr <code>HOME</code>. Ein Ordner oder eine
+  Datei unter <code>std::env::temp_dir()</code> kommt von
+  <code>hzksh_testdir::TempDir</code> (die Dev-Dependency <code>crates/hzksh-testdir</code>,
+  auch hinter <code>temp()</code> in den Testhelfern
+  <code>seg-common</code> und <code>lang-common</code>):
+  <code>TempDir::new("name")</code> legt ein leeres
+  <code>hzksh-name-&lt;pid&gt;</code> an, <code>TempDir::at(path)</code> bewacht nur
+  einen Pfad, den der Test selbst anlegt, und beide entfernen ihn beim
+  <code>Drop</code>, nicht in einer letzten Zeile, die die fehlgeschlagene Assertion überspringt. Es dereferenziert
+  zu <code>Path</code>; ein Helfer gibt den Guard zurück, nicht einen
+  <code>PathBuf</code> davon, sonst ist der Ordner weg, wenn der Helfer zurückkehrt.
+  Das Gate schlägt fehl, wenn die Tests ein neues <code>hzksh-*</code> in
+  <code>TMPDIR</code> hinterlassen.</li>
+  <li><strong>Übersetzungen.</strong> Text, den der Benutzer liest, gehört in
+  <code>crates/hzksh/assets/i18n/en.toml</code> und in die sieben anderen
+  Kataloge, mit denselben <code>{fields}</code>. Die Beschreibungen der
+  Builtins in <code>help</code> gehören in die Liste <code>whole</code>. Namen von
+  Befehlen, Optionen, Konfigurationsschlüsseln und Exit-Codes werden nie übersetzt.</li>
+  <li><strong>Dokumentation.</strong> Das Benutzerhandbuch
+  (<code>docs/pages/</code>), die README und die kommentierten Standardwerte in
+  <code>crates/hzksh/assets/config.default.toml</code> ändern sich mit dem
+  Verhalten. Ein neuer <code>hzksh</code>-Unterbefehl aktualisiert auch den
+  Hilfe-Snapshot: <code>HZKSH_BLESS=1 cargo test -p hzksh --test cli</code>.</li>
+  <li><strong>Keine anderen Markdown-Dateien.</strong> <code>README.md</code> ist die
+  einzige <code>.md</code>-Datei im Repository. Hinweise für Reviewer gehören in den
+  Pull-Request; Hinweise für Leser des Codes in Doc-Kommentare.</li>
+  <li><strong>Neutrale Wortwahl.</strong> Code, Kommentare, Dokumentation und Pull-Requests
+  beschreiben, was hzksh tut, ohne andere interaktive Shells
+  oder ihre Frameworks und Themes zu nennen. Der Vergleich mit <code>bash</code> beim
+  Verhalten von Skripten ist in Ordnung.</li>
+</ul>
+
+<h2 id="commit">Commit</h2>
+<ul>
+  <li>Ein Commit pro Pull-Request ist die Regel; mehr sind in Ordnung, wenn jeder
+  baut und das Gate besteht.</li>
+  <li>Betreff: <code>&lt;type&gt;: &lt;what the user can now do or no longer
+  hits&gt;</code>, nach dem Doppelpunkt klein, ohne Punkt:
+  <code>feat: t lists the project's tasks with what each one runs</code>.</li>
+  <li>Keine KI-Co-Autor-Trailer und keine "generated with"-Zeilen. Menschliche
+  Co-Autoren bleiben.</li>
+</ul>
+
+<h2 id="pull-request">Pull-Request</h2>
+<p>Basis <code>main</code>. Der Titel ist der Betreff des Commits. Der Text hat
+diese Abschnitte, in dieser Reihenfolge; lass einen weg, der leer wäre, außer
+Database:</p>
+<pre><code>## Why
+What was wrong or missing, for whom, in one or two sentences. "Item N of
+the roadmap (#1)." Never "Closes #1": the roadmap stays open.
+
+## What changed
+- One line per behavior the user sees, not per file.
+
+## Decisions / trade-offs
+- Each choice a reviewer could question, with the reason and what it costs.
+
+## How to test
+- [ ] `scripts/gate.sh` → `GATE OK` (say "run locally" while the CI is off).
+- [ ] A command or keystroke, and what it prints. Each box was checked by
+      the author before opening the pull request.
+
+## Database
+Migrations, or "Nothing", after checking the diff.
+
+## Out of scope
+What a reviewer might expect here and is left for later.</code></pre>
+<ul>
+  <li>Sage, was nicht geprüft wurde und warum ("no sshd here: tested with a fake
+  <code>ssh</code>").</li>
+  <li>Zahlen stammen aus Messungen in dieser Änderung, nie Schätzungen,
+  die als Ergebnisse ausgegeben werden.</li>
+  <li>Einfache Worte: kein "seamless", "robust", "leverage", keine Lobeslisten.
+  Ein Reviewer sollte jeden Satz prüfen können.</li>
+</ul>
+
+<h2 id="merging">Mergen</h2>
+<ul>
+  <li>Ein Pull-Request wird gemergt, sobald das Gate besteht und jedes Kästchen in
+  <em>How to test</em> abgehakt ist. Der Merge-Commit ist
+  <code>Merge #N: &lt;title&gt;</code>; solange die CI aus ist, endet er auf
+  <code>[skip ci]</code>, damit der Merge keine bezahlten Läufe startet.</li>
+  <li>Der Branch wird nach dem Merge gelöscht, und der Punkt der Roadmap wird
+  mit der Nummer des Pull-Requests abgehakt: <code>- [x] **135. Project tasks** (#190)</code>.</li>
+  <li>Releases sind getrennt: <code>scripts/bump.sh X.Y.Z</code> startet eines
+  (ein Pull-Request <code>chore: release X.Y.Z</code>), <code>scripts/release.sh</code>
+  baut und signiert es lokal, und ein Release wird nur mit der Zustimmung des
+  Eigentümers veröffentlicht. Der Titel des Merge-Commits ist der Titel des Pull-Requests, also
+  ist er das, was die Seite <a href="changes.html">Was sich geändert hat</a> zeigt: schreibe ihn
+  für die Person, die die Shell benutzt.</li>
+</ul>

@@ -1,0 +1,77 @@
+<h1>AI 工具</h1>
+
+<p>hzksh 可与已经安装的 AI 工具配合使用：Claude Code、Codex、
+opencode 或 Kiro。shell 不保存任何 API 密钥，这里的任何功能都不会自行发送内容。</p>
+
+<h2 id="asking-from-the-prompt">从提示符提问</h2>
+<pre><code>ai "why is my disk full?"          # answers in the terminal
+ai cmd "files over 100 MB here"    # the command goes to the next line
+ai fix                             # explains the last failed command and corrects it</code></pre>
+<p>用 <kbd>Alt</kbd>+<kbd>I</kbd> 把行中输入的文字变成命令。建议的命令会停在行里等待：只有按下
+<kbd>Enter</kbd> 才会运行，而且你可以先编辑它。在脚本或管道中，
+<code>ai cmd</code> 会打印它。当 <code>[terminal] keep_output</code> 开启且失败的命令是最后一行时，<code>ai fix</code> 还会发送它写出的内容。<kbd>Ctrl</kbd>+<kbd>C</kbd> 停止该工具以及它启动的所有进程。</p>
+
+<h2 id="choosing-the-tool">选择工具</h2>
+<pre><code>[ai]
+harness = "auto"            # or "claude", "codex", "opencode", "kiro"
+# command = "llm {prompt}"  # any other program
+# timeout = 120             # seconds</code></pre>
+<p><code>auto</code> 在 <code>claude</code>、
+<code>codex</code>、<code>opencode</code> 和 <code>kiro-cli</code> 中取第一个已安装的。每个工具都以非交互模式运行，不带能写入或执行的工具：</p>
+<table>
+<tr><th>工具</th><th>运行方式</th></tr>
+<tr><td>Claude Code</td><td><code>claude -p --safe-mode --no-session-persistence --tools ""</code></td></tr>
+<tr><td>Codex</td><td><code>codex exec --sandbox read-only --skip-git-repo-check --ephemeral --color never -</code></td></tr>
+<tr><td>opencode</td><td><code>opencode run --agent plan "…"</code></td></tr>
+<tr><td>Kiro</td><td><code>kiro-cli chat --no-interactive "…"</code></td></tr>
+</table>
+<p><code>command</code> 会替换它们：<code>{prompt}</code> 是放问题的位置；没有它时，问题会发送到程序的输入。单词按空格拆分，引号内保持原样，不经过任何 shell 运行。
+<code>[plugins] ai = false</code> 关闭该命令和按键。</p>
+
+<h2 id="what-is-sent">发送了什么</h2>
+<p>当前文件夹、系统、shell 是 hzksh 这一事实、上一条命令及其退出状态，以及你输入的文字。环境变量从不包含在内，看起来像密钥的行（阻止它们进入历史记录的那些模式，包括 <code>[history] ignore</code>）会以
+<code>[masked]</code> 发送。工具本身使用你的环境运行，和你手动启动它时一样。</p>
+
+<h2 id="hzksh-ai-setup-register-it-in-your-ai-tools"><code>hzksh ai setup</code>：在你的 AI 工具中注册</h2>
+<pre><code>hzksh ai setup          # every tool installed
+hzksh ai setup codex    # or claude, opencode, kiro
+hzksh ai status
+hzksh ai remove</code></pre>
+<p>每一处改动都会先展示并询问（<code>--yes</code> 跳过提问）。设置过程还会打开 <code>[ai] mcp</code>，即服务器的开关；不指定工具的 <code>hzksh ai remove</code> 会把它关闭。服务器注册名为 <code>hzksh</code>，指向你运行的二进制文件，参数为 <code>mcp</code>：</p>
+<table>
+<tr><td>Claude Code</td><td><code>claude mcp add --scope user</code></td></tr>
+<tr><td>Codex</td><td><code>codex mcp add</code>；没有该程序时，写入 <code>~/.codex/config.toml</code> 中的 <code>[mcp_servers.hzksh]</code></td></tr>
+<tr><td>opencode</td><td><code>~/.config/opencode/opencode.json</code> 中的 <code>mcp</code></td></tr>
+<tr><td>Kiro</td><td><code>~/.kiro/settings/mcp.json</code> 中的 <code>mcpServers</code></td></tr>
+</table>
+<p>编辑配置文件前会先复制到 <code>FILE.hzksh.bak</code>，文件其余内容保持不变。如果文件中的注释会丢失，则不改动该文件，只显示需要添加的行。</p>
+
+<h3>在 AI 工具内部</h3>
+<p>当 shell 在 Claude Code、Codex 或 opencode 内部运行时（通过
+<code>CLAUDECODE</code>、<code>CODEX_THREAD_ID</code>、
+<code>CODEX_SANDBOX</code> 或 <code>OPENCODE</code> 判断），不显示提示或技巧，不询问更新，也不绘制动画。</p>
+
+<h2 id="hzksh-mcp-let-an-ai-tool-work-with-your-shell"><code>hzksh mcp</code>：让 AI 工具与你的 shell 协作</h2>
+<p><code>hzksh mcp</code> 是一个基于标准输入和输出的
+<a href="https://modelcontextprotocol.io">Model Context Protocol</a> 服务器。支持该协议的工具以
+<code>hzksh mcp</code> 启动它，并获得以下工具：</p>
+<p>服务器默认关闭，需要你通过 <code>hzksh ai setup</code> 或手动打开：</p>
+<pre><code>[ai]
+mcp = true</code></pre>
+<p>关闭时，<code>hzksh mcp</code> 立即退出并说明如何打开，任何
+shell 都不会为它做任何事。打开时，每个交互式 shell 在
+<code>~/.local/share/hzksh/sessions/</code> 中保存一个小文件，记录其 pid 和文件夹，仅在文件夹改变时重写，并在绘制提示符时检查是否有建议的命令行。</p>
+<table>
+<tr><td><code>shell_context</code></td><td>最近使用的会话的文件夹和近期历史记录、最后一条失败的命令、hzksh 版本、提示符样式和主题。看起来像密钥的内容会被遮盖。</td></tr>
+<tr><td><code>help</code></td><td>某个内置命令的帮助，或内置命令列表。</td></tr>
+<tr><td><code>explain</code></td><td>按 <code>explain</code> 的说法解释命令行各部分的作用。</td></tr>
+<tr><td><code>doctor</code></td><td><code>hzksh doctor</code> 的报告。</td></tr>
+<tr><td><code>config_get</code></td><td><code>config.toml</code> 的某个键，或整个文件，密钥会被遮盖。</td></tr>
+<tr><td><code>config_set</code></td><td>修改一个键并保留注释：先检查值，旧文件保存为 <code>config.toml.bak</code>，并返回差异。只限 <code>prompt</code>、<code>colors</code>、<code>icons</code>、<code>ui</code>、<code>editor</code>、<code>cd</code>、<code>terminal</code>、<code>diff</code>、<code>present</code>、<code>git</code> 以及开关插件；任何能启动程序或解除保护的设置仍由你掌控。</td></tr>
+<tr><td><code>propose_command</code></td><td>把一行放到最近使用的已打开会话的下一个提示符上。会有提示说明它来自 AI 工具；只有按下 <kbd>Enter</kbd> 才会运行。</td></tr>
+<tr><td><code>run</code></td><td>带着你的别名和函数运行一个命令行，有时间限制。除非你开启，否则为关闭状态。</td></tr>
+</table>
+<p><code>run</code> 让该工具能执行你能执行的任何操作。要允许它：</p>
+<pre><code>[ai]
+mcp_run = true</code></pre>
+<p>或 <code>hzksh config set ai.mcp_run true</code>。</p>

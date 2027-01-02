@@ -26,8 +26,8 @@ no próprio binário.</p>
 <pre><code>wget -qO- https://github.com/LouisRiverstone/hzksh/releases/latest/download/install.sh | sh</code></pre>
 <p>O script instala o pacote <code>.deb</code>, <code>.rpm</code>, do Arch ou do
 Alpine (<code>.apk</code>) do seu sistema, ou um binário estático em
-<code>~/.local/bin</code>. <code>sh install.sh --from PASTA</code> instala a
-partir dos arquivos de uma release já baixados em <code>PASTA</code>, sem
+<code>~/.local/bin</code>. <code>sh install.sh --from DIR</code> instala a
+partir dos arquivos de uma release já baixados em <code>DIR</code>, sem
 internet. Para fazer do hzksh o seu shell de login:</p>
 <pre><code>hzksh set-default</code></pre>
 <p>O <code>chsh</code> só aceita shells listados em <code>/etc/shells</code>. Os
@@ -52,14 +52,15 @@ problema.</p>
 nova uma vez por dia, em segundo plano, e pergunta antes de instalar. Rode
 <code>hzksh update</code> para atualizar na hora.</p>
 
-<h2 id="next">Por onde seguir</h2>
+<h2 id="where-to-go-next">Por onde seguir</h2>
 <ul>
-  <li><a href="guide.html">Guia de uso</a>: sintaxe dos comandos, teclas, histórico, <code>z</code>, marcadores e as perguntas antes de acidentes.</li>
+  <li><a href="guide.html">Guia de uso</a>: sintaxe dos comandos, teclas, histórico, <code>z</code>, marcas e as perguntas antes de acidentes.</li>
   <li><a href="tools.html">Ferramentas</a>: pickers do git, <code>each</code>, <code>onchange</code>, <code>serve</code>, imagens, JSON, lembretes e portas.</li>
   <li><a href="projects.html">Projetos e máquinas</a>: configurações e tarefas por projeto, segredos, sync e <code>hzksh ssh</code>.</li>
   <li><a href="wsl.html">WSL</a>: caminhos e programas do Windows, área de transferência, Windows Terminal e rede.</li>
-  <li><a href="commands.html">Os comandos <code>hzksh</code></a>, códigos de saída e o que uma release garante; a <a href="reference.html">referência dos builtins</a>.</li>
+  <li><a href="ai.html">Ferramentas de IA</a>: o shell e os programas de IA que você já usa.</li>
+  <li><a href="commands.html">Os comandos hzksh</a>, códigos de saída e o que uma release garante; a <a href="reference.html">referência dos builtins</a>.</li>
   <li><a href="config.html">Configuração</a>: <code>~/.hzkshrc</code>, <code>config.toml</code>, cada plugin e segmento.</li>
   <li><a href="plugins.html">Escrevendo plugins</a>: a API de plugins, o esqueleto e o rebuild.</li>
-  <li><a href="../api/hzksh_api/index.html">Referência da API de plugins</a>, gerada pelo <code>cargo doc</code> (em inglês).</li>
+  <li><a href="api/hzksh_api/index.html">Referência da API de plugins</a>, gerada pelo <code>cargo doc</code>.</li>
 </ul>

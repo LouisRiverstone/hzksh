@@ -1,0 +1,64 @@
+<h1>WSL で使う</h1>
+
+<p>コマンドに貼り付けた Windows のパスは、Linux のパスとして実行されます。
+<code>cd C:\Users\me</code> は <code>cd /mnt/c/Users/me</code> を実行し、実際に実行した行をその下に表示します。Windows の「パスのコピー」のように引用符で囲んだパスも使えます。このディストリビューションの <code>\\wsl.localhost\&lt;distro&gt;\...</code>
+パスも同様です。<code>.exe</code> で終わるコマンドは Windows のパスをそのまま使います。
+<kbd>Tab</kbd> は <code>/mnt/c/</code> と同じように <code>C:\</code> からも補完します。</p>
+<p><code>open file</code>、<code>open .</code>、<code>open https://...</code> は、
+<code>wslview</code> または <code>explorer.exe</code> を通して、Windows のプログラムで開きます (それ以外の環境では <code>xdg-open</code>)。
+<code>wsl</code> セグメントはディストリビューションを表示し、Windows のディスク上にいる間は黄色で注意を示します。そこでは git と補完が遅くなります。</p>
+<p>Windows は数十個のフォルダを <code>PATH</code> に追加し、それぞれを調べるたびに
+Windows のディスクを待つことになります。その一覧は
+<code>~/.cache/hzksh/windows-path</code> に保存され、セッションごとにバックグラウンドで読み直されるので、存在しないコマンドはすぐにそう表示されます
+(<code>hash -r</code> は今すぐ読み直します)。<kbd>Tab</kbd> では、Windows のプログラムは Linux のコマンドの後に並び、同じ名前があれば譲ります。ドットを入力するまで、<code>nod</code> は <code>node.exe</code> ではなく
+<code>node</code> を候補に出します。Linux にない名前は Windows のプログラムを実行します。
+<code>notepad notes.txt</code> は <code>notepad.exe</code> を実行し、初回はその旨を表示します。Windows のコマンドが <code>PATH</code> で先にあり、同名の Linux のコマンドを隠している場合、<code>hzksh doctor</code> が警告します。</p>
+<p>ディストリビューションは、Windows の言語に関係なく <code>C.UTF-8</code> ロケールで起動します。<code>[ui] language</code> も <code>LANG</code>/<code>LC_ALL</code> も言語を指定していない場合、プロンプトと <code>hzksh</code> コマンドは Windows の第 1 表示言語を使います (<code>~/.local/share/hzksh/windows-language</code> に保存し、
+<code>hzksh doctor</code> で再取得します)。スクリプトと <code>-c</code> は、出力を読むプログラムのために、与えられたロケールを保ちます。doctor は Linux と Windows のタイムゾーンも比較します。</p>
+<p>Windows のプログラムには、指定した Linux のパスが Windows の形式で渡されます。
+<code>notepad.exe ~/notes.txt</code> は
+<code>\\wsl.localhost\&lt;distro&gt;\home\...\notes.txt</code> を開き、
+<code>/mnt/c/...</code> は <code>C:\...</code> になります。変換するのは、存在する
+(またはフォルダが存在する) 絶対パスだけなので、<code>cmd.exe /c</code> の
+<code>/c</code> はそのままです。<code>cd @downloads</code>、<code>@desktop</code>、
+<code>@documents</code>、<code>@winhome</code> は Windows のフォルダに移動します
+(OneDrive に移動されている場合はその中)。ただし同じ名前の自分の印があればそちらが優先されます。<code>winpath [path]</code> はパスを Windows の書き方で出力し、
+<code>linpath 'C:\Users'</code> はその逆です。
+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> は現在のフォルダを Windows の形式でコピーします (<code>[plugins.clipboard] windows_path_key</code>)。</p>
+<p><code>clippaste</code> は Windows のクリップボードの内容を、改行を Unix 形式にして出力し、<code>pasteimg shot.png</code> はクリップボードの画像を保存します。
+<code>win32yank.exe</code> がインストールされていればそれを使い、なければ最初に起動してセッション中開いたままにする 1 つの <code>powershell.exe</code> を使います。最初の貼り付けは 4 分の 1 秒、以降は数百分の 1 秒です。</p>
+<p><code>hzksh wsl profile</code> は、このディストリビューションの hzksh を開く
+Windows Terminal のプロファイルを、Windows にある最初の Nerd Font で追加します
+(<code>--font 'Name'</code> で指定もできます)。<code>--remove</code> で削除します。これはフラグメントファイルなので、自分の <code>settings.json</code> は変更されません。
+<code>wtsplit</code> (<code>-H</code>、<code>-V</code>) と <code>wttab</code> は、現在のフォルダでペインやタブを開きます。Windows Terminal は Windows にインストールされたフォントで描画するので、<code>hzksh doctor</code> は Nerd Font をそこで探します。<code>theme = "auto"</code> の場合、背景色を知らせない端末には、
+Windows のライトまたはダークモードのテーマを使います。</p>
+<p><code>port 3000</code> は、そのポートを使う Windows のプログラムも一覧に出します。これらも <code>localhost</code> をふさぐためで、<code>--kill</code> で停止します。
+<code>[plugins.ssh-agent]</code> で <code>agent = "windows"</code> にすると、
+Windows のエージェントの鍵 (OpenSSH サービス、または同じパイプを使うパスワードマネージャー) が Linux で使えます。シェルは <code>socat</code> と
+<code>npiperelay.exe</code> で 1 つのブリッジを起動し、すべてのセッションで共有します。
+<code>hzksh doctor</code> には WSL の項目があります。WSL 1 か 2、systemd、interop、
+<code>appendWindowsPath</code>、Windows のディスク上のリポジトリ、WSL が使えるメモリ、
+Windows のスリープ後に遅れた時計を確認し、それぞれの直し方のコマンドを示します。</p>
+<p><code>./build.ps1</code> は <code>powershell.exe -File</code> で、
+<code>./setup.bat</code> や <code>.cmd</code> は実行ビットに関係なく
+<code>cmd.exe /c</code> で実行されます。<code>cmd.exe</code> は Linux のフォルダで起動できないため、hzksh は <code>C:</code> で起動して <code>pushd</code> で元のフォルダに戻ります (cmd の実行中は <code>Z:</code> ドライブとして表示されます)。スクリプトでも対話的な <code>cmd.exe</code> でも同じです。<code>ipconfig</code>、
+<code>netstat</code>、<code>ping</code>、<code>cmd /c</code> などのコンソールツールは
+Windows のコンソールコードページ (850 や 437) で出力するため、アクセント記号が
+<code>�</code> になります。これらの出力は UTF-8 に変換し、パイプやファイルに出す場合は
+<code>\r\n</code> を <code>\n</code> にします。</p>
+<p><code>$WINHOST</code> には、Linux から見た Windows のアドレスが入ります。
+NAT のゲートウェイ、または <code>networkingMode=mirrored</code> の場合は
+<code>127.0.0.1</code> です。<code>curl $WINHOST:8080</code> は Windows で動くサーバーに接続します。<code>winhost 8080</code> はそこで何かが応答するかを調べ、応答がなければ原因がファイアウォールかバインドアドレスかを示します。<code>hzksh doctor</code> はネットワークモードを表示し、名前解決ができるかを確認します (Windows の VPN で壊れがちです)。モードは <code>.wslconfig</code> から一度読んで保持します。変更した後は
+<code>hzksh doctor</code> を実行して読み直してください。</p>
+<p>doctor は WSL で開発者が使うツールも調べます。インストールされているのにこのディストリビューションに接続できない Docker Desktop (残った
+<code>docker</code> はエラーを出すだけです)、Windows に Git Credential Manager があるのに認証情報ヘルパーがない git、<code>metadata</code> なしでマウントされた Windows のドライブ (<code>chmod</code> が効きません)、<code>/mnt/c</code> 上のリポジトリですべてのファイルが変更されたように見える <code>core.fileMode</code> と
+<code>core.autocrlf</code> の設定です。各警告には直すためのコマンドか設定が付きます。</p>
+<p>ディストリビューションは Windows 上の <code>ext4.vhdx</code> にあり、ファイルを書くと大きくなりますが、削除しても小さくなりません。doctor はそのサイズと実際の使用量を比較し、領域を返す
+<code>wsl.exe --manage &lt;distro&gt; --set-sparse true</code> を表示し、ディスクが
+90% を超えると警告します。</p>
+<p><code>WSLENV</code> は、Linux と Windows のプログラム間で受け渡す変数を決めます。
+<code>wslenv</code> はそれらを一覧表示します。<code>wslenv add PROJ/p</code> は
+<code>$PROJ</code> をパスとして変換して渡し、<code>/l</code> はパスのリスト、
+<code>/u</code> は Windows へのみ、<code>/w</code> は Windows からのみです。
+<code>wslenv rm PROJ</code> は 1 つ外します。変更はセッションに対するもので、同じ行を <code>.hzkshrc</code> に書くと維持されます。</p>
+<p>Windows で保存したスクリプトは行末が <code>\r\n</code> になるため、1 行目が存在しないプログラム名を指すことになります。実行するとその旨を表示し、プロンプトでは改行コードの変換を提案します。</p>

@@ -1,0 +1,202 @@
+<h1>Les commandes hzksh</h1>
+
+<p>Les commandes propres au programme <code>hzksh</code>, comment trouver ce qui est lent, ce que signifie chaque code de sortie et ce qu'une version promet de conserver.</p>
+
+<h2 id="the-hzksh-commands">Les commandes <code>hzksh</code></h2>
+<table>
+<tr><td><code>hzksh configure</code></td><td>Choisit l'apparence du prompt pas à pas, en dessinant chaque option, et l'écrit dans <code>config.toml</code> (l'ancien fichier est conservé sous <code>config.toml.bak</code>).</td></tr>
+<tr><td><code>hzksh config get|set|unset &lt;key&gt;</code></td><td>Lit ou modifie un réglage, sous la forme <code>section.key</code> : <code>hzksh config set prompt.lines 1</code>. Une valeur que le shell ne pourrait pas utiliser est refusée avec la raison, les commentaires restent, et l'ancien fichier est conservé sous <code>config.toml.bak</code>. <code>get</code> marque les valeurs qui viennent des valeurs par défaut.</td></tr>
+<tr><td><code>hzksh config edit|path|reset</code></td><td>Ouvre <code>config.toml</code> dans <code>$VISUAL</code>/<code>$EDITOR</code> et le vérifie après chaque enregistrement ; en cas de problème, il propose de le rouvrir. <code>path</code> affiche son emplacement, <code>reset</code> remet la version par défaut.</td></tr>
+<tr><td><code>hzksh config migrate</code></td><td>Réécrit les clés définies sous un ancien nom avec le nouveau (<code>[prompt] style</code> est maintenant <code>design</code>), en gardant les commentaires ; l'ancien fichier est conservé sous <code>config.toml.bak</code>. En attendant, l'ancien nom continue de fonctionner, avec une note au démarrage qui donne le nouveau. Une clé renommée est lue sous son ancien nom pendant au moins une version entière après la première apparition de la note.</td></tr>
+<tr><td><code>hzksh config schema</code>, <code>--print</code></td><td>Écrit <code>config.schema.json</code> à côté de <code>config.toml</code> et ajoute <code>#:schema ./config.schema.json</code> en tête de celui-ci, pour que les éditeurs qui gèrent les schémas TOML (taplo, les extensions TOML de VS Code et vim) complètent les clés, montrent le rôle de chacune et signalent les valeurs erronées. Une nouvelle configuration a déjà les deux ; relancez-le après une mise à jour.</td></tr>
+<tr><td><code>hzksh stats</code>, <code>--here</code>, <code>--days N</code>, <code>--top N</code></td><td>D'après l'historique : les commandes les plus lancées, les plus lentes en moyenne et celles qui échouent le plus, dans ce dossier seulement ou sur les derniers jours.</td></tr>
+<tr><td><code>hzksh suggest</code>, <code>--min N</code>, <code>--top N</code></td><td>Les longues lignes de commande que l'historique répète (5 fois ou plus par défaut), les plus répétées d'abord, chacune avec une abréviation faite de la première lettre de chaque mot (<code>docker compose logs -f api</code> donne <code>dclfa</code>) qui n'est pas déjà une commande, un alias, une fonction ou une abréviation ; un numéro est ajouté quand c'est le cas. Dans un terminal, elles s'ouvrent dans un sélecteur : Tab marque, Entrée ajoute les marquées à <code>~/.hzkshrc</code> sous forme de lignes <code>abbr</code>. Dans un pipe, il affiche ces lignes et n'écrit rien. Les lignes qui semblent contenir un secret sont exclues. Dans le shell, c'est <code>abbr --suggest</code>.</td></tr>
+<tr><td><code>hzksh design list</code>, <code>show &lt;name&gt;</code></td><td>Dessine les styles de prompt avec vos couleurs.</td></tr>
+<tr><td><code>hzksh design export</code>, <code>import FILE</code></td><td><code>export</code> affiche les clés <code>[prompt]</code> de votre style (formes, lignes, crochets) sous forme de fichier ; <code>import</code> écrit le style d'un fichier dans votre <code>config.toml</code>, après vérification. Vos segments restent.</td></tr>
+<tr><td><code>hzksh theme list</code>, <code>show &lt;name&gt;</code></td><td>Liste les thèmes de couleurs ou en dessine un.</td></tr>
+<tr><td><code>hzksh theme export [name]</code>, <code>import FILE [name] [--force]</code></td><td><code>export</code> affiche un thème sous forme d'un seul fichier ; le thème actuel inclut vos propres changements <code>[colors]</code>. <code>import</code> vérifie un fichier de thème, l'enregistre dans <code>~/.config/hzksh/themes/</code> et en fait le thème actuel ; un de vos thèmes portant le même nom n'est remplacé qu'avec <code>--force</code>.</td></tr>
+<tr><td><code>hzksh icons</code></td><td>Toutes les icônes par nom, sous leurs formes Nerd Font, Unicode et ASCII, et la façon dont chacune est dessinée actuellement.</td></tr>
+<tr><td><code>hzksh doctor</code></td><td>Vérifie l'installation et dit comment corriger chaque problème, erreurs internes de la dernière semaine comprises.</td></tr>
+<tr><td><code>hzksh bug-report</code></td><td>Affiche le texte d'un ticket : version, système, terminal, ce que dit <code>doctor</code>, votre <code>config.toml</code> avec les valeurs qui semblent privées masquées, et la dernière erreur interne. Votre dossier personnel apparaît comme <code>~</code>. Rien n'est envoyé : lisez-le, puis collez-le.</td></tr>
+<tr><td><code>hzksh history import [FILE...]</code></td><td>Importe l'historique d'un autre shell : <code>$HISTFILE</code> et <code>~/.bash_history</code> par défaut. Les fichiers simples, les fichiers de lignes <code>: &lt;time&gt;:&lt;seconds&gt;;command</code> et les fichiers d'entrées <code>- cmd:</code> sont compris ; les dates sont conservées, et importer à nouveau n'ajoute rien.</td></tr>
+<tr><td><code>hzksh history export [--format plain|json] [FILE]</code></td><td>Écrit l'historique dans <code>FILE</code> (rendu privé) ou sur stdout. <code>plain</code>, par défaut, donne une commande par ligne, un saut de ligne à l'intérieur d'une commande étant écrit <code>&lt;\n&gt;</code> ; <code>json</code> est un tableau de <code>cmd</code>, <code>time</code>, <code>cwd</code>, <code>status</code> et <code>duration</code>, sans ce qui n'est pas connu.</td></tr>
+<tr><td><code>hzksh history prune [--dry-run]</code></td><td>Applique maintenant <code>[history] max_entries</code> et <code>max_age</code> et dit combien d'entrées ont été supprimées ; avec <code>--dry-run</code>, combien le seraient.</td></tr>
+<tr><td><code>hzksh uninstall</code>, <code>--purge</code>, <code>--yes</code></td><td>Rend d'abord le shell de connexion (celui que <code>hzksh set-default</code> a remplacé, sinon bash, puis sh), puis supprime une installation binaire (pour un paquet de distribution, il montre la commande du gestionnaire de paquets). <code>--purge</code> supprime aussi la configuration, l'historique et les caches ; <code>--yes</code> ne demande rien et garde vos fichiers sauf si <code>--purge</code> est donné.</td></tr>
+<tr><td><code>hzksh set-default</code></td><td>Enregistre hzksh dans <code>/etc/shells</code> et en fait votre shell de connexion.</td></tr>
+<tr><td><code>hzksh update</code>, <code>--check</code></td><td>Installe la dernière version, ou se contente de la signaler. Il n'installe qu'une version dont le <code>SHA256SUMS</code> est signé par la clé de publication. Le binaire qu'il remplace est conservé dans <code>~/.local/state/hzksh/previous</code>. Les shells ouverts continuent avec la version avec laquelle ils ont démarré ; <code>reload</code> les fait passer à la nouvelle.</td></tr>
+<tr><td><code>hzksh update --rollback</code></td><td>Remet la version que la dernière mise à jour a remplacée et garde la plus récente : la relancer revient en avant. Elle n'est pas reproposée au démarrage suivant. Un binaire issu d'un paquet de distribution revient en arrière avec le gestionnaire de paquets.</td></tr>
+<tr><td><code>hzksh docs [TOPIC...]</code>, <code>--text</code>, <code>--path</code></td><td>Ouvre cette documentation depuis la copie installée avec hzksh, sans internet : à la section qui correspond le mieux à <var>TOPIC</var> (<code>hzksh docs serve</code>), avec la même règle que la zone de recherche. Là où aucun navigateur ne peut s'ouvrir, comme par SSH, ou avec <code>--text</code>, il affiche cette section dans le terminal. Les paquets placent la copie dans <code>/usr/share/doc/hzksh/html</code> et <code>install.sh</code> dans <code>~/.local/share/doc/hzksh/html</code> ; <code>HZKSH_DOC_DIR</code> indique un autre emplacement. <code>man hzksh</code> contient les mêmes pages du guide.</td></tr>
+<tr><td><code>hzksh clean</code>, <code>--dry-run</code>, <code>DIR...</code></td><td>Ce qui s'accumule sur le disque et la place que prend chaque chose, le plus gros groupe d'abord, avec la commande qui la libère ; dans un terminal, libère ce que vous marquez après confirmation. Voir <a href="#freeing-disk-space">Libérer de la place sur le disque</a>.</td></tr>
+<tr><td><code>hzksh profile</code>, <code>--all</code></td><td>Le temps que prend chaque plugin et segment.</td></tr>
+<tr><td><code>hzksh plugin new|add|list|remove</code>, <code>hzksh rebuild</code></td><td>Vos propres plugins ; voir <a href="plugins.html">Écrire des plugins</a>.</td></tr>
+</table>
+<p>Chaque commande répond à <code>--help</code> et <code>-h</code> par son usage, sur stdout, avec le code 0. <code>help</code> seul liste toutes les commandes intégrées, aux couleurs du thème
+dans un terminal.</p>
+
+<h2 id="freeing-disk-space">Libérer de la place sur le disque</h2>
+<p><code>hzksh clean</code> mesure ce qui s'accumule sur la machine d'un développeur
+et le liste, le plus gros groupe d'abord, chaque ligne avec ce qu'elle prend et la
+commande qui le libère. Dans un terminal, il ouvre ensuite une liste où rien n'est
+marqué : <kbd>Tab</kbd> marque une ligne, <kbd>Enter</kbd> montre toutes les commandes qui
+vont s'exécuter et demande avant d'en lancer une seule. Un dossier de compilation d'un projet va dans la
+corbeille du shell (<code>trash restore</code> le remet, <code>trash empty</code>
+libère la place) ; les caches sont vidés ou nettoyés avec la commande de leur propre outil ;
+les lignes système passent par <code>sudo</code> ou <code>doas</code>, qui demandent votre
+mot de passe. Rien en dehors de votre dossier personnel n'est supprimé, sauf le
+<code>%TEMP%</code> de Windows. <code>--dry-run</code>, ou une sortie qui n'est pas un terminal,
+ne fait que lister.</p>
+<ul>
+  <li><strong>Les dossiers de compilation des projets</strong> sous votre dossier personnel (ou
+  <code>[clean] roots</code>, ou les dossiers donnés) : <code>target/</code>,
+  <code>node_modules/</code>, <code>.venv/</code>, <code>.next/</code>,
+  <code>dist/</code>, <code>build/</code> et <code>__pycache__/</code>. À l'intérieur d'un
+  dépôt git, un dossier n'est listé que si git l'ignore, donc rien de
+  commité n'apparaît ; <code>dist/</code> et <code>build/</code>, des noms courants aussi
+  pour des sources, seulement à l'intérieur d'un dépôt. Un projet que personne n'a touché depuis 90
+  jours vient en premier, et le projet où vous êtes le signale.</li>
+  <li><strong>Les caches des outils</strong> : cargo, les toolchains rustup qui ne sont ni
+  celle par défaut ni un override, npm, pnpm, bun, yarn, pip, uv, go, gradle,
+  maven, Playwright, les miniatures, et les versions nvm que ni la version par défaut ni un
+  <code>.nvmrc</code> de vos projets ne demandent. Quand l'outil est installé, sa
+  propre commande est utilisée (<code>pnpm store prune</code>, <code>go clean
+  -modcache</code>). Les dossiers de <code>~/.cache</code> de programmes qui ne sont plus
+  installés et intacts depuis 90 jours forment une seule ligne, de même que les
+  dossiers <code>scratch</code> intacts depuis 7 jours, quelle que soit leur taille.</li>
+  <li><strong>Docker</strong> (natif sous Linux ou Docker Desktop) : images,
+  conteneurs arrêtés, volumes et cache de construction qu'aucun conteneur n'utilise, d'après
+  <code>docker system df</code>, chacun avec sa propre commande de nettoyage. Quand votre
+  utilisateur ne peut pas atteindre le démon, il le dit et estime
+  <code>/var/lib/docker</code> ou le
+  <code>~/.local/share/docker</code> rootless seulement s'il est lisible. Les gros journaux de conteneurs sont
+  un conseil pour mettre en place la rotation des journaux ; ils ne sont jamais tronqués.</li>
+  <li><strong>Podman</strong> : la même chose avec <code>podman system df</code>, ou
+  la taille de <code>~/.local/share/containers/storage</code> quand il ne
+  répond pas.</li>
+  <li><strong>Système</strong> : le journal (là où il y en a un), le cache de paquets apt, dnf,
+  pacman, apk, zypper ou xbps, les anciennes révisions de snaps, les vidages mémoire de
+  systemd, les fichiers <code>*.gz</code> et <code>*.1</code> archivés dans
+  <code>/var/log</code>, et la corbeille. Les runtimes Flatpak et les paquets
+  qu'<code>apt-get autoremove</code> retirerait sont seulement signalés, de même que les
+  fichiers supprimés que vos processus gardent encore ouverts, avec
+  <code>whouses --deleted</code> pour les nommer.</li>
+  <li><strong>Sous WSL</strong> : le <code>%TEMP%</code> de Windows, et les disques
+  virtuels de la distribution et de Docker Desktop. Un <code>ext4.vhdx</code>
+  ne rétrécit pas quand des fichiers à l'intérieur sont supprimés, il montre donc combien Windows
+  pourrait récupérer et les étapes pour le faire.</li>
+  <li><strong>Sur macOS</strong> : <code>~/Library/Caches</code>, le DerivedData
+  de Xcode et les simulateurs de runtimes retirés, les téléchargements de Homebrew et
+  le <code>Docker.raw</code> de Docker Desktop.</li>
+</ul>
+<p><code>[clean] keep</code> liste des chemins jamais montrés. Les lignes de moins de 10&nbsp;MB sont
+omises.</p>
+<p>Avec <code>[clean] remind = "30d"</code> (ou <code>"2w"</code>, <code>"12h"</code>), un
+shell interactif mesure à nouveau en arrière-plan, à la priorité la plus basse,
+quand la dernière mesure est plus ancienne, et ne garde que le total. Quand il a
+trouvé plus de 20&nbsp;GB, le prompt suivant le dit en une ligne, une fois.
+<code>hzksh doctor</code> avertit quand le disque de votre dossier personnel est rempli à plus de 90 %
+et renvoie à <code>hzksh clean</code>, comme le fait l'indice après qu'une commande
+a échoué parce que le disque est plein.</p>
+<h3 id="sizes">Ce qui prend de la place dans un dossier</h3>
+<p><code>sizes</code> (ou <code>sizes ~/projects</code>) liste les dossiers
+et les fichiers d'un dossier, les plus gros d'abord, chacun avec sa taille et sa part. Ils sont
+mesurés comme le fait <code>hzksh clean</code>, sur le disque et en parallèle :
+les liens ne sont pas suivis, un fichier lié deux fois compte une fois et un dossier sur
+un autre disque est montré mais on n'y entre pas. Entrée entre dans un dossier et
+Backspace remonte ; ce qui a été mesuré est conservé pendant que vous vous déplacez. Del
+déplace l'élément sélectionné dans la corbeille après confirmation, avec les mêmes limites que
+<code>hzksh clean</code> : seulement sous votre dossier personnel, jamais le dossier personnel
+lui-même et jamais ce que contient <code>[clean] keep</code> (ou un dossier qui le
+contient). <code>trash restore</code> le rapporte. <code>sizes | head</code>
+affiche la liste.</p>
+
+<h3 id="dupes">Fichiers au contenu identique</h3>
+<p><code>dupes</code> (ou <code>dupes ~/Downloads</code>) trouve les fichiers au
+contenu identique sous un dossier : des téléchargements enregistrés deux fois, des photos copiées, la
+même archive à plusieurs endroits. Seuls les fichiers de même taille sont lus, et
+comparés par SHA-256. Chaque groupe montre sa taille, le nombre de copies et
+la place que prennent les copies en trop, les plus gaspilleurs d'abord. Les liens ne sont pas
+suivis, on n'entre pas dans un autre disque ni dans <code>.git</code>, un fichier avec deux
+liens physiques compte une fois et les fichiers vides ne comptent jamais. <code>-m 1M</code> (octets,
+<code>K</code>, <code>M</code> ou <code>G</code>) ignore les fichiers plus petits, ce qui
+aide avec les dossiers pleins de petits fichiers ou sous <code>/mnt/c</code>.</p>
+<p>Il ne fait que lister : la suppression vous revient (<code>trash</code> ou
+<code>rm</code>). Dans un pipe, il n'affiche que les chemins, sous le dossier tel que vous l'avez
+donné, avec une ligne vide entre les groupes (un nom avec un saut de ligne occupe deux
+lignes). Il renvoie 1 quand rien n'est répété et 2 en cas de mauvais usage.</p>
+
+<h3 id="dirdiff">Ce qui diffère entre deux dossiers</h3>
+<p><code>dirdiff ~/project ~/backup/project</code> compare deux dossiers : une
+sauvegarde et son original, deux copies d'un projet, un dossier de compilation avant et
+après, un dossier sous <code>/mnt/c</code> et sa copie Linux. Il liste
+<code>-</code> ce qui n'est que dans le premier, <code>+</code> ce qui n'est que dans le
+second et <code>~</code> les fichiers au contenu différent ; un dossier qui n'existe que
+d'un côté est listé une fois. Les fichiers de même taille sont comparés octet par
+octet, ceux de tailles différentes ne sont pas lus. Les liens ne sont pas suivis (leurs cibles sont
+comparées), on n'entre pas dans un autre disque ni dans <code>.git</code>.</p>
+<p>Dans un terminal, il montre les deux tailles de chaque fichier qui diffère et un compte à
+la fin. Dans un pipe, il n'affiche que ces lignes, donc
+<code>dirdiff a b | grep '^~'</code> garde les modifiés. Comme
+<code>diff</code>, il renvoie 0 quand les dossiers sont égaux, 1 quand ils diffèrent
+et 2 quand ils ne peuvent pas être comparés (mauvais usage, pas un dossier, quelque chose
+d'illisible) ; <code>-q</code> n'affiche rien. Il ne fait que lire : rien n'est copié
+ni supprimé. Pour voir ce qui a changé dans un fichier, utilisez
+<code>hdiff a/file b/file</code>.</p>
+
+<h3 id="tree">Le dossier en arbre</h3>
+<p><code>tree</code> (ou <code>tree src</code>) dessine un dossier, les dossiers d'abord.
+Dans un dépôt git, il ne montre que ce que git liste, donc <code>node_modules</code>,
+<code>target</code> et le reste de <code>.gitignore</code> restent dehors ; ailleurs,
+tout sauf les dossiers cachés. <code>-L 2</code> s'arrête deux niveaux plus bas,
+<code>-d</code> ne montre que les dossiers et <code>-a</code> montre tout,
+y compris ignorés et cachés, sauf <code>.git</code>. Les liens sont montrés avec leur
+cible et non suivis, et on n'entre pas dans un autre disque.</p>
+<p>Dans un terminal, les dossiers ont l'icône et la couleur du thème, et un compte termine la
+liste. Dans un pipe, il n'affiche que l'arbre, prêt à coller dans un document. Il s'arrête
+à 2000 lignes et dit combien il en reste. Les options qu'il ne connaît pas
+(<code>-J</code>, <code>-I</code>, <code>-h</code>...) vont au
+<code>tree</code> du système quand il est installé ; <code>command tree</code> le lance
+directement.</p>
+
+<h3 id="chars">Ce qui ne se voit pas dans un fichier</h3>
+<p><code>chars deploy.sh</code> (ou <code>cmd | chars</code>) trouve ce qu'un
+éditeur cache et sur quoi un script ou une configuration trébuche : le <code>\r</code> d'un fichier
+enregistré sous Windows, une marque d'ordre des octets, des espaces insécables et sans chasse, des marques
+de direction, des caractères de contrôle, des octets qui ne sont pas de l'UTF-8, et les guillemets et
+tirets typographiques qui viennent d'une copie depuis un document.</p>
+<p>Dans un terminal, il ne liste que ces lignes, chaque marque dans la couleur d'erreur du thème
+(<code>␍</code>, <code>&lt;NBSP&gt;</code>, <code>&lt;U+200B&gt;</code>),
+jusqu'à 200 par fichier, puis une ligne avec les fins de ligne, les espaces en fin de ligne et une
+fin de ligne finale manquante. Dans un pipe, il affiche <code>file:line:column: kind</code>,
+avec <code>-</code> pour l'entrée. Il renvoie 1 quand il trouve quelque chose de suspect
+(les espaces en fin de ligne et un saut de ligne manquant ne le sont pas), 0 quand le texte est propre et 2
+en cas de mauvais usage ou de fichier illisible, il convient donc à un hook pre-commit.
+Les fichiers contenant un octet nul sont binaires et ignorés. Rien n'est modifié.</p>
+
+<h2 id="finding-what-is-slow">Trouver ce qui est lent</h2>
+<p><code>hzksh profile</code> charge votre configuration et vos fichiers rc et exécute chaque
+segment du prompt dans le dossier courant, un à la fois, puis liste le temps qu'a pris
+chacun, le plus lent d'abord. Les segments au-delà du budget de 20&nbsp;ms du prompt sont
+marqués : le prompt se dessine sans eux et les remplit quand ils sont prêts.
+<code>hzksh profile --all</code> liste tous les plugins, pas seulement les plus lents.</p>
+
+<h2 id="exit-codes">Codes de sortie</h2>
+<table>
+<tr><td><code>0</code></td><td>Succès.</td></tr>
+<tr><td><code>1</code></td><td>La commande a échoué : l'erreur d'une commande intégrée, une redirection impossible à ouvrir, ou une commande <code>hzksh</code> qui n'a pas pu faire son travail.</td></tr>
+<tr><td><code>2</code></td><td>Mauvais usage : une erreur de syntaxe (un script s'arrête à cette ligne), une option inconnue de <code>hzksh</code>, <code>return</code> hors d'une fonction.</td></tr>
+<tr><td><code>70</code></td><td>Erreur interne dans un script ou avec <code>-c</code>. Un shell interactif se rouvre en mode sans échec au lieu de se fermer. Chacune laisse un rapport dans <code>~/.local/state/hzksh/crash</code> (les 20 derniers sont conservés).</td></tr>
+<tr><td><code>126</code></td><td>Le fichier existe mais ne peut pas s'exécuter (pas exécutable, ou un dossier).</td></tr>
+<tr><td><code>127</code></td><td>Commande ou script introuvable.</td></tr>
+<tr><td><code>128 + N</code></td><td>Terminé par le signal N : 130 pour Ctrl+C, 143 pour <code>kill</code> (TERM).</td></tr>
+</table>
+
+<h2 id="what-a-release-keeps">Ce qu'une version conserve</h2>
+<p>À partir de la 1.0, une version mineure ou corrective ne casse pas ce qui fonctionne aujourd'hui :</p>
+<ul>
+<li><strong>config.toml</strong> : toutes les clés continuent de fonctionner. Une clé renommée est encore lue sous son ancien nom, avec une note au démarrage, pendant au moins une version entière ; <code>hzksh config migrate</code> la réécrit.</li>
+<li><strong>La ligne de commande</strong> : les options et commandes ci-dessus gardent leurs noms et leur sens. De nouvelles peuvent arriver ; aucune ne disparaît avant une version majeure.</li>
+<li><strong>Les codes de sortie</strong> : comme dans le tableau ci-dessus.</li>
+<li><strong>L'historique</strong> : un fichier d'historique d'une ancienne version s'ouvre dans une plus récente.</li>
+<li><strong>L'API des plugins</strong> : gestion sémantique des versions, expliquée dans la documentation de <code>hzksh-api</code> et dans <a href="plugins.html">Écrire des plugins</a>.</li>
+</ul>
+<p>L'apparence du prompt, la formulation des messages et les valeurs par défaut peuvent changer dans n'importe quelle version.</p>

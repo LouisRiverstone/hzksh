@@ -1,0 +1,111 @@
+<h1>Sotto WSL</h1>
+
+<p>Un percorso di Windows incollato in un comando viene eseguito come il suo percorso Linux:
+<code>cd C:\Users\me</code> esegue <code>cd /mnt/c/Users/me</code>, e la riga
+eseguita viene mostrata sotto. Funziona anche un percorso tra virgolette, come lo dà
+"copia come percorso" di Windows; lo stesso vale per i percorsi <code>\\wsl.localhost\&lt;distro&gt;\...</code>
+di questa distribuzione. Un comando che termina in <code>.exe</code> mantiene i
+suoi percorsi di Windows. <kbd>Tab</kbd> completa da <code>C:\</code> come da
+<code>/mnt/c/</code>.</p>
+<p><code>open file</code>, <code>open .</code> o <code>open https://...</code>
+lo apre nel suo programma di Windows, tramite <code>wslview</code> o
+<code>explorer.exe</code> (altrove tramite <code>xdg-open</code>). Il segmento
+<code>wsl</code> mostra la distribuzione, e la segnala in giallo mentre
+sei su un disco di Windows, dove git e il completamento sono più lenti.</p>
+<p>Windows aggiunge decine di sue cartelle al <code>PATH</code>, e ogni ricerca
+in esse aspetta il disco di Windows. Il loro elenco viene tenuto in
+<code>~/.cache/hzksh/windows-path</code> e riletto in background da
+ogni sessione, così un comando che non esiste lo dice subito
+(<code>hash -r</code> le rilegge ora). In <kbd>Tab</kbd>, i programmi
+di Windows vengono dopo i comandi Linux e si fanno da parte davanti a uno con lo stesso nome:
+<code>nod</code> propone <code>node</code>, non <code>node.exe</code>,
+finché non scrivi il punto. Un nome che Linux non ha esegue il suo programma di Windows:
+<code>notepad notes.txt</code> esegue <code>notepad.exe</code>, dicendolo la
+prima volta. <code>hzksh doctor</code> avvisa quando un comando di Windows viene prima
+nel <code>PATH</code> e ne nasconde uno Linux con lo stesso nome.</p>
+<p>La distribuzione parte con la localizzazione <code>C.UTF-8</code> qualunque
+lingua parli Windows. Quando né <code>[ui] language</code> né
+<code>LANG</code>/<code>LC_ALL</code> ne chiedono una, il prompt e i comandi
+<code>hzksh</code> parlano la prima
+lingua di visualizzazione di Windows (conservata in <code>~/.local/share/hzksh/windows-language</code>,
+richiesta di nuovo da <code>hzksh doctor</code>). Gli script e <code>-c</code> mantengono
+la localizzazione ricevuta, per i programmi che leggono il loro output. Il doctor confronta anche il fuso
+orario di Linux con quello di Windows.</p>
+<p>Un programma di Windows riceve i percorsi Linux che gli dai in formato Windows:
+<code>notepad.exe ~/notes.txt</code> apre
+<code>\\wsl.localhost\&lt;distro&gt;\home\...\notes.txt</code>, e
+<code>/mnt/c/...</code> diventa <code>C:\...</code>. Cambiano solo i percorsi assoluti che
+esistono (o la cui cartella esiste), così <code>cmd.exe /c</code> mantiene il suo
+<code>/c</code>. <code>cd @downloads</code>, <code>@desktop</code>,
+<code>@documents</code> e <code>@winhome</code> vanno alle cartelle di Windows
+(dentro OneDrive quando sono state spostate lì), a meno che un tuo segno non abbia quel
+nome. <code>winpath [path]</code> stampa un percorso come lo scrive Windows,
+<code>linpath 'C:\Users'</code> il contrario, e
+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> copia la cartella corrente in
+formato Windows (<code>[plugins.clipboard] windows_path_key</code>).</p>
+<p><code>clippaste</code> stampa ciò che contengono gli appunti di Windows, con le
+terminazioni di riga rese Unix, e <code>pasteimg shot.png</code> salva l'immagine
+presente. Leggono tramite <code>win32yank.exe</code> se è installato, altrimenti
+tramite un unico <code>powershell.exe</code> avviato la prima volta e tenuto aperto
+per la sessione: il primo incolla richiede un quarto di secondo, i successivi
+pochi centesimi.</p>
+<p><code>hzksh wsl profile</code> aggiunge un profilo di Windows Terminal che apre
+hzksh in questa distribuzione, con il primo Nerd Font che Windows ha (o
+<code>--font 'Name'</code>); <code>--remove</code> lo toglie. È un file
+frammento, quindi il tuo <code>settings.json</code> non viene toccato.
+<code>wtsplit</code> (<code>-H</code>, <code>-V</code>) e <code>wttab</code>
+aprono un riquadro o una scheda nella cartella corrente. Windows Terminal disegna con i
+caratteri installati su Windows, quindi è lì che <code>hzksh doctor</code> cerca
+un Nerd Font. Con <code>theme = "auto"</code>, un terminale che non
+dice il suo sfondo prende il tema della modalità chiara o scura di Windows.</p>
+<p><code>port 3000</code> elenca anche i programmi di Windows sulla porta, che
+bloccano <code>localhost</code> allo stesso modo, e li ferma con
+<code>--kill</code>. Con <code>agent = "windows"</code> sotto
+<code>[plugins.ssh-agent]</code>, le chiavi dell'agente di Windows (il suo servizio
+OpenSSH, o un gestore di password sulla stessa pipe) funzionano in Linux: la shell
+avvia un ponte con <code>socat</code> e <code>npiperelay.exe</code>, e
+ogni sessione lo condivide. <code>hzksh doctor</code> ha una parte per WSL: WSL 1 o
+2, systemd, interop, <code>appendWindowsPath</code>, un repository sul
+disco di Windows, la memoria che WSL può usare e un orologio rimasto indietro dopo che Windows
+è andato in sospensione, con il comando che risolve ognuno.</p>
+<p><code>./build.ps1</code> viene eseguito tramite <code>powershell.exe -File</code> e
+<code>./setup.bat</code> o <code>.cmd</code> tramite <code>cmd.exe /c</code>,
+con o senza bit di esecuzione. <code>cmd.exe</code> non può partire in una cartella Linux,
+quindi hzksh lo avvia su <code>C:</code> e torna nella tua cartella con
+<code>pushd</code> (compare come unità <code>Z:</code> mentre cmd è in esecuzione), per
+gli script e anche per un <code>cmd.exe</code> interattivo. Gli strumenti da console
+come <code>ipconfig</code>, <code>netstat</code>, <code>ping</code> e
+<code>cmd /c</code> scrivono nella code page della console di Windows (850 o 437),
+che mostra gli accenti come <code>�</code>; il loro output viene convertito in UTF-8, e
+<code>\r\n</code> in <code>\n</code> quando va in una pipe o in un file.</p>
+<p><code>$WINHOST</code> contiene l'indirizzo di Windows visto da Linux:
+il gateway NAT, o <code>127.0.0.1</code> con
+<code>networkingMode=mirrored</code>. <code>curl $WINHOST:8080</code> raggiunge un
+server in esecuzione su Windows; <code>winhost 8080</code> dice se qualcosa
+risponde lì e, se no, se la colpa è del firewall o dell'indirizzo di
+bind. <code>hzksh doctor</code> mostra la modalità di rete e controlla che i nomi
+si risolvano, cosa che una VPN su Windows spesso rompe. La modalità viene letta da
+<code>.wslconfig</code> una volta e conservata; dopo averla cambiata, esegui
+<code>hzksh doctor</code> per rileggerla.</p>
+<p>Il doctor guarda anche gli strumenti che uno sviluppatore incontra sotto WSL: Docker
+Desktop installato ma che non raggiunge questa distribuzione (il
+<code>docker</code> che lascia si limita a protestare), git senza un helper per le
+credenziali mentre Windows ha il Git Credential Manager, unità di Windows montate
+senza <code>metadata</code> (dove <code>chmod</code> non fa nulla) e, in un
+repository su <code>/mnt/c</code>, le impostazioni <code>core.fileMode</code> e
+<code>core.autocrlf</code> che mostrano ogni file come modificato. Ogni
+avviso arriva con il comando o l'impostazione che lo risolve.</p>
+<p>La distribuzione vive in un <code>ext4.vhdx</code> su Windows che cresce mentre
+si scrivono file e non si restringe quando vengono cancellati. Il doctor
+confronta la sua dimensione con lo spazio realmente usato, mostra il
+<code>wsl.exe --manage &lt;distro&gt; --set-sparse true</code> che restituisce lo
+spazio, e avvisa quando il disco supera il 90%.</p>
+<p><code>WSLENV</code> decide quali variabili passano tra programmi Linux e
+Windows. <code>wslenv</code> le elenca; <code>wslenv add PROJ/p</code> passa
+<code>$PROJ</code> convertita come percorso, <code>/l</code> un elenco di percorsi,
+<code>/u</code> solo verso Windows, <code>/w</code> solo da esso; <code>wslenv rm
+PROJ</code> ne toglie una. Cambia la sessione; la stessa riga in
+<code>.hzkshrc</code> la mantiene.</p>
+<p>Uno script salvato su Windows termina le righe con <code>\r\n</code>, e la sua
+prima riga indica allora un programma che non esiste. Eseguirlo lo dice, e
+al prompt propone di cambiare le terminazioni di riga.</p>

@@ -1,0 +1,47 @@
+<h1>hzksh</h1>
+<p class="lead">Rust で書かれた高速な対話シェルです。自動候補表示、シンタックスハイライト、2 行のプロンプト、バイナリに組み込まれたプラグインを備えています。</p>
+
+<ul>
+  <li><strong>高速</strong>: 約 2 ms で起動し、約 2 ms でプロンプトを描画します。セグメントは並列に描画され、遅いものはプロンプトを止めずに前回の値を表示し続けます。</li>
+  <li><strong>入力中</strong>: 履歴からの候補表示、存在しないコマンドを示すハイライト、説明付きの補完メニュー、候補の種類ごとのアイコン、ファイルアイコンと <code>LS_COLORS</code>、スペースで展開される略語があります。</li>
+  <li><strong>プロンプト</strong>: ディレクトリ、git の状態、
+  node、rust、go、php、python ほか 11 言語のバージョン、クラウドのコンテキスト、システムとネットワークの状態を表示します。過去のプロンプトは 1 行にたたまれます。
+  11 種類のデザインと 11 種類のカラーテーマを自由に組み合わせられます。<code>hzksh configure</code>
+  で順番に選べます。</li>
+  <li><strong>Rust 製のプラグイン</strong>: すべての機能は
+  <code>hzksh-api</code> を使って書かれたプラグインです。自分のプラグインも
+  <code>hzksh rebuild</code> で同じバイナリに組み込まれます。</li>
+</ul>
+
+<h2 id="install">インストール</h2>
+<pre><code>curl -fsSL https://github.com/LouisRiverstone/hzksh/releases/latest/download/install.sh | sh</code></pre>
+<p><code>curl</code> が標準で入っていない Alpine では次のようにします。</p>
+<pre><code>wget -qO- https://github.com/LouisRiverstone/hzksh/releases/latest/download/install.sh | sh</code></pre>
+<p>このスクリプトは、お使いのシステム向けの <code>.deb</code>、<code>.rpm</code>、Arch または Alpine
+(<code>.apk</code>) のパッケージか、<code>~/.local/bin</code> に静的バイナリをインストールします。<code>sh install.sh --from DIR</code> は、<code>DIR</code> にダウンロード済みのリリースファイルから、インターネットなしでインストールします。
+hzksh をログインシェルにするには次を実行します。</p>
+<pre><code>hzksh set-default</code></pre>
+<p><code>chsh</code> は <code>/etc/shells</code> に載っているシェルしか受け付けません。パッケージは hzksh をそこに追加します。<code>~/.local/bin</code> のバイナリの場合は、
+<code>set-default</code> が追加し (<code>sudo</code> または <code>doas</code> でパスワードを尋ねます)、そのあと <code>chsh</code> を実行します。Alpine では
+<code>chsh</code> がなければ先にインストールします (パッケージ <code>shadow</code>)。ログインシェルとしての hzksh は、最初に
+<code>/etc/profile</code> と <code>~/.profile</code> を読み込みます。
+<code>hzksh --safe</code> は、プラグイン、rc ファイル、
+<code>config.toml</code> を使わずに起動します。シェルを壊す設定を直すためのものです。端末で内部エラーが起きると、hzksh はこのモードで自分を開き直します
+(セーフモードも失敗する場合は <code>/bin/sh</code> として開きます)。そのため端末が閉じることはありません。
+<code>hzksh uninstall</code> は以前のログインシェルに戻してから、バイナリインストールを削除し (パッケージの場合は削除コマンドを表示します)、同意すれば設定と履歴も削除します。
+<code>hzksh doctor</code> はフォント、端末、<code>/etc/shells</code>、ログインシェル、<code>config.toml</code> を確認し、それぞれの問題の直し方を表示します。</p>
+<p>各リリースには、パッケージ、x86_64 と aarch64 の静的バイナリ、
+<code>PKGBUILD</code>、<code>SHA256SUMS</code> が含まれます。hzksh は 1 日に 1 回、バックグラウンドで新しいリリースを確認し、インストールする前に尋ねます。すぐに更新するには <code>hzksh update</code> を実行してください。</p>
+
+<h2 id="where-to-go-next">次に読むページ</h2>
+<ul>
+  <li><a href="guide.html">ユーザーガイド</a>: コマンドの文法、キー、履歴、<code>z</code>、印、事故の前の確認。</li>
+  <li><a href="tools.html">ツール</a>: git の選択画面、<code>each</code>、<code>onchange</code>、<code>serve</code>、画像、JSON、リマインダー、ポート。</li>
+  <li><a href="projects.html">プロジェクトとマシン</a>: プロジェクトごとの設定とタスク、秘密情報、同期、<code>hzksh ssh</code>。</li>
+  <li><a href="wsl.html">WSL</a>: Windows のパス、プログラム、クリップボード、Windows Terminal、ネットワーク。</li>
+  <li><a href="ai.html">AI ツール</a>: シェルと、すでに使っている AI プログラム。</li>
+  <li><a href="commands.html">hzksh のコマンド</a>、終了コード、リリースで維持されるもの。<a href="reference.html">組み込みコマンドリファレンス</a>もあります。</li>
+  <li><a href="config.html">設定</a>: <code>~/.hzkshrc</code>、<code>config.toml</code>、すべてのプラグインとセグメント。</li>
+  <li><a href="plugins.html">プラグインを書く</a>: プラグイン API、ひな形、再ビルド。</li>
+  <li><a href="api/hzksh_api/index.html">プラグイン API リファレンス</a>。<code>cargo doc</code> で生成されます。</li>
+</ul>

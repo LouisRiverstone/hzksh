@@ -1,0 +1,478 @@
+<h1>ユーザーガイド</h1>
+
+<p>このシェルは初めてですか? <code>hzksh tour</code> は練習用シェルで行う 5 分のレッスンです。候補、Tab、履歴の検索、略語、<code>z</code>、パレットを体験できます。専用の履歴を持つ一時フォルダで実行されるので、そこで何をしてもファイルや履歴に影響しません。各ステップは <code>next</code> と入力し、終了するには <code>exit</code> と入力します。
+hzksh を初めて開くと、このツアーがあることが表示されます。</p>
+
+<p>その他のページ: <a href="tools.html">ツール</a>、<a href="projects.html">プロジェクトとマシン</a>、<a href="wsl.html">WSL</a>、<a href="ai.html">AI ツール</a>、<a href="commands.html">hzksh のコマンド</a>、<a href="reference.html">組み込みコマンドリファレンス</a>。</p>
+
+<h2 id="running-commands">コマンドを実行する</h2>
+<p>コマンド、パイプ、リストは、ほかの POSIX シェルと同じように使えます。</p>
+<pre><code>ls -l | grep rs &gt; out.txt
+make &amp;&amp; ./run || echo failed
+cd src; ls
+NAME=x env | grep NAME          # variables for one command</code></pre>
+
+<h3>打ち間違いと <code>fix</code></h3>
+<p>コマンドを打ち間違えると、正しいコマンドを実行するか尋ねます:
+<code>gti status</code> → <em>run git status? [Y/n]</em>。Enter で実行します。
+<code>[plugins.command-not-found] correct = false</code> にすると提案だけになります。近い名前がない場合は、どのパッケージをインストールすればよいかを示します。
+Debian/Ubuntu のヘルパー、なければ (プロンプトでは) <code>dnf</code>、
+<code>pkgfile</code>、<code>apk</code>、openSUSE の <code>cnf</code>、
+<code>nix-locate</code> がインストールされていれば、ローカルの索引だけを読んで使います。</p>
+<p><code>fix</code> は最後に失敗したコマンドを修正して再実行します。打ち間違えたコマンド、パッケージマネージャーや <code>systemctl</code> で足りない <code>sudo</code>、
+upstream のないブランチでの <code>git push</code>、存在しないブランチの <code>git checkout</code> などです。先に確認し
+(<code>-y</code> は確認せず、<code>-p</code> は表示だけ)、履歴には実行したコマンドが残ります。</p>
+
+<h3>リダイレクト</h3>
+<table>
+<tr><td><code>&gt; file</code>, <code>&gt;&gt; file</code></td><td>stdout を書き込む、または追記する。</td></tr>
+<tr><td><code>&lt; file</code></td><td>ファイルから stdin を読み込む。</td></tr>
+<tr><td><code>2&gt; file</code>, <code>2&gt;&amp;1</code></td><td>任意のディスクリプタをリダイレクトまたは複製する。</td></tr>
+<tr><td><code>&amp;&gt; file</code>, <code>&amp;&gt;&gt; file</code></td><td>stdout と stderr の両方を書き込む、または追記する。</td></tr>
+<tr><td><code>&lt;&lt;EOF</code>, <code>&lt;&lt;-EOF</code>, <code>&lt;&lt;&lt; word</code></td><td>ヒアドキュメント (<code>-</code> は行頭のタブを取り除く) とヒアストリング。</td></tr>
+<tr><td><code>&lt;(cmd)</code>, <code>&gt;(cmd)</code></td><td>コマンドの出力または入力をファイル名として使う。</td></tr>
+</table>
+
+<h3>展開</h3>
+<table>
+<tr><td><code>$VAR</code>, <code>${VAR}</code></td><td>変数。引用符なしの値は単語に分割されません。</td></tr>
+<tr><td><code>${VAR:-x}</code>, <code>${VAR:=x}</code>, <code>${VAR:+x}</code>, <code>${#VAR}</code></td><td>既定値、既定値の代入、代替値、長さ。</td></tr>
+<tr><td><code>${VAR#p}</code>, <code>${VAR##p}</code>, <code>${VAR%p}</code>, <code>${VAR%%p}</code></td><td>先頭または末尾から、パターンの最短または最長の一致を取り除く。</td></tr>
+<tr><td><code>${VAR/a/b}</code>, <code>${VAR//a/b}</code>, <code>${VAR:2:3}</code></td><td>最初またはすべての一致を置換する。部分文字列。</td></tr>
+<tr><td><code>a=(1 2 3)</code>, <code>${a[1]}</code>, <code>${a[@]}</code>, <code>${#a[@]}</code></td><td>配列。</td></tr>
+<tr><td><code>{a,b}</code>, <code>{1..10}</code></td><td>ブレース展開。</td></tr>
+<tr><td><code>$?</code>, <code>$$</code>, <code>$!</code></td><td>直前の終了状態、シェルの PID、直近のバックグラウンド PID。</td></tr>
+<tr><td><code>$1</code>…, <code>$#</code>, <code>"$@"</code></td><td>スクリプトや関数の引数。</td></tr>
+<tr><td><code>$(command)</code></td><td>コマンドの出力。引用符がなければ単語に分割します。NUL バイトは、単語に含められないため取り除かれます。</td></tr>
+<tr><td><code>$((1 + 2))</code>, <code>$((10 / 3.0))</code></td><td>算術: 整数、または数値のどれかに小数点があれば小数 (<code>printf "%.2f"</code> で丸められます)。posix モードでは、<code>$((1/0))</code> のエラーは bash と同じくスクリプトを停止します。整数や配列の代入、ヒアドキュメント、ヒアストリングの中ではコマンドが失敗するだけです。posix モードでなければ、スクリプトは次のコマンドに進みます。</td></tr>
+<tr><td><code>${VAR^^}</code>, <code>${VAR,,}</code>, <code>${VAR~~}</code>, <code>${VAR@P}</code>, <code>${VAR@a}</code></td><td>大文字化、小文字化、大文字小文字の反転。プロンプトのように展開 (<code>\u</code>、<code>\w</code>、<code>\t</code>...)。変数の属性文字 (<code>a</code>、<code>A</code>、<code>i</code>、<code>r</code>、<code>x</code>、<code>l</code>、<code>u</code>)。</td></tr>
+<tr><td><code>~</code>, <code>~/src</code>, <code>~user</code></td><td>単語の先頭で、自分または別のユーザーのホームディレクトリ。</td></tr>
+<tr><td><code>*.rs</code>, <code>?</code>, <code>[ab]</code></td><td>ソート済みのグロブ。プロンプトでは何にも一致しないグロブはエラーで、スクリプトでは書いたまま残ります。<code>shopt -s nullglob</code> は取り除き、<code>shopt -s failglob</code> はどこでもエラーにします。</td></tr>
+<tr><td><code>*(.)</code>, <code>src/**/*.rs(om[1,5])</code></td><td>グロブの末尾のフィルター。1 つのグループにまとめて指定します: <code>.</code> ファイル、<code>/</code> ディレクトリ、<code>@</code> リンク、<code>*</code> 実行ファイル。<code>Lk+100</code> は 100 KB より大きい (<code>L</code> バイト、<code>Lm</code>、<code>Lg</code>。<code>-</code> は小さい)。<code>mh-2</code> は直近 2 時間以内に変更 (<code>m</code> 日、<code>ms</code>、<code>mm</code>、<code>mw</code>、<code>mM</code>。<code>+</code> はより前)。<code>on</code>、<code>oL</code>、<code>om</code> は名前順、サイズ順、新しい順 (<code>O</code> は逆順)。<code>[1,5]</code> は最初の 5 件 (<code>[-1]</code> は最後)。<code>N</code> は一致がなければ何も返さず、<code>D</code> は隠し名も含めます。</td></tr>
+<tr><td><code>$BASH_SOURCE</code>, <code>$BASH_LINENO</code>, <code>$HZKSH_SUBSHELL</code></td><td>実行中のファイル (内側から順)、各関数が呼び出された行、コマンドが動くサブシェルの深さ。</td></tr>
+</table>
+
+<h3>電卓</h3>
+<p><code>=</code> で始まる行はコマンドではなく計算です。<code>= 2^10 / 3</code> は <code>341.333333333333</code> を出力してコピーします (clipboard プラグインが有効な場合)。<code>^</code> はべき乗で、割り算は小数を保ちます。変数も使え (<code>= total / 4</code>)、変更されることはありません。入力中は、行の後ろに値が表示されます。</p>
+<p>単位の変換、日付の計算、ほかの基数での表記もできます。</p>
+<ul>
+  <li><code>= 5 km in mi</code>、<code>= 3 GiB in MB</code>、<code>= 2h30m in min</code>、<code>= 72 F in C</code>。長さ (mm から mi、ft、inch、nmi)、質量 (mg から t、oz、lb)、データ (B、KB から TB、KiB から TiB)、時間 (ms、s、min、h、d、w)、温度 (C、F、K) は、同じ種類の中で変換します。<code>m</code> は相手側が時間の場合は分です。</li>
+  <li><code>= now + 90d</code> と <code>= today + 2w</code> は日付と曜日を返します。<code>= 2027-03-01 - today</code> は日数の差を返します。</li>
+  <li><code>= 0x1f + 0b101</code> は 16 進、2 進、8 進 (<code>0o17</code>) を読み、<code>= 255 in hex</code> はその形式で出力します (<code>bin</code>、<code>oct</code>、<code>dec</code>)。</li>
+</ul>
+
+<h3>sh や bash 向けに書かれたスクリプト</h3>
+<p>1 行目が <code>#!/bin/sh</code> や <code>#!/bin/bash</code> (<code>#!/usr/bin/env bash</code> も) のスクリプト、そのような行を持つファイルを <code>source</code> で実行する場合、<code>hzksh --posix</code> で実行するスクリプトや <code>set -o posix</code> の後のスクリプトは、sh のルールに従います。引用符のない <code>$x</code> は <code>IFS</code> で分割され、ワイルドカードはファイルに一致し、<code>echo</code> は <code>-e</code> がなければ <code>\t</code> を書いたまま保ち、パイプライン内の組み込みコマンド (<code>echo 1 | read x</code>) はサブシェルで実行されます。hzksh のルールでは、パイプラインの最後の組み込みコマンドや関数だけがシェル自体で実行されるので、<code>echo 1 | read x</code> は <code>x</code> を設定します。その前のものはサブシェルで実行され、どんな量の出力も間を流れます。プロンプトは上記のルールのままです。<code>hzksh doctor --script FILE</code> は、もう一方のルールでは結果が変わるスクリプトの行を一覧表示します。</p>
+<p><code>hzksh lint FILE...</code> はそれらの行を、どちらのルールでも同じ結果になる書き方 (1 語には <code>"$x"</code>、リストには配列、バックスラッシュを含む <code>echo</code> の代わりに <code>printf</code>、<code>read</code> へのパイプの代わりにリダイレクト) とともに示し、見つかれば 1 で終了します。<code>hzksh fmt FILE</code> は、ブロックごとに 2 スペースで字下げし直し、<code>then</code> と <code>do</code> を <code>if</code>、<code>while</code>、<code>for</code> の行に置いたスクリプトを出力します。<code>-w</code> は書き戻し、<code>--check</code> は変更されるファイルを一覧表示します。コメント、空行、ヒアドキュメント、複数行の文字列、<code>$( )</code> の中は書いたままで、結果は元と同じコマンドとして解析される必要があり、そうでなければファイルは変更しません。<code>hzksh doctor</code> は <code>~/.hzkshrc</code> に対して両方を実行します。</p>
+
+<h3>制御構文と関数</h3>
+<pre><code>if [ -f Cargo.toml ]; then cargo build; elif [ -f package.json ]; then npm i; else echo none; fi
+
+for file in *.log; do gzip "$file"; done
+while read -r line; do echo "$line"; done &lt; list.txt
+until ping -c1 host &gt;/dev/null; do sleep 1; done
+
+case "$1" in
+  start|run) echo starting ;;
+  *) echo "unknown: $1" ;;
+esac
+
+greet() {
+  local name=${1:-world}
+  echo "hello $name"
+  return 0
+}
+
+(( count += 1 ))
+[[ $file == *.rs &amp;&amp; -f $file ]] &amp;&amp; echo rust   # patterns, no word splitting
+{ echo a; echo b; } &gt; both.txt     # group
+(cd /tmp &amp;&amp; ls)                     # subshell
+[ -o errexit ] || set -e            # is a set option on?
+set -Eeuo pipefail                  # strict mode; -E: the ERR trap reaches functions
+set -a; . ./.env; set +a            # export everything the file assigns
+f() { local -; set -u; ...; }       # the set options come back when f returns</code></pre>
+<p><kbd>Ctrl+C</kbd> は実行中のループを止めます。ブロックや引用符が閉じていない行は、次の行の入力を求めます。<code>if</code>、<code>for</code>、
+<code>while</code>、<code>case</code>、<code>{</code> の中では次の行が字下げされて始まり、
+<code>fi</code>、<code>done</code>、
+<code>else</code>、<code>}</code> で始まる行は Enter を押すと 1 段戻ります。実際のスクリプトではありえないほど深い入れ子 (コマンドの中のコマンドが 128、<code>eval</code>、<code>source</code>、
+<code>$(...)</code> が 100 段、1 つの <code>$(( ))</code> の演算子が 1000 個) は、クラッシュせず、メッセージを出すエラーになります。</p>
+
+<h3 id="ask">スクリプトで質問する</h3>
+<pre><code>name=$(ask 'Your name?' -d guest)       # Enter alone gives guest
+token=$(ask 'Token:' --secret)          # what is typed does not show
+confirm 'Delete the build?' &amp;&amp; rm -r build
+branch=$(git branch --format='%(refname:short)' | choose)
+spin 'Downloading' -- curl -sO https://example.com/big.iso</code></pre>
+<p>質問はテーマの色で stderr に書き出されるので、<code>$( )</code> は回答だけを受け取ります。
+<code>confirm</code> は「はい」で 0、それ以外は 1 で終了します。<code>choose</code> は項目を引数か、入力の 1 行ごとから受け取り、選択画面を開きます。Esc は 1 で終了します。
+<code>spin</code> はコマンドが終わるまでラベルの横でスピナーを回し、その後にチェックマークかバツ印を表示します。コマンドの出力は失敗したときだけ表示され、その終了状態が
+<code>spin</code> の戻り値になります。<code>x=$(spin ...)</code> のように別の場所に送った出力は、そのまま届きます。<code>[ui] motion = false</code> では最後の行だけが表示されます。</p>
+<p>端末がない場合 (パイプ、cron、CI) はキーを待ちません。
+<code>ask</code> は <code>-d</code> の既定値を出力し、なければ 2 で終了します。
+<code>confirm</code> は「いいえ」と答え、<code>choose</code> は最初の項目を出力し、
+<code>spin</code> はコマンドを実行するだけです。
+<code>command choose</code> は同じ名前のプログラムを代わりに実行します。</p>
+
+<h3>ジョブ</h3>
+<p>コマンドの末尾に <code>&amp;</code> を付けると、バックグラウンドで実行します。<kbd>Ctrl+Z</kbd> はフォアグラウンドのジョブを中断します。初回は戻し方を 1 行で表示します。
+<code>jobs</code> はジョブを、開始したフォルダと実行時間とともに一覧表示し、
+<code>fg</code> と <code>bg</code> はジョブを再開します (<code>fg %2</code>)。番号を指定せず、選べるジョブが複数ある場合は、新しい順の一覧が開きます。終了したバックグラウンドジョブは、終了状態と所要時間とともに次のプロンプトで表示されます: <code>[1]  done  make  ~/proj  exit 0 after
+3m10s</code>。</p>
+
+<h2 id="editing-the-line">行を編集する</h2>
+<ul>
+  <li>既定のキーは emacs のものです。<kbd>Ctrl+A</kbd>/<kbd>Ctrl+E</kbd> で行頭と行末、
+  <kbd>Ctrl+W</kbd> で空白まで単語を削除 (パスは一度に全部)、
+  <kbd>Alt+Backspace</kbd> でパスの一部分を削除
+  (<code>~/src/app</code> は <code>~/src/</code> になる)、<kbd>Ctrl+U</kbd> で行頭まで削除します。<code>hzksh keys</code> は、何かをするすべてのキーを一覧表示します。シェル、プラグイン、<code>bind</code> したものです。vi キーにするには <code>[editor] mode = "vi"</code> を指定します。プロンプトの文字がモードを示します: <code>❯</code> 挿入、<code>❮</code> ノーマル、
+  <code>V</code> ビジュアル。</li>
+  <li>灰色の候補は履歴から来ます。まず直前のコマンドの後によく実行するもの
+  (このディレクトリのものが優先)、次にここでの最新のコマンド、その次にどこかでの最新のコマンドです。<kbd>→</kbd> か <kbd>End</kbd> で確定し、<kbd>Ctrl+E</kbd> と
+  <kbd>Ctrl+F</kbd> でも確定できます。</li>
+  <li><kbd>Tab</kbd> で補完メニューを開き、<kbd>Shift+Tab</kbd> で戻ります。Nerd Font があれば、各候補に種類のアイコンが付きます: プログラム、組み込みコマンド、エイリアス、関数、プラグインコマンド、変数、git のブランチ・タグ・リモート、ホスト、プロセス、
+  <code>package.json</code> のスクリプト、make ターゲット、パスはファイルの種類です。コマンド、パス、<code>$VARS</code>、そして次の引数を補完します:
+  git、docker/podman/nerdctl、npm/bun/pnpm/yarn (<code>package.json</code> のスクリプト付き)、npx/bunx/pnpx/<code>pnpm dlx</code>
+  (<code>node_modules/.bin</code> のプログラム)、<code>journalctl</code>
+  (ユニット、優先度、時刻)、
+  cargo (<code>-p</code> の後のクレート、<code>--bin</code> と
+  <code>--example</code> の後のターゲット)、make ターゲット、<code>~/.ssh/config</code> と
+  <code>known_hosts</code> の ssh/scp/rsync のホスト、自分のプロセスを対象にする <code>kill</code>、
+  <code>systemctl</code> のユニット、現在のコンテキストの <code>kubectl</code> のリソース、
+  <code>gh</code> と <code>helm</code> (プログラム自体に問い合わせます)、<code>apt</code>、
+  <code>dnf</code>、<code>pacman</code>、<code>apk</code> のパッケージ (インストールには入手可能なもの、削除にはインストール済みのもの)、<code>rustup</code> のツールチェーン、コンポーネント、ターゲット、<code>terraform</code> のコマンド、ワークスペース、リソースです。それ以外のコマンドは、そのパッケージが bash 向けに
+  <code>/usr/share/bash-completion/completions</code> にインストールした補完スクリプトを使います (そのコマンドを補完するときだけ bash が実行します)。なければ man ページから、インストール済みのプログラム (プロジェクトのスクリプトは除きます) なら
+  <code>--help</code> から、オプションとサブコマンドを取得します。この一覧はプログラムが変わるまで <code>~/.cache/hzksh/help</code> にキャッシュします。ヘルプに値が列挙されているオプションは、値も補完します:
+  <code>grep --color=</code><kbd>Tab</kbd> は <code>never</code>、
+  <code>always</code>、<code>auto</code> を候補に出します。</li>
+  <li><code>task</code> と <code>just</code> は、プロジェクトの Taskfile や justfile のタスクを、それぞれの説明とともに補完します。
+  <code>scp</code> と <code>rsync</code> は相手マシンのパスを補完します:
+  <code>scp pi:/var/lo</code><kbd>Tab</kbd> は ssh で <code>pi</code> に問い合わせ
+  (パスワードは尋ねません)、回答を 30 秒間保持します。</li>
+  <li>メニューは学習します。成功したコマンドの引数を数え、よく使うものを先に並べます
+  (<code>~/.local/share/hzksh/completion-use</code> に保存)。</li>
+  <li><code>sudo</code>、<code>doas</code>、
+  <code>env</code>、<code>nohup</code>、<code>time</code>、<code>nice</code>、
+  <code>ionice</code>、<code>timeout</code>、<code>watch</code>、
+  <code>xargs</code>、<code>command</code>、<code>exec</code>、
+  <code>stdbuf</code>、<code>chrt</code>、<code>taskset</code>、
+  <code>strace</code>、<code>with NAME --</code> を通して実行するコマンドも、通常どおり補完します: <code>timeout 5 cargo b</code><kbd>Tab</kbd> は cargo のサブコマンドを候補に出します。プログラムに問い合わせる一覧 (コンテナ、ユニット、リソース) は
+  10 秒間再利用します。</li>
+  <li><code>complete</code> は、プラグインなしでどのコマンドにも簡単な補完を付けます:
+  <code>complete -W 'start stop status' svc</code> は <code>svc</code> の後にその単語を、
+  <code>complete -d goto</code> はディレクトリを、
+  <code>complete -f open</code> はファイルを候補に出します。プラグインの補完より優先されます。
+  <code>complete -F _svc svc</code> は代わりにシェル関数を呼び出します。
+  <code>COMP_WORDS</code>、<code>COMP_CWORD</code>、<code>COMP_LINE</code>、
+  <code>COMP_POINT</code> と、コマンド、現在の単語、前の単語を
+  <code>$1</code> <code>$2</code> <code>$3</code> として渡し、<code>COMPREPLY</code> に入れたものを候補にします。シェルのコピーで最大 300 ms 実行し、変更や出力は捨てられます。<code>complete -p</code> で一覧表示し、<code>complete -r svc</code> で削除します。</li>
+  <li><kbd>Alt+E</kbd> は行を <code>$VISUAL</code> か
+  <code>$EDITOR</code> (どちらも未設定なら <code>vi</code>) で開き、編集した内容がプロンプトに戻ります。</li>
+  <li><kbd>Alt+.</kbd> は前のコマンドの最後の引数を入力します。もう一度押すと、その前のコマンドの引数に入れ替えます。<kbd>Ctrl+Z</kbd> は元に戻し、
+  <kbd>Alt+_</kbd> はやり直します。行が空のとき、<kbd>Ctrl+Z</kbd> は停止したジョブを戻します。<kbd>Alt+Enter</kbd> はコマンドを実行せずに改行します。開いた
+  <code>if</code>、<code>for</code>、<code>case</code>、<code>{</code> の中では字下げします。入力や貼り付けで 2 行以上になった場合、Enter で何行実行されるかを表示します。貼り付けた行は Enter の前に実行されることはありません。</li>
+  <li>括弧の上にカーソルがあると、その括弧と対応する閉じ (または開き) 括弧に下線が引かれます。引用符の中は飛ばします。閉じていない引用符、<code>$(</code>、<code>${</code>、
+  <code>(</code>、<code>{</code> は、閉じるまでエラー色で表示します。</li>
+  <li>括弧と引用符はペアで入力されます (<code>autopair</code> プラグイン)。
+  <code>(</code> はカーソルの後ろに <code>)</code> も入力し、その上で <code>)</code> を入力すると通り過ぎ、空のペアで <kbd>Backspace</kbd> を押すと両方削除します。単語の前、バックスラッシュの後、文字の直後の引用符 (<code>don't</code>) にはペアを追加しません。貼り付けたテキストは変更しません。
+  <code>[plugins.autopair] pairs = "()[]{}"</code> でペアを指定します。</li>
+</ul>
+
+<h3>プラグインが追加するキー</h3>
+{{keys_table}}
+
+<h3>自分のキーと略語</h3>
+<pre><code>bind ctrl-g 'lazygit'           # run a command
+bind alt-v --edit 'code -w'     # open the line in another editor
+bind -e ctrl-g                  # remove
+abbr gco 'git checkout'         # "gco " becomes "git checkout "
+abbr gcm='git commit -m "%"'    # the cursor lands where the % was
+abbr -g L='| less'              # global: "cat log L " anywhere in the line
+abbr -e gco
+bind; abbr                      # list (plugin ones say which plugin)</code></pre>
+<p>略語はコマンドが始まる位置で展開されます。行頭、<code>|</code>、
+<code>&amp;&amp;</code>、<code>;</code> の後、そして <code>sudo</code>、<code>doas</code>、
+<code>command</code>、<code>time</code>、<code>nice</code>、<code>nohup</code>、
+<code>env</code> の後です。グローバル略語はどこでも展開されます。後に文字が続かない
+<code>%</code> はカーソル位置を示すので、<code>printf %s</code> や
+<code>date +%F</code> はそのままです。</p>
+<p>キー名は、修飾キー (<code>ctrl</code>、<code>alt</code>、
+<code>shift</code>) を <code>-</code> でキーにつなげたものです。キーは文字、
+<code>space</code>、<code>minus</code>、<code>left</code>…<code>down</code>、
+<code>home</code>、<code>end</code>、<code>enter</code>、<code>tab</code>、
+<code>esc</code>、<code>backspace</code>、<code>delete</code>、
+<code>f1</code>…<code>f12</code> です。</p>
+
+<h3>パレット</h3>
+<p>Alt+P は、シェルでできるすべてのことを 1 つの一覧にして開き、入力しながら検索できます。キー、組み込みコマンド、<code>hzksh</code> コマンド、有効・無効を切り替えるプラグイン、テーマ、プロンプトのデザインです。Ctrl+K、Ctrl+O、Ctrl+S はそれぞれキーだけ、コマンドだけ、設定だけを表示します。キーを選ぶとそれを実行し、どのキーかを表示するので、次回はそのキーを押せます。それ以外は行に入るので、内容を読んで Enter で実行します。</p>
+
+<h3>行が何をするか</h3>
+<p><code>explain</code> はコマンドラインを部分ごとに解説します。各オプションには、インストール済みの man ページや <code>--help</code> の説明が付きます
+(<code>-xzf</code> は <code>-x -z -f</code> と読み、サブコマンドのオプションは
+<code>git-push</code> のようにそのページから取ります)。パイプとリダイレクトの働き、実行前にシェルが確認する理由も示します。ネットワークからは何も取得しません。
+Alt+W はカーソル位置のコマンドの 1 行の要約を表示します。</p>
+<pre><code>explain tar -xzf a.tgz -C /tmp
+explain 'grep -rn TODO . 2&gt;/dev/null | sort -u &gt; todo.txt'</code></pre>
+
+<h3 id="recent">ここで使ったファイル</h3>
+<p><code>recent</code> は、このフォルダで実行した最近のコマンドが指定し
+(<code>vim src/main.rs</code>、<code>cat .env</code>)、今も存在するファイルを、新しい順に一覧表示します。一覧の横には各ファイルの冒頭と、最後に使ったコマンドが表示されます。Enter でファイルを <code>$VISUAL</code> か <code>$EDITOR</code> で開きます。プロンプトでは Alt+R で同じ一覧を開き、選んだファイルを、必要なら引用符を付けて行に入れます。</p>
+
+<h3>スニペット</h3>
+<p>スニペットは、空欄のある保存済みコマンドです。Alt+S で一覧表示します。選んだものが最初の空欄を選択した状態で行に入るので、入力するとその空欄の既定値が置き換わります。
+Tab は次の空欄に移り、最後の後はスニペットの末尾に移ります。空欄の周りの文字を変更すると、Tab は再び補完になります。</p>
+<pre><code>snip add drun 'docker run --rm -it &#123;&#123;image}} &#123;&#123;cmd:bash}}'
+snip add klogs 'kubectl -n &#123;&#123;ns:default}} logs -f &#123;&#123;pod}}'
+snip list                       # the project's too, marked
+snip rm klogs</code></pre>
+<p>これらは <code>~/.config/hzksh/snippets.toml</code> に保存され、手で編集することもできます。プロジェクトは <code>.hzksh.toml</code> の <code>[snippets]</code> に独自のものを追加できます。同じ名前なら、プロジェクトのものが優先されます。</p>
+
+<h3>コマンドの使用例</h3>
+<p><code>cheat tar</code> は <code>tar</code> の実用的な例を選択画面で表示します。よく使う約 100 のコマンド (<code>find</code>、<code>git</code>、<code>docker</code>、
+<code>rsync</code>、<code>ffmpeg</code>...) の例がシェルに付属し、お使いの言語の説明付きで、オフラインで使えます。同じコマンドの自分のスニペットも表示します。Enter で例が次の行に入り、実行前に編集できます。<code>cheat docker</code> は <code>docker compose</code> も表示します。<code>cheat</code> だけを実行すると全部の例から検索します。パイプすると、
+<code>cheat tar</code> は <code>example  # description</code> の形で出力し、
+<code>cheat</code> はコマンド名を出力します。</p>
+<p>自分の例は <code>~/.config/hzksh/cheats/</code> に置きます。コマンド名のファイルに
+1 行に 1 つの例を書き、タブか <code> # </code> の後に説明を書きます。
+<code># helm</code> の行は以降を別のコマンドに分類するので、1 つのファイルに複数を入れられます。自分の例は組み込みの例より先に、自分のものとして印が付いて表示されます。オプション付き (<code>cheat -l</code>) の場合は、インストール済みの <code>cheat</code>
+プログラムを代わりに実行します。</p>
+<pre><code># ~/.config/hzksh/cheats/kubectl
+kubectl get pods -o wide  # pods with their node and address
+kubectl rollout restart deploy/web  # restart a deployment</code></pre>
+
+<h2 id="history">履歴</h2>
+<p>履歴は <code>~/.local/share/hzksh/history.db</code> の SQLite に、各コマンドのディレクトリ、終了状態、所要時間とともに保存されます。</p>
+<ul>
+  <li><kbd>↑</kbd>/<kbd>↓</kbd> は、入力中の文字を含むコマンドをたどります。</li>
+  <li><kbd>Ctrl+R</kbd> は履歴を検索し、<kbd>Ctrl+T</kbd> はファイルを挿入し
+  (リポジトリでは <code>.gitignore</code> に従います)、<kbd>Alt+C</kbd> はディレクトリに移動します (<code>z</code> が知っているものが先)。
+  <code>fzf</code> がインストールされていればそれを使い、なければシェル自身の一覧をテーマの色でプロンプトの下に表示します。入力して絞り込み (各単語が一致する必要があり、大文字を含むと完全一致になります)、<kbd>↑</kbd>/<kbd>↓</kbd> で移動、
+  <kbd>Enter</kbd> で選択、<kbd>Esc</kbd> で閉じます。履歴では、
+  <kbd>Ctrl+D</kbd> はこのディレクトリで実行したもの、
+  <kbd>Ctrl+S</kbd> はこのセッションのもの、<kbd>Ctrl+O</kbd> は成功したものだけにします。
+  <kbd>Shift+Del</kbd> は選択したコマンドを忘れます (すべての実行分)。各行には、いつ実行し、どれだけかかり、失敗した場合は終了コードが表示されます。横幅の広い端末では、ファイルとディレクトリの冒頭が一覧の横に表示され、<kbd>Tab</kbd> で複数のファイルに印を付けます。<code>[plugins.fzf] native = true</code> は、<code>fzf</code> があってもこの一覧を使います。</li>
+  <li><kbd>Ctrl+G</kbd> は、すべてのコマンドと現在のディレクトリで実行したコマンドを切り替えます。ディレクトリ履歴が有効な間、プロンプトに <code>local</code> と表示されます。</li>
+  <li><code>history [n]</code> は直近の <var>n</var> 件を、番号、開始時刻、所要時間、失敗した場合は終了コードとともに出力します。<code>-t '%H:%M'</code> は時刻の書式を変えます
+  (<code>-t ''</code> は省きます)。<code>history -d N</code> は <var>N</var> 番の項目を削除し (ほかの番号はそのまま)、<code>history -c</code> はすべて削除します。</li>
+</ul>
+<p>秘密情報を含む行は保存されません: <code>TOKEN=</code>、<code>PASSWORD=</code>
+など、AWS と GitHub のキー、<code>Authorization:</code> ヘッダー、
+<code>--password</code> です。<code>[history] ignore</code> で独自の正規表現を追加できます。空白で始まる行も保存されません。</p>
+<p>各タブは、自分のコマンドと、開く前のコマンドを、閉じるまで参照します。
+<code>[history] share = true</code> にすると、各タブのコマンドがほかのタブにもすぐに反映されます。</p>
+<p>引用符の外の <code>!</code> は以前のコマンドを再利用します。展開後の行は実行前に表示され、履歴にはそれが残ります。</p>
+<pre><code>sudo !!       # the last command again, with sudo
+cd !$         # the last word of the last command
+!git          # the last command starting with "git"
+!?build?      # the last command containing "build"
+!42  !-2      # entry 42 of fc -l, the one before the last
+echo !!:1     # one word of an event; also :$, :^ and :*</code></pre>
+
+<h2 id="jumping-around-with-z"><code>z</code> で移動する</h2>
+<p>すべての <code>cd</code> は記録されます。<code>z</code> は、入力した数文字に一致する、最もよく使い最近使ったディレクトリに移動します。</p>
+<pre><code>z hz          # ~/projects/hzksh
+z proj src    # a path with "proj" then "src"; the last term matches the last part
+z -l rust     # list matches with their scores
+z -e hz       # print the best match, stay here
+z -x          # forget the current directory
+z -c src      # only directories below the current one
+z -           # back to the previous directory
+z some/dir    # a path that exists is just cd'd to</code></pre>
+<p><kbd>Alt+←</kbd> と <kbd>Alt+→</kbd> は訪れたディレクトリを前後にたどり、
+<kbd>Alt+↑</kbd> は親ディレクトリに移動します。</p>
+<p>プロンプトでは、ディレクトリ名だけを入力するとそこに移動します (<code>shopt -u
+autocd</code> で無効にできます)。スクリプトや <code>-c</code> では、bash と同じく状態 126 のエラーになります (スクリプトで <code>shopt -s autocd</code> した場合を除きます)。
+<code>...</code> は 2 階層上、<code>....</code> は 3 階層上、
+<code>-</code> は前のディレクトリに戻ります。<code>take dir</code> はディレクトリを作って移動します。<code>take URL.git</code> はリポジトリをクローンしてそこに入り、
+<code>take URL.tar.gz</code> (または <code>.zip</code>) はアーカイブをダウンロードして展開します。プロンプトで、存在しないディレクトリに <code>cd</code> すると、近い名前を提案します (<code>cd /usr/shrae</code> → <code>/usr/share? [Y/n]</code>)。近いものがなければ、<code>z</code> が知っているその名前の最適なディレクトリを提案します (どこからでも <code>cd hzksh</code> → <code>~/projects/hzksh? [Y/n]</code>)。
+<code>cd notes.txt</code> は、ファイルがあるディレクトリに移動します (プロンプトのみ。スクリプトではエラー)。
+<code>config.toml</code> の <code>[cd] list = true</code> は、入ったディレクトリを毎回一覧表示し (最大 <code>list_lines</code> 行)、<code>restore = true</code> は新しいシェルを最後に使ったディレクトリで開きます。
+<code>[session] restore = true</code> はさらに、新しい端末を前回の場所で、その <code>pushd</code> スタックとともに開きます (なくなったフォルダは除きます)。
+Windows Terminal の各タブ、tmux のペイン、kitty のウィンドウは、端末が付ける ID
+(<code>WT_SESSION</code>、<code>TMUX_PANE</code>、<code>KITTY_WINDOW_ID</code>) でそれぞれの場所を保持します。ID がない場合や初めて見るタブは、直前の端末の場所になります。移動するのはホームディレクトリで起動したシェルだけなので、フォルダで開いた分割ペインはそこに留まります。場所は自分だけが読める
+<code>~/.local/state/hzksh/session</code> に保存されます。既定では無効です。</p>
+
+<h2 id="marks">印</h2>
+<p>印は、よく戻るディレクトリの名前です。</p>
+<pre><code>mark api                       # this directory is now @api
+mark                           # named after the directory
+cd @api                        # from anywhere
+cd @api/src/routes             # inside it
+marks                          # list them; a directory that is gone says so
+unmark api</code></pre>
+<p><code>cd @</code> の後の Tab は、印とそのディレクトリを候補に出します。現在のディレクトリに本当に <code>@api</code> という名前のディレクトリがあれば、そちらが優先されます。印は <code>~/.local/share/hzksh/marks.toml</code> に保存されます。ディレクトリに入るたびに一覧表示するには、<code>[cd]</code> の下で <code>list = true</code> を指定します。</p>
+<p>端末では、<code>marks</code> は名前と <code>(missing)</code> の注記をテーマの色で表示します。<code>dirs</code>、<code>pushd</code>、<code>popd</code> は現在のディレクトリを目立たせ、<code>dirs -v</code> は番号を薄く表示します。パイプやファイルへの出力、
+<code>NO_COLOR</code> が設定されている場合は、色なしで出力します。</p>
+
+<h3 id="scratch">作業用フォルダと上への移動</h3>
+<pre><code>scratch                        # a new empty folder, and you are in it
+scratch list                   # the ones there are, newest first
+scratch keep                   # worth keeping: moved to ~/scratch/&lt;name&gt;
+scratch keep ~/projects/demo   # or to a place of your choosing
+up                             # one folder up
+up 3                           # three up
+up src                         # up to the nearest folder above named src</code></pre>
+<p><code>scratch</code> は <code>~/.cache/hzksh/scratch/2026-12-26-1</code>
+(日付とその日の連番。<code>$XDG_CACHE_HOME</code> が設定されていればそこ) を作って移動します。<code>scratch list</code> はそれぞれのサイズと最終変更日時を表示し、端末では
+Enter でそこに移動します。<code>scratch keep</code> は、その中 (またはその中のフォルダ) で実行すると、残す場所に移動し、そのまま中に留まります。7 日間触れていないものは、サイズに関係なく <code>hzksh clean</code> に表示されます。<code>up</code> の後の Tab は、上位フォルダの名前を近い順に候補に出します。</p>
+
+<h2 id="builtins">組み込みコマンド</h2>
+<p>{{builtins}}</p>
+<p><a href="reference.html">組み込みコマンドリファレンス</a>には、それぞれの使い方、働き、例があります。プロンプトでは <code>help name</code> が同じものを表示します。</p>
+<p>プラグインはさらに <code>z</code>、<code>extract</code>、
+<code>history</code>、<code>nvm</code> などを追加します。<code>type name</code> は名前が何を実行するかを示し、<code>declare -f name</code> は関数の定義を出力します。端末では、<code>type</code>、<code>declare -f</code>、<code>alias</code> は関数の本体とエイリアスの値をコマンドラインと同じように色付けします (<code>'</code> を含むエイリアスは色なし)。パイプやファイルへの出力、<code>NO_COLOR</code> の場合は色なしなので、
+<code>declare -f name > file</code> はそのまま読み戻せます。
+<code>explain</code> と <code>snip list</code> も同じ規則で、行とテンプレートに色を付け、説明と <code>(.hzksh.toml)</code> は薄く表示します。</p>
+<h3>PATH と変数</h3>
+<pre><code>path add ~/bin ~/.cargo/bin   # to the front; one already there moves, never twice
+path add -a /opt/tools/bin    # to the end
+path rm ~/old/bin
+path list                     # marks (missing) and (again)
+path clean                    # drops missing and repeated directories
+vared PATH                    # edit a value in the line editor
+envs                          # the exported variables in a list, secrets masked
+env diff                      # exported variables added (+), changed (~), removed (-) since the shell started</code></pre>
+<p><code>path add</code> は同じディレクトリを 2 回書かないので、<code>~/.hzkshrc</code> を再読み込みしても <code>$PATH</code> は変わりません。<code>env diff</code> の変更された
+<code>*PATH</code> は、追加・削除されたディレクトリだけを表示します。端末ではどちらもテーマの色を使います。<code>path list</code> は存在しない項目と空の項目をエラーとして示し、重複は灰色にします。<code>env diff</code> は追加、変更、削除を区別します。パイプやファイルへの出力、<code>NO_COLOR</code> の場合は色なしです。</p>
+<p><code>envs</code> はエクスポートされた各変数を、値を横に、値全体
+(<code>PATH</code> は 1 行に 1 フォルダ) を右側に表示します。履歴に残さないのと同じパターンで秘密情報に見える値 (<code>*_TOKEN</code>、<code>*_PASSWORD</code>、
+<code>ghp_…</code>、<code>AKIA…</code>) は <code>••••••</code> と表示します。Enter は
+<code>vared</code> で変数を編集し、Alt+C は実際の値をコピーし、Del は削除します。
+<code>envs | grep AWS</code> は、同じようにマスクした一覧を出力します。</p>
+<p>通常のシェル変数が設定されています: <code>$RANDOM</code> と
+<code>$SRANDOM</code>、<code>$SECONDS</code>、<code>$PPID</code>、
+<code>$LINENO</code>、<code>$EPOCHSECONDS</code>、<code>$UID</code>、
+<code>$HOSTNAME</code>、<code>$HOSTTYPE</code>、<code>$OSTYPE</code>、
+<code>$COLUMNS</code>、<code>$LINES</code>。<code>$BASHPID</code> はコマンドを実行しているプロセスで、サブシェルでは <code>$$</code> と異なります。</p>
+
+<p>Tab はほかの場面にも対応しています。<code>chmod &lt;Tab&gt;</code> はよく使うモード
+(<code>+x</code>、<code>644</code>、<code>755</code>…) をそれぞれの意味とともに候補に出します。補完スクリプトが説明なしで並べる短いオプション (<code>tar -c -t
+-x</code>) には、man ページや <code>--help</code> の説明が付きます。<code>=</code> の後はオプションの値を候補に出します (<code>ls --color=</code> は <code>always</code>、
+<code>auto</code>、<code>never</code>)。何も一致しない場合、メニューはお使いの言語でその旨を表示します。</p>
+
+<h2 id="repeat-retry-time-record">繰り返し、再試行、計測、記録</h2>
+<p>それぞれ、行の残りをコマンドとして受け取るか、パイプを含むシェルコードを引用符で囲んだ
+1 つの文字列として受け取ります: <code>every 2s 'ps aux | grep node'</code>。Ctrl+C で停止します。</p>
+<ul>
+  <li><code>every 2s df -h</code> は画面を消して 2 秒ごとにコマンドを実行し、前回から変わった行を反転表示します。<code>-n 5</code> は 5 回で止めます。時間は <code>500ms</code>、
+  <code>2s</code>、<code>1m</code>、または数字だけの秒数です。</li>
+  <li><code>retry curl -f https://api.example/health</code> は成功するまで、最大 5 回、
+  1 秒、2 秒、4 秒…と最長 1 分まで間隔を空けて実行します。<code>-n 10</code> と
+  <code>-d 500ms</code> で両方を変えます。終了状態は最後の実行のものです。</li>
+  <li><code>bench cargo check</code> は出力を捨てて 10 回実行し、平均、偏差、最小、最大を表示します。<code>-n 50</code> は実行回数、<code>-w 2</code> は数えないウォームアップの回数です。</li>
+  <li><code>hzksh record</code> は、画面を <code>hzksh-DATE.cast</code> (または指定したファイル) に、<code>exit</code> するまで保存するシェルを開きます。端末プレーヤーで再生できる asciicast v2 形式です。</li>
+</ul>
+
+<h2 id="present">画面の共有</h2>
+<p><code>present</code> (または <code>hzksh present</code>) は、デモや通話の前にプレゼンモードを有効にします。</p>
+<ul>
+  <li>プロンプトは最後のフォルダ (<code>…/app</code>) だけを表示し、ユーザー、ホスト、パスの先頭は出しません。ウィンドウのタイトルも同様です。</li>
+  <li>履歴の候補は表示されないので、以前実行したものが入力中に現れることはありません。</li>
+  <li><code>env</code> と <code>export -p</code> は、秘密情報に見える値
+  (トークン、パスワード、キー) を、<code>envs</code> が常にするように
+  <code>••••••</code> でマスクします。</li>
+  <li>実行した行は履歴ファイルに保存されません。</li>
+</ul>
+<p>プロンプトの先頭の小さな <code>● present</code> が、有効であることを示します。
+<code>present off</code> で終了します。hzksh の外で実行すると、<code>hzksh present</code> はこのモードで始まるシェルを開きます。<code>hzksh record</code> で記録している間、自動的に有効にするには次のようにします。</p>
+<pre><code>[present]
+auto = true</code></pre>
+
+<h2 id="questions-before-accidents">事故の前の確認</h2>
+<p>プロンプトでは、事故のように見える行は先に確認し、<code>y</code> と答えた場合だけ実行します。</p>
+<ul>
+  <li><code>/</code>、<code>~</code>、<code>$HOME</code>、<code>.</code>、<code>..</code>、またはホームや <code>/</code> での <code>*</code> に対する <code>rm -rf</code>。</li>
+  <li><code>main</code> や <code>master</code> への <code>git push --force</code>
+  (または <code>-f</code>、<code>+ref</code>)。<code>--force-with-lease</code> では尋ねません。</li>
+  <li>コンテキストやワークスペース名に <code>prod</code> がある場合の、何かを変更する
+  <code>kubectl</code> と <code>helm</code> コマンド、および
+  <code>terraform apply</code>/<code>destroy</code>。そのとき <code>kube</code> と
+  <code>terraform</code> のセグメントは赤になります。</li>
+  <li>表示されない文字 (ゼロ幅空白、書字方向のマーク) を含む行や、ラテン文字の単語に別の文字体系の文字が混じる行。たとえばキリル文字の <code>а</code> を含む、貼り付けた
+  <code>pаypal.com</code> です。</li>
+  <li><code>curl … | sh</code>: <code>v</code> はスクリプトをダウンロードして
+  <code>$PAGER</code> で開きます。その後「はい」と答えると、その同じファイルが実行されます。</li>
+  <li>git が書き込むメールアドレスが、有効なプロファイルや、このフォルダの
+  <code>[git] identity</code> ルールが期待するものと違う場合の <code>git commit</code>
+  (<a href="projects.html#profiles">環境プロファイル</a>を参照)。</li>
+</ul>
+<p>スクリプトでは尋ねません。<code>config.toml</code> では次のように設定します。</p>
+<pre><code>[safety]
+enabled = true              # false: no questions
+trash = true                # rm moves files to the trash
+production = ["prod", "live"]
+branches = ["main", "master", "release"]</code></pre>
+<p><code>trash = true</code> の場合、通常の <code>rm</code> の行はファイルをデスクトップのゴミ箱
+(<code>~/.local/share/Trash</code>。ファイルマネージャーから見えます) に移動します。
+<code>trash list</code> は中身を表示し、<code>trash restore
+NAME</code> はファイルを (名前か元のパスで) 戻し、<code>trash
+empty</code> はすべてを完全に削除します。<code>command rm</code> は本当に削除し、
+<code>rm -i</code> も同様です。</p>
+
+<h2 id="undo">ファイル操作を元に戻す</h2>
+<p><code>undo</code> は、プロンプトで最後に入力した <code>mv</code>、<code>rm</code>、
+<code>mkdir</code>、<code>chmod</code>、<code>chown</code>/<code>chgrp</code>、
+<code>cp</code> を元に戻します。移動したファイルは元の名前に戻り (置き換えられたファイルも戻ります)、削除したファイルはモードと時刻とともに戻り、新しい空のフォルダは削除され、モードや所有者は元に戻り、<code>cp</code> が上書きしたファイルは以前の内容に戻ります。<code>undo list</code> は直近 20 件を、フォルダと時刻とともに表示します。</p>
+<p><a href="tools.html#replace"><code>replace</code></a> がプロンプトで書き換えたファイルも、同じように戻せます。</p>
+<p>これらのプログラムが始まる前に、シェルは何が変わるかを記録し、削除や上書きされる各ファイルのコピーを保持します。実際に変わったものだけが保存されます。保証できることしかしません。知らないオプション付きのコマンド (<code>mv -t</code>、<code>cp -l</code>)、
+<code>-R</code>、中にファイルがあるフォルダの <code>rm -r</code>、<code>max_size</code> の
+10 分の 1 を超えるファイル、<code>sudo</code> を通した行は記録せず、コマンドの後に変更されたファイルは、理由を示してそのままにします。スクリプトと rc ファイルは記録しません。</p>
+<pre><code>[undo]
+enabled = true
+max_size = "500MB"          # copies kept under ~/.local/share/hzksh/undo, 7 days</code></pre>
+<p><code>bak nginx.conf</code> はファイル (またはフォルダ) を
+<code>nginx.conf.20261226-103000.bak</code> にコピーします。<code>bak -r nginx.conf</code> は最新のコピーを戻し、<code>undo</code> でそれも取り消せます。置き換えられるフォルダは、先にゴミ箱に移動します。</p>
+
+<h3 id="rename">多数のファイルの名前を変える</h3>
+<p><code>rename 's/IMG_/photo-/' *.jpg</code> は式で名前を変えます
+(<code>g</code> はすべての一致、<code>i</code> は大文字小文字を無視、<code>\1</code> や
+<code>$1</code> はグループ、<code>&amp;</code> は一致した部分)。<code>rename -e</code> は名前を <code>$VISUAL</code> か <code>$EDITOR</code> で 1 行に 1 つ開きます (ファイルを指定しなければ現在のフォルダのもの)。どちらも各 <code>old → new</code> を表示して確認します
+(<code>-y</code> は確認せず、<code>-n</code> は表示だけ)。変わるのは各パスの最後の部分だけです。2 つの名前が 1 つになる場合や、新しい名前がすでに使われている場合は、何も移動する前に中止します。<code>a → b</code> と <code>b → a</code> のような循環は、一時的な名前を経由します。<code>undo</code> はすべての元の名前を一度に戻します。</p>
+<p><code>rename FROM TO FILE…</code> のようなほかの使い方は、システムの
+<code>rename</code> プログラムを実行します。<code>command -p rename</code> と
+<code>/usr/bin/rename</code> は常にそれを実行します。</p>
+
+<h2 id="output">直前のコマンドの出力</h2>
+<p><code>[terminal]</code> の下で <code>keep_output = true</code> にすると、シェルは直近 5 つのコマンド行の出力を保持します (それぞれ末尾の最大 128 KB)。<code>out</code> は最後のものを色なしのプレーンテキストで出力するので、ビルドを再実行せずに
+<code>out | grep error</code> が使えます。<code>out 2</code> はその 1 つ前です。
+<kbd>Alt+O</kbd> は最後の出力をコピーします。</p>
+<p>出力は専用の pty を通るので、プログラムには端末に見えます。色、列数、
+<code>[ -t 1 ]</code> は以前と同じように動き、キー、<kbd>Ctrl+C</kbd>、<kbd>Ctrl+Z</kbd> は直接プログラムに届きます。全画面に切り替えるプログラム (エディター、ページャー、
+<code>top</code>) は保持せず、よく使うもの (<code>vim</code>、<code>less</code>、
+<code>htop</code>、<code>ssh</code>、<code>tmux</code>…) は pty をまったく使わずに実行します。<code>keep_output_skip = ["mytui"]</code> で追加できます。</p>
+
+<h2 id="hints">エラー後のヒント</h2>
+<p>次にすることが明らかなエラーの後には、薄い色の 1 行でそれを示します。</p>
+<ul>
+  <li>すでに使われているポート: <code>port 3000</code> で何が使っているかを表示します。</li>
+  <li><code>Permission denied</code>: <kbd>Esc</kbd> <kbd>Esc</kbd> で行の先頭に
+  <code>sudo</code> を付けます。</li>
+  <li>リモートに新しいコミットがあって拒否された <code>git push</code>:
+  <code>git pull --rebase</code>。</li>
+  <li>ディスクが満杯: 空き容量と大きいフォルダを表示するコマンド。</li>
+  <li>ここにはない別のシステムのコマンド (<code>brew</code>、
+  <code>winget</code>、<code>pbcopy</code>、<code>ifconfig</code>、
+  <code>cls</code>…): ここで同じことをするもの。たとえば
+  <code>brew install ripgrep</code> には <code>sudo apt install
+  ripgrep</code> です。</li>
+</ul>
+<p>最後のものだけはコマンドから判断できます。ほかはエラー文を読むため、
+<code>keep_output = true</code> (上記) が必要です。各ヒントは最大 3 回表示され、
+<code>[ui] hints = false</code> はすべて無効にします。</p>
+
+<h2 id="notifications-for-long-commands">長いコマンドの通知</h2>
+<p>同じディレクトリで以前に実行したコマンドは、実行中にタブのタイトルに
+<code>make test ~3m10s</code> のようにいつもの所要時間を表示します。これは履歴にある直近の成功した実行の中央値です。その 2 倍以上かかって終わると、プロンプトの所要時間がそれを示します: <code>40s (usually ~12s)</code>。</p>
+<p>コマンドが 30&nbsp;秒以上実行されると、<code>bgnotify</code> プラグインは終了時に、コマンドとともに <em>Finished in 1m 2s</em> または
+<em>Failed (status 2) after 1m 2s</em> というデスクトップ通知を送ります。WSL では
+Windows の通知を表示し、それ以外では <code>notify-send</code> を使い、なければ端末の通知エスケープを使います。エディター、ページャー、<code>ssh</code> など、中で作業するプログラムは対象外です。</p>
+<pre><code>[plugins.bgnotify]
+threshold = 60              # seconds
+ignore = ["vim", "ssh"]     # replaces the built-in list
+method = "terminal"         # auto, notify-send, windows or terminal</code></pre>
+
+<h2 id="tips">1 日 1 つのヒント</h2>
+<p>履歴にある程度の使用記録がたまると、毎日最初のプロンプトで、履歴から見て使ったことのないシェルの機能を、薄い色の 1 行で紹介します。<code>cd</code> をよく入力する人には
+<code>z</code>、<code>docker</code> を使う人には <code>dsh</code>、
+<kbd>Alt+P</kbd> のようなキーなどです。同じヒントは 2 回表示しません。
+<code>hzksh tips</code> はすべてを一覧表示し (表示済みは <code>✓</code>)、
+<code>[ui] tips = false</code> で無効にします。</p>

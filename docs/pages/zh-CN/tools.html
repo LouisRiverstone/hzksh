@@ -1,0 +1,428 @@
+<h1>工具</h1>
+
+<p>这些命令用于原本需要脚本或其他程序的工作：git 选择器、一次运行多项任务或在文件变化时重新运行、共享文件夹、图片、JSON、编码和时间戳、提醒和端口。</p>
+
+<h2 id="git">带选择器的 Git</h2>
+<p>一些 git 别名在不带参数时打开一个列表，旁边带预览：</p>
+<ul>
+  <li><code>gsw</code> 选择一个分支（最新的在前，每个带最后一次提交）并切换过去。</li>
+  <li><code>glog</code> 选择一个提交，显示它并复制其哈希。</li>
+  <li><code>gstash</code> 选择一个 stash，并提供应用、弹出、查看或删除。</li>
+  <li><code>gadd</code> 选择要暂存的文件，<code>grestore</code> 选择要丢弃改动的文件（会先询问），列表旁显示每个文件的 diff；<kbd>Tab</kbd> 可标记多个。</li>
+  <li><code>gfixup</code> 选择已暂存改动所属的提交，然后执行 <code>git commit --fixup</code> 和 autosquash rebase，如果该提交已推送会先询问。</li>
+  <li><code>gconf</code> 列出合并、rebase、cherry-pick 或 revert 留下冲突的文件，列表旁显示每个文件的 <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code> &hellip; <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code> 部分及其行号。<kbd>Enter</kbd> 在 <code>$VISUAL</code> 或 <code>$EDITOR</code> 中于第一个标记处打开文件；<kbd>Alt</kbd>+<kbd>O</kbd> 在其中每处冲突保留我方，<kbd>Alt</kbd>+<kbd>T</kbd> 保留对方，git 自行合并的部分保持不变。没有标记的文件在询问后用 <code>git add</code> 暂存，全部处理完后会说明如何继续：<code>git merge --continue</code>、<code>git rebase --continue</code>、<code>git cherry-pick --continue</code> 或 <code>git revert --continue</code>。在 rebase 期间，按 git 的命名，我方是被 rebase 到的分支。</li>
+  <li><code>gwt</code> 列出仓库的 worktree，每个带分支、是否有改动和最后一次提交，列表旁显示其状态和最近的提交。<kbd>Enter</kbd> 进入其中一个；<kbd>Alt</kbd>+<kbd>N</kbd> 选择一个尚未检出的分支，在仓库旁的文件夹中为它创建 worktree（<code>app</code> 旁的 <code>feat/x</code> 对应 <code>app-feat-x</code>）并进入；<kbd>Del</kbd> 在询问后删除一个，绝不删除主 worktree 和有未提交改动的。在链接的 worktree 中，提示符的 git 段在分支后显示文件夹名称。</li>
+  <li><code>gbisect GOOD BAD -- COMMAND</code> 像 <code>git bisect run</code> 一样查找 GOOD 与 BAD 之间造成问题的提交：在检出的每个提交上运行 COMMAND（状态 0 表示好，125 跳过该提交，其他表示坏），每一步说明大约还剩多少。它停在第一个坏提交上并显示其 diff。不带 <code>-- COMMAND</code> 时，每一步询问该提交是否正常。无论发生什么（包括 Ctrl+C），最后都执行 <code>git bisect reset</code>，回到开始时的分支；有未提交改动或另一个 bisect 正在进行时不会开始。</li>
+  <li><code>gblame FILE</code> 列出文件的每一行及其行号、最后修改它的提交、作者和日期，列表旁显示该提交的 diff。<kbd>Enter</kbd> 显示该提交之前的文件（其父提交的 blame，用当时的文件名），以便继续向前追溯；<kbd>Alt</kbd>+<kbd>C</kbd> 复制哈希。尚未提交的行会注明。带选项或通过管道时运行 <code>git blame</code>。</li>
+</ul>
+<p>带参数时它们运行 <code>git switch</code>、<code>git log --oneline --decorate --graph</code>、<code>git stash</code>、<code>git add</code>、<code>git restore</code>、<code>git commit --fixup</code> 和 <code>git worktree</code>。</p>
+
+<p><code>standup</code> 则是另一个方向：<a
+href="projects.html#standup">你提交了什么</a>，范围是上一个工作日以来、你的所有仓库。</p>
+
+<h2 id="new">从模板新建文件</h2>
+<p><code>new deploy.sh</code> 创建带 <code>#!/bin/sh</code> 和
+<code>set -eu</code> 的文件并使其可运行；<code>new main.rs</code>、
+<code>new index.html</code>、<code>new Dockerfile</code>、
+<code>new .editorconfig</code> 等从相应类型的模板开始。先按完整文件名选择模板，再按扩展名；内置模板有 <code>*.sh</code>、<code>*.bash</code>、
+<code>*.py</code>、<code>*.rs</code>、<code>*.go</code>、<code>*.html</code>、
+<code>Dockerfile</code>、<code>Makefile</code>、<code>.editorconfig</code> 和
+<code>.gitignore</code>（<code>new --list</code> 会列出它们）。以
+<code>#!</code> 开头的模板会让文件可执行，其中的
+<code>&#123;&#123;name}}</code> 变为不含扩展名的文件名。</p>
+<p><code>~/.config/hzksh/templates/</code> 中的文件按同样的名称添加模板或替换内置模板：<code>templates/sh</code> 用于所有
+<code>.sh</code>，<code>templates/Dockerfile</code> 用于同名文件，
+<code>templates/txt</code> 用于没有模板的类型。<code>new</code> 从不覆盖：已存在的文件保持原样，并给出说明。没有模板的文件为空文件。路径上的文件夹会一并创建。</p>
+
+<h2 id="each">对多个条目运行命令</h2>
+<p><code>each -j4 'cwebp {} -o {.}.webp' *.png</code> 对每个条目运行一次命令，同时四个（不带 <code>-j</code> 时等于 CPU 数量）。不给条目时，从标准输入每行读取一个：
+<code>git ls-files '*.md' | each 'markdownlint {}'</code>。命令中，
+<code>{}</code> 是条目，<code>{.}</code> 是去掉扩展名的条目，
+<code>{/}</code> 是不含文件夹的名称，<code>{//}</code> 是其文件夹，每个都按 shell 规则加引号；都没有时条目放在末尾。每次运行的输出单独保存，结束时整段打印，所以各行不会混在一起。在终端上有一行显示进度（<code>37/120, 2
+failed</code>）；最后列出失败项及各自的退出状态，
+<code>each</code> 返回 1。<kbd>Ctrl+C</kbd> 停止所有运行。</p>
+
+<h2 id="onchange">文件变化时重新运行</h2>
+<p><code>onchange 'src/**/*.rs' -- cargo test</code> 运行命令，之后每当受监视的文件变化时再次运行，直到 <kbd>Ctrl+C</kbd>。不给模式时监视当前文件夹下的每个文件；git 忽略的文件，以及 <code>.git</code>、<code>node_modules</code> 和
+<code>target</code> 从不监视。它等保存停止，清屏（<code>--no-clear</code> 保留屏幕），指出变化的文件，每次运行以
+<code>✓ 3s</code> 或 <code>✗ exit 101 after 3s</code> 结束。命令仍在运行时发生变化，会停止它及其启动的所有进程并重新运行。文件是定期比较的，而不是依靠文件系统事件，所以在 WSL 下的 <code>/mnt/c</code> 和 macOS 上也可用；两次检查之间的间隔随目录树大小增长。向受监视文件夹写入的命令会再次触发自己：把模式指向别处，或把该文件加入 <code>.gitignore</code>。</p>
+
+<h2 id="serve">在网络上共享文件夹</h2>
+<p><code>serve</code> 通过 HTTP 提供当前文件夹，直到
+<kbd>Ctrl+C</kbd>（<code>serve dist</code> 提供另一个），使用 8000 端口或下一个空闲端口（<code>--port 3000</code> 指定）。它打印本机地址、网络地址及其二维码，同一 Wi-Fi 下的手机用相机即可打开。文件夹返回其
+<code>index.html</code>，或内容列表。它只读，从不显示该文件夹之外的内容，并记录每个请求。网络中的任何人都能读取它提供的内容；
+<code>--local</code> 只响应本机。在默认 NAT 网络的 WSL 下，网络地址是虚拟机的地址，其他设备无法访问；<code>.wslconfig</code> 中的
+<code>networkingMode=mirrored</code> 共享 Windows 的地址。<code>qr TEXT</code>
+绘制任意文本的二维码。</p>
+
+<h2 id="http">快速 HTTP 请求</h2>
+<p><code>http :3000/api</code> 用已安装的 <code>curl</code> 请求
+<code>http://localhost:3000/api</code>；没有协议的 URL 会加上
+<code>http://</code>。URL 之后，<code>name=text</code> 和
+<code>name:=json</code> 填充 JSON 请求体（<code>http POST :3000/users
+name=ana age:=30 admin:=true</code> 发送
+<code>{"name":"ana","age":30,"admin":true}</code>），<code>name==value</code>
+添加到查询字符串，<code>Header:value</code> 设置请求头。有请求体且未指定方法时为 <code>POST</code>，否则为
+<code>GET</code>。</p>
+<p>在终端上，状态行按类别上色，然后是响应头和响应体，JSON 会缩进并上色。通过管道时只输出原样的响应体（<code>http :3000/api | json .items</code>）。
+4xx 或 5xx 响应使状态为 1。<code>http --last</code> 再次发送本 shell 的上一个请求，包括请求头。</p>
+<p>带 <code>Authorization</code> 或 <code>Cookie</code> 请求头，或名称像
+token、key、secret 或 password 的请求头的行不进入历史记录，之后任何含有该值的行也是如此。请求头和请求体通过标准输入传给 curl，所以不会出现在进程列表中。遇到它不认识的选项（<code>http --form ...</code>）时，改为运行
+<code>PATH</code> 中安装的 <code>http</code> 程序。</p>
+
+<h2 id="pictures">终端中的图片</h2>
+<p><code>imgcat photo.png</code> 在终端中绘制 PNG 或 JPEG，适应终端宽度（<code>--width 40</code> 使用更少列）。它使用终端支持的协议：kitty 协议（kitty、Ghostty）、iTerm2 的协议（iTerm2、WezTerm）或
+sixel（Windows Terminal 1.22 及以上、foot、xterm、mlterm，在没有其他线索时向终端询问）。在 tmux 内、通过管道或不支持任何协议的终端中，每张图片显示为一行：
+<code>[image 800×600, PNG, 120 KB]</code>；GIF、WebP 和 BMP 也显示这一行。
+<code>HZKSH_IMAGES=kitty</code>、<code>iterm</code>、<code>sixel</code> 或
+<code>off</code> 可手动指定。</p>
+<p>在 shell 自带的文件列表中（<kbd>Ctrl+T</kbd>，没有 <code>fzf</code> 时，终端宽度 100 列及以上），预览以同样方式绘制选中的图片；安装了
+<code>pdftoppm</code> 时还会绘制 PDF 的第一页。</p>
+
+<h2 id="pull-and-merge-requests">Pull request 和 merge request</h2>
+<p><code>gpr</code> 列出仓库中打开的 pull request 及其检查状态，列表旁显示选中项的 diff。Enter 检出它；Alt+O 在浏览器中打开。<code>gpr 12</code> 直接检出 #12，通过管道时 <code>gpr</code> 打印列表。GitHub 使用
+<code>gh</code>，GitLab 使用 <code>glab</code>，按 <code>origin</code> 远程选择，所以必须安装并登录其中之一。</p>
+<p><code>pr</code> 提示符段（添加到 <code>[prompt] left</code> 或
+<code>right</code>）显示当前分支请求的编号及其状态：已批准、CI 失败、草稿、已合并或已关闭（打开且等待中时只显示编号）。它在后台查询并在
+<code>~/.cache/hzksh/pr</code> 中保留五分钟，所以提示符从不等待网络；没有
+<code>gh</code> 或 <code>glab</code>，或未登录时不显示。</p>
+
+
+<h2 id="json-and-tables">JSON 与表格</h2>
+<p><code>json</code> 从文件或标准输入的 JSON 文档中取值，无需其他程序：</p>
+<pre><code>json .items[0].name data.json      # "first"
+curl -s api | json -r .items[].id  # every id, as plain text
+json keys package.json             # the keys, one per line
+json length &lt; list.json           # how many items</code></pre>
+<p>路径写法：<code>.a.b</code>、<code>[0]</code>、<code>[-1]</code> 表示最后一项、<code>[]</code> 表示每一项，带空格的键用 <code>.["a key"]</code>。取不到任何内容的路径打印 <code>null</code> 并以 1 退出，所以
+<code>if json .error reply.json; then</code> 可用。输出按主题上色；
+<code>-c</code> 打印在一行上。</p>
+<p><code>table</code> 对齐各列：按空格分隔的词（<code>ps -o pid,comm | table</code>）、用 <code>-s ,</code> 的 CSV（带引号字段保持完整），或 JSON（对象数组中每个键对应一列）。数字列右对齐；
+<code>--no-header</code> 让第一行不上色。</p>
+
+<h2 id="highlighting-output">高亮输出</h2>
+<p><code>cmd | hl error warn 'id=\d+'</code> 用主题颜色标出匹配每个模式的内容，两个模式匹配同一文字时用第一个模式的颜色。模式是正则表达式；不含大写字母的忽略大小写，带分组的只给分组上色：<code>hl 'user=(\w+)'</code>。
+<code>hl -l</code> 给日志级别（<code>ERROR</code>、<code>WARN</code>、
+<code>INFO</code>、<code>DEBUG</code>，以及小写的 <code>level=warn</code> 或
+<code>[info]</code>）和日期时间上色。每行一到就输出，所以
+<code>tail -f app.log | hl -l</code> 可用。颜色只在没有
+<code>NO_COLOR</code> 的终端上使用；<code>--color</code> 为
+<code>less -R</code> 保留颜色。</p>
+
+<h2 id="freq">统计重复行</h2>
+<p><code>cmd | freq</code> 统计输入中相同的行，按出现频率从高到低列出，次数相同时按出现顺序：
+<code>history | freq</code>、<code>git log --format=%an | freq</code>。
+<code>-n 10</code> 只显示前十个，空行不计。在终端上，每行带次数、以主题颜色相对最高频行绘制的条形和占总数的比例；通过管道或设置了
+<code>NO_COLOR</code> 时为 <code>count&lt;TAB&gt;line</code>。没有可计数内容时以 1 退出；用 <code>freq &lt; file</code> 读取文件。</p>
+
+<h2 id="nums">汇总数字</h2>
+<p><code>cmd | nums</code> 每行读取一个数字（第一个字段），显示个数、总和、最小值、最大值、平均值、中位数、p90、p99 和标准差：
+<code>du -sk * | nums</code>、<code>awk '{print $NF}' access.log | nums</code>。在终端上数值对齐，随后是以主题颜色绘制的从最小到最大的直方图；通过管道或设置了 <code>NO_COLOR</code> 时为 <code>name&lt;TAB&gt;value</code>。不含数字的行（小数逗号不算）会跳过，并警告跳过了多少行。没有任何行含数字时以 1 退出；用 <code>nums &lt; file</code> 读取文件。</p>
+
+<h2 id="rx">试验正则表达式</h2>
+<p><code>rx PATTERN TEXT</code>（或对每行用 <code>cmd | rx PATTERN</code>）用与 <code>[[ =~ ]]</code> 和 <code>hl</code> 相同的引擎试验模式。每个匹配的行以主题颜色标出匹配部分，每个分组一种颜色，下面给出匹配位置（按字符，从 0
+起）和按编号与名称列出的每个分组；<code>-</code> 表示未参与匹配的分组：</p>
+<pre><code>$ rx '(?&lt;year&gt;\d{4})-(\d\d)' 'on 2026-12'
+on 2026-12
+  [3..10] "2026-12"
+    1 year "2026"
+    2 "12"</code></pre>
+<p><code>-g</code> 显示行中的每处匹配，<code>-i</code> 忽略大小写，
+<code>-r '$2/${year}'</code> 追加替换后的行。无法解析的模式会指出列号，并在下方标 <code>^</code>；无匹配时以 1 退出。</p>
+
+<h2 id="conv">转换数据</h2>
+<p><code>conv config.toml -t json</code> 读取文件并以另一种格式写出相同数据：
+JSON、TOML、YAML 或 <code>.env</code>。当文件名无法说明格式或数据来自管道时，用 <code>-f</code> 指定输入格式：<code>curl -s URL | conv -f json -t toml</code>。键保持原有顺序。JSON 输出带缩进，在终端上用主题颜色。</p>
+<p>YAML 按配置文件的常见写法读取：映射、列表、普通和带引号的标量、注释、<code>|</code> 和 <code>&gt;</code>
+块以及单行的 <code>[a, b]</code> 和 <code>{a: 1}</code>。锚点、别名、标签和单个文件中的多个文档会被拒绝。无法解析的文本会指出位置：</p>
+<pre><code>$ conv deploy.yaml -t json
+hzksh: conv: deploy.yaml:12:9: anchors and aliases are not supported</code></pre>
+<p>某种格式无法表示的内容也是错误：TOML 没有 null
+（<code>conv: TOML has no null: server.proxy</code>），<code>.env</code>
+只能保存名称和简单值。读取 <code>.env</code> 遵循与
+<code>dotenv</code> 插件相同的规则。</p>
+
+<h2 id="sql">对文件执行 SQL</h2>
+<p><code>sql sales.csv 'select region, sum(total) from sales group by 1'</code>
+用 hzksh 内置的 SQLite 执行 SQL，无需安装任何东西。CSV、TSV 或
+JSON 文件会变成内存中以文件命名的表（<code>sales.csv</code> 是 <code>sales</code>，<code>2026.csv</code> 是
+<code>t_2026</code>），逐行读取：CSV 第一行是列名，看起来是数字的单元格是数字（<code>01234</code> 保持文本），空单元格是 <code>NULL</code>。第一行中
+<code>;</code> 多于 <code>,</code> 的 <code>.csv</code> 按
+<code>;</code> 分隔。JSON 可以是对象数组、包含对象数组的对象，或每行一个对象；后面出现的键会添加一列，嵌套值保持 JSON 文本供
+<code>json_extract</code> 使用。</p>
+<p>SQLite 文件（<code>.db</code>、<code>.sqlite</code> 或任何开头像它的文件）以只读方式打开：第一个是 <code>main</code>，其他以各自名称附加，CSV 和 JSON
+表可与它们联接（<code>sql app.db users.csv 'select * from users u join accounts a on
+a.email = u.email'</code>）。结果是表格，或用 <code>--json</code>
+和 <code>--csv</code> 供其他程序使用。不给查询时打开一个提示符，可用
+Tab 补全表、列和 SQL 关键字；<code>.tables</code> 列出表，
+<code>.quit</code> 或 Ctrl+D 退出。通过管道输入时，从标准输入读取查询。</p>
+
+<h2 id="cal">日历</h2>
+<p><code>cal</code> 显示本月，今天用主题的强调色标出；
+<code>cal -3</code> 加上前后各一个月，<code>cal 2027</code>
+（或 <code>cal -y</code>）显示全年，<code>cal 3 2027</code> 显示某个月。一周从你区域设置规定的那天开始，读取
+<code>LC_ALL</code>、<code>LC_TIME</code> 或 <code>LANG</code>：
+<code>pt_BR</code> 和 <code>en_US</code> 为周日，<code>de_DE</code> 和
+<code>en_GB</code> 为周一，没有地区时（<code>C.UTF-8</code>）为周日。
+<code>-m</code> 和 <code>-s</code> 指定周一或周日。月份和星期名称跟随消息语言。</p>
+<p>内置命令只在这些形式下代替系统的 <code>cal</code>。其他任何选项（<code>-j</code>、<code>-w</code>、
+<code>-n 6</code>……）以及 1753 年以前的年份（当时世界许多地区仍用儒略历）会原样交给已安装的 <code>cal</code> 程序。<code>command cal</code> 总是运行该程序。</p>
+
+<h2 id="reminders-and-commands-for-later">提醒和稍后执行的命令</h2>
+<p><code>remind 10m stretch your legs</code> 到时间在提示符处提醒，并按
+<code>[plugins.bgnotify] method</code> 指定的方式在桌面提醒（WSL 下为
+Windows 通知）。<code>later 5m make deploy</code>
+届时作为本 shell 的后台任务运行命令，所以你的函数和别名在其中可用。延迟写作
+<code>90s</code>、<code>10m</code>、
+<code>1h</code> 或 <code>2d</code>。<code>later list</code> 显示仍在等待的内容及到期时间；<code>later cancel 2</code> 取消一个。两者随 shell 结束：需要比 shell 活得更久的事情，请用 <code>at</code> 或系统定时器。</p>
+
+<h3 id="timer">定时器、番茄钟和秒表</h3>
+<p><code>timer 25m 'take a break'</code> 在后台倒计时；结束时响终端铃声，在提示符和桌面提醒（不给文字时为 "time is up"）。<code>timer list</code>
+显示运行中的定时器及剩余时间，<code>timer cancel</code>
+停止最先结束的那个（<code>timer cancel 2</code> 停止指定的）。
+<code>timer</code> 段默认在右侧，显示最近一个的剩余时间，例如
+<code>⏲ 24m</code>。<code>later list</code> 也显示定时器。</p>
+<p><code>pomodoro</code> 在后台轮流进行专注和休息，默认 25 分钟和 5 分钟（<code>pomodoro 50m/10m</code> 使用其他时长），每第四次专注后长休息：长度为三次短休息，或给出的第三个时长（<code>pomodoro 25m/5m/20m</code>）。每次切换响铃，并在提示符和桌面告知新阶段。再次运行 <code>pomodoro</code> 显示阶段和剩余时间，
+<code>pomodoro stop</code> 结束它，
+<code>pomodoro stats</code> 统计今天和本周（自周一起）完成的专注次数。
+<code>pomodoro</code> 段显示阶段和剩余时间，例如
+<code>◔ focus 18m</code>；<code>later list</code> 也显示番茄钟。</p>
+<p><code>notifs</code> 列出 shell 显示过的通知，最新的在前：定时器、提醒、
+<code>later</code> 命令（带状态）、<code>waitfor</code>、番茄钟和长命令结束（<code>bgnotify</code> 插件），每条带时间、来源和状态。Enter 再次运行产生该通知的命令；通过管道时打印它们。最近 200 条保存在
+<code>~/.local/state/hzksh/notifs</code>。</p>
+<p><code>stopwatch</code> 在一行上计时，直到按 Enter。每按一次空格记录一圈，含本圈时间和累计时间：</p>
+<pre><code>lap 1  00:42.1  (00:42.1)
+lap 2  00:38.7  (01:20.8)
+total  01:31.0</code></pre>
+
+<h2 id="waiting-for-something">等待某事发生</h2>
+<p><code>waitfor port 5432</code> 等到端口上有程序监听（<code>db:5432</code> 表示另一台主机），<code>waitfor file build/ok</code>
+等到文件出现，<code>waitfor url http://localhost:3000</code> 等到该地址以低于 400 的状态响应，<code>waitfor pid 1234</code>
+等到进程结束，<code>waitfor cmd 'pg_isready'</code> 等到命令成功。在终端上它显示已等待多久。<code>--</code> 之后的内容在事件发生时运行：
+<code>waitfor port 5432 -- npm run migrate</code>。<code>-t 60s</code> 一分钟后以状态 1 放弃。超过 10 秒的等待结束时发送桌面通知，方式与
+<code>bgnotify</code> 相同。普通的
+<code>http://</code> 地址由 shell 自己检查；
+<code>https://</code> 地址需要 <code>curl</code> 或 <code>wget</code>，没有时会说明：请改为等待端口。</p>
+
+<h2 id="services">服务</h2>
+<p><code>svc</code> 列出 systemd 的服务，包括系统的和你的（<code>systemctl --user</code>，标为 <code>user:</code>），带状态，列表旁显示日志的最后几行。Enter 显示状态，然后提供启动、停止、重启、启用、禁用和日志；只有在你不是 root 且是系统服务时才加 <code>sudo</code>。不用选择器时：
+<code>svc restart nginx.service</code>、<code>svc stop pipewire.service --user</code>、
+<code>svc logs cron.service</code> 和 <code>svc list</code>（也是
+<code>svc</code> 通过管道打印的内容）。当服务由 OpenRC 运行（Alpine）时，使用 <code>rc-status</code>、<code>rc-service</code> 和
+<code>rc-update</code>。在没有 systemd 的 WSL 下，它说明要在
+<code>/etc/wsl.conf</code> 中添加什么。</p>
+
+<h2 id="cron">计划任务</h2>
+<p><code>cron</code> 在一个选择器中列出你 crontab 的行和 systemd 的定时器（系统的和你的），最近要运行的排在前面，每项用直白的说法显示下次运行时间（<code>today 18:00</code>、
+<code>tomorrow 09:00</code>，否则为日期），定时器还显示上次运行情况和退出状态。在 crontab 行上按 Del 在询问后删除；定时器用 <code>svc</code> 关闭。
+<code>cron | grep
+backup</code> 打印列表。</p>
+<pre><code>cron add 'every day 9:00' ~/bin/backup.sh
+cron add '*/15 * * * *' 'cd ~/site &amp;&amp; git pull -q'
+cron add @hourly ~/bin/sync
+cron rm</code></pre>
+<p><code>cron add</code> 检查时间表达式，打印该行及其接下来三次运行时间，只有你回答是之后才写入（<code>-y</code> 跳过提问，供脚本使用；没有终端且没有
+<code>-y</code> 时不写入任何内容）。时间表达式可以是 cron 的五个字段、
+<code>@hourly</code>、<code>@daily</code>、<code>@weekly</code> 或
+<code>@reboot</code> 之类的名称，或几个词：<code>every day 9:00</code>、
+<code>every 15 minutes</code>、<code>every 2 hours</code>、
+<code>every monday 8:30</code>、<code>weekdays 6pm</code>，葡萄牙语写法也可以（<code>todo dia 9:00</code>、<code>a cada 15 minutos</code>）。
+<code>cron rm</code> 选择一行删除。表通过 <code>crontab</code> 读写；未安装时不写入任何内容，消息说明要安装哪个软件包。</p>
+
+<h2 id="ports-and-processes">端口和进程</h2>
+<p><code>port 3000</code> 说明谁在监听该端口：命令、pid 及其运行文件夹，并询问是否停止。<code>port 3000 --kill</code> 不询问直接停止。被其他用户进程占用的端口会注明，并给出能查出名称的命令。在 <code>kill</code> 后按 Tab 会提供你的进程，最忙的排在前面，按命令行显示并带 pid、CPU 和内存；选择一个会填入它的 pid。</p>
+<p><code>ptree</code> 以树形绘制进程，各带 CPU 和内存，像
+<code>sysinfo</code> 一样从 <code>/proc</code> 读取；内核线程不列出。
+<code>ptree node</code> 只显示名称或命令行含 <code>node</code> 的进程分支，
+<code>ptree 4242</code> 显示该 pid 的分支。在选择器中，Enter 打印 pid，Del
+停止进程，或在提问处按 <kbd>b</kbd> 停止整个分支：先发 TERM，3 秒后仍存在的发 KILL。PID 1、本 shell 以及运行本 shell 的进程从不停止。通过管道时打印每个进程的 pid、CPU、内存和命令行。</p>
+<p><code>whouses</code> 回答文件、端口或文件夹为何被占用。
+<code>whouses report.xlsx</code> 列出打开该文件的进程；
+<code>whouses 5432</code>（或 <code>:5432</code>）列出监听该端口的进程；
+<code>whouses /mnt/usb</code> 列出阻止卸载该文件夹的一切：其下打开的文件、当前目录位于其中的进程、从中运行的程序或从中映射的文件。每行带 pid、名称和占用方式（<code>fd 4</code>、<code>folder</code>、
+<code>program</code>、<code>mapped</code>）。它读取
+<code>/proc/*/fd</code> 和 <code>/proc/net</code>；其他用户的进程需要 root，当没有找到你自己的任何进程时会说明。</p>
+<p>被删除但仍被某程序打开的文件，在程序关闭它之前仍占用空间。
+<code>whouses --deleted</code> 列出这些文件，最大的在前，带进程和它们占用的磁盘总量。超过 100 MB 时 <code>disks</code> 会提到，<code>hzksh clean</code>
+在系统项下列出。</p>
+
+<h2 id="logs">系统日志</h2>
+<p><code>logs</code> 无论在哪里运行都用同一种方式搜索系统日志：systemd 运行处用 journald，否则用 <code>/var/log</code> 中的文件，例如 Alpine 或没有
+systemd 的 WSL。<code>logs nginx</code> 显示该单元的行（其在
+<code>/var/log/nginx/</code> 中的文件，或 <code>syslog</code> 或
+<code>messages</code> 中的 <code>nginx[pid]:</code> 行）；不对应任何单元的单个词是模式，所以 <code>logs timeout</code> 搜索全部。<code>-p err</code> 保留错误及更严重的级别，<code>--since 10m</code> 保留更新的内容（<code>s</code>、
+<code>m</code>、<code>h</code>、<code>d</code>），<code>-n 50</code> 最后
+50 行（不带 <code>--since</code> 时默认 200 行），单元之后的模式进一步过滤：</p>
+<pre><code>logs nginx -p warning --since 1h 'upstream|timed out'
+logs -f sshd Failed</code></pre>
+<p>行的上色方式与 <code>hl -l</code> 相同：级别和日期用各自颜色，模式用错误颜色。<code>-f</code> 持续跟踪直到 Ctrl+C，文件轮转时重新开始。</p>
+
+<h2 id="pack">归档、校验和与密码</h2>
+<p><code>pack site.tar.zst public/</code> 是 <code>extract</code> 的反向操作：名称决定格式（<code>.tar.gz</code>、
+<code>.tar.zst</code>、<code>.tar.xz</code>、<code>.tar.bz2</code>、<code>.tar</code>、
+<code>.zip</code>、<code>.7z</code>），并运行生成它的程序（<code>tar</code> 配合 <code>gzip</code>、<code>zstd</code>、<code>xz</code> 或
+<code>bzip2</code>，<code>zip</code>，<code>7z</code>）。未安装的程序会在写入任何内容前指出，已存在的归档从不覆盖。</p>
+<p><code>checksum ubuntu.iso</code> 打印 SHA-256，并与文件旁的
+<code>SHA256SUMS</code>（或 <code>ubuntu.iso.sha256</code>）比较（如果有）；
+<code>checksum ubuntu.iso 5e3b…</code> 与给出的校验和比较，其长度决定算法。
+<code>-a md5|sha1|sha256|sha512</code> 指定算法。校验和不同时状态为 1。在终端上用主题颜色显示 ✓ 或 ✗。</p>
+<p><code>uuid</code> 打印一个随机 UUID（<code>-n 5</code> 打印五个）。
+<code>genpass</code> 用系统随机源生成 24 个字符的密码（<code>-n 40</code> 指定其他长度）；<code>--words</code> 改为生成便于读出的虚构单词；<code>-c</code> 复制到剪贴板而不显示。</p>
+
+<h2 id="codec">编码、token 和时间戳</h2>
+<p><code>codec b64 'hello'</code> 按 base64 编码；<code>b64url</code>
+（URL 安全字母表，无填充）、<code>hex</code> 和 <code>url</code>
+（百分号编码）是其他格式，<code>codec -d hex 6869</code>
+解码。不给文本时读取标准输入，所以二进制文件也可以：
+<code>codec b64 &lt; key.der</code>。无需安装其他东西。不符合该格式的文本使状态为 1。</p>
+<p><code>jwt "$TOKEN"</code>（或 <code>echo "$TOKEN" | jwt</code>；开头带
+<code>Bearer</code> 也可以）把 token 的 header 和 payload 显示为彩色 JSON，然后把 <code>exp</code>、<code>iat</code> 和 <code>nbf</code> 显示为本地时区日期及距现在多久（<code>expired 3 h ago</code>、
+<code>expires in 20 min</code>）。签名从不验证，最后一行总会说明这一点。</p>
+<p><code>ts 1767000000</code> 把自 1970 年起的秒数（12 位及以上时为毫秒）显示为本地日期和 UTC，以及距现在多久。<code>ts now</code>（或
+<code>ts</code>）给出当前秒和毫秒，<code>ts '2026-12-26 10:00'</code>
+则反过来：不带时区偏移的日期按本地时区读取（设置了 <code>$TZ</code> 时用它）。当安装了另一个 <code>ts</code>（在每行前加时间的那个）时，不带参数的
+<code>cmd | ts</code> 和 <code>ts -s</code> 会运行它。</p>
+
+<h2 id="meter">管道中的进度</h2>
+<p><code>cat big.iso | meter | gzip &gt; big.iso.gz</code> 原样传递数据，并在标准错误输出上显示已通过多少、速度和时长。给定文件时，
+<code>meter big.iso | gzip &gt; big.iso.gz</code>（或
+<code>meter &lt; big.iso</code>）知道大小，会加上进度条、完成比例和剩余时间。
+<code>meter -l</code> 改为按行计数（<code>tail -f app.log | meter -l &gt; /dev/null</code>）。数据分块通过，所以任何大小的文件占用内存相同。当标准错误不是终端时只做复制，当读取方提前停止（<code>meter x | head</code>）时它也停止。</p>
+
+<h2 id="loc">代码行数</h2>
+<p><code>loc</code>（或 <code>loc src</code>）按语言统计文件数以及代码、注释和空行数，代码最多的排在前面，末尾有总计：</p>
+<pre><code>language  files   code  comment  blank
+Rust         96  41210     3120   5034
+TOML         12    310       64     40
+total       108  41520     3184   5074</code></pre>
+<p>在 git 仓库中，文件是 git 列出的那些（已跟踪，或新增且未被忽略），所以完全按 git 读取的方式遵循 <code>.gitignore</code>；在其他地方是其下所有文件，隐藏文件夹除外。文件并行读取，每个 CPU 一个线程，分块处理，所以大文件或超长行不会占用更多内存；跳过二进制文件。同时有代码和注释的行算作代码。
+<code>loc --json</code> 以
+<code>{"languages": [...], "total": {...}}</code> 打印相同内容供脚本使用。</p>
+
+<h2 id="seek">搜索项目</h2>
+<p><code>seek PATTERN</code>（或 <code>seek PATTERN src</code>）在项目文件中查找正则表达式。在 git 仓库中是 git 列出的文件，所以遵循
+<code>.gitignore</code>；在其他地方是其下所有文件，隐藏文件夹除外。跳过二进制文件。</p>
+<p>在终端上，匹配项以 <code>file:line: text</code> 在列表中打开，旁边显示选中项周围的行（屏幕至少 100 列宽时）。Enter 在该行打开
+<code>$VISUAL</code> 或 <code>$EDITOR</code>：<code>+N</code>，VS Code 和
+Cursor 则用 <code>-g file:line</code>。</p>
+<p>通过管道或重定向时像 <code>grep</code> 一样打印
+<code>file:line:text</code>：</p>
+<pre><code>$ seek -i todo src | head -2
+src/main.rs:12:    // TODO: read the flags
+src/net.rs:40:    todo!()</code></pre>
+<p><code>-i</code> 忽略大小写，<code>--</code> 结束选项（<code>seek -- -x</code>）。匹配达 2000 处时停止并说明，每行最多搜索
+64&nbsp;KiB。无匹配时以 1 退出，模式无法解析时以 2 退出并指出列号。</p>
+
+<h2 id="replace">在整个项目中替换</h2>
+<p><code>replace PATTERN REPLACEMENT [PATH...]</code> 是 <code>seek</code> 的另一半：在项目的每个文件（与 <code>seek</code> 搜索的相同），或给出的文件夹和文件中替换正则表达式。替换内容支持 <code>$1</code>、<code>${name}</code> 和
+<code>$$</code>；<code>-F</code> 把两者都当作纯文本，<code>-i</code> 忽略大小写。</p>
+<p>在终端上，每个文件的改动行按 <code>hdiff</code> 的方式显示，回答
+<code>y</code> 之前不写入任何内容。通过管道或重定向时打印
+<code>file:line:new text</code>，除非给出 <code>-y</code>，否则不写入。
+<code>-n</code> 只显示。</p>
+<pre><code>$ replace -F oldName newName src | cat
+src/main.rs:12:    let newName = read();
+replace: nothing changed: -y replaces without asking</code></pre>
+<p><code>^</code> 和 <code>$</code> 是每行的两端，CRLF 行尾保持原样。只有模式中写了 <code>\n</code>（或能匹配换行的类，如 <code>\s</code>）时才跨行。二进制文件、链接和超过 10&nbsp;MiB 的文件不处理，一次最多处理 2000 个文件，显示后又发生变化的文件保持原样。打开着其中某个文件的编辑器会报告它已改变。
+</p>
+<p>在提示符下运行后，<a href="guide.html#undo"><code>undo</code></a> 可恢复这些文件，前提是它们的副本不超过 <code>[undo] max_size</code> 的十分之一。无匹配或回答否时以 1 退出，模式无法解析时以 2 退出并指出列号。</p>
+
+<h2 id="hdiff">阅读 diff</h2>
+<p><code>hdiff old.conf new.conf</code> 左右并排显示两个文件，两侧带行号，每处改动前后各三行，省略处显示 <code>⋯</code>。删除的行用错误颜色，新增的行用成功颜色，有改动的行中只有改动部分反色显示（<code>let x = <b>42</b>;</code> 旁是
+<code>let x = <b>1</b>;</code>）。屏幕窄于 100 列时改为旧行在上、新行在下；
+<code>-w COLUMNS</code> 指定宽度。和 <code>diff</code> 一样，文件相同时以 0
+退出，不同时以 1 退出。比较算法与 <code>diff</code> 和 git 使用的相同（Myers），内置于 shell。</p>
+<p><code>git diff | hdiff -u</code> 以同样方式绘制任何工具输出的统一 diff，逐个文件；不属于 diff 的行（<code>git show</code> 中提交的头部）原样通过，工具添加的颜色先被去除。</p>
+<p>在 <code>config.toml</code> 中设置 <code>[diff] git_pager = true</code> 后，在 shell 中输入的 <code>git diff</code> 和 <code>git show</code> 通过
+<code>hdiff</code>（再经 <code>less</code>）分页。它只对从本 shell 运行的
+git 生效，通过 git 的 <code>GIT_CONFIG_COUNT</code> 变量：
+<code>~/.gitconfig</code> 不受影响，其中为其他命令设置的分页器仍然有效。</p>
+
+<h2 id="color">颜色</h2>
+<p><code>color '#ff8800'</code>（或 <code>f80</code>、
+<code>'rgb(255, 136, 0)'</code>，或用编号 0 到 255 表示的 256 种终端颜色之一：最多三位的纯数字总是该编号，所以 <code>color 300</code> 会被拒绝，而不是按十六进制读取）显示色块，旁边用各种写法给出同一颜色：</p>
+<pre><code>#ff8800
+rgb(255, 136, 0)
+hsl(32, 100%, 50%)
+oklch(0.744 0.181 56.5)
+256: 208 (#ff8700)</code></pre>
+<p>256 色中最接近的是看起来最接近的那个（在 OKLab 中测量），不考虑前 16 个，因为各终端画法不同。没有真彩色时，色块本身用该最接近色绘制。</p>
+<p><code>color test</code> 显示终端能绘制什么：它声称支持的能力（来自
+<code>COLORTERM</code> 和 <code>TERM</code>）、16 色、256 色、仅在真彩色下平滑的色相渐变，以及粗体、暗淡、斜体、下划线、波浪和彩色下划线、删除线和反色。<code>color theme</code> 按 <code>[colors]</code> 键列出当前主题的每种颜色、其值和示例，让你知道该改哪个键。</p>
+
+<h2 id="sysinfo">系统概览</h2>
+<p><code>sysinfo</code> 用主题颜色显示，当图标模式允许时每行带图标：</p>
+<pre><code>me@box
+──────────
+os        Ubuntu 24.04.1 LTS
+kernel    6.6.87.2-microsoft-standard-WSL2
+uptime    3h 12m
+cpu       AMD Ryzen 7 5800X 8-Core Processor (16 threads)
+gpu       the Windows GPU, through WSL (dxg)
+memory    4.1 GB of 15.6 GB (27%)
+disk      120.3 GB of 1006.9 GB (12%)  /home/me/projects
+battery   76% (discharging)
+terminal  Windows Terminal (xterm-256color)
+shell     hzksh 0.10.0
+theme     dark
+font      GeistMono Nerd Font (Nerd Font icons)
+wsl       WSL 2 (Ubuntu), WSLg 1.0.66
+windows   Windows 11 Pro 24H2 (build 26100)</code></pre>
+<p>所有信息都来自 <code>/proc</code>、<code>/sys</code>、
+<code>/etc/os-release</code> 和终端自身的配置文件（kitty、
+Alacritty、Ghostty、foot；WSL 下为 Windows Terminal 的
+<code>settings.json</code>）：不运行任何程序。Windows 版本是例外：第一次向注册表查询并保留。内存或磁盘超过 90% 时用错误颜色标出。<code>gpu</code> 行按厂商和驱动列出 <code>/sys/class/drm</code> 中的每块显卡（<code>NVIDIA (nvidia)</code>）；WSL 下通常没有，<code>/dev/dxg</code> 代表
+WSLg 用来绘图的 Windows GPU。<code>battery</code> 行显示
+<code>/sys/class/power_supply</code> 中本机电池的电量和状态，不在充电且为
+10% 或更低时用错误颜色。没有内容可显示时两者都省略。
+<code>sysinfo --json</code> 以一个 JSON 对象打印相同内容，大小以字节计，运行时间以秒计，<code>gpus</code> 为列表，另有
+<code>wsl_gpu</code> 和 <code>battery_percent</code> /
+<code>battery_status</code>。</p>
+
+<h2 id="net">网络</h2>
+<p><code>net</code> 列出每个已启用或有地址的网卡，带状态、硬件地址和地址（IPv4 在前），然后是默认网关、使用中的域名服务器和搜索域：</p>
+<pre><code>eth0  up  00:15:5d:15:b9:88
+      172.28.147.26/20
+      fe80::215:5dff:fe15:b988/64
+lo    up
+      127.0.0.1/8
+      ::1/128
+
+gateway  172.28.144.1 (eth0)
+dns      127.0.0.53 (systemd-resolved, asking 1.1.1.1, 9.9.9.9)
+wsl      NAT networking: Windows is 172.28.144.1 from here</code></pre>
+<p>它读取 <code>/sys/class/net</code>、<code>/proc/net/route</code>、
+<code>/proc/net/ipv6_route</code> 和 <code>/etc/resolv.conf</code>（在
+systemd-resolved 之后还读取它转发到的服务器）；地址来自 C 库的
+<code>getifaddrs</code>。不运行任何程序，也不向网络发送任何内容。在 WSL 下，最后一行说明网络是 NAT 还是镜像（来自 <code>.wslconfig</code> 中的
+<code>networkingMode</code>）以及从内部看到的 Windows 地址。</p>
+<p><code>net --public</code> 还查询公网地址，这是 <code>net</code> 唯一使用网络的情况。它查询
+<code>[net] public_ip_url</code>（默认 <code>https://api.ipify.org</code>），该地址必须只返回 IP：<code>http://</code> 地址由 shell 自己请求，
+<code>https://</code> 地址通过 <code>curl</code> 或 <code>wget</code>。5 秒内没有返回地址时，<code>net</code> 会说明并以 1 退出。</p>
+<p><code>net --json</code> 以一个 JSON 对象打印相同内容供脚本使用：
+<code>interfaces</code>（name、<code>up</code>、<code>mac</code>、
+<code>addresses</code>）、<code>gateways</code>、<code>dns</code>
+（<code>servers</code>、<code>search</code>、<code>upstream</code>）、
+<code>wsl_networking</code> 和 <code>public</code>，后者在没有同时给出
+<code>--public</code> 时为 null：<code>net --json | jq -r
+'.gateways[0].address'</code>。</p>
+
+<h2 id="disks">磁盘</h2>
+<p><code>disks</code> 列出已挂载的磁盘，每个设备一次，带以主题颜色绘制的使用量条：</p>
+<pre><code>/       ext4  ██░░░░░░░░░░░░░░░░░░  70.0 GB of 955.0 GB (8%)  /dev/sdd
+/mnt/c  9p    ███████████████████░  460.0 GB of 476.0 GB (97%)  C:\
+
+Windows C:, where ext4.vhdx lives: 16.0 GB free of 476.0 GB
+
+! /mnt/c is 97% full: 16.0 GB left
+! the WSL disk has room for 885.0 GB more, but C: has only 16.0 GB: ...</code></pre>
+<p>挂载点来自 <code>/proc/self/mounts</code>，不含内存和内核文件系统（<code>tmpfs</code>、<code>proc</code>、
+<code>cgroup</code>……）、容器层（<code>overlay</code>）、snap 以及 WSL 自身在 <code>/usr/lib/wsl</code> 和
+<code>/mnt/wslg</code> 下的挂载。超过 90% 时条形和大小变为错误颜色，警告说明还剩多少。图标为 ASCII 时条形用
+<code>#</code> 和 <code>-</code> 绘制。</p>
+<p>在 WSL 下，发行版的虚拟磁盘（<code>ext4.vhdx</code>）在某个 Windows 盘内增长：shell 已知的 Windows 用户文件夹所在盘，否则为 <code>C:</code>。
+<code>disks</code> 显示其剩余空间，当该盘超过 90% 且虚拟磁盘仍可能增长超过它时发出警告，因为那时两侧的写入都会失败。为此不在 Windows 上运行任何东西。</p>
+<p><code>disks --json</code> 打印一个 JSON 对象：<code>disks</code>，每项带
+<code>mount</code>、<code>device</code>、<code>type</code> 以及以字节计的
+<code>total</code>、<code>used</code>、<code>available</code> 和
+<code>percent</code>；以及 <code>windows</code>，即 <code>ext4.vhdx</code> 所在盘的同类信息，在 WSL 之外为 null。</p>

@@ -119,7 +119,7 @@ on a terminal 100 columns or wider), the preview draws the selected picture
 the same way, and a PDF's first page when <code>pdftoppm</code> is
 installed.</p>
 
-<h2>Pull and merge requests</h2>
+<h2 id="pull-and-merge-requests">Pull and merge requests</h2>
 <p><code>gpr</code> lists the open pull requests of the repository with the
 state of their checks, and the diff of the selected one beside the list.
 Enter checks it out; Alt+O opens it in the browser. <code>gpr 12</code> checks
@@ -135,6 +135,7 @@ network; without <code>gh</code> or <code>glab</code>, or not logged in, it
 does not show.</p>
 
 
+<h2 id="json-and-tables">JSON and tables</h2>
 <p><code>json</code> takes a value out of a JSON document, from a file or
 standard input, with no other program needed:</p>
 <pre><code>json .items[0].name data.json      # "first"
@@ -152,7 +153,7 @@ fields kept whole), or JSON, where an array of objects gives one column per
 key. Columns of numbers are aligned right; <code>--no-header</code> leaves the
 first row unpainted.</p>
 
-<h2>Highlighting output</h2>
+<h2 id="highlighting-output">Highlighting output</h2>
 <p><code>cmd | hl error warn 'id=\d+'</code> paints what matches each pattern
 in a color of the theme, the first pattern's color where two take the same
 text. Patterns are regular expressions; one without capitals ignores case,
@@ -260,7 +261,7 @@ these forms. Any other option (<code>-j</code>, <code>-w</code>,
 used the Julian calendar, go to the installed <code>cal</code> program,
 unchanged. <code>command cal</code> always runs that program.</p>
 
-<h2>Reminders and commands for later</h2>
+<h2 id="reminders-and-commands-for-later">Reminders and commands for later</h2>
 <p><code>remind 10m stretch your legs</code> says so at the prompt when the
 time comes, and on the desktop the way <code>[plugins.bgnotify] method</code>
 picks (a Windows notification under WSL). <code>later 5m make deploy</code>
@@ -302,7 +303,7 @@ lap with its own time and the total so far:</p>
 lap 2  00:38.7  (01:20.8)
 total  01:31.0</code></pre>
 
-<h2>Waiting for something</h2>
+<h2 id="waiting-for-something">Waiting for something</h2>
 <p><code>waitfor port 5432</code> waits until something listens on the port
 (<code>db:5432</code> for another host), <code>waitfor file build/ok</code>
 until the file is there, <code>waitfor url http://localhost:3000</code> until
@@ -317,7 +318,7 @@ desktop notice, sent like the ones of <code>bgnotify</code>. Plain
 <code>https://</code> ones need <code>curl</code> or <code>wget</code>, and
 without them it says so: wait for the port instead.</p>
 
-<h2>Services</h2>
+<h2 id="services">Services</h2>
 <p><code>svc</code> lists the services of systemd, the system's and yours
 (<code>systemctl --user</code>, marked <code>user:</code>), with their state and
 the last lines of their log beside the list. Enter shows the status, then
@@ -355,7 +356,7 @@ Portuguese (<code>todo dia 9:00</code>, <code>a cada 15 minutos</code>).
 written with <code>crontab</code>; when it is not installed, nothing is
 written and the message says which package to install.</p>
 
-<h2>Ports and processes</h2>
+<h2 id="ports-and-processes">Ports and processes</h2>
 <p><code>port 3000</code> says what listens on the port: the command, its pid
 and the folder it runs in, and asks whether to stop it.
 <code>port 3000 --kill</code> stops it without asking. A port held by another

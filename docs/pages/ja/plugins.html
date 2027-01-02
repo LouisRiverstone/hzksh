@@ -1,0 +1,63 @@
+<h1>プラグインを書く</h1>
+<p>プラグインは <code>hzksh-api</code> に依存する Rust のクレートです。hzksh にはインタプリタがありません。<code>hzksh rebuild</code> はプラグインを新しい
+<code>hzksh</code> バイナリにコンパイルします。そのためプラグインの呼び出しは組み込みコマンドと同じコストで、組み込みの機能も同じ API を使っています。</p>
+
+<h2 id="workflow">作業の流れ</h2>
+<pre><code>hzksh plugin new hello        # scaffold ./hello with an example command
+hzksh plugin add ./hello      # or a git URL, with --branch, --tag or --rev
+hzksh plugin list             # the commit each plugin from git was built at
+hzksh rebuild                 # build and install hzksh with your plugins (needs cargo)
+reload                        # restart the shell on the new binary
+hzksh plugin update [hello]   # newer commits of plugins from git, then rebuild
+hzksh plugin remove hello</code></pre>
+<p><code>add</code> は何かを書き込む前に確認します。ディレクトリやリポジトリが存在し、<code>hzksh-api</code> に依存するクレートを含んでいる必要があります。git から追加したプラグインは、<code>--name</code> で指定しない限りクレート名になります。</p>
+<p><code>plugin list</code> は、プラグインのリポジトリに組み込み済みのものより新しいコミットがあれば知らせます。</p>
+<p><code>rebuild</code> は本体のビルドに失敗した場合、現在のバイナリを残します。ビルドできないプラグイン (たとえば別のバージョンの <code>hzksh-api</code> 向けに書かれたもの) は、理由を示して除外され、ほかのプラグインは組み込まれます。
+git から追加したプラグインは、常にシェル自身の <code>hzksh-api</code> に対してビルドされます。</p>
+
+<h2 id="what-a-plugin-can-register">プラグインが登録できるもの</h2>
+<p><code>init</code> で、プラグインは <code>Registry</code> と、
+<code>[plugins.&lt;name&gt;]</code> のオプションを受け取ります。</p>
+<table>
+<thead><tr><th>呼び出し</th><th>追加するもの</th></tr></thead>
+<tbody>
+<tr><td><code>registry.alias(name, value)</code></td><td>エイリアス。ユーザー自身のエイリアスが優先されます。</td></tr>
+<tr><td><code>registry.abbr(name, expansion)</code></td><td>スペースで展開される略語。</td></tr>
+<tr><td><code>registry.command(name, impl Command)</code></td><td>組み込みコマンドのようにシェル内で動くコマンド。</td></tr>
+<tr><td><code>registry.bind(key, impl KeyAction)</code></td><td>行を編集したり確定したりするキー。</td></tr>
+<tr><td><code>registry.segment(impl Segment)</code></td><td>プロンプトのセグメント。</td></tr>
+<tr><td><code>registry.completer(command, impl Completer)</code></td><td>コマンドの引数の Tab 補完。</td></tr>
+<tr><td><code>registry.hook(impl Hook)</code></td><td><code>chpwd</code>、<code>ready</code> (rc ファイルの後に 1 回)、<code>precmd</code>、<code>preexec</code>、<code>postexec</code>、空行での Enter で実行されるコード。</td></tr>
+</tbody>
+</table>
+
+<h2 id="the-scaffold">ひな形</h2>
+<p><code>hzksh plugin new hello</code> は次の <code>src/lib.rs</code> を書き出します。
+<code>hzksh rebuild</code> は <code>plugins()</code> を呼び出します。</p>
+<pre><code>{{plugin_template}}</code></pre>
+
+<h2 id="rules">ルール</h2>
+<ul>
+  <li><strong>エラーは値です。</strong> すべての呼び出しは、安定したコードを持つ
+  <code>Result&lt;_, PluginError&gt;</code> を返します。たとえば
+  <code>PluginError::new("WEATHER_OFFLINE", "...")</code> です。
+  <code>init</code> のエラーはプラグインを無効にし、コマンドのエラーは
+  <code>hzksh: message</code> を出力して、シェルはそのまま動き続けます。</li>
+  <li><strong>パニックは封じ込められます。</strong> パニックしたプラグインはメッセージを出して無効にされます。</li>
+  <li><strong>セグメントは高速です。</strong> <code>Segment::applies</code> は
+  IO をしてはいけません。ディレクトリとその親の、事前に作られた一覧
+  (<code>DirCtx</code>) を受け取ります。<code>render</code> は時間制限のあるスレッドで実行されます。遅い検索は <code>ctx.versions</code> でキャッシュしてください。</li>
+  <li><strong>色の出力は端末だけに、ユーザーのテーマで。</strong>
+  <code>ui::Colors::new(shell, io.color)</code> はテーマの役割で文字を塗り
+  (<code>colors.paint(Role::Muted, "hint")</code>)、<code>io.color</code> が false のときはそのままにします。シェルは各役割を
+  <code>HZKSH_COLOR_ACCENT=38;5;39</code> のような変数に保持します。</li>
+  <li><strong>アイコンは名前で指定します。</strong> <code>hzksh_api::icons</code> は各アイコンの
+  Nerd Font の字形を持っています (<code>icons::GIT_STAGED</code>)。シェルはユーザーのモード (Nerd Font、Unicode、ASCII) か、ユーザーの <code>[icons]</code> の置き換えで描画します。定数をセグメントのテキストやアイコンに入れ、補完候補には
+  <code>Candidate::new(x).icon(icons::KIND_BRANCH)</code> で印を付け、コマンド内では
+  <code>shell.icon(icons::FOLDER)</code> で描画後の形を取得します。</li>
+</ul>
+
+<h2 id="api-reference">API リファレンス</h2>
+<p><a href="api/hzksh_api/index.html">完全な API リファレンス</a>は
+<code>hzksh-api</code> のドキュメントコメントから生成されます。
+<code>cargo doc -p hzksh-api --open</code> でローカルにビルドすることもできます。</p>

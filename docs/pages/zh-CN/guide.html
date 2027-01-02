@@ -1,0 +1,504 @@
+<h1>用户指南</h1>
+
+<p>第一次用这个 shell？<code>hzksh tour</code> 是一节五分钟的课程，在练习 shell
+中进行：建议、Tab、搜索历史记录、缩写、
+<code>z</code> 和命令面板。它在一个临时文件夹中运行，有自己独立的历史记录，所以你在那里做的任何事都不会碰到你的文件或历史记录。输入 <code>next</code> 进入每一步，<code>exit</code> 退出。
+hzksh 第一次打开时会告诉你有这个教程。</p>
+
+<p>其他部分：<a href="tools.html">工具</a>、<a href="projects.html">项目与机器</a>、<a href="wsl.html">WSL</a>、<a href="ai.html">AI 工具</a>、<a href="commands.html">hzksh 的命令</a>以及<a href="reference.html">内置命令参考</a>。</p>
+
+<h2 id="running-commands">运行命令</h2>
+<p>命令、管道和列表的用法与其他 POSIX shell 相同：</p>
+<pre><code>ls -l | grep rs &gt; out.txt
+make &amp;&amp; ./run || echo failed
+cd src; ls
+NAME=x env | grep NAME          # variables for one command</code></pre>
+
+<h3>输错与 <code>fix</code></h3>
+<p>输错的命令会在运行正确命令前询问：
+<code>gti status</code> → <em>run git status? [Y/n]</em>。按 Enter 运行。
+<code>[plugins.command-not-found] correct = false</code> 只给出建议。没有相近名称时，它会说明要安装哪个软件包：通过
+Debian/Ubuntu 的辅助工具，否则（在提示符下）通过已安装的 <code>dnf</code>、
+<code>pkgfile</code>、<code>apk</code>、openSUSE 的 <code>cnf</code> 或
+<code>nix-locate</code>，只读取它们的本地索引。</p>
+<p><code>fix</code> 把上一条失败的命令修正后再运行：输错的命令、包管理器和 <code>systemctl</code> 缺少的 <code>sudo</code>、在没有上游分支的分支上执行 <code>git push</code>、对不存在的分支执行 <code>git checkout</code>。它会先询问（<code>-y</code> 不询问，<code>-p</code> 只打印），历史记录保存它实际运行的命令。</p>
+
+<h3>重定向</h3>
+<table>
+<tr><td><code>&gt; file</code>, <code>&gt;&gt; file</code></td><td>写入或追加标准输出。</td></tr>
+<tr><td><code>&lt; file</code></td><td>从文件读取标准输入。</td></tr>
+<tr><td><code>2&gt; file</code>, <code>2&gt;&amp;1</code></td><td>重定向或复制任意描述符。</td></tr>
+<tr><td><code>&amp;&gt; file</code>, <code>&amp;&gt;&gt; file</code></td><td>写入或追加标准输出和标准错误。</td></tr>
+<tr><td><code>&lt;&lt;EOF</code>, <code>&lt;&lt;-EOF</code>, <code>&lt;&lt;&lt; word</code></td><td>Here-document（<code>-</code> 去掉行首制表符）和 here-string。</td></tr>
+<tr><td><code>&lt;(cmd)</code>, <code>&gt;(cmd)</code></td><td>把命令的输出或输入当作文件名。</td></tr>
+</table>
+
+<h3>展开</h3>
+<table>
+<tr><td><code>$VAR</code>, <code>${VAR}</code></td><td>变量。未加引号的值不会拆分成单词。</td></tr>
+<tr><td><code>${VAR:-x}</code>, <code>${VAR:=x}</code>, <code>${VAR:+x}</code>, <code>${#VAR}</code></td><td>默认值、赋默认值、替代值、长度。</td></tr>
+<tr><td><code>${VAR#p}</code>, <code>${VAR##p}</code>, <code>${VAR%p}</code>, <code>${VAR%%p}</code></td><td>从开头或结尾删除与模式匹配的最短或最长部分。</td></tr>
+<tr><td><code>${VAR/a/b}</code>, <code>${VAR//a/b}</code>, <code>${VAR:2:3}</code></td><td>替换第一个或所有匹配项；子字符串。</td></tr>
+<tr><td><code>a=(1 2 3)</code>, <code>${a[1]}</code>, <code>${a[@]}</code>, <code>${#a[@]}</code></td><td>数组。</td></tr>
+<tr><td><code>{a,b}</code>, <code>{1..10}</code></td><td>花括号展开。</td></tr>
+<tr><td><code>$?</code>, <code>$$</code>, <code>$!</code></td><td>上一个状态、shell 的 PID、上一个后台进程的 PID。</td></tr>
+<tr><td><code>$1</code>…, <code>$#</code>, <code>"$@"</code></td><td>脚本或函数的参数。</td></tr>
+<tr><td><code>$(command)</code></td><td>命令的输出；未加引号时拆分成单词。NUL 字节会丢弃，因为任何单词都不能包含它。</td></tr>
+<tr><td><code>$((1 + 2))</code>, <code>$((10 / 3.0))</code></td><td>算术运算：整数，当某个数带小数点时为小数（<code>printf "%.2f"</code> 四舍五入）。在 posix 模式下，<code>$((1/0))</code> 出错会像 bash 一样停止脚本；在整数或数组赋值、here-document 或 here-string 中只让该命令失败。非 posix 模式下脚本继续执行下一条命令。</td></tr>
+<tr><td><code>${VAR^^}</code>, <code>${VAR,,}</code>, <code>${VAR~~}</code>, <code>${VAR@P}</code>, <code>${VAR@a}</code></td><td>大写、小写、大小写互换；像提示符一样展开（<code>\u</code>、<code>\w</code>、<code>\t</code>……）；变量的属性字母（<code>a</code>、<code>A</code>、<code>i</code>、<code>r</code>、<code>x</code>、<code>l</code>、<code>u</code>）。</td></tr>
+<tr><td><code>~</code>, <code>~/src</code>, <code>~user</code></td><td>单词开头的你的主目录，或另一个用户的主目录。</td></tr>
+<tr><td><code>*.rs</code>, <code>?</code>, <code>[ab]</code></td><td>通配符，结果排序。在提示符下，没有匹配的通配符是错误；在脚本中保持原样。<code>shopt -s nullglob</code> 丢弃它，<code>shopt -s failglob</code> 在任何地方都视为错误。</td></tr>
+<tr><td><code>*(.)</code>, <code>src/**/*.rs(om[1,5])</code></td><td>通配符末尾的过滤器，合并在一组中：<code>.</code> 文件，<code>/</code> 目录，<code>@</code> 链接，<code>*</code> 可执行文件；<code>Lk+100</code> 大于 100 KB（<code>L</code> 字节、<code>Lm</code>、<code>Lg</code>；<code>-</code> 表示小于）；<code>mh-2</code> 最近 2 小时内修改过（<code>m</code> 天、<code>ms</code>、<code>mm</code>、<code>mw</code>、<code>mM</code>；<code>+</code> 表示更早）；<code>on</code>、<code>oL</code>、<code>om</code> 按名称、大小或最新优先排序（<code>O</code> 反转）；<code>[1,5]</code> 前五个（<code>[-1]</code> 最后一个）；<code>N</code> 无匹配时什么也没有，<code>D</code> 包括隐藏名称。</td></tr>
+<tr><td><code>$BASH_SOURCE</code>, <code>$BASH_LINENO</code>, <code>$HZKSH_SUBSHELL</code></td><td>正在运行的文件（最内层在前）、每个函数被调用的行号、命令运行在几层子 shell 中。</td></tr>
+</table>
+
+<h3>计算器</h3>
+<p>以 <code>=</code> 开头的行是计算，而不是命令：<code>= 2^10 / 3</code> 打印 <code>341.333333333333</code> 并复制它（需开启 clipboard 插件）。<code>^</code> 是乘方，除法保留小数；可以使用变量（<code>= total / 4</code>），变量永远不会被改变。输入该行时，其值显示在后面。</p>
+<p>它还能换算单位、推算日期，以及用其他进制书写数字：</p>
+<ul>
+  <li><code>= 5 km in mi</code>、<code>= 3 GiB in MB</code>、<code>= 2h30m in min</code>、<code>= 72 F in C</code>。长度（mm 到 mi、ft、inch、nmi）、质量（mg 到 t、oz、lb）、数据（B、KB 到 TB、KiB 到 TiB）、时间（ms、s、min、h、d、w）和温度（C、F、K）在各自类别内换算；当另一侧是时间时，<code>m</code> 表示分钟。</li>
+  <li><code>= now + 90d</code> 和 <code>= today + 2w</code> 给出日期和星期；<code>= 2027-03-01 - today</code> 给出相隔天数。</li>
+  <li><code>= 0x1f + 0b101</code> 读取十六进制、二进制和八进制（<code>0o17</code>），<code>= 255 in hex</code> 输出它们（<code>bin</code>、<code>oct</code>、<code>dec</code>）。</li>
+</ul>
+
+<h3>为 sh 或 bash 编写的脚本</h3>
+<p>第一行是 <code>#!/bin/sh</code> 或 <code>#!/bin/bash</code>（也包括 <code>#!/usr/bin/env bash</code>）的脚本、用 <code>source</code> 运行的带这种首行的文件，以及用 <code>hzksh --posix</code> 或在 <code>set -o posix</code> 之后运行的任何脚本，都遵循 sh 规则：未加引号的 <code>$x</code> 按 <code>IFS</code> 拆分且其通配符匹配文件，<code>echo</code> 保持 <code>\t</code> 原样（除非给出 <code>-e</code>），管道中的内置命令（<code>echo 1 | read x</code>）在子 shell 中运行。在 hzksh 规则下，只有管道中最后一个内置命令或函数在 shell 本身中运行，因此 <code>echo 1 | read x</code> 会设置 <code>x</code>；它之前的在子 shell 中运行，任意大小的输出都能在它们之间传递。提示符保持上述规则。<code>hzksh doctor --script FILE</code> 列出脚本中在另一套规则下结果不同的行。</p>
+<p><code>hzksh lint FILE...</code> 列出这些行，并给出让两套规则得到相同结果的写法（单个单词用 <code>"$x"</code>，列表用数组，带反斜杠的 <code>echo</code> 改用 <code>printf</code>，管道传给 <code>read</code> 改用重定向），发现任何问题时以 1 退出。<code>hzksh fmt FILE</code> 打印按每层两个空格重新缩进的脚本，<code>then</code> 和 <code>do</code> 与其 <code>if</code>、<code>while</code> 或 <code>for</code> 同行；<code>-w</code> 写回文件，<code>--check</code> 列出将会改动的文件。注释、空行、here-document、跨多行的字符串和 <code>$( )</code> 内部保持原样，结果必须解析出与原文相同的命令，否则文件保持不动。<code>hzksh doctor</code> 对 <code>~/.hzkshrc</code> 运行这两者。</p>
+
+<h3>控制流和函数</h3>
+<pre><code>if [ -f Cargo.toml ]; then cargo build; elif [ -f package.json ]; then npm i; else echo none; fi
+
+for file in *.log; do gzip "$file"; done
+while read -r line; do echo "$line"; done &lt; list.txt
+until ping -c1 host &gt;/dev/null; do sleep 1; done
+
+case "$1" in
+  start|run) echo starting ;;
+  *) echo "unknown: $1" ;;
+esac
+
+greet() {
+  local name=${1:-world}
+  echo "hello $name"
+  return 0
+}
+
+(( count += 1 ))
+[[ $file == *.rs &amp;&amp; -f $file ]] &amp;&amp; echo rust   # patterns, no word splitting
+{ echo a; echo b; } &gt; both.txt     # group
+(cd /tmp &amp;&amp; ls)                     # subshell
+[ -o errexit ] || set -e            # is a set option on?
+set -Eeuo pipefail                  # strict mode; -E: the ERR trap reaches functions
+set -a; . ./.env; set +a            # export everything the file assigns
+f() { local -; set -u; ...; }       # the set options come back when f returns</code></pre>
+<p><kbd>Ctrl+C</kbd> 停止正在运行的循环。含未结束的代码块或引号的行会要求输入下一行。在 <code>if</code>、<code>for</code>、
+<code>while</code>、<code>case</code> 或 <code>{</code> 内部，下一行自动缩进，以 <code>fi</code>、<code>done</code>、
+<code>else</code> 或 <code>}</code> 开头的行在按 Enter 时回退一级。嵌套深度超过任何实际脚本（128 个命令层层嵌套、100 层 <code>eval</code>、<code>source</code> 或
+<code>$(...)</code>、一个 <code>$(( ))</code> 中 1000 个运算符）会报错并给出消息，绝不会崩溃。</p>
+
+<h3 id="ask">脚本中的提问</h3>
+<pre><code>name=$(ask 'Your name?' -d guest)       # Enter alone gives guest
+token=$(ask 'Token:' --secret)          # what is typed does not show
+confirm 'Delete the build?' &amp;&amp; rm -r build
+branch=$(git branch --format='%(refname:short)' | choose)
+spin 'Downloading' -- curl -sO https://example.com/big.iso</code></pre>
+<p>提问以主题颜色写到标准错误输出，所以
+<code>$( )</code> 只取到回答。<code>confirm</code> 回答 yes 时以 0 退出，其他任何回答以 1 退出。<code>choose</code> 从参数中取项目，或从输入中每行取一个，并打开选择器；Esc 以 1 退出。
+<code>spin</code> 在标签旁转动一个加载动画直到命令结束，然后显示对勾或叉号；命令打印的内容只在失败时显示，它的状态就是
+<code>spin</code> 返回的状态。发送到别处的输出（如
+<code>x=$(spin ...)</code>）仍会到达那里。设置
+<code>[ui] motion = false</code> 时只显示最后一行。</p>
+<p>没有终端时（管道、cron、CI），任何东西都不会等待按键：
+<code>ask</code> 打印其 <code>-d</code> 默认值，没有默认值时以 2 退出；
+<code>confirm</code> 回答否；<code>choose</code> 打印第一项；
+<code>spin</code> 只运行命令。
+<code>command choose</code> 则运行同名程序。</p>
+
+<h3>任务</h3>
+<p>在命令末尾加 <code>&amp;</code> 可在后台运行。<kbd>Ctrl+Z</kbd>
+挂起前台任务；第一次时会有一行说明如何把它找回来。
+<code>jobs</code> 列出任务、每个任务启动时所在的文件夹以及已运行时长，
+<code>fg</code> 和 <code>bg</code> 恢复其中一个（<code>fg %2</code>）。不带编号且有多个任务可选时，它们打开一个列表，最近的排在前面。结束的后台任务会在下一个提示符处显示其退出状态和耗时：
+<code>[1]  done  make  ~/proj  exit 0 after
+3m10s</code>。</p>
+
+<h2 id="editing-the-line">编辑命令行</h2>
+<ul>
+  <li>默认按键是 emacs 风格：<kbd>Ctrl+A</kbd>/<kbd>Ctrl+E</kbd>
+  到行首和行尾，<kbd>Ctrl+W</kbd> 删除到前一个空格为止的单词（整个路径一次删除），<kbd>Alt+Backspace</kbd> 删除路径中的一段（<code>~/src/app</code> 变为 <code>~/src/</code>），<kbd>Ctrl+U</kbd> 删除到行首。<code>hzksh keys</code> 列出所有有作用的按键：
+  shell 的、插件的和你 <code>bind</code> 的。设置 <code>[editor] mode = "vi"</code> 使用 vi 按键。提示符字符会显示模式：<code>❯</code> 插入，<code>❮</code> 普通，
+  <code>V</code> 可视。</li>
+  <li>灰色建议来自历史记录：首先是你通常在上一条命令之后运行的内容（本目录优先），然后是本目录的最新命令，再然后是任何地方的最新命令。按 <kbd>→</kbd> 或 <kbd>End</kbd> 接受它，<kbd>Ctrl+E</kbd> 和
+  <kbd>Ctrl+F</kbd> 也可以。</li>
+  <li><kbd>Tab</kbd> 打开补全菜单，<kbd>Shift+Tab</kbd> 向后移动。有 Nerd Font 时，每个候选项带有表示类型的图标：程序、内置命令、别名、函数、插件命令、变量、git 分支、标签或远程、主机、进程、<code>package.json</code> 脚本、make 目标，以及路径的文件类型。它补全命令、路径、<code>$VARS</code>，以及以下命令的参数：
+  git、docker/podman/nerdctl、npm/bun/pnpm/yarn（含
+  <code>package.json</code> 脚本）、npx/bunx/pnpx/<code>pnpm dlx</code>
+  （<code>node_modules/.bin</code> 中的程序）、<code>journalctl</code>
+  （单元、优先级、时间）、
+  cargo（<code>-p</code> 之后的 crate，<code>--bin</code> 和
+  <code>--example</code> 之后的目标）、make 目标、来自
+  <code>~/.ssh/config</code> 和 <code>known_hosts</code> 的 ssh/scp/rsync 主机、
+  <code>kill</code> 的你的进程、<code>systemctl</code> 单元和当前上下文的
+  <code>kubectl</code> 资源、<code>gh</code> 和 <code>helm</code>
+  （向程序自身查询）、<code>apt</code>、<code>dnf</code>、
+  <code>pacman</code> 和 <code>apk</code> 的软件包（安装时给出可用的，删除时给出已安装的）、<code>rustup</code> 工具链、组件和目标，以及
+  <code>terraform</code> 命令、工作区和资源。其他命令使用其软件包为 bash
+  安装在 <code>/usr/share/bash-completion/completions</code> 中的补全脚本（由 bash 运行，且仅在你补全该命令时运行）；没有脚本时，从其 man 页面或（如果是已安装的程序，绝不是项目中的脚本）<code>--help</code>
+  获取选项和子命令。该列表缓存在
+  <code>~/.cache/hzksh/help</code> 中，直到程序发生变化。帮助中列出取值的选项也会补全取值：
+  <code>grep --color=</code><kbd>Tab</kbd> 提供 <code>never</code>、
+  <code>always</code> 和 <code>auto</code>。</li>
+  <li><code>task</code> 和 <code>just</code> 补全项目 Taskfile 或 justfile
+  的任务，并带有每个任务的说明。
+  <code>scp</code> 和 <code>rsync</code> 补全另一台机器上的路径：
+  <code>scp pi:/var/lo</code><kbd>Tab</kbd> 通过 ssh 询问 <code>pi</code>
+  （绝不询问密码），结果保留 30 秒。</li>
+  <li>菜单会学习：成功运行过的命令的参数会计数，你用得最多的排在前面（保存在 <code>~/.local/share/hzksh/completion-use</code>）。</li>
+  <li>通过 <code>sudo</code>、<code>doas</code>、
+  <code>env</code>、<code>nohup</code>、<code>time</code>、<code>nice</code>、
+  <code>ionice</code>、<code>timeout</code>、<code>watch</code>、
+  <code>xargs</code>、<code>command</code>、<code>exec</code>、
+  <code>stdbuf</code>、<code>chrt</code>、<code>taskset</code>、
+  <code>strace</code> 或 <code>with NAME --</code> 运行的命令照常补全：
+  <code>timeout 5 cargo b</code><kbd>Tab</kbd> 提供 cargo 的子命令。向程序查询得到的列表（容器、单元、资源）在 10 秒内复用。</li>
+  <li><code>complete</code> 无需插件即可为任何命令提供简单补全：
+  <code>complete -W 'start stop status' svc</code> 在 <code>svc</code> 之后提供这些词，<code>complete -d goto</code> 提供目录，
+  <code>complete -f open</code> 提供文件。它们优先于插件的补全。
+  <code>complete -F _svc svc</code> 则调用一个 shell 函数，传入
+  <code>COMP_WORDS</code>、<code>COMP_CWORD</code>、<code>COMP_LINE</code>、
+  <code>COMP_POINT</code>，以及以 <code>$1</code> <code>$2</code>
+  <code>$3</code> 传入命令、当前单词和前一个单词，并提供它放入
+  <code>COMPREPLY</code> 的内容。它在 shell 的副本中运行，最多 300 ms：它改变或打印的内容会被丢弃。
+  <code>complete -p</code> 列出它们，<code>complete -r svc</code> 删除一个。</li>
+  <li><kbd>Alt+E</kbd> 用 <code>$VISUAL</code> 或
+  <code>$EDITOR</code> 打开该行（两者都未设置时用 <code>vi</code>）；编辑后的文本回到提示符。</li>
+  <li><kbd>Alt+.</kbd> 输入上一条命令的最后一个参数；再按一次换成更前一条命令的。<kbd>Ctrl+Z</kbd> 撤销，<kbd>Alt+_</kbd> 重做；行为空时，
+  <kbd>Ctrl+Z</kbd> 找回你停止的任务。<kbd>Alt+Enter</kbd> 换行但不运行命令，在未结束的 <code>if</code>、<code>for</code>、<code>case</code> 或
+  <code>{</code> 内缩进。输入或粘贴的多行内容会提示按 Enter 将运行多少行；粘贴的内容在按 Enter 之前绝不运行。</li>
+  <li>光标位于括号上时，它和与之配对的括号会加下划线，引号内跳过。仍未闭合的引号、<code>$(</code>、<code>${</code>、
+  <code>(</code> 或 <code>{</code> 用错误颜色绘制，直到闭合。</li>
+  <li>括号和引号成对输入（<code>autopair</code> 插件）：输入
+  <code>(</code> 时同时在光标后输入 <code>)</code>，在它上面输入
+  <code>)</code> 会跳过它，在空的一对中按 <kbd>Backspace</kbd> 删除两个。在单词之前、反斜杠之后，或引号紧跟字母时（<code>don't</code>）不配对。粘贴的文本从不改动。<code>[plugins.autopair] pairs = "()[]{}"</code>
+  选择配对字符。</li>
+</ul>
+
+<h3>插件添加的按键</h3>
+{{keys_table}}
+
+<h3>你自己的按键和缩写</h3>
+<pre><code>bind ctrl-g 'lazygit'           # run a command
+bind alt-v --edit 'code -w'     # open the line in another editor
+bind -e ctrl-g                  # remove
+abbr gco 'git checkout'         # "gco " becomes "git checkout "
+abbr gcm='git commit -m "%"'    # the cursor lands where the % was
+abbr -g L='| less'              # global: "cat log L " anywhere in the line
+abbr -e gco
+bind; abbr                      # list (plugin ones say which plugin)</code></pre>
+<p>缩写在命令开始处展开：行首、<code>|</code>、<code>&amp;&amp;</code>、
+<code>;</code> 之后，以及 <code>sudo</code>、<code>doas</code>、
+<code>command</code>、<code>time</code>、<code>nice</code>、
+<code>nohup</code> 或 <code>env</code> 之后。全局缩写在任何位置展开。后面不跟字母的 <code>%</code> 标记光标位置，所以 <code>printf %s</code> 和
+<code>date +%F</code> 保持原样。</p>
+<p>按键名由修饰键（<code>ctrl</code>、<code>alt</code>、
+<code>shift</code>）用 <code>-</code> 连接一个键组成：字母、
+<code>space</code>、<code>minus</code>、<code>left</code>…<code>down</code>、
+<code>home</code>、<code>end</code>、<code>enter</code>、<code>tab</code>、
+<code>esc</code>、<code>backspace</code>、<code>delete</code> 或
+<code>f1</code>…<code>f12</code>。</p>
+
+<h3>命令面板</h3>
+<p>Alt+P 打开一个包含 shell 所有功能的列表，输入时即时搜索：按键、内置命令、<code>hzksh</code> 命令、可开关的插件、主题和提示符样式。
+Ctrl+K、Ctrl+O 和 Ctrl+S 分别只显示按键、命令或设置。选择一个按键会执行它并说明是哪个按键，下次你就可以直接按。其他项目会放入命令行，供你查看后按 Enter 运行。</p>
+
+<h3>一行命令做什么</h3>
+<p><code>explain</code> 逐部分解读一个命令行：每个选项附上来自已安装的
+man 页面或 <code>--help</code> 的说明（<code>-xzf</code> 读作
+<code>-x -z -f</code>，子命令的选项来自其自身页面，如
+<code>git-push</code>）、管道和重定向做什么，以及 shell 为何在运行前询问。不从网络获取任何内容。Alt+W 显示光标下命令的一行摘要。</p>
+<pre><code>explain tar -xzf a.tgz -C /tmp
+explain 'grep -rn TODO . 2&gt;/dev/null | sort -u &gt; todo.txt'</code></pre>
+
+<h3 id="recent">在这里用过的文件</h3>
+<p><code>recent</code> 列出最近在本文件夹运行的命令所提到且仍存在的文件（<code>vim src/main.rs</code>、<code>cat .env</code>），最新的排在前面，列表旁显示每个文件的开头和最后使用它的命令。Enter 在
+<code>$VISUAL</code> 或 <code>$EDITOR</code> 中打开文件。在提示符下，Alt+R
+打开同一列表，并把你选的文件放入命令行，需要时加引号。</p>
+
+<h3>Snippet</h3>
+<p>snippet 是带空位的已保存命令。Alt+S 列出它们；你选的那个放入命令行，第一个空位处于选中状态，所以你输入的内容会替换该空位的默认值。Tab 跳到下一个空位，最后一个之后跳到 snippet 末尾。一旦你改动了空位周围的文字，
+Tab 又恢复补全。</p>
+<pre><code>snip add drun 'docker run --rm -it &#123;&#123;image}} &#123;&#123;cmd:bash}}'
+snip add klogs 'kubectl -n &#123;&#123;ns:default}} logs -f &#123;&#123;pod}}'
+snip list                       # the project's too, marked
+snip rm klogs</code></pre>
+<p>它们保存在 <code>~/.config/hzksh/snippets.toml</code> 中，你也可以手动编辑。项目可在其 <code>.hzksh.toml</code> 的 <code>[snippets]</code> 下添加自己的；同名时项目的优先。</p>
+
+<h3>命令示例</h3>
+<p><code>cheat tar</code> 在选择器中显示 <code>tar</code> 的实用示例：约一百个常用命令（<code>find</code>、
+<code>git</code>、<code>docker</code>、<code>rsync</code>、
+<code>ffmpeg</code>……）随 shell 附带，用你的语言说明，且离线可用。命令相同的你的 snippet 也会列出。Enter 把示例放到下一行，运行前可编辑。<code>cheat
+docker</code> 还会显示 <code>docker compose</code>；单独的 <code>cheat</code>
+搜索所有示例。通过管道时，<code>cheat tar</code> 按
+<code>example  # description</code> 打印，<code>cheat</code> 打印命令名称。</p>
+<p>你自己的示例放在 <code>~/.config/hzksh/cheats/</code>：以命令命名的文件，每行一个示例，然后是制表符或 <code> # </code> 和它的作用。<code># helm</code> 行把其后的内容归到另一个命令下，所以一个文件可以容纳多个命令。它们排在内置示例之前，标记为你的。带选项时（<code>cheat -l</code>），改为运行已安装的
+<code>cheat</code> 程序。</p>
+<pre><code># ~/.config/hzksh/cheats/kubectl
+kubectl get pods -o wide  # pods with their node and address
+kubectl rollout restart deploy/web  # restart a deployment</code></pre>
+
+<h2 id="history">历史记录</h2>
+<p>历史记录以 SQLite 格式保存在 <code>~/.local/share/hzksh/history.db</code>，包含每条命令的目录、退出状态和耗时。</p>
+<ul>
+  <li><kbd>↑</kbd>/<kbd>↓</kbd> 逐条浏览包含已输入内容的命令。</li>
+  <li><kbd>Ctrl+R</kbd> 搜索历史记录，<kbd>Ctrl+T</kbd> 插入文件（在仓库中遵循 <code>.gitignore</code>），<kbd>Alt+C</kbd>
+  进入目录，<code>z</code> 知道的目录排在前面。安装了
+  <code>fzf</code> 时使用它；否则 shell 在提示符下方用主题颜色显示自己的列表。输入即过滤（每个词都须匹配，大写字母表示精确匹配），
+  <kbd>↑</kbd>/<kbd>↓</kbd> 移动，<kbd>Enter</kbd> 选择，
+  <kbd>Esc</kbd> 关闭。在历史记录中，<kbd>Ctrl+D</kbd> 只保留本目录运行的命令，<kbd>Ctrl+S</kbd> 只保留本会话的，<kbd>Ctrl+O</kbd> 只保留成功的；
+  <kbd>Shift+Del</kbd> 忘记选中的命令（包括它的每次运行）；每行显示多久之前运行、耗时以及失败时的退出码。宽终端上，文件和目录在列表旁显示其开头，<kbd>Tab</kbd> 可标记多个文件。
+  <code>[plugins.fzf] native = true</code> 即使装了
+  <code>fzf</code> 也使用这个列表。</li>
+  <li><kbd>Ctrl+G</kbd> 在所有命令和当前目录运行的命令之间切换。目录历史开启时提示符显示 <code>local</code>。</li>
+  <li><code>history [n]</code> 打印最近 <var>n</var> 条命令，每条带编号、开始时间、耗时以及失败时的退出码。<code>-t '%H:%M'</code> 修改时间写法（<code>-t ''</code> 不显示时间）。<code>history -d N</code> 删除第
+  <var>N</var> 条（其他编号不变），<code>history -c</code> 全部删除。</li>
+</ul>
+<p>含密钥的行不会保存：<code>TOKEN=</code>、<code>PASSWORD=</code>
+等、AWS 和 GitHub 密钥、<code>Authorization:</code> 头和
+<code>--password</code>。<code>[history] ignore</code> 添加你自己的正则表达式；以空格开头的行也从不保存。</p>
+<p>每个标签页看到自己的命令和它打开之前的命令，直到关闭。
+<code>[history] share = true</code> 让每个标签页的命令立即在其他标签页中显示。</p>
+<p>引号外的 <code>!</code> 重用之前的命令。展开后的行会在运行前打印，历史记录保存的也是它：</p>
+<pre><code>sudo !!       # the last command again, with sudo
+cd !$         # the last word of the last command
+!git          # the last command starting with "git"
+!?build?      # the last command containing "build"
+!42  !-2      # entry 42 of fc -l, the one before the last
+echo !!:1     # one word of an event; also :$, :^ and :*</code></pre>
+
+<h2 id="jumping-around-with-z">用 <code>z</code> 快速跳转</h2>
+<p>每次 <code>cd</code> 都会记录。<code>z</code> 跳到匹配几个字母、且最常用和最近使用的目录：</p>
+<pre><code>z hz          # ~/projects/hzksh
+z proj src    # a path with "proj" then "src"; the last term matches the last part
+z -l rust     # list matches with their scores
+z -e hz       # print the best match, stay here
+z -x          # forget the current directory
+z -c src      # only directories below the current one
+z -           # back to the previous directory
+z some/dir    # a path that exists is just cd'd to</code></pre>
+<p><kbd>Alt+←</kbd> 和 <kbd>Alt+→</kbd> 在访问过的目录间后退和前进，
+<kbd>Alt+↑</kbd> 进入父目录。</p>
+<p>在提示符下，单独输入一个目录会切换到它（<code>shopt -u
+autocd</code> 关闭此功能）。在脚本或 <code>-c</code> 中，像 bash 一样是状态
+126 的错误，除非脚本执行了 <code>shopt -s autocd</code>。
+<code>...</code> 向上两级，<code>....</code> 三级，
+<code>-</code> 回到上一个目录。<code>take dir</code> 创建目录并进入；
+<code>take URL.git</code> 把仓库克隆到其中，
+<code>take URL.tar.gz</code>（或 <code>.zip</code>）下载并在那里解压归档文件。在提示符下，<code>cd</code> 到不存在的目录时会提供相近的目录（<code>cd /usr/shrae</code> → <code>/usr/share? [Y/n]</code>），没有相近的，则提供 <code>z</code> 所知同名的最佳目录（在任意位置 <code>cd hzksh</code> → <code>~/projects/hzksh? [Y/n]</code>）。
+<code>cd notes.txt</code> 进入该文件所在目录（在提示符下；脚本会得到错误）。在 <code>config.toml</code> 中，<code>[cd] list = true</code> 在进入目录时列出内容（最多 <code>list_lines</code> 行），<code>restore = true</code>
+让新 shell 在上次使用的目录打开。
+<code>[session] restore = true</code> 更进一步：新终端在上一个终端所在位置打开，并带上其 <code>pushd</code> 栈（已不存在的文件夹会略去）。每个
+Windows Terminal 标签页、tmux 窗格或 kitty 窗口按终端给它的 ID 记住自己的位置（<code>WT_SESSION</code>、<code>TMUX_PANE</code>、
+<code>KITTY_WINDOW_ID</code>）；没有 ID 或第一次出现的标签页使用上一个终端的位置。只有在主目录启动的 shell 才会移动，所以在某文件夹中打开的分屏保持原处。这些位置保存在
+<code>~/.local/state/hzksh/session</code> 下，只有你能读取。默认关闭。</p>
+
+<h2 id="marks">标记</h2>
+<p>标记是给你经常回去的目录起的名字。</p>
+<pre><code>mark api                       # this directory is now @api
+mark                           # named after the directory
+cd @api                        # from anywhere
+cd @api/src/routes             # inside it
+marks                          # list them; a directory that is gone says so
+unmark api</code></pre>
+<p>在 <code>cd @</code> 后按 Tab 会提供标记及其目录。当前目录中真正名为
+<code>@api</code> 的目录仍优先。标记保存在
+<code>~/.local/share/hzksh/marks.toml</code>。要在进入目录时列出内容，在
+<code>[cd]</code> 下设置 <code>list = true</code>。</p>
+<p>在终端中，<code>marks</code> 用主题颜色显示名称和
+<code>(missing)</code> 提示。<code>dirs</code>、
+<code>pushd</code> 和 <code>popd</code> 突出显示当前目录，
+<code>dirs -v</code> 把编号调暗。输出到管道或文件，或设置了
+<code>NO_COLOR</code> 时，输出为纯文本。</p>
+
+<h3 id="scratch">临时文件夹与向上跳转</h3>
+<pre><code>scratch                        # a new empty folder, and you are in it
+scratch list                   # the ones there are, newest first
+scratch keep                   # worth keeping: moved to ~/scratch/&lt;name&gt;
+scratch keep ~/projects/demo   # or to a place of your choosing
+up                             # one folder up
+up 3                           # three up
+up src                         # up to the nearest folder above named src</code></pre>
+<p><code>scratch</code> 创建 <code>~/.cache/hzksh/scratch/2026-12-26-1</code>
+（日期加当天的下一个编号；设置了 <code>$XDG_CACHE_HOME</code> 时用它）并进入。<code>scratch list</code> 显示每个文件夹的大小和最后修改时间；在终端上按 Enter 进入其中一个。在某个临时文件夹（或其子文件夹）中运行
+<code>scratch keep</code>，会把它移到保留的位置并让你仍在其中。7 天没动过的会显示在 <code>hzksh clean</code> 中，无论大小。在 <code>up</code> 后按 Tab
+提供上级文件夹名称，最近的排在前面。</p>
+
+<h2 id="builtins">内置命令</h2>
+<p>{{builtins}}</p>
+<p><a href="reference.html">内置命令参考</a>给出每个命令的用法、功能和示例；<code>help name</code> 在提示符下打印相同内容。</p>
+<p>插件会添加更多命令，例如 <code>z</code>、<code>extract</code>、
+<code>history</code> 和 <code>nvm</code>。<code>type name</code> 说明某个名称运行什么，<code>declare -f name</code> 打印函数定义。在终端上，<code>type</code>、<code>declare -f</code> 和 <code>alias</code>
+像命令行一样给函数体和别名值上色（含 <code>'</code> 的别名保持纯文本）。输出到管道或文件，或设置了 <code>NO_COLOR</code> 时，输出为纯文本，所以
+<code>declare -f name > file</code> 可以再用 source 读回。
+<code>explain</code> 和 <code>snip list</code> 遵循同样规则：命令行和模板上色，含义和 <code>(.hzksh.toml)</code> 显示为灰色。</p>
+<h3>PATH 和变量</h3>
+<pre><code>path add ~/bin ~/.cargo/bin   # to the front; one already there moves, never twice
+path add -a /opt/tools/bin    # to the end
+path rm ~/old/bin
+path list                     # marks (missing) and (again)
+path clean                    # drops missing and repeated directories
+vared PATH                    # edit a value in the line editor
+envs                          # the exported variables in a list, secrets masked
+env diff                      # exported variables added (+), changed (~), removed (-) since the shell started</code></pre>
+<p>因为 <code>path add</code> 从不重复写入目录，重新加载
+<code>~/.hzkshrc</code> 后 <code>$PATH</code> 保持不变。<code>env diff</code>
+中变化的 <code>*PATH</code> 只显示新增和删除的目录。在终端上两者都使用主题颜色：<code>path list</code> 把缺失和空条目标为错误、重复项显示为灰色，
+<code>env diff</code> 区分新增、修改和删除。输出到管道或文件，或设置了
+<code>NO_COLOR</code> 时，输出为纯文本。</p>
+<p><code>envs</code> 显示每个导出变量及其值，右侧显示完整值（<code>PATH</code> 每个文件夹一行）。看起来像密钥的值（按阻止行进入历史记录的同一批模式：<code>*_TOKEN</code>、<code>*_PASSWORD</code>、
+<code>ghp_…</code>、<code>AKIA…</code>）显示为 <code>••••••</code>。Enter 用
+<code>vared</code> 编辑变量，Alt+C 复制它的真实值，Del 取消设置。
+<code>envs | grep AWS</code> 打印同样遮盖过的列表。</p>
+<p>常用的 shell 变量都有设置：<code>$RANDOM</code> 和
+<code>$SRANDOM</code>、<code>$SECONDS</code>、<code>$PPID</code>、
+<code>$LINENO</code>、<code>$EPOCHSECONDS</code>、<code>$UID</code>、
+<code>$HOSTNAME</code>、<code>$HOSTTYPE</code>、<code>$OSTYPE</code>、
+<code>$COLUMNS</code> 和 <code>$LINES</code>。<code>$BASHPID</code> 是正在运行命令的进程，在子 shell 中与 <code>$$</code> 不同。</p>
+
+<p>Tab 还了解一些细节：<code>chmod &lt;Tab&gt;</code> 提供常用模式（<code>+x</code>、<code>644</code>、<code>755</code>……）及各自作用；补全脚本只列出名称的短选项（<code>tar -c -t
+-x</code>）从 man 页面或 <code>--help</code> 获取说明；在
+<code>=</code> 之后选项提供其取值（<code>ls --color=</code> 给出
+<code>always</code>、<code>auto</code>、<code>never</code>）。没有任何匹配时，菜单用你的语言说明。</p>
+
+<h2 id="repeat-retry-time-record">重复、重试、计时、录制</h2>
+<p>每个命令都把行的剩余部分当作要运行的命令，或一个带引号的 shell 代码字符串（用于管道）：<code>every 2s 'ps aux | grep node'</code>。Ctrl+C 停止它们。</p>
+<ul>
+  <li><code>every 2s df -h</code> 每两秒在清空的屏幕上运行一次命令，并以反色显示自上次运行以来变化的行。<code>-n 5</code> 运行五次后停止。时间写法：
+  <code>500ms</code>、<code>2s</code>、<code>1m</code>，或纯秒数。</li>
+  <li><code>retry curl -f https://api.example/health</code> 一直运行到成功，最多五次，依次等待 1s、2s、4s……最长一分钟。<code>-n 10</code>
+  和 <code>-d 500ms</code> 可修改两者。状态是最后一次运行的状态。</li>
+  <li><code>bench cargo check</code> 运行十次并丢弃输出，打印平均值、偏差、最小值和最大值。<code>-n 50</code> 指定次数，
+  <code>-w 2</code> 指定不计入的预热次数。</li>
+  <li><code>hzksh record</code> 打开一个 shell，其屏幕内容保存到
+  <code>hzksh-DATE.cast</code>（或你指定的文件），直到你 <code>exit</code>。格式是 asciicast v2，终端播放器可以回放。</li>
+</ul>
+
+<h2 id="present">共享屏幕</h2>
+<p><code>present</code>（或 <code>hzksh present</code>）在演示或通话前开启演示模式：</p>
+<ul>
+  <li>提示符只显示最后一级文件夹（<code>…/app</code>），从不显示用户、主机或路径开头，窗口标题也是如此。</li>
+  <li>历史建议停止，所以你以前运行过的任何内容都不会在输入时出现。</li>
+  <li><code>env</code> 和 <code>export -p</code> 用 <code>••••••</code> 遮盖看起来像密钥的值（token、密码、key），就像 <code>envs</code> 一直做的那样。</li>
+  <li>你运行的行不会保存到历史记录文件。</li>
+</ul>
+<p>提示符开头的小 <code>● present</code> 表示它已开启；
+<code>present off</code> 结束。在 hzksh 之外运行时，<code>hzksh present</code>
+打开一个以此模式启动的 shell。要让它在
+<code>hzksh record</code> 录制时自动开启：</p>
+<pre><code>[present]
+auto = true</code></pre>
+
+<h2 id="questions-before-accidents">防止误操作的确认提问</h2>
+<p>在提示符下，看起来像误操作的行会先询问，只有 <code>y</code> 才运行：</p>
+<ul>
+  <li>对 <code>/</code>、<code>~</code>、<code>$HOME</code>、
+  <code>.</code>、<code>..</code>，或在主目录或 <code>/</code> 处对
+  <code>*</code> 执行 <code>rm -rf</code>。</li>
+  <li>向 <code>main</code> 或 <code>master</code> 执行
+  <code>git push --force</code>（或 <code>-f</code>，或 <code>+ref</code>）。
+  <code>--force-with-lease</code> 不询问。</li>
+  <li>当上下文或工作区名称中含 <code>prod</code> 时，会做出改动的
+  <code>kubectl</code> 和 <code>helm</code> 命令，以及
+  <code>terraform apply</code>/<code>destroy</code>。那里 <code>kube</code> 和
+  <code>terraform</code> 段变为红色。</li>
+  <li>含不可见字符（零宽空格、方向标记）或在拉丁单词中混入其他字母表字母的行，例如粘贴的带西里尔字母 <code>а</code> 的
+  <code>pаypal.com</code>。</li>
+  <li><code>curl … | sh</code>：<code>v</code> 下载脚本并用
+  <code>$PAGER</code> 打开；如果之后你回答是，运行的就是同一个文件。</li>
+  <li>当 git 将写入的邮箱不是本文件夹中启用的环境配置或
+  <code>[git] identity</code> 规则预期的邮箱时执行 <code>git commit</code>
+  （见<a href="projects.html#profiles">环境配置</a>）。</li>
+</ul>
+<p>脚本从不询问。在 <code>config.toml</code> 中：</p>
+<pre><code>[safety]
+enabled = true              # false: no questions
+trash = true                # rm moves files to the trash
+production = ["prod", "live"]
+branches = ["main", "master", "release"]</code></pre>
+<p>设置 <code>trash = true</code> 时，普通的 <code>rm</code> 行把文件移到桌面回收站（<code>~/.local/share/Trash</code>，文件管理器能看到）。
+<code>trash list</code> 显示其中内容，<code>trash restore
+NAME</code> 放回文件（按名称或原路径），<code>trash
+empty</code> 永久删除全部。<code>command rm</code> 和 <code>rm -i</code> 仍然真正删除。</p>
+
+<h2 id="undo">撤销文件操作</h2>
+<p><code>undo</code> 撤销在提示符下最后输入的 <code>mv</code>、<code>rm</code>、
+<code>mkdir</code>、<code>chmod</code>、<code>chown</code>/<code>chgrp</code> 或
+<code>cp</code>：移动过的文件恢复原名（被它替换的文件也回来），删除的文件带着原权限和时间回来，新建的空文件夹消失，权限或所有者恢复原状，
+<code>cp</code> 覆盖的文件恢复旧内容。<code>undo list</code> 显示最近 20 条，带文件夹和时间。</p>
+<p><a href="tools.html#replace"><code>replace</code></a> 在提示符下写入的文件也以同样方式恢复。</p>
+<p>在这些程序启动前，shell 记录它将改变什么，并为它删除或覆盖的每个文件保留副本；只保存实际发生变化的内容。它只做能保证的事：带有它不认识的选项的命令（<code>mv -t</code>、<code>cp -l</code>）、<code>-R</code>、对内部有文件的文件夹执行 <code>rm -r</code>、超过 <code>max_size</code> 十分之一的文件，或通过 <code>sudo</code> 运行的行都不记录；命令之后又改过的文件保持现状，并说明原因。脚本和 rc 文件从不记录。</p>
+<pre><code>[undo]
+enabled = true
+max_size = "500MB"          # copies kept under ~/.local/share/hzksh/undo, 7 days</code></pre>
+<p><code>bak nginx.conf</code> 把它（或文件夹）复制为
+<code>nginx.conf.20261226-103000.bak</code>；<code>bak -r nginx.conf</code> 放回最新的副本，<code>undo</code> 也能撤销这一步。被替换的文件夹先进回收站。</p>
+
+<h3 id="rename">批量重命名文件</h3>
+<p><code>rename 's/IMG_/photo-/' *.jpg</code> 按表达式修改名称（<code>g</code> 替换所有匹配，<code>i</code> 忽略大小写，<code>\1</code> 或
+<code>$1</code> 表示分组，<code>&amp;</code> 表示匹配内容）；<code>rename -e</code>
+在 <code>$VISUAL</code> 或 <code>$EDITOR</code> 中打开名称，每行一个（不给文件时打开当前文件夹中的名称）。两种方式都显示每个
+<code>old → new</code> 并先询问（<code>-y</code> 不询问，<code>-n</code>
+只显示）。只改变每个路径的最后一段。如果两个名称会变成一个，或新名称已被占用，在移动任何文件前停止；像 <code>a → b</code> 和 <code>b → a</code> 这样的循环通过临时名称完成。<code>undo</code> 一次恢复所有旧名称。</p>
+<p>其他用法，例如 <code>rename FROM TO FILE…</code>，运行系统的
+<code>rename</code> 程序；<code>command -p rename</code> 或
+<code>/usr/bin/rename</code> 总是运行它。</p>
+
+<h2 id="output">上一条命令的输出</h2>
+<p>在 <code>[terminal]</code> 下设置 <code>keep_output = true</code> 后，shell
+保留最近五个命令行各自写出的内容（每个最多 128 KB，取末尾部分）。
+<code>out</code> 以无颜色的纯文本打印最后一个，所以
+<code>out | grep error</code> 无需重新构建即可使用；
+<code>out 2</code> 是前一个。<kbd>Alt+O</kbd> 复制最后一个。</p>
+<p>输出经过自己的 pty，所以程序仍然看到终端：颜色、列宽和
+<code>[ -t 1 ]</code> 行为照旧，按键、<kbd>Ctrl+C</kbd> 和 <kbd>Ctrl+Z</kbd>
+直接送到程序。切换到全屏的程序（编辑器、分页器、<code>top</code>）不保留，常见的（<code>vim</code>、<code>less</code>、
+<code>htop</code>、<code>ssh</code>、<code>tmux</code>……）完全不经过 pty
+运行；<code>keep_output_skip = ["mytui"]</code> 可添加更多。</p>
+
+<h2 id="hints">出错后的提示</h2>
+<p>有些错误有显而易见的下一步，出现后会用一行暗色文字说明：</p>
+<ul>
+  <li>端口已被占用：<code>port 3000</code> 显示谁在占用；</li>
+  <li><code>Permission denied</code>：<kbd>Esc</kbd> <kbd>Esc</kbd> 在行首加上 <code>sudo</code>；</li>
+  <li>因远程有新提交而被拒绝的 <code>git push</code>：
+  <code>git pull --rebase</code>；</li>
+  <li>磁盘已满：显示剩余空间和最大文件夹的命令；</li>
+  <li>来自其他系统、这里没有的命令（<code>brew</code>、
+  <code>winget</code>、<code>pbcopy</code>、<code>ifconfig</code>、
+  <code>cls</code>……）：这里做同样事情的命令，例如用
+  <code>sudo apt install
+  ripgrep</code> 代替 <code>brew install ripgrep</code>。</li>
+</ul>
+<p>只有最后一种仅凭命令本身就能工作；其他的需要读取错误文字，所以需要
+<code>keep_output = true</code>（见上文）。每种提示最多显示三次，
+<code>[ui] hints = false</code> 全部关闭。</p>
+
+<h2 id="notifications-for-long-commands">长命令通知</h2>
+<p>在同一目录运行过的命令，运行时会在标签页标题中显示它通常耗时，如
+<code>make test ~3m10s</code>：取历史记录中最近几次成功运行的中位数。当结束时耗时至少是它的两倍，提示符中的耗时会注明：
+<code>40s (usually ~12s)</code>。</p>
+<p>当命令运行 30&nbsp;秒或更久时，<code>bgnotify</code>
+插件在它结束时发送桌面通知：<em>Finished in 1m 2s</em> 或
+<em>Failed (status 2) after 1m 2s</em>，附带命令。在 WSL 下显示
+Windows 通知；其他环境使用 <code>notify-send</code>，缺少它时使用终端通知转义序列。编辑器、分页器、<code>ssh</code> 和其他你在其中工作的程序不通知。</p>
+<pre><code>[plugins.bgnotify]
+threshold = 60              # seconds
+ignore = ["vim", "ssh"]     # replaces the built-in list
+method = "terminal"         # auto, notify-send, windows or terminal</code></pre>
+
+<h2 id="tips">每日一招</h2>
+<p>当历史记录积累了一定使用量后，每天第一个提示符会显示一行暗色文字，介绍
+shell 能做、而历史记录显示你从未用过的功能：给常输入 <code>cd</code> 的人推荐
+<code>z</code>，给用 <code>docker</code> 的人推荐
+<code>dsh</code>，或像 <kbd>Alt+P</kbd> 这样的按键。同一条提示绝不显示两次。
+<code>hzksh tips</code> 列出全部，已显示过的标有 <code>✓</code>，
+<code>[ui] tips = false</code> 关闭它们。</p>

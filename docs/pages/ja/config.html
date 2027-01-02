@@ -1,0 +1,181 @@
+<h1>設定</h1>
+<p>初めて対話的に実行すると、2 つのファイルが作られます。どちらもすべての既定値がコメントで書かれています。</p>
+<table>
+<tr><td><code>~/.hzkshrc</code></td><td>すべての対話シェルの起動時に実行するシェルコマンド:
+環境変数、<code>PATH</code>、エイリアス、略語、キー割り当て。</td></tr>
+<tr><td><code>~/.config/hzksh/config.toml</code></td><td>プロンプト、色、アイコン、行エディター、プラグインとそのオプション。</td></tr>
+</table>
+<p>編集後は <code>reload</code> を実行してください。その場でシェルを再起動します。</p>
+
+<h2 id="hzkshrc"><code>~/.hzkshrc</code></h2>
+<p>コマンドラインと同じ文法で 1 行ずつ読み込みます。<code>/etc/hzkshrc</code> があれば、
+hzksh は最初に読み込みます。<code>hzksh --norc</code> は rc ファイルを飛ばし、
+<code>--rcfile &lt;file&gt;</code> は別のファイルを読み込みます。<code>-c</code> とスクリプトは、
+<code>-i</code> を指定しない限り何も読み込みません。失敗した行は行番号とともに報告し、ファイルの残りは引き続き実行します。既定のファイルは次のとおりです。</p>
+<pre><code>{{default_rc}}</code></pre>
+
+<h2 id="config-toml"><code>config.toml</code></h2>
+<p>示した値はすべて既定値です。色は 256 色の番号
+(<code>0</code>–<code>255</code>) か truecolor の <code>"#rrggbb"</code> です。ファイルが壊れていると報告し、シェルは既定値で起動します。</p>
+<pre><code>{{default_config}}</code></pre>
+
+<h3>プロンプトのデザイン</h3>
+<p>デザインはプロンプトの形、テーマは色です。どのデザインもどのテーマと組み合わせられます。
+<code>hzksh configure</code> は順番に尋ねて各選択肢を描画し、
+<code>hzksh design list</code> はすべてのデザインを自分の色で描画します。</p>
+<table>
+<tr><td><code>lean</code></td><td>色付きの文字、背景なし、2 行 (既定)。</td></tr>
+<tr><td><code>classic</code></td><td>行全体に 1 つの背景 (<code>[colors] prompt_bg</code>)、細い区切り。</td></tr>
+<tr><td><code>rainbow</code></td><td>各セグメントがそれぞれの色の背景、矢印の区切り。</td></tr>
+<tr><td><code>minimal</code></td><td>1 行、左側のみ。</td></tr>
+<tr><td><code>powerline</code></td><td><code>rainbow</code> に似ていて、外側の端が丸い。</td></tr>
+<tr><td><code>pills</code></td><td>各セグメントがそれぞれ丸いカプセル。</td></tr>
+<tr><td><code>slanted</code></td><td>セグメントの間が斜めの切り込み。</td></tr>
+<tr><td><code>flames</code></td><td>炎の形の区切り。</td></tr>
+<tr><td><code>frame</code></td><td><code>╭─</code> と <code>╰─</code> で 2 行をつなぎ、右側との間を線で埋める。</td></tr>
+<tr><td><code>brackets</code></td><td><code>[dir] [git]</code>。</td></tr>
+<tr><td><code>arrows</code></td><td>セグメントの前に <code>❮</code>、広い間隔。</td></tr>
+</table>
+<p>ダークテーマの各デザインを、<code>hzksh design show</code> で Unicode アイコンを使って描画したものです (Nerd Font が必要な区切りは、Unicode では区切りなしで接します)。</p>
+{{design_gallery}}
+<p><code>[prompt] design</code> で 1 つ選び、あとは各部分を変更できます。</p>
+<pre><code>[prompt]
+design = "rainbow"
+separator = "round"   # arrow, round, slant, flame, pixel, none
+head = "round"        # outer ends
+tail = "arrow"        # inner ends
+lines = 2
+line1_prefix = "╭─ "
+line2_prefix = "╰─"
+fill = "·"</code></pre>
+<p>矢印と丸い端には Nerd Font が必要です。<code>icons = "unicode"</code> や
+<code>"ascii"</code> では、ブロックがそれらなしで接し、細い区切りは <code>│</code> や
+<code>|</code> になります。</p>
+
+<h3>テーマ</h3>
+<p><code>[colors] theme</code> で <code>dark</code>、<code>light</code>、
+<code>auto</code> (シェル起動時に端末の背景を尋ね、ライトかダークを選びます)、組み込みテーマ、自分のテーマのいずれかを指定します。<code>hzksh theme list</code> で一覧表示し、
+<code>hzksh theme show &lt;name&gt;</code> で下のようなサンプルプロンプトを描画します。</p>
+{{theme_gallery}}
+<p>テーマファイルは <code>~/.config/hzksh/themes/&lt;name&gt;.toml</code> に置きます。同名の組み込みテーマを置き換えます。</p>
+<pre><code>base = "dark"               # or "light": colors not given come from it
+
+[palette]                   # every 256-color the prompt uses is drawn with
+red = "#ff5555"             # the entry of nearest hue, so segments and git
+orange = "#ffb86c"          # states follow the theme
+yellow = "#f1fa8c"
+green = "#50fa7b"
+cyan = "#8be9fd"
+blue = "#bd93f9"
+purple = "#bd93f9"
+pink = "#ff79c6"
+foreground = "#f8f8f2"      # light grays
+muted = "#6272a4"           # dark grays: comments, suggestions, stale segments
+
+[colors]                    # any key of [colors]; derived from the palette otherwise
+keyword = "#ff79c6"
+
+[segments]                  # one color for a whole segment
+node = "#50fa7b"</code></pre>
+<p>役割の色はパレットから決まります。コマンドと成功は緑、エラーと不明なコマンドは赤、ディレクトリは青とシアン、キーワードは紫、文字列は黄、変数はオレンジです。
+<code>config.toml</code> の <code>[colors]</code> と <code>[colors.segments]</code> はテーマより優先されます。</p>
+<p><code>hzksh theme check [name]</code> は各色をテーマの <code>background</code> と比べて測り、読みにくいものを示します。文字には 4.5:1、候補やコメントなどの補助表示には 3:1 のコントラストが必要です。<code>--background '#rrggbb'</code> は自分の端末の背景色と比べます。</p>
+
+<h3>端末</h3>
+<p><code>[terminal]</code> は、シェルが端末に伝える内容を設定します。separator 以外はすべて有効です。</p>
+<pre><code>[terminal]
+integration = true   # the directory for new tabs, marks around each command
+title = true         # the directory, and the command while it runs
+links = true         # click the prompt's directory to open it, the branch for its page
+progress = true      # the tab shows a running command, and stays red when it failed
+separator = false    # a thin line under each command's output</code></pre>
+<p>ブランチは <code>origin</code> のホスト (GitHub、GitLab、Bitbucket、または同じパス構成のほかのホスト) のページにリンクします。タブの進行状況は Windows Terminal、WezTerm、ConEmu、
+Ghostty で表示され、シェルはこれらの端末にだけ送ります。Linux のコンソールでは、どれも送りません。</p>
+
+<h3>差分</h3>
+<p><code>[diff] git_pager = true</code> は、このシェルから実行する git に限り、
+<code>git diff</code> と <code>git show</code> を <code>hdiff</code> で左右に並べて表示します
+(git 自身の <code>GIT_CONFIG_COUNT</code> 変数を使います)。
+<code>~/.gitconfig</code> は変更しません。</p>
+<pre><code>[diff]
+git_pager = true</code></pre>
+
+<h3>アイコンとフォント</h3>
+<p>プロンプトと補完メニューは
+<a href="https://www.nerdfonts.com/font-downloads">Nerd Font</a> のアイコンを使います。
+FiraCode Nerd Font と JetBrainsMono Nerd Font には合字もあり、ハイライトは
+<code>&amp;&amp;</code>、<code>||</code>、<code>!=</code>、<code>==</code> を色の変化で分割しません。Nerd Font がない場合は <code>icons = "unicode"</code> か
+<code>icons = "ascii"</code> を使います。ASCII モードではセグメントの記号も ASCII になります (<code>✘</code> は <code>x</code>、git の <code>⇣⇡</code> は <code>v^</code>)。
+<code>NO_COLOR</code> が設定されていると、組み込みコマンドとエラーは色なしで出力します。</p>
+<p>アイコンは、git の状態、ディレクトリ (ホーム、リポジトリのルート、<code>/</code>、書き込めない場所の鍵)、終了状態、所要時間、ジョブ、各補完の種類、端末でのシェル自身の出力 (エラー、<code>jobs</code>、<code>dirs -v</code>、<code>z</code>、ヒント、
+<code>hzksh doctor</code>、<code>hzksh update</code> の手順) に表示されます。ファイルやパイプへの出力には付きません。</p>
+<p><code>hzksh icons</code> はすべてのアイコンを名前で示し、3 つの形と現在の描画を表示します。一部を置き換えるには、<code>icons</code> の行の代わりに <code>[icons]</code> の表を書きます。置き換えはすべてのモードで有効です。</p>
+<pre><code>[icons]
+mode = "nerd"
+git_staged = "+"
+dir_home = "~"</code></pre>
+
+<h2 id="plugins-and-segments">プラグインとセグメント</h2>
+<p>組み込みの機能はすべてプラグインで、どれも
+<code>[plugins] name = false</code> で無効にできます。表は各プラグインが登録するものを示します。コードから生成されます。</p>
+{{plugins_table}}
+
+<h3>プロンプトのセグメント</h3>
+<p>セグメント名を <code>[prompt] left</code> または <code>right</code> に入れます。使えるセグメントは次のとおりです。</p>
+<p>{{segment_names}}</p>
+<p>言語のセグメントは、その言語のプロジェクト内でだけ表示され、バージョンマネージャー
+(nvm、nodenv、goenv、phpenv、jenv、rbenv、rvm、luaenv、
+perlbrew、plenv、scalaenv、asdf、fvm) に従います。<code>aws</code>、<code>kube</code>、
+<code>gcloud</code>、<code>azure</code>、<code>terraform</code> のセグメントは、そのツールのコマンドを入力している間に表示されます。<code>alias k=kubectl</code> のようなエイリアス経由でも同様です。セグメントは環境変数とファイルを読みます。唯一の例外は gcloud プロジェクトの表示名で、プロジェクトごとに一度だけバックグラウンドで <code>gcloud</code> に問い合わせてキャッシュします。プロンプトがそれを待つことはありません。バイナリが必要なバージョン (<code>rustc --version</code>) はバイナリごとにキャッシュします。</p>
+<p>名前かクラスターに <code>prod</code> を含む <code>kube</code> コンテキストは赤で描きます。
+<code>[plugins.kube] alert = ["prod",
+"live"]</code> で一覧を変え、<code>alert = []</code> で無効にします。
+<code>wifi</code> セグメントは電波の前にネットワーク名を表示します。
+<code>[plugins.wifi] ssid = false</code> は電波だけを残します。</p>
+
+<h3>自分のセグメント</h3>
+<p>Rust を書かずに、コマンドが出力する最初の行をセグメントにできます。
+<code>[segments.custom]</code> の下で名前を付け、その名前を
+<code>[prompt] left</code> または <code>right</code> に入れます。コマンドは
+<code>.hzkshrc</code> の関数でもかまいません。</p>
+<pre><code>[prompt]
+right = ["status", "duration", "weather", "time"]
+
+[segments.custom.weather]
+command = "curl -s 'wttr.in?format=%t'"
+cache = 600                 # seconds the last answer is reused
+when_file = ["Cargo.toml"]  # only where one of these is, here or above
+when_var = ["WORK"]         # only while one of these is set
+on_command = ["curl"]       # only while typing one of these
+color = 6                   # 0-255; "#rrggbb" in [colors.segments]
+icon = "*"</code></pre>
+<p>2 秒を超えるコマンドや、何も出力しないコマンドのセグメントは表示されません。用意済みのセグメントが 2 つあります。次のコマンドが履歴で得る番号の
+<code>histcmd</code> と、有効な<a href="projects.html#profiles">環境プロファイル</a>を示す
+<code>profile</code> です。</p>
+
+<h3>大きなリポジトリ</h3>
+<pre><code>[plugins.git-status]
+untracked = false             # do not count untracked files
+max_index = 100000            # above this many tracked files, no counting</code></pre>
+<p><code>max_index</code> を超えると、git セグメントはブランチと薄い <code>?</code> を表示します。
+1 つのリポジトリだけで未追跡ファイルを飛ばすには、git 自身の
+<code>status.showUntrackedFiles=no</code> か、
+<code>git config hzksh.untracked false</code> を使います。</p>
+
+<h3>履歴の削減</h3>
+<pre><code>[history]
+max_entries = 100000          # keep the newest
+max_age = "365d"              # and nothing older: d, w, mo or y</code></pre>
+<p>どちらも指定しない限り無効です。1 日に 1 回、シェルの起動時に、超えた分を完全に削除します。<code>hzksh history prune --dry-run</code> は削除される件数を示します。時刻のない取り込んだ項目は、<code>max_entries</code> にだけ数えます。</p>
+
+<h2 id="accessibility-and-languages">アクセシビリティと言語</h2>
+<ul>
+  <li><code>[ui] screen_reader = true</code> は、プロンプトを 1 行で左から右に、ASCII で、動きも過去のプロンプトの省略表示もなしで描きます。デスクトップが
+  <code>ACCESSIBILITY_ENABLED=1</code> を設定すると自動的に有効になります。</li>
+  <li><code>NO_COLOR</code> が設定されていると、色だけで伝えることはありません。失敗したコマンドは終了コードと <code>!❯</code> を示し、git の件数は記号を保ち、存在しないコマンドは太字と下線になります。</li>
+  <li><code>[ui] motion = false</code> はすべての演出を無効にします。</li>
+  <li>エラー、警告、ヒント、質問、初回起動のメッセージ、
+  <code>hzksh doctor</code> はシステムの言語 (<code>LC_ALL</code>、
+  <code>LC_MESSAGES</code>、<code>LANG</code>) に従います: ポルトガル語 (ブラジル)、スペイン語、フランス語、ドイツ語、イタリア語、日本語、簡体字中国語です。
+  <code>[ui] language</code> で 1 つを指定でき、<code>"en"</code> は英語のままにします。コマンド名、オプション、設定キー、終了コードは変わりません。</li>
+</ul>

@@ -1,0 +1,131 @@
+<h1>hzksh のコマンド</h1>
+
+<p><code>hzksh</code> プログラム自体のコマンド、遅い箇所の見つけ方、各終了コードの意味、リリースが維持を約束することを説明します。</p>
+
+<h2 id="the-hzksh-commands"><code>hzksh</code> のコマンド</h2>
+<table>
+<tr><td><code>hzksh configure</code></td><td>各選択肢を描画しながら、プロンプトの見た目を順番に選び、<code>config.toml</code> に書き込みます (古いファイルは <code>config.toml.bak</code> として残ります)。</td></tr>
+<tr><td><code>hzksh config get|set|unset &lt;key&gt;</code></td><td><code>section.key</code> の形で 1 つの設定を読み書きします: <code>hzksh config set prompt.lines 1</code>。シェルが使えない値は理由を示して拒否し、コメントは残り、古いファイルは <code>config.toml.bak</code> として残ります。<code>get</code> は既定値から来ている値に印を付けます。</td></tr>
+<tr><td><code>hzksh config edit|path|reset</code></td><td><code>config.toml</code> を <code>$VISUAL</code>/<code>$EDITOR</code> で開き、保存のたびに確認します。問題があれば開き直すか尋ねます。<code>path</code> は場所を出力し、<code>reset</code> は既定に戻します。</td></tr>
+<tr><td><code>hzksh config migrate</code></td><td>古い名前で設定されたキーを、コメントを保ったまま新しい名前に書き換えます (<code>[prompt] style</code> は今は <code>design</code> です)。古いファイルは <code>config.toml.bak</code> として残ります。それまで古い名前も動作し、起動時に新しい名前を知らせる注意が出ます。名前が変わったキーは、注意が初めて出てから少なくとも 1 リリースの間、古い名前でも読み込まれます。</td></tr>
+<tr><td><code>hzksh config schema</code>, <code>--print</code></td><td><code>config.toml</code> の隣に <code>config.schema.json</code> を書き、先頭に <code>#:schema ./config.schema.json</code> を追加します。TOML スキーマに対応したエディター (taplo、VS Code や vim の TOML 拡張) がキーを補完し、各キーの働きを表示し、誤った値に印を付けます。新しい設定には最初から両方があります。更新後はもう一度実行してください。</td></tr>
+<tr><td><code>hzksh stats</code>, <code>--here</code>, <code>--days N</code>, <code>--top N</code></td><td>履歴から、よく実行するコマンド、平均が最も遅いコマンド、よく失敗するコマンドを、このディレクトリ内だけ、または直近の日数に絞って表示します。</td></tr>
+<tr><td><code>hzksh suggest</code>, <code>--min N</code>, <code>--top N</code></td><td>履歴で繰り返されている長いコマンドライン (既定は 5 回以上) を、多い順に表示します。それぞれに、各単語の頭文字から作った略語 (<code>docker compose logs -f api</code> は <code>dclfa</code>) を付けます。コマンド、エイリアス、関数、略語と重複する場合は数字を加えます。端末では選択画面が開き、Tab で印を付け、Enter で印を付けたものを <code>abbr</code> の行として <code>~/.hzkshrc</code> に追加します。パイプした場合はその行を出力するだけで何も書きません。秘密情報を含むように見える行は除きます。シェル内では <code>abbr --suggest</code> です。</td></tr>
+<tr><td><code>hzksh design list</code>, <code>show &lt;name&gt;</code></td><td>プロンプトのデザインを自分の色で描画します。</td></tr>
+<tr><td><code>hzksh design export</code>, <code>import FILE</code></td><td><code>export</code> はデザインの <code>[prompt]</code> キー (形、行、括弧) をファイルとして出力します。<code>import</code> はファイルのデザインを、確認したうえで <code>config.toml</code> に書き込みます。セグメントはそのままです。</td></tr>
+<tr><td><code>hzksh theme list</code>, <code>show &lt;name&gt;</code></td><td>カラーテーマを一覧表示するか、1 つを描画します。</td></tr>
+<tr><td><code>hzksh theme export [name]</code>, <code>import FILE [name] [--force]</code></td><td><code>export</code> はテーマを 1 つのファイルとして出力します。現在のテーマには自分の <code>[colors]</code> の変更も含まれます。<code>import</code> はテーマファイルを確認して <code>~/.config/hzksh/themes/</code> に保存し、現在のテーマにします。同名の自分のテーマは <code>--force</code> を付けたときだけ置き換えます。</td></tr>
+<tr><td><code>hzksh icons</code></td><td>すべてのアイコンを名前で示し、Nerd Font、Unicode、ASCII の各形と、現在の描画を表示します。</td></tr>
+<tr><td><code>hzksh doctor</code></td><td>セットアップを確認し、直近 1 週間の内部エラーも含め、各問題の直し方を示します。</td></tr>
+<tr><td><code>hzksh bug-report</code></td><td>issue の本文を出力します。バージョン、システム、端末、<code>doctor</code> の結果、非公開らしい値をマスクした <code>config.toml</code>、直近の内部エラーです。ホームディレクトリは <code>~</code> と表示します。何も送信しないので、内容を読んでから貼り付けてください。</td></tr>
+<tr><td><code>hzksh history import [FILE...]</code></td><td>ほかのシェルの履歴を取り込みます。既定は <code>$HISTFILE</code> と <code>~/.bash_history</code> です。プレーンなファイル、<code>: &lt;time&gt;:&lt;seconds&gt;;command</code> 形式の行のファイル、<code>- cmd:</code> の項目のファイルを読めます。時刻は保たれ、再度取り込んでも重複しません。</td></tr>
+<tr><td><code>hzksh history export [--format plain|json] [FILE]</code></td><td>履歴を <code>FILE</code> (非公開の権限にします) か stdout に書き出します。既定の <code>plain</code> は 1 行に 1 コマンドで、コマンド内の改行は <code>&lt;\n&gt;</code> と書きます。<code>json</code> は <code>cmd</code>、<code>time</code>、<code>cwd</code>、<code>status</code>、<code>duration</code> の配列で、不明な項目は省きます。</td></tr>
+<tr><td><code>hzksh history prune [--dry-run]</code></td><td><code>[history] max_entries</code> と <code>max_age</code> を今すぐ適用し、削除した件数を表示します。<code>--dry-run</code> では削除される件数を表示します。</td></tr>
+<tr><td><code>hzksh uninstall</code>, <code>--purge</code>, <code>--yes</code></td><td>まずログインシェルを元に戻し (<code>hzksh set-default</code> が置き換えたもの、なければ bash、次に sh)、バイナリインストールを削除します (ディストリビューションのパッケージの場合は、パッケージマネージャーのコマンドを表示します)。<code>--purge</code> は設定、履歴、キャッシュも削除します。<code>--yes</code> は何も尋ねず、<code>--purge</code> を指定しない限りファイルを残します。</td></tr>
+<tr><td><code>hzksh set-default</code></td><td>hzksh を <code>/etc/shells</code> に登録し、ログインシェルにします。</td></tr>
+<tr><td><code>hzksh update</code>, <code>--check</code></td><td>最新のリリースをインストールするか、あることを知らせるだけにします。<code>SHA256SUMS</code> がリリースキーで署名されたリリースだけをインストールします。置き換えたバイナリは <code>~/.local/state/hzksh/previous</code> に残します。開いているシェルは起動時のバージョンのまま動きます。<code>reload</code> で切り替わります。</td></tr>
+<tr><td><code>hzksh update --rollback</code></td><td>直前の更新で置き換えたバージョンに戻し、新しいほうは残します。もう一度実行すると新しいほうに戻ります。次の起動時に再び提案されることはありません。ディストリビューションのパッケージのバイナリは、パッケージマネージャーで戻します。</td></tr>
+<tr><td><code>hzksh docs [TOPIC...]</code>, <code>--text</code>, <code>--path</code></td><td>hzksh と一緒にインストールされたこのドキュメントを、インターネットなしで開きます。<var>TOPIC</var> に最も合うセクション (<code>hzksh docs serve</code>) を、検索ボックスと同じ規則で表示します。SSH 経由などブラウザーが開けない場合や <code>--text</code> の場合は、そのセクションを端末に出力します。パッケージは <code>/usr/share/doc/hzksh/html</code> に、<code>install.sh</code> は <code>~/.local/share/doc/hzksh/html</code> に置きます。<code>HZKSH_DOC_DIR</code> で別の場所を指定できます。<code>man hzksh</code> にはガイドと同じページがあります。</td></tr>
+<tr><td><code>hzksh clean</code>, <code>--dry-run</code>, <code>DIR...</code></td><td>ディスクにたまっているものと、それぞれの容量を、大きいグループから順に、解放するコマンドとともに表示します。端末では、確認のうえ印を付けたものを解放します。<a href="#freeing-disk-space">ディスクの空き容量を増やす</a>を参照してください。</td></tr>
+<tr><td><code>hzksh profile</code>, <code>--all</code></td><td>各プラグインとセグメントにかかる時間。</td></tr>
+<tr><td><code>hzksh plugin new|add|list|remove</code>, <code>hzksh rebuild</code></td><td>自分のプラグイン。<a href="plugins.html">プラグインを書く</a>を参照してください。</td></tr>
+</table>
+<p>どのコマンドも <code>--help</code> と <code>-h</code> に対して使い方を stdout に出力し、状態 0 で終了します。<code>help</code> だけを実行すると、すべての組み込みコマンドを、端末ではテーマの色で一覧表示します。</p>
+
+<h2 id="freeing-disk-space">ディスクの空き容量を増やす</h2>
+<p><code>hzksh clean</code> は開発者のマシンにたまるものを測り、大きいグループから順に一覧表示します。各行には容量と、解放するコマンドが示されます。端末では、そのあと何も印が付いていない一覧が開きます。<kbd>Tab</kbd> で行に印を付け、<kbd>Enter</kbd> で実行されるすべてのコマンドを表示し、実行前に確認します。プロジェクトのビルドフォルダはシェルのゴミ箱に移動します (<code>trash restore</code> で戻し、<code>trash empty</code> で領域を解放します)。キャッシュは空にするか、そのツール自身のコマンドで掃除します。システムの項目は <code>sudo</code> か <code>doas</code> を通して実行し、パスワードを尋ねます。
+Windows の <code>%TEMP%</code> を除き、ホームフォルダの外は削除しません。
+<code>--dry-run</code> の場合や、出力が端末でない場合は一覧表示だけです。</p>
+<ul>
+  <li><strong>プロジェクトのビルドフォルダ</strong>。ホーム以下 (または
+  <code>[clean] roots</code>、指定したフォルダ) の <code>target/</code>、
+  <code>node_modules/</code>、<code>.venv/</code>、<code>.next/</code>、
+  <code>dist/</code>、<code>build/</code>、<code>__pycache__/</code> です。git リポジトリの中では、
+  git が無視するフォルダだけを表示するので、コミットされたものは出ません。ソースにもよく使われる名前の <code>dist/</code> と <code>build/</code> は、リポジトリの中だけが対象です。90 日間触れていないプロジェクトが先に並び、現在いるプロジェクトにはその旨が表示されます。</li>
+  <li><strong>ツールのキャッシュ</strong>: cargo、デフォルトでも override でもない
+  rustup ツールチェーン、npm、pnpm、bun、yarn、pip、uv、go、gradle、
+  maven、Playwright、サムネイル、そしてデフォルトにもプロジェクトの
+  <code>.nvmrc</code> にも指定されていない nvm のバージョンです。ツールがインストールされていればそのツール自身のコマンドを使います (<code>pnpm store prune</code>、<code>go clean
+  -modcache</code>)。もうインストールされていないプログラムの <code>~/.cache</code> のフォルダで 90 日間触れていないものは 1 行にまとめ、7 日間触れていない
+  <code>scratch</code> フォルダも、サイズに関係なく 1 行にまとめます。</li>
+  <li><strong>Docker</strong> (Linux ネイティブまたは Docker Desktop):
+  どのコンテナも使っていないイメージ、停止中のコンテナ、ボリューム、ビルドキャッシュを
+  <code>docker system df</code> から取得し、それぞれの prune コマンドを示します。ユーザーがデーモンに接続できない場合はその旨を表示し、読み取れる場合に限り
+  <code>/var/lib/docker</code> か rootless の
+  <code>~/.local/share/docker</code> のサイズを見積もります。大きいコンテナログはログローテーションの設定を勧めるだけで、切り詰めることはありません。</li>
+  <li><strong>Podman</strong>: <code>podman system df</code> から同様に取得するか、応答しない場合は <code>~/.local/share/containers/storage</code> のサイズを示します。</li>
+  <li><strong>システム</strong>: journal (ある場合)、apt、dnf、pacman、apk、zypper、
+  xbps のパッケージキャッシュ、古い snap のリビジョン、systemd のコアダンプ、<code>/var/log</code> のローテート済みの <code>*.gz</code> と
+  <code>*.1</code> ファイル、ゴミ箱です。Flatpak のランタイムと
+  <code>apt-get autoremove</code> が削除するパッケージは指摘するだけです。プロセスがまだ開いている削除済みファイルも同様で、
+  <code>whouses --deleted</code> で名前を確認できます。</li>
+  <li><strong>WSL の場合</strong>: Windows の <code>%TEMP%</code> と、ディストリビューションと
+  Docker Desktop の仮想ディスクです。<code>ext4.vhdx</code> は中のファイルを削除しても小さくならないので、Windows が取り戻せる容量と、そのための手順を示します。</li>
+  <li><strong>macOS の場合</strong>: <code>~/Library/Caches</code>、Xcode の
+  DerivedData と削除されたランタイムのシミュレーター、Homebrew のダウンロード、
+  Docker Desktop の <code>Docker.raw</code> です。</li>
+</ul>
+<p><code>[clean] keep</code> は、表示しないパスを指定します。10&nbsp;MB 未満の行は省きます。</p>
+<p><code>[clean] remind = "30d"</code> (または <code>"2w"</code>、<code>"12h"</code>) を指定すると、前回の計測がそれより古い場合、対話シェルは最も低い優先度でバックグラウンドで計測し直し、合計だけを保持します。20&nbsp;GB を超えて見つかった場合は、次のプロンプトで一度だけ 1 行で知らせます。ホームフォルダのあるディスクが 90% を超えると <code>hzksh doctor</code> が警告し、<code>hzksh clean</code> を案内します。ディスクが満杯でコマンドが失敗した後のヒントも同様です。</p>
+<h3 id="sizes">フォルダの容量を使っているもの</h3>
+<p><code>sizes</code> (または <code>sizes ~/projects</code>) は、フォルダ内のフォルダとファイルを大きい順に、サイズと割合とともに一覧表示します。<code>hzksh clean</code> と同じ測り方で、ディスク上の使用量を並列に測ります。リンクはたどらず、2 か所にリンクされたファイルは 1 回だけ数え、別のディスク上のフォルダは表示しますが中に入りません。
+Enter でフォルダに入り、Backspace で戻ります。移動中も測定結果は保持されます。
+Del は確認のうえ選択した項目をゴミ箱に移動します。制限は <code>hzksh clean</code> と同じで、ホームフォルダの下だけが対象で、ホームフォルダ自体と
+<code>[clean] keep</code> が指すもの (またはそれを含むフォルダ) は対象外です。
+<code>trash restore</code> で元に戻せます。<code>sizes | head</code> は一覧を出力します。</p>
+
+<h3 id="dupes">同じ内容のファイル</h3>
+<p><code>dupes</code> (または <code>dupes ~/Downloads</code>) は、フォルダ以下の同じ内容のファイルを見つけます。2 回保存したダウンロード、コピーした写真、複数の場所にある同じアーカイブなどです。サイズが同じファイルだけを読み込み、SHA-256 で比較します。各グループのサイズ、コピー数、余分なコピーが使う容量を、無駄が大きい順に表示します。リンクはたどらず、別のディスクと <code>.git</code> には入りません。2 つのハードリンクを持つファイルは 1 回だけ数え、空のファイルは数えません。<code>-m 1M</code> (バイト、
+<code>K</code>、<code>M</code>、<code>G</code>) で小さいファイルを飛ばせます。小さいファイルが多いフォルダや <code>/mnt/c</code> の下で役立ちます。</p>
+<p>一覧表示するだけで、削除は自分で行います (<code>trash</code> または
+<code>rm</code>)。パイプした場合は、指定したフォルダ以下のパスだけを出力し、グループの間に空行を入れます (改行を含む名前は 2 行になります)。重複がなければ 1、使い方の誤りは 2 を返します。</p>
+
+<h3 id="dirdiff">2 つのフォルダの違い</h3>
+<p><code>dirdiff ~/project ~/backup/project</code> は 2 つのフォルダを比較します。バックアップと元、プロジェクトの 2 つのコピー、ビルドフォルダの前後、
+<code>/mnt/c</code> の下のフォルダと Linux 側のコピーなどです。最初のほうにしかないものは
+<code>-</code>、2 番目にしかないものは <code>+</code>、内容が違うファイルは
+<code>~</code> で表示します。片方にしかないフォルダは 1 回だけ表示します。サイズが同じファイルは 1 バイトずつ比較し、サイズが違うファイルは読み込みません。リンクはたどらず
+(リンク先を比較します)、別のディスクと <code>.git</code> には入りません。</p>
+<p>端末では、異なる各ファイルの両方のサイズと、最後に件数を表示します。パイプした場合はその行だけを出力するので、<code>dirdiff a b | grep '^~'</code> で変更されたものだけを残せます。<code>diff</code> と同じく、フォルダが同じなら 0、違えば 1、比較できない場合
+(使い方の誤り、フォルダでない、読めないもの) は 2 を返します。<code>-q</code> は何も出力しません。読み取るだけで、コピーも削除もしません。1 つのファイルの中の変更を見るには <code>hdiff a/file b/file</code> を使います。</p>
+
+<h3 id="tree">フォルダをツリー表示する</h3>
+<p><code>tree</code> (または <code>tree src</code>) はフォルダを、フォルダを先にして描画します。
+git リポジトリでは git が一覧にするものだけを表示するので、<code>node_modules</code>、
+<code>target</code>、その他の <code>.gitignore</code> の内容は出ません。それ以外の場所では、隠しフォルダを除くすべてを表示します。<code>-L 2</code> は 2 階層までで止め、
+<code>-d</code> はフォルダだけを表示し、<code>-a</code> は <code>.git</code> を除き、無視されたものや隠しファイルも含めてすべて表示します。リンクはリンク先とともに表示してたどらず、別のディスクには入りません。</p>
+<p>端末ではフォルダにテーマのアイコンと色が付き、最後に件数を表示します。パイプした場合はツリーだけを出力するので、そのままドキュメントに貼り付けられます。2000 行で止まり、残りの件数を示します。知らないオプション (<code>-J</code>、<code>-I</code>、
+<code>-h</code>...) は、インストールされていればシステムの <code>tree</code> に渡します。
+<code>command tree</code> はそれを直接実行します。</p>
+
+<h3 id="chars">ファイルの中で見えないもの</h3>
+<p><code>chars deploy.sh</code> (または <code>cmd | chars</code>) は、エディターには見えないのにスクリプトや設定を壊すものを見つけます。Windows で保存したファイルの <code>\r</code>、バイトオーダーマーク、改行なし空白とゼロ幅空白、書字方向のマーク、制御文字、UTF-8
+でないバイト、ドキュメントからのコピーで入る曲がった引用符やダッシュです。</p>
+<p>端末では該当する行だけを一覧表示し、各マークをテーマのエラー色で示します
+(<code>␍</code>、<code>&lt;NBSP&gt;</code>、<code>&lt;U+200B&gt;</code>)。1 ファイルにつき最大 200 件で、その後に改行コード、行末の空白、最終改行の欠落を示す行を表示します。パイプした場合は <code>file:line:column: kind</code> を出力し、入力は <code>-</code> とします。疑わしいものがあれば 1 (行末の空白と最終改行の欠落は含みません)、問題がなければ 0、使い方の誤りや読めないファイルは 2 を返すので、pre-commit フックで使えます。ゼロバイトを含むファイルはバイナリとして飛ばします。何も変更しません。</p>
+
+<h2 id="finding-what-is-slow">遅い箇所を見つける</h2>
+<p><code>hzksh profile</code> は設定と rc ファイルを読み込み、現在のディレクトリで各プロンプトセグメントを 1 つずつ実行して、かかった時間を遅い順に表示します。プロンプトの 20&nbsp;ms の制限を超えるセグメントには印を付けます。プロンプトはそれを除いて描画し、準備ができたら埋めます。
+<code>hzksh profile --all</code> は遅いものだけでなく、すべてのプラグインを表示します。</p>
+
+<h2 id="exit-codes">終了コード</h2>
+<table>
+<tr><td><code>0</code></td><td>成功。</td></tr>
+<tr><td><code>1</code></td><td>コマンドの失敗。組み込みコマンドのエラー、開けなかったリダイレクト、処理できなかった <code>hzksh</code> コマンドです。</td></tr>
+<tr><td><code>2</code></td><td>使い方の誤り。構文エラー (スクリプトはその行で止まります)、<code>hzksh</code> の不明なオプション、関数外の <code>return</code> です。</td></tr>
+<tr><td><code>70</code></td><td>スクリプトまたは <code>-c</code> の内部エラー。対話シェルは閉じずにセーフモードで開き直します。どちらも <code>~/.local/state/hzksh/crash</code> にレポートを残します (直近 20 件)。</td></tr>
+<tr><td><code>126</code></td><td>ファイルはあるが実行できない (実行権限がない、またはディレクトリ)。</td></tr>
+<tr><td><code>127</code></td><td>コマンドまたはスクリプトが見つからない。</td></tr>
+<tr><td><code>128 + N</code></td><td>シグナル N で終了: Ctrl+C は 130、<code>kill</code> (TERM) は 143。</td></tr>
+</table>
+
+<h2 id="what-a-release-keeps">リリースで維持されるもの</h2>
+<p>1.0 以降、マイナーリリースとパッチリリースは、今動いているものを壊しません。</p>
+<ul>
+<li><strong>config.toml</strong>: すべてのキーが動き続けます。名前が変わったキーは、少なくとも 1 リリースの間、起動時の注意とともに古い名前でも読み込まれます。<code>hzksh config migrate</code> で書き換えます。</li>
+<li><strong>コマンドライン</strong>: 上記のオプションとコマンドは、名前と意味を保ちます。新しいものが増えることはありますが、メジャーリリースより前に消えるものはありません。</li>
+<li><strong>終了コード</strong>: 上の表のとおりです。</li>
+<li><strong>履歴</strong>: 古いリリースの履歴ファイルは新しいリリースで開けます。</li>
+<li><strong>プラグイン API</strong>: セマンティックバージョニングに従います。<code>hzksh-api</code> のドキュメントと<a href="plugins.html">プラグインを書く</a>で説明しています。</li>
+</ul>
+<p>プロンプトの見た目、メッセージの文言、既定値は、どのリリースでも変わることがあります。</p>

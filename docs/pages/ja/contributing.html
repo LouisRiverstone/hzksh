@@ -1,0 +1,105 @@
+<h1>プルリクエストを作る</h1>
+<p>すべての変更は、ロードマップ (issue #1) の 1 ステップにつき 1 つのプルリクエストを通して <code>main</code> に入ります。このページでは、ブランチの切り方、プッシュ前の確認、コミットとプルリクエストの書き方、マージのタイミングを説明します。プルリクエスト、コミット、コードのコメントは英語で書きます。</p>
+
+<h2 id="branch">ブランチ</h2>
+<ul>
+  <li>最新の <code>main</code> から始めます:
+  <code>git checkout main &amp;&amp; git pull</code>。</li>
+  <li>ブランチ名は <code>&lt;type&gt;/&lt;item&gt;-&lt;slug&gt;</code> とします。
+  item はロードマップの番号です: <code>feat/135-project-tasks</code>、
+  <code>fix/126-dir-as-command</code>。項目がない場合は
+  <code>docs/pr-guide</code> のようにします。</li>
+  <li>type: <code>feat</code> (新しい動作)、<code>fix</code> (バグ)、
+  <code>perf</code>、<code>refactor</code> (動作の変更なし)、
+  <code>docs</code>、<code>test</code>、<code>chore</code> (バージョン更新、ツール類)。</li>
+  <li>1 ブランチにつき 1 ステップです。ブランチを積み重ねないでください。マージ済みのベースブランチを削除すると、その上に作ったプルリクエストは閉じられます。</li>
+  <li><code>main</code> に直接コミットしない、共有ブランチに force-push しない、プッシュ済みのタグを移動したり書き換えたりしないでください。</li>
+</ul>
+
+<h2 id="before-pushing">プッシュする前に</h2>
+<p>ゲートを実行します。CI と同じチェックで、CI が停止している間は唯一のチェックです。</p>
+<pre><code>set -o pipefail
+bash scripts/gate.sh --fix        # fmt, clippy -D warnings, every test, the API docs,
+                                  # cargo audit, speed and memory against the last release
+bash scripts/gate.sh --no-bench   # the same without the speed check, while iterating
+bash scripts/gate.sh --slower-ok  # reports the speed without failing, for a change slower on purpose</code></pre>
+<p>最後は <code>GATE OK</code> でなければなりません。<code>pipefail</code> なしで
+<code>tail</code> にパイプしないでください。失敗が隠れてしまいます。</p>
+<p>速度チェックは、直前のリリースを <code>target/bench-base/&lt;tag&gt;</code> に一度だけビルドして保持し、両方のバイナリの新しいコピーを交互に実行します
+(リンカが書き出したばかりのバイナリは、そのコピーより起動が最大 0.3 ms 遅く、新しいビルドがすべて遅く見えていました)。起動やベンチマークが 30% を超えて遅い場合、またはスクリプトや <code>hzksh -c true</code> のメモリ (15 回実行のピーク RSS の中央値。
+1 回の実行はページキャッシュの中身で約 8% 変動します) が 10% を超えて増えた場合は失敗します。
+<code>--slower-ok</code> を使ったときは、その旨と理由を PR に書いてください。</p>
+<p>同じ変更には次のものも含めます。</p>
+<ul>
+  <li><strong>テスト。</strong> ロジック (パーサー、ルール、変換) ごとのユニットテストと、プロンプトでしか確認できないもの (キー、メニュー、確認の質問) は
+  <code>crates/hzksh/tests/terminal.rs</code> の端末テストを書きます。テストは一時的な
+  <code>HOME</code> で実行し、ファイルはその中だけに作り、自分が起動していないプロセスにシグナルを送らないでください。テストが起動したものは、テストが停止します。アサーションが失敗しても <code>Drop</code> が実行されるガードを使います。端末テストの
+  <code>Term</code> はシェルと、そのセッションに残ったもの
+  (バックグラウンドジョブ、タイマー) を終了し、<code>HOME</code> を削除します。
+  <code>std::env::temp_dir()</code> 以下のフォルダやファイルは
+  <code>hzksh_testdir::TempDir</code> から作ります (<code>crates/hzksh-testdir</code> の
+  dev-dependency で、<code>seg-common</code> と <code>lang-common</code> のテスト用ヘルパーの <code>temp()</code> の裏側でも使われます)。
+  <code>TempDir::new("name")</code> は空の
+  <code>hzksh-name-&lt;pid&gt;</code> を作り、<code>TempDir::at(path)</code> はテストが自分で作るパスを保護するだけです。どちらも、失敗したアサーションで飛ばされる最後の行ではなく、<code>Drop</code> で削除します。これは
+  <code>Path</code> に deref されます。ヘルパーはその <code>PathBuf</code> ではなくガードを返してください。そうしないとヘルパーが戻った時点でフォルダが消えます。テストが <code>TMPDIR</code> に新しい <code>hzksh-*</code> を残すとゲートは失敗します。</li>
+  <li><strong>翻訳。</strong> ユーザーが読むテキストは
+  <code>crates/hzksh/assets/i18n/en.toml</code> と、ほかの 7 つのカタログに、同じ <code>{fields}</code> で入れます。<code>help</code> の組み込みコマンドの説明は
+  <code>whole</code> の一覧に入れます。コマンド名、オプション、設定キー、終了コードは翻訳しません。</li>
+  <li><strong>ドキュメント。</strong> ユーザーガイド
+  (<code>docs/pages/</code>)、README、
+  <code>crates/hzksh/assets/config.default.toml</code> のコメント付き既定値は、動作に合わせて変更します。新しい <code>hzksh</code> サブコマンドを追加したら、ヘルプのスナップショットも更新します:
+  <code>HZKSH_BLESS=1 cargo test -p hzksh --test cli</code>。</li>
+  <li><strong>ほかの Markdown ファイルは作らない。</strong> リポジトリの <code>.md</code>
+  ファイルは <code>README.md</code> だけです。レビュアー向けのメモはプルリクエストに、コードを読む人向けのメモはドキュメントコメントに書きます。</li>
+  <li><strong>中立的な表現。</strong> コード、コメント、ドキュメント、プルリクエストでは、ほかの対話シェルやそのフレームワーク、テーマの名前を出さずに、hzksh が何をするかを説明します。スクリプトの動作について <code>bash</code> と比較するのは問題ありません。</li>
+</ul>
+
+<h2 id="commit">コミット</h2>
+<ul>
+  <li>プルリクエストごとに 1 コミットが基本です。それぞれがビルドとゲートを通るなら、複数でも構いません。</li>
+  <li>件名: <code>&lt;type&gt;: &lt;what the user can now do or no longer
+  hits&gt;</code>。コロンの後は小文字で、ピリオドは付けません:
+  <code>feat: t lists the project's tasks with what each one runs</code>。</li>
+  <li>AI を共著者にするトレーラーや "generated with" の行は付けません。人間の共著者は残します。</li>
+</ul>
+
+<h2 id="pull-request">プルリクエスト</h2>
+<p>ベースは <code>main</code> です。タイトルはコミットの件名にします。本文には次のセクションをこの順で書きます。空になるものは省きますが、Database は除きます。</p>
+<pre><code>## Why
+What was wrong or missing, for whom, in one or two sentences. "Item N of
+the roadmap (#1)." Never "Closes #1": the roadmap stays open.
+
+## What changed
+- One line per behavior the user sees, not per file.
+
+## Decisions / trade-offs
+- Each choice a reviewer could question, with the reason and what it costs.
+
+## How to test
+- [ ] `scripts/gate.sh` → `GATE OK` (say "run locally" while the CI is off).
+- [ ] A command or keystroke, and what it prints. Each box was checked by
+      the author before opening the pull request.
+
+## Database
+Migrations, or "Nothing", after checking the diff.
+
+## Out of scope
+What a reviewer might expect here and is left for later.</code></pre>
+<ul>
+  <li>確認していないことと、その理由を書いてください ("no sshd here: tested with a fake
+  <code>ssh</code>")。</li>
+  <li>数値はこの変更での測定結果を使います。推定値を結果のように示さないでください。</li>
+  <li>平易な言葉を使います。"seamless"、"robust"、"leverage" は使わず、称賛を並べないでください。レビュアーがすべての文を確認できるようにします。</li>
+</ul>
+
+<h2 id="merging">マージ</h2>
+<ul>
+  <li>プルリクエストは、ゲートが通り、<em>How to test</em> のすべてのボックスにチェックが入ればマージします。マージコミットは
+  <code>Merge #N: &lt;title&gt;</code> です。CI が停止している間は末尾に
+  <code>[skip ci]</code> を付け、マージで有料の実行が始まらないようにします。</li>
+  <li>マージ後にブランチを削除し、ロードマップの項目にプルリクエスト番号を付けてチェックします: <code>- [x] **135. Project tasks** (#190)</code>。</li>
+  <li>リリースは別の作業です。<code>scripts/bump.sh X.Y.Z</code> で始め
+  (<code>chore: release X.Y.Z</code> のプルリクエスト)、<code>scripts/release.sh</code>
+  でローカルにビルドして署名します。公開はオーナーの承認があるときだけ行います。マージコミットのタイトルはプルリクエストのタイトルなので、
+  <a href="changes.html">変更点</a>のページにそのまま表示されます。シェルを使う人に向けて書いてください。</li>
+</ul>

@@ -1,0 +1,62 @@
+<h1>编写插件</h1>
+<p>插件是一个依赖 <code>hzksh-api</code> 的 Rust crate。hzksh 没有解释器。<code>hzksh rebuild</code> 把你的插件编译进一个新的
+<code>hzksh</code> 二进制文件，所以调用插件的开销和内置命令一样，内置功能用的也是同一套 API。</p>
+
+<h2 id="workflow">工作流程</h2>
+<pre><code>hzksh plugin new hello        # scaffold ./hello with an example command
+hzksh plugin add ./hello      # or a git URL, with --branch, --tag or --rev
+hzksh plugin list             # the commit each plugin from git was built at
+hzksh rebuild                 # build and install hzksh with your plugins (needs cargo)
+reload                        # restart the shell on the new binary
+hzksh plugin update [hello]   # newer commits of plugins from git, then rebuild
+hzksh plugin remove hello</code></pre>
+<p><code>add</code> 在写入任何内容之前先检查：目录或仓库必须存在，并且包含一个依赖 <code>hzksh-api</code> 的 crate。来自
+git 的插件使用 crate 自身的名称，除非用 <code>--name</code> 指定。</p>
+<p>当插件仓库中有比内置版本更新的提交时，
+<code>plugin list</code> 会指出来。</p>
+<p>如果核心构建失败，<code>rebuild</code> 会保留当前的二进制文件。无法构建的插件（例如为另一版本的
+<code>hzksh-api</code> 编写的插件）会被排除并说明原因，其他插件仍会编译进去。来自 git 的插件始终基于 shell 自带的
+<code>hzksh-api</code> 构建。</p>
+
+<h2 id="what-a-plugin-can-register">插件可以注册什么</h2>
+<p>在 <code>init</code> 中，插件会收到一个 <code>Registry</code>，以及来自
+<code>[plugins.&lt;name&gt;]</code> 的选项：</p>
+<table>
+<thead><tr><th>调用</th><th>添加的内容</th></tr></thead>
+<tbody>
+<tr><td><code>registry.alias(name, value)</code></td><td>别名。用户自己的别名优先。</td></tr>
+<tr><td><code>registry.abbr(name, expansion)</code></td><td>按空格展开的缩写。</td></tr>
+<tr><td><code>registry.command(name, impl Command)</code></td><td>在 shell 内部运行的命令，类似内置命令。</td></tr>
+<tr><td><code>registry.bind(key, impl KeyAction)</code></td><td>编辑当前行或接受它的按键。</td></tr>
+<tr><td><code>registry.segment(impl Segment)</code></td><td>提示符段。</td></tr>
+<tr><td><code>registry.completer(command, impl Completer)</code></td><td>为命令参数提供 Tab 补全。</td></tr>
+<tr><td><code>registry.hook(impl Hook)</code></td><td>在 <code>chpwd</code>、<code>ready</code>（rc 文件之后执行一次）、<code>precmd</code>、<code>preexec</code>、<code>postexec</code> 以及空行按 Enter 时运行的代码。</td></tr>
+</tbody>
+</table>
+
+<h2 id="the-scaffold">脚手架</h2>
+<p><code>hzksh plugin new hello</code> 会写出这个 <code>src/lib.rs</code>。
+<code>hzksh rebuild</code> 调用 <code>plugins()</code>：</p>
+<pre><code>{{plugin_template}}</code></pre>
+
+<h2 id="rules">规则</h2>
+<ul>
+  <li><strong>错误是值。</strong>每个调用都返回
+  <code>Result&lt;_, PluginError&gt;</code>，带有稳定的错误码，例如
+  <code>PluginError::new("WEATHER_OFFLINE", "...")</code>。
+  <code>init</code> 返回错误会关闭插件，命令返回错误会打印
+  <code>hzksh: message</code>，shell 继续运行。</li>
+  <li><strong>panic 被隔离。</strong>发生 panic 的插件会被关闭，并显示一条消息。</li>
+  <li><strong>段要快。</strong><code>Segment::applies</code> 不得做 IO：它拿到的是预先构建好的当前目录及其父目录的列表（<code>DirCtx</code>）。<code>render</code> 在线程中运行，有时间预算。用 <code>ctx.versions</code> 缓存慢速查询。</li>
+  <li><strong>只在终端上输出颜色，并使用用户的主题。</strong>
+  <code>ui::Colors::new(shell, io.color)</code> 用主题的颜色角色给文本上色（<code>colors.paint(Role::Muted, "hint")</code>），当
+  <code>io.color</code> 为 false 时保持纯文本。shell 把每个角色保存在变量中，例如 <code>HZKSH_COLOR_ACCENT=38;5;39</code>。</li>
+  <li><strong>按名称使用图标。</strong><code>hzksh_api::icons</code> 保存每个图标的 Nerd Font 字形（<code>icons::GIT_STAGED</code>）；shell 按用户的模式（Nerd Font、Unicode 或 ASCII）绘制它，或使用其 <code>[icons]</code>
+  中的替换。把常量放进段的文本或图标，用
+  <code>Candidate::new(x).icon(icons::KIND_BRANCH)</code> 标记补全候选项，在命令中用 <code>shell.icon(icons::FOLDER)</code> 获取绘制后的形式。</li>
+</ul>
+
+<h2 id="api-reference">API 参考</h2>
+<p><a href="api/hzksh_api/index.html">完整的 API 参考</a>由
+<code>hzksh-api</code> 的文档注释生成。你也可以用
+<code>cargo doc -p hzksh-api --open</code> 在本地构建。</p>

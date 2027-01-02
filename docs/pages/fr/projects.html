@@ -1,0 +1,206 @@
+<h1>Projets et machines</h1>
+
+<p>Les réglages, les tâches et les fonctions propres à un projet, des secrets lus seulement au besoin, et la même configuration sur chaque ordinateur et serveur.</p>
+
+<h2 id="settings-for-one-project">Réglages pour un projet</h2>
+<p>Un <code>.hzksh.toml</code> dans un projet s'applique tant que le shell s'y trouve
+(ou plus bas) et est annulé quand vous en sortez. La première fois, le shell
+demande ; « toujours » et « jamais » sont conservés dans la même liste que
+les réponses de <code>dotenv</code>, il ne redemande donc pas.</p>
+<pre><code>[aliases]
+ct = "cargo test"
+[abbr]
+gb = "git branch"
+[env]
+RUST_LOG = "debug"
+[prompt]
+right = ["rust"]            # added to your own segments
+[snippets]
+migrate = "cargo run --bin migrate -- &#123;&#123;direction:up}}"</code></pre>
+
+<h2 id="profiles">Profils d'environnement</h2>
+<p>Un profil est un ensemble de variables que vous activez ensemble : un profil AWS, une
+configuration kube, l'adresse e-mail de vos commits. <code>profile use work</code> exporte
+les variables de <code>[profiles.work]</code> dans <code>config.toml</code>,
+<code>profile off</code> remet chacune exactement comme elle était (sa valeur, ou
+non définie, et exportée ou non), et <code>profile</code> liste les
+profils, celui qui est actif marqué d'un <code>*</code>.</p>
+<pre><code>[profiles.work]
+dirs = ["~/work/**"]               # on by itself in ~/work and below
+AWS_PROFILE = "work"
+KUBECONFIG = "~/.kube/work"        # ~/ is your home
+GIT_AUTHOR_EMAIL = "me@company.example"
+
+[profiles.oss]
+AWS_PROFILE = "personal"</code></pre>
+<p>Avec <code>dirs</code>, le profil s'active quand le shell entre dans l'un de
+ces dossiers et se désactive quand il les quitte ; quand plusieurs correspondent, le motif le plus
+précis l'emporte. Un profil activé à la main reste où que vous alliez, et
+<code>profile off</code> à l'intérieur des dossiers d'un profil le garde désactivé jusqu'à
+ce que vous les quittiez. <code>$HZKSH_PROFILE</code> nomme celui qui est actif, et le
+segment <code>profile</code> l'affiche.</p>
+<p>Avant <code>git commit</code>, le shell demande quand l'adresse e-mail que git
+écrirait n'est pas celle attendue : le <code>GIT_AUTHOR_EMAIL</code> du profil
+actif, sinon la première règle <code>[git] identity</code> dont le <code>dir</code> couvre
+le dossier courant.</p>
+<pre><code>[git]
+identity = [
+  { dir = "~/work/**", email = "me@company.example" },
+  { dir = "~/oss/**", email = "me@example.org" },
+]</code></pre>
+
+<h2 id="tasks">Tâches du projet</h2>
+<p><code>t</code> lance les tâches du projet. Elles viennent de <code>[tasks]</code>
+dans <code>.hzksh.toml</code> (<code>dev = "cargo run -- serve"</code>), des
+scripts de <code>package.json</code> (lancés avec bun, pnpm, yarn ou npm selon le
+lockfile), des cibles du Makefile, des recettes du justfile, des
+tâches du Taskfile et des alias de <code>.cargo/config.toml</code> ; quand
+deux portent le même nom, c'est cet ordre qui décide. Chaque fichier est cherché à partir du
+dossier courant en remontant, et ses tâches s'exécutent depuis le dossier qui le contient, donc
+<code>t dev</code> fonctionne depuis n'importe quel sous-dossier et vous laisse où vous étiez.
+Les arguments après le nom sont transmis : <code>t test --watch</code>.</p>
+<ul>
+  <li><code>t &lt;Tab&gt;</code> complète les noms, chacun avec sa commande.</li>
+  <li><code>t</code> seul ouvre une liste avec la commande de chaque tâche et le résultat de sa
+  dernière exécution : <code>last time 12s</code> ou <code>last time failed with 2
+  after 12s</code>, d'après l'historique.</li>
+  <li><code>t -l</code> les affiche, aux couleurs du thème dans un terminal, avec le fichier
+      d'où vient chacune.</li>
+</ul>
+
+<h2 id="proj">Aller dans un projet</h2>
+<p><code>proj</code> liste les dépôts git sous <code>[projects]
+roots</code> (<code>~/projects</code> si non défini), ceux où vous allez le plus
+en premier, chacun avec sa branche (un <code>*</code> quand il a des modifications), le jour
+de son dernier commit et son sujet ; le statut et les derniers commits s'affichent
+à côté de la liste. Entrée va dans le projet et Alt+E l'ouvre dans
+<code>$VISUAL</code> ou <code>$EDITOR</code>. <code>proj api</code> démarre
+avec <code>api</code> déjà tapé.</p>
+<pre><code>[projects]
+roots = ["~/projects", "~/work"]</code></pre>
+<p>La liste vient d'un cache, donc l'ouvrir ne parcourt pas le disque : quand
+le cache a plus d'une minute, il est montré tel quel et actualisé en
+arrière-plan. <code>proj --refresh</code> parcourt les dossiers tout de suite et
+<code>proj -l</code> affiche la liste. Les racines sont explorées sur quatre
+niveaux de dossiers, sans les dossiers cachés, <code>node_modules</code> ni
+<code>target</code> ; cette liste est distincte de <code>[clean] roots</code>.</p>
+
+<h3 id="standup">Qu'est-ce que j'ai fait ?</h3>
+<p><code>standup</code> liste vos commits depuis le dernier jour ouvré (un
+lundi ou le week-end, depuis vendredi) dans chaque dépôt que <code>proj</code> connaît
+et dans celui où vous êtes, sur toutes les branches, groupés par projet.
+<code>standup 7</code> regarde les 7 derniers jours, jusqu'à 365. « Les vôtres » signifie
+écrits avec le <code>user.email</code> que git a pour ce dépôt ; les commits de
+fusion et les stashes sont exclus, ainsi que les commits au-delà des 200 premiers d'un
+dépôt. Dans un pipe, chaque commit tient en une ligne : projet, hash, date et heure, et
+sujet, séparés par des tabulations. Le code de sortie est 1 quand il n'y a rien à lister.</p>
+
+<h2 id="functions-and-plugins-in-files">Fonctions et plugins dans des fichiers</h2>
+<p>Une fonction gardée dans <code>~/.config/hzksh/functions/&lt;name&gt;.sh</code>
+est lue la première fois que <code>&lt;name&gt;</code> s'exécute, donc une longue liste de
+fonctions ne ralentit pas l'ouverture du shell. Chaque
+<code>~/.config/hzksh/plugins/&lt;name&gt;/plugin.sh</code> est lu au
+démarrage, avant <code>~/.hzkshrc</code> : un plugin que vous pouvez écrire sans
+rien compiler. <code>[plugins] &lt;name&gt; = false</code> en désactive un,
+comme tout plugin.</p>
+
+<h2 id="secrets-on-demand">Secrets à la demande</h2>
+<p>Une clé d'API n'a pas besoin de vivre dans <code>.hzkshrc</code>. Indiquez, sous
+<code>[secrets]</code> dans <code>config.toml</code>, la commande qui
+l'affiche : <code>pass</code>, <code>secret-tool lookup</code>, <code>op read</code>,
+<code>gh auth token</code>.</p>
+<pre><code>[secrets]
+OPENAI_API_KEY = "pass show openai"
+GITHUB_TOKEN = { command = "gh auth token", for = ["terraform"], keep = "1h" }</code></pre>
+<p><code>with OPENAI_API_KEY -- aider</code> donne la clé à cette seule
+commande. Les commandes de <code>for</code> la reçoivent à chaque exécution, sans
+<code>with</code>. La valeur est lue la première fois qu'elle est nécessaire et gardée
+en mémoire pendant <code>keep</code> (15 minutes par défaut, <code>"0"</code>
+la lit à chaque fois). Elle ne devient jamais une variable de la session, donc
+<code>env</code>, <code>set</code>, <code>set -x</code> et l'historique
+ne la montrent jamais.</p>
+
+<h3 id="otp">Codes à deux facteurs</h3>
+<p><code>otp add github</code> demande le secret qu'un site affiche quand vous activez
+l'authentification à deux facteurs : le texte en base32, ou l'URL
+<code>otpauth://</code> contenue dans son code QR. Ce que vous tapez ne s'affiche pas,
+et comme il est demandé, et non donné en argument, il n'arrive jamais dans
+l'historique. Il est conservé dans <code>pass</code> (quand <code>~/.password-store</code>
+existe) ou dans le trousseau du système via <code>secret-tool</code>, et nommé
+sous <code>[secrets]</code> comme toute autre clé :</p>
+<pre><code>[secrets]
+OTP_GITHUB = "secret-tool lookup hzksh-otp github"</code></pre>
+<p><code>otp github</code> affiche le code et combien de temps il dure,
+<code>482 913  (17s left)</code> ; dans un pipe, seulement <code>482913</code>.
+<code>otp github -c</code> le copie aussi (avec le plugin <code>clipboard</code>
+activé). <code>otp</code> seul ouvre un sélecteur des noms. Les codes sont
+des TOTP (RFC 6238) avec SHA-1, SHA-256 ou SHA-512 et 6 à 10 chiffres, comme l'URL
+l'indique ; le hachage est fait dans le shell. Toute entrée <code>[secrets]</code> nommée
+<code>OTP_...</code> qui affiche un secret fonctionne, donc un secret gardé ailleurs
+(<code>OTP_BANK = "pass show 2fa/bank"</code>) n'a pas besoin d'<code>otp add</code>.</p>
+
+<h2 id="sync">La même configuration sur chaque ordinateur</h2>
+<p><code>hzksh sync init URL</code> prend un dépôt git neuf et vide (un privé
+chez n'importe quel hébergeur) et y garde <code>config.toml</code>,
+<code>~/.hzkshrc</code>, vos thèmes, vos snippets, la liste des plugins
+tiers et vos marques. Sur l'ordinateur suivant, <code>hzksh sync clone URL</code>
+rapporte tout ; un fichier qui existait déjà est conservé à côté sous le nom
+<code>.before-sync</code>. Ensuite, <code>hzksh sync</code> envoie ce qui a
+changé ici et récupère ce qui a changé ailleurs ; <code>hzksh sync status</code>
+montre ce qui est en attente.</p>
+<p>L'historique n'y entre jamais, et un fichier contenant une ligne qui ressemble à un secret (un
+jeton, une clé, une valeur de mot de passe) reste dehors, nommé à chaque synchronisation.
+Les entrées <code>[secrets]</code> sont des commandes qui vont chercher des clés, elles voyagent donc.
+Une marque dont le dossier n'existe pas sur cet ordinateur reste enregistrée mais n'est pas
+proposée par Tab. Quand le même fichier a changé sur deux ordinateurs, rien n'est
+écrasé : la synchronisation s'arrête et nomme le fichier.</p>
+<p>Une table sous <code>[host.&lt;name&gt;]</code> ne s'applique que sur l'ordinateur
+portant ce nom d'hôte, par-dessus le reste du fichier :</p>
+<pre><code>[prompt]
+lines = 2
+
+[host.laptop.prompt]
+lines = 1             # the small screen gets a one-line prompt</code></pre>
+
+<h2 id="the-same-shell-on-another-machine">Le même shell sur une autre machine</h2>
+<p><code>hzksh ssh server</code> ouvre hzksh sur un hôte Linux, avec votre
+configuration et votre thème. Il envoie ce binaire quand l'hôte a la même
+architecture (sinon la version statique de ce numéro, téléchargée depuis la
+release et vérifiée par sa signature) et votre dossier de configuration, le tout dans
+<code>~/.cache/hzksh-remote</code> sur l'hôte. L'historique et les autres données
+y restent aussi, et les programmes de l'hôte trouvent toujours leur propre configuration
+là où elle était. La fois suivante, seule la configuration est renvoyée. Les options avant
+l'hôte vont à ssh telles quelles (<code>hzksh ssh -p 2222 me@server</code>),
+et toutes les étapes partagent une connexion, donc le mot de passe n'est demandé qu'une fois.</p>
+<p><code>--rc</code> emporte aussi <code>~/.hzkshrc</code> ; il est laissé de côté par
+défaut car il contient souvent des clés et des chemins de cette machine.
+<code>hzksh ssh --clean server</code> supprime le dossier de l'hôte. Quand une
+étape échoue (l'hôte n'est pas sous Linux, le binaire ne s'y exécute pas), c'est
+le shell de l'hôte qui s'ouvre à la place, avec une ligne disant pourquoi.</p>
+<h3 id="sshp">Choisir un hôte</h3>
+<p><code>sshp</code> liste les hôtes ssh, ceux auxquels vous vous connectez le plus
+en premier, chacun avec l'utilisateur, l'adresse et le port que donne sa configuration et le nombre de fois
+que l'historique l'a utilisé. Les hôtes sont les lignes <code>Host</code> de
+<code>~/.ssh/config</code> (en suivant ses lignes <code>Include</code>, avec des
+caractères génériques comme <code>Include config.d/*</code>), les noms dans
+<code>~/.ssh/known_hosts</code> (les lignes hachées n'ont pas de nom à montrer) et les
+hôtes auxquels l'historique s'est connecté avec <code>ssh</code>, <code>scp</code>,
+<code>rsync</code>, <code>mosh</code> ou <code>hzksh ssh</code>. Entrée lance
+<code>ssh HOST</code> et Alt+S <code>hzksh ssh HOST</code>. Tab après
+<code>ssh</code>, <code>scp</code> et <code>rsync</code> propose les mêmes
+hôtes tirés des fichiers.</p>
+<h3 id="tunnel">Tunnels</h3>
+<p><code>tunnel 5432@db</code> lance <code>ssh -N -L 5432:localhost:5432 db</code>
+en arrière-plan, pour que la base de données qui écoute sur le port 5432 de
+<code>db</code> réponde ici sur <code>localhost:5432</code>.
+<code>tunnel 15432:5432@db</code> choisit le port local ; quand il est pris, le
+suivant libre est utilisé et la ligne dit lequel. Sans <code>@HOST</code>,
+dans un terminal, les hôtes de <code>sshp</code> sont proposés. ssh s'exécute sans
+rien demander, l'hôte a donc besoin d'une clé ou de <code>ssh-agent</code>
+(<code>ssh-copy-id db</code> une fois) ; quand ssh abandonne, son dernier message est
+affiché.</p>
+<p><code>tunnel list</code> montre les tunnels ouverts avec leurs ports et depuis
+combien de temps ils sont ouverts, <code>tunnel close 2</code> en ferme un et
+<code>tunnel close</code> les ferme tous. Ils se ferment quand le shell se termine, aussi
+quand son terminal est fermé ; <code>--keep</code> en laisse un ouvert après
+cela.</p>

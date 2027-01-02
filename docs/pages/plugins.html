@@ -4,7 +4,7 @@ interpreter. <code>hzksh rebuild</code> compiles your plugins into a new
 <code>hzksh</code> binary, so a plugin call costs the same as a built-in, and the
 built-in features use the same API.</p>
 
-<h2>Workflow</h2>
+<h2 id="workflow">Workflow</h2>
 <pre><code>hzksh plugin new hello        # scaffold ./hello with an example command
 hzksh plugin add ./hello      # or a git URL, with --branch, --tag or --rev
 hzksh plugin list             # the commit each plugin from git was built at
@@ -23,7 +23,7 @@ plugin that does not build, for example one written for another version of
 in. Plugins from git always build against the shell's own
 <code>hzksh-api</code>.</p>
 
-<h2>What a plugin can register</h2>
+<h2 id="what-a-plugin-can-register">What a plugin can register</h2>
 <p>In <code>init</code>, a plugin receives a <code>Registry</code> and its options
 from <code>[plugins.&lt;name&gt;]</code>:</p>
 <table>
@@ -39,12 +39,12 @@ from <code>[plugins.&lt;name&gt;]</code>:</p>
 </tbody>
 </table>
 
-<h2>The scaffold</h2>
+<h2 id="the-scaffold">The scaffold</h2>
 <p><code>hzksh plugin new hello</code> writes this <code>src/lib.rs</code>.
 <code>hzksh rebuild</code> calls <code>plugins()</code>:</p>
 <pre><code>{{plugin_template}}</code></pre>
 
-<h2>Rules</h2>
+<h2 id="rules">Rules</h2>
 <ul>
   <li><strong>Errors are values.</strong> Every call returns
   <code>Result&lt;_, PluginError&gt;</code> with a stable code, such as
@@ -70,7 +70,7 @@ from <code>[plugins.&lt;name&gt;]</code>:</p>
   get the drawn form in a command with <code>shell.icon(icons::FOLDER)</code>.</li>
 </ul>
 
-<h2>API reference</h2>
+<h2 id="api-reference">API reference</h2>
 <p>The <a href="api/hzksh_api/index.html">full API reference</a> is generated
 from the doc comments of <code>hzksh-api</code>. You can also build it locally
 with <code>cargo doc -p hzksh-api --open</code>.</p>
