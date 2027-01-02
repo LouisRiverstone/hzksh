@@ -15,7 +15,11 @@ import { unified } from 'unified';
 
 const here = import.meta.dirname;
 const site = resolve(process.argv[2] ?? join(here, '../../../target/site'));
-const base = process.env.DOCS_BASE_PATH ?? '';
+// The same base path as next.config.mjs.
+const siteRoot = process.env.DOCS_SITE_ROOT ?? '';
+const base = siteRoot
+  ? `${siteRoot}/${process.env.DOCS_VERSION ?? 'main'}`
+  : (process.env.DOCS_BASE_PATH ?? '');
 const publicUrl = 'https://louisriverstone.github.io/hzksh';
 
 if (!existsSync(join(site, 'index.html'))) {

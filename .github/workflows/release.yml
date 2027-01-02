@@ -21,6 +21,8 @@ on:
 
 permissions:
   contents: write
+  # To start the docs workflow once the release is out.
+  actions: write
 
 env:
   CARGO_TERM_COLOR: always
@@ -126,8 +128,41 @@ jobs:
           name: ${{ matrix.target }}
           path: dist/*.tar.gz
 
+  # The documentation of this version, built to live under /hzksh/vX.Y.Z:
+  # the docs workflow puts every release's copy on the site.
+  docs-site:
+    needs: manual
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          # The "What changed" page reads the merges between the tags.
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - name: Site
+        env:
+          DOCS_SITE_ROOT: /hzksh
+          DOCS_VERSION: v${{ needs.manual.outputs.version }}
+        run: |
+          cargo run -q -p hzksh-docs -- target/site
+          cd docs/site
+          bun install --frozen-lockfile
+          bun run content ../../target/site
+          bun run build
+          mkdir -p ../../dist
+          tar -czf "../../dist/hzksh-docs-site-${{ needs.manual.outputs.version }}.tar.gz" -C out .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docs-site
+          path: dist/*.tar.gz
+
   publish:
-    needs: [manual, build]
+    needs: [manual, build, docs-site]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -227,3 +262,5 @@ jobs:
           else
             gh release create "$tag" dist/* --title "hzksh ${tag#v}" --generate-notes
           fi
+          # Puts this version's documentation on the site.
+          gh workflow run docs.yml --ref main

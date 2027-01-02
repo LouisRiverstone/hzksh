@@ -30,24 +30,40 @@ jobs:
       # builtins) in every language; the Fumadocs site turns them into MDX.
       - name: Pages from the code
         run: cargo run -q -p hzksh-docs -- target/site
+      # main under /hzksh/main; every release's own copy (an asset of the
+      # release) under /hzksh/vX.Y.Z; the root opens the latest release.
       - name: Site
         working-directory: docs/site
         env:
-          DOCS_BASE_PATH: /hzksh
+          DOCS_SITE_ROOT: /hzksh
+          DOCS_VERSION: main
         run: |
           bun install --frozen-lockfile
           bun run content ../../target/site
           bun run build
+          mkdir -p ../../target/pages
+          mv out ../../target/pages/main
+      - name: Released versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for tag in $(gh release list --limit 100 --json tagName -q '.[].tagName'); do
+            asset="hzksh-docs-site-${tag#v}.tar.gz"
+            gh release download "$tag" -p "$asset" -D target/assets 2>/dev/null || continue
+            mkdir -p "target/pages/$tag"
+            tar -xzf "target/assets/$asset" -C "target/pages/$tag"
+          done
+          cd docs/site && bun scripts/versions.ts ../../target/pages /hzksh
       - name: Plugin API reference
         run: |
           cargo doc -p hzksh-api --no-deps
-          mkdir -p docs/site/out/api
-          cp -r target/doc/. docs/site/out/api/
+          mkdir -p target/pages/api
+          cp -r target/doc/. target/pages/api/
         env:
           RUSTDOCFLAGS: -D warnings
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs/site/out
+          path: target/pages
 
   # Publishing makes the site public. It runs only once the repository
   # variable DOCS_PAGES is "true" and GitHub Pages is set to "GitHub Actions".
