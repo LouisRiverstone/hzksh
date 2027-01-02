@@ -1,0 +1,208 @@
+<h1>Projetos e máquinas</h1>
+
+<p>Configurações, tarefas e funções que pertencem a um projeto, segredos lidos só quando preciso, e a mesma configuração em todos os computadores e servidores.</p>
+
+<h2 id="settings-for-one-project">Configurações de um projeto</h2>
+<p>Um <code>.hzksh.toml</code> num projeto vale enquanto o shell está dentro
+dele (ou abaixo) e é desfeito quando você sai. Na primeira vez, o shell
+pergunta; "sempre" e "nunca" ficam guardados na mesma lista das respostas do
+<code>dotenv</code>, então ele não pergunta de novo.</p>
+<pre><code>[aliases]
+ct = "cargo test"
+[abbr]
+gb = "git branch"
+[env]
+RUST_LOG = "debug"
+[prompt]
+right = ["rust"]            # added to your own segments
+[snippets]
+migrate = "cargo run --bin migrate -- &#123;&#123;direction:up}}"</code></pre>
+
+<h2 id="profiles">Perfis de ambiente</h2>
+<p>Um perfil é um conjunto de variáveis que você troca juntas: um perfil da AWS,
+uma configuração do kube, o e-mail dos seus commits.
+<code>profile use work</code> exporta as variáveis de
+<code>[profiles.work]</code> no <code>config.toml</code>,
+<code>profile off</code> devolve cada uma exatamente ao que era (o valor, ou
+indefinida, e se estava exportada), e <code>profile</code> lista os perfis, o
+ligado marcado com <code>*</code>.</p>
+<pre><code>[profiles.work]
+dirs = ["~/work/**"]               # on by itself in ~/work and below
+AWS_PROFILE = "work"
+KUBECONFIG = "~/.kube/work"        # ~/ is your home
+GIT_AUTHOR_EMAIL = "me@company.example"
+
+[profiles.oss]
+AWS_PROFILE = "personal"</code></pre>
+<p>Com <code>dirs</code>, o perfil liga quando o shell entra numa dessas pastas
+e desliga quando sai delas; quando vários casam, vence o padrão mais preciso.
+Um perfil ligado à mão continua aonde quer que você vá, e
+<code>profile off</code> dentro das pastas de um perfil o mantém desligado até
+você sair delas. <code>$HZKSH_PROFILE</code> diz qual está ligado, e o segmento
+<code>profile</code> o mostra.</p>
+<p>Antes de <code>git commit</code>, o shell pergunta quando o e-mail que o git
+gravaria não é o esperado: o <code>GIT_AUTHOR_EMAIL</code> do perfil ligado,
+senão a primeira regra <code>[git] identity</code> cujo <code>dir</code> abrange
+a pasta atual.</p>
+<pre><code>[git]
+identity = [
+  { dir = "~/work/**", email = "me@company.example" },
+  { dir = "~/oss/**", email = "me@example.org" },
+]</code></pre>
+
+<h2 id="tasks">Tarefas do projeto</h2>
+<p><code>t</code> roda as tarefas do projeto. Elas vêm de <code>[tasks]</code>
+no <code>.hzksh.toml</code> (<code>dev = "cargo run -- serve"</code>), dos
+scripts do <code>package.json</code> (rodados com bun, pnpm, yarn ou npm
+conforme o lockfile), dos alvos do Makefile, das receitas do justfile, das
+tarefas do Taskfile e dos aliases do <code>.cargo/config.toml</code>; quando
+duas têm o mesmo nome, essa ordem decide. Cada arquivo é procurado a partir da
+pasta atual para cima, e suas tarefas rodam na pasta onde ele está, então
+<code>t dev</code> funciona de qualquer subpasta e deixa você onde estava.
+Os argumentos depois do nome são repassados: <code>t test --watch</code>.</p>
+<ul>
+  <li><code>t &lt;Tab&gt;</code> completa os nomes, cada um com o seu comando.</li>
+  <li><code>t</code> sozinho abre uma lista com o comando de cada tarefa e como
+  foi a última execução: <code>last time 12s</code> ou <code>last time failed with 2
+  after 12s</code>, do histórico.</li>
+  <li><code>t -l</code> as imprime, nas cores do tema no terminal, com o arquivo
+      de onde cada uma vem.</li>
+</ul>
+
+<h2 id="proj">Pulando para um projeto</h2>
+<p><code>proj</code> lista os repositórios git em <code>[projects]
+roots</code> (<code>~/projects</code> quando não definido), primeiro os em que
+você mais entra, cada um com o branch (um <code>*</code> quando há alterações),
+o dia do último commit e o assunto; o status e os últimos commits aparecem ao
+lado da lista. Enter entra no projeto e Alt+E o abre no <code>$VISUAL</code> ou
+<code>$EDITOR</code>. <code>proj api</code> começa com <code>api</code> já
+digitado.</p>
+<pre><code>[projects]
+roots = ["~/projects", "~/work"]</code></pre>
+<p>A lista vem de um cache, então abri-la não percorre o disco: quando o cache
+tem mais de um minuto, ele é mostrado como está e atualizado em segundo plano.
+<code>proj --refresh</code> percorre as pastas agora e <code>proj -l</code>
+imprime a lista. As raízes são vasculhadas até quatro pastas de profundidade,
+pulando pastas ocultas, <code>node_modules</code> e <code>target</code>; essa
+lista é separada de <code>[clean] roots</code>.</p>
+
+<h3 id="standup">O que eu fiz?</h3>
+<p><code>standup</code> lista os seus commits desde o último dia útil (numa
+segunda-feira ou no fim de semana, desde sexta) em todos os repositórios que o
+<code>proj</code> conhece e naquele em que você está, em todos os branches,
+agrupados por projeto. <code>standup 7</code> olha os últimos 7 dias, até 365.
+"Seus" quer dizer com o <code>user.email</code> que o git tem para aquele
+repositório; commits de merge e stashes ficam de fora, assim como os commits além
+dos primeiros 200 de um repositório. Num pipe, cada commit é uma linha: projeto,
+hash, data e hora e assunto, separados por tabulação. O status é 1 quando não há
+nada para listar.</p>
+
+<h2 id="functions-and-plugins-in-files">Funções e plugins em arquivos</h2>
+<p>Uma função guardada em <code>~/.config/hzksh/functions/&lt;name&gt;.sh</code>
+é lida na primeira vez que <code>&lt;name&gt;</code> roda, então uma lista longa
+de funções não deixa a abertura do shell mais lenta. Cada
+<code>~/.config/hzksh/plugins/&lt;name&gt;/plugin.sh</code> é lido na
+inicialização, antes do <code>~/.hzkshrc</code>: um plugin que você escreve sem
+compilar nada. <code>[plugins] &lt;name&gt; = false</code> desliga um, como
+qualquer plugin.</p>
+
+<h2 id="secrets-on-demand">Segredos sob demanda</h2>
+<p>Uma chave de API não precisa morar no <code>.hzkshrc</code>. Informe, em
+<code>[secrets]</code> no <code>config.toml</code>, o comando que a imprime:
+<code>pass</code>, <code>secret-tool lookup</code>, <code>op read</code>,
+<code>gh auth token</code>.</p>
+<pre><code>[secrets]
+OPENAI_API_KEY = "pass show openai"
+GITHUB_TOKEN = { command = "gh auth token", for = ["terraform"], keep = "1h" }</code></pre>
+<p><code>with OPENAI_API_KEY -- aider</code> entrega a chave só a esse comando.
+Os comandos em <code>for</code> a recebem toda vez que rodam, sem
+<code>with</code>. O valor é lido na primeira vez que é preciso e guardado na
+memória por <code>keep</code> (15 minutos por padrão, <code>"0"</code> lê toda
+vez). Ele nunca vira uma variável da sessão, então <code>env</code>,
+<code>set</code>, <code>set -x</code> e o histórico nunca o mostram.</p>
+
+<h3 id="otp">Códigos de dois fatores</h3>
+<p><code>otp add github</code> pede o segredo que um site mostra quando você liga
+a autenticação de dois fatores: o texto em base32, ou a URL
+<code>otpauth://</code> dentro do QR code. O que você digita não aparece e,
+como é pedido, e não passado como argumento, nunca chega ao histórico. Ele é
+guardado no <code>pass</code> (quando <code>~/.password-store</code> existe) ou
+no chaveiro do sistema pelo <code>secret-tool</code>, e registrado em
+<code>[secrets]</code> como qualquer outra chave:</p>
+<pre><code>[secrets]
+OTP_GITHUB = "secret-tool lookup hzksh-otp github"</code></pre>
+<p><code>otp github</code> imprime o código e quanto tempo ele dura,
+<code>482 913  (17s left)</code>; num pipe, só <code>482913</code>.
+<code>otp github -c</code> também o copia (com o plugin <code>clipboard</code>
+ligado). <code>otp</code> sozinho abre um picker com os nomes. Os códigos são
+TOTP (RFC 6238) com SHA-1, SHA-256 ou SHA-512 e de 6 a 10 dígitos, como a URL
+disser; o hash é calculado no shell. Qualquer entrada de <code>[secrets]</code>
+com nome <code>OTP_...</code> que imprima um segredo funciona, então uma guardada
+em outro lugar (<code>OTP_BANK = "pass show 2fa/bank"</code>) não precisa de
+<code>otp add</code>.</p>
+
+<h2 id="sync">A mesma configuração em todos os computadores</h2>
+<p><code>hzksh sync init URL</code> usa um repositório git novo e vazio (um
+privado, em qualquer host) e guarda nele o <code>config.toml</code>, o
+<code>~/.hzkshrc</code>, os seus temas, snippets, a lista de plugins de
+terceiros e as suas marcas. No próximo computador, <code>hzksh sync clone URL</code>
+traz tudo; um arquivo que já existia é mantido ao lado como
+<code>.before-sync</code>. Daí em diante, <code>hzksh sync</code> envia o que
+mudou aqui e pega o que mudou nos outros; <code>hzksh sync status</code>
+mostra o que está esperando.</p>
+<p>O histórico nunca entra, e um arquivo com uma linha que parece um segredo (um
+token, uma chave, o valor de uma senha) fica de fora, citado a cada sync. As
+entradas de <code>[secrets]</code> são comandos que buscam chaves, então elas
+vão junto. Uma marca cuja pasta não existe neste computador continua salva, mas
+o Tab não a oferece. Quando o mesmo arquivo mudou em dois computadores, nada é
+sobrescrito: o sync para e diz qual é o arquivo.</p>
+<p>Uma tabela em <code>[host.&lt;name&gt;]</code> vale só no computador com esse
+nome de host, por cima do resto do arquivo:</p>
+<pre><code>[prompt]
+lines = 2
+
+[host.laptop.prompt]
+lines = 1             # the small screen gets a one-line prompt</code></pre>
+
+<h2 id="the-same-shell-on-another-machine">O mesmo shell em outra máquina</h2>
+<p><code>hzksh ssh server</code> abre o hzksh num host Linux, com a sua
+configuração e o seu tema. Ele envia este binário quando o host tem a mesma
+arquitetura (senão a versão estática desta versão, baixada da release e
+conferida com a assinatura) e a sua pasta de configuração, tudo em
+<code>~/.cache/hzksh-remote</code> no host. O histórico e os outros dados também
+ficam lá, e os programas do host continuam achando a própria configuração onde
+ela estava. Da próxima vez, só a configuração é enviada de novo. As opções antes
+do host vão para o ssh como estão (<code>hzksh ssh -p 2222 me@server</code>),
+e todos os passos usam uma só conexão, então a senha é pedida uma vez.</p>
+<p><code>--rc</code> leva também o <code>~/.hzkshrc</code>; por padrão ele fica,
+porque costuma ter chaves e caminhos desta máquina.
+<code>hzksh ssh --clean server</code> remove a pasta do host. Quando um passo
+falha (o host não é Linux, o binário não roda lá), abre o shell do próprio host,
+com uma linha dizendo por quê.</p>
+<h3 id="sshp">Escolhendo um host</h3>
+<p><code>sshp</code> lista os hosts ssh, primeiro os em que você mais se
+conecta, cada um com o usuário, o endereço e a porta que a configuração dele dá
+e quantas vezes o histórico o usou. Os hosts são as linhas <code>Host</code> do
+<code>~/.ssh/config</code> (seguindo as linhas <code>Include</code>, com
+curingas como <code>Include config.d/*</code>), os nomes do
+<code>~/.ssh/known_hosts</code> (linhas com hash não têm nome para mostrar) e
+os hosts a que o histórico se conectou com <code>ssh</code>, <code>scp</code>,
+<code>rsync</code>, <code>mosh</code> ou <code>hzksh ssh</code>. Enter roda
+<code>ssh HOST</code> e Alt+S <code>hzksh ssh HOST</code>. Tab depois de
+<code>ssh</code>, <code>scp</code> e <code>rsync</code> oferece os mesmos
+hosts dos arquivos.</p>
+<h3 id="tunnel">Túneis</h3>
+<p><code>tunnel 5432@db</code> roda <code>ssh -N -L 5432:localhost:5432 db</code>
+em segundo plano, então o banco de dados que escuta na porta 5432 de
+<code>db</code> responde em <code>localhost:5432</code> aqui.
+<code>tunnel 15432:5432@db</code> escolhe a porta local; quando ela está
+ocupada, usa-se a próxima livre e a linha diz qual. Sem <code>@HOST</code>, no
+terminal, são oferecidos os hosts do <code>sshp</code>. O ssh roda sem perguntar
+nada, então o host precisa de uma chave ou do <code>ssh-agent</code>
+(<code>ssh-copy-id db</code> uma vez); quando o ssh desiste, a última mensagem
+dele é mostrada.</p>
+<p><code>tunnel list</code> mostra os túneis abertos com as portas e há quanto
+tempo estão abertos, <code>tunnel close 2</code> fecha um e
+<code>tunnel close</code> todos. Eles fecham quando o shell termina, também
+quando o terminal dele é fechado; <code>--keep</code> deixa um aberto depois
+disso.</p>

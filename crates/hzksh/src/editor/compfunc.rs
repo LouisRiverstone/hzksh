@@ -270,8 +270,10 @@ mod tests {
             .insert("boom", |_, _, _| panic!("boom in a completion"));
         crate::exec::run_line(
             &mut shell,
-            "_p(){ boom; COMPREPLY=(x); }; _big(){ local x=0123456789abcdef; \
-             for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17; do x=$x$x; done; COMPREPLY=(a $x b); }",
+            // One printf makes the 1.1 MB word at once: building it in a loop
+            // took longer than the deadline on a slow machine.
+            "_p(){ boom; COMPREPLY=(x); }; \
+             _big(){ local x; printf -v x '%01100000d' 0; COMPREPLY=(a $x b); }",
         );
         let words = ["foo", ""].map(str::to_owned);
         lend(&mut shell, || {

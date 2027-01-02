@@ -1,0 +1,144 @@
+<h1>项目与机器</h1>
+
+<p>属于某个项目的设置、任务和函数，只在需要时读取的密钥，以及每台电脑和服务器上相同的配置。</p>
+
+<h2 id="settings-for-one-project">单个项目的设置</h2>
+<p>项目中的 <code>.hzksh.toml</code> 在 shell 位于该项目内（或其子目录）时生效，离开时撤销。第一次时 shell 会询问；"always" 和 "never" 与
+<code>dotenv</code> 的回答保存在同一个列表中，所以不会再次询问。</p>
+<pre><code>[aliases]
+ct = "cargo test"
+[abbr]
+gb = "git branch"
+[env]
+RUST_LOG = "debug"
+[prompt]
+right = ["rust"]            # added to your own segments
+[snippets]
+migrate = "cargo run --bin migrate -- &#123;&#123;direction:up}}"</code></pre>
+
+<h2 id="profiles">环境配置</h2>
+<p>环境配置是一组一起切换的变量：AWS profile、
+kube 配置、提交用的邮箱。<code>profile use work</code> 导出
+<code>config.toml</code> 中 <code>[profiles.work]</code> 的变量，
+<code>profile off</code> 把每个变量恢复原状（原来的值或未设置，以及是否已导出），<code>profile</code> 列出所有环境配置，当前启用的用 <code>*</code> 标出。</p>
+<pre><code>[profiles.work]
+dirs = ["~/work/**"]               # on by itself in ~/work and below
+AWS_PROFILE = "work"
+KUBECONFIG = "~/.kube/work"        # ~/ is your home
+GIT_AUTHOR_EMAIL = "me@company.example"
+
+[profiles.oss]
+AWS_PROFILE = "personal"</code></pre>
+<p>设置了 <code>dirs</code> 后，shell 进入其中某个文件夹时启用该配置，离开时关闭；当多个匹配时，最精确的模式优先。手动启用的配置无论你去哪里都保持启用，而在某个配置的文件夹内执行
+<code>profile off</code> 会让它保持关闭，直到你离开这些文件夹。<code>$HZKSH_PROFILE</code> 是当前启用的名称，
+<code>profile</code> 段会显示它。</p>
+<p>执行 <code>git commit</code> 之前，如果 git 将写入的邮箱不是预期的邮箱，
+shell 会询问：预期邮箱是当前启用配置的 <code>GIT_AUTHOR_EMAIL</code>，否则是第一条 <code>dir</code> 包含当前文件夹的
+<code>[git] identity</code> 规则。</p>
+<pre><code>[git]
+identity = [
+  { dir = "~/work/**", email = "me@company.example" },
+  { dir = "~/oss/**", email = "me@example.org" },
+]</code></pre>
+
+<h2 id="tasks">项目任务</h2>
+<p><code>t</code> 运行项目的任务。任务来自 <code>.hzksh.toml</code> 中的
+<code>[tasks]</code>（<code>dev = "cargo run -- serve"</code>）、
+<code>package.json</code> 的 scripts（按 lockfile 用 bun、pnpm、yarn 或 npm 运行）、
+Makefile 的目标、justfile 的 recipe、
+Taskfile 的任务以及 <code>.cargo/config.toml</code> 的别名；当两个任务同名时，按这个顺序决定。每个文件都从当前文件夹向上查找，其任务在该文件所在的文件夹中运行，所以
+<code>t dev</code> 在任何子文件夹中都有效，并且让你留在原处。名称后面的参数会传递下去：<code>t test --watch</code>。</p>
+<ul>
+  <li><code>t &lt;Tab&gt;</code> 补全名称，每个名称附带其命令。</li>
+  <li>单独的 <code>t</code> 打开一个列表，显示每个任务的命令以及它上次运行的情况：根据历史记录显示 <code>last time 12s</code> 或
+  <code>last time failed with 2
+  after 12s</code>。</li>
+  <li><code>t -l</code> 打印任务列表，在终端上使用主题颜色，并附上每个任务来自的文件。</li>
+</ul>
+
+<h2 id="proj">跳转到项目</h2>
+<p><code>proj</code> 列出 <code>[projects]
+roots</code>（未设置时为 <code>~/projects</code>）下的 git 仓库，你进入最多的排在前面，每个带有分支（有改动时带 <code>*</code>）、最后一次提交的日期和主题；状态和最新的提交显示在列表旁边。Enter 进入项目，Alt+E 用
+<code>$VISUAL</code> 或 <code>$EDITOR</code> 打开它。<code>proj api</code> 打开时已输入 <code>api</code>。</p>
+<pre><code>[projects]
+roots = ["~/projects", "~/work"]</code></pre>
+<p>列表来自缓存，所以打开它不会遍历磁盘：当缓存超过一分钟时，先按原样显示，并在后台刷新。
+<code>proj --refresh</code> 立即遍历文件夹，
+<code>proj -l</code> 打印列表。根目录向下查找四层文件夹，跳过隐藏文件夹、<code>node_modules</code> 和
+<code>target</code>；这个列表独立于 <code>[clean] roots</code>。</p>
+
+<h3 id="standup">我做了什么？</h3>
+<p><code>standup</code> 列出自上一个工作日以来（周一或周末时从周五起）你在 <code>proj</code> 知道的每个仓库以及当前所在仓库中、所有分支上的提交，按项目分组。
+<code>standup 7</code> 查看最近 7 天，最多 365 天。“你的”是指用 git 为该仓库设置的 <code>user.email</code> 撰写的提交；不包括合并提交和 stash，每个仓库超过前 200 个的提交也不包括。通过管道时，每个提交一行：项目、哈希、日期时间和主题，用制表符分隔。没有可列出的内容时状态为 1。</p>
+
+<h2 id="functions-and-plugins-in-files">文件中的函数和插件</h2>
+<p>保存在 <code>~/.config/hzksh/functions/&lt;name&gt;.sh</code>
+中的函数在第一次运行 <code>&lt;name&gt;</code> 时才读取，所以很长的函数列表不会拖慢 shell 的启动。每个
+<code>~/.config/hzksh/plugins/&lt;name&gt;/plugin.sh</code> 在启动时读取，早于 <code>~/.hzkshrc</code>：这是一种无需编译任何东西就能编写的插件。<code>[plugins] &lt;name&gt; = false</code> 可像任何插件一样关闭它。</p>
+
+<h2 id="secrets-on-demand">按需读取密钥</h2>
+<p>API 密钥不必写在 <code>.hzkshrc</code> 里。在
+<code>config.toml</code> 的 <code>[secrets]</code> 下，给出打印它的命令：
+<code>pass</code>、<code>secret-tool lookup</code>、<code>op read</code>、
+<code>gh auth token</code>。</p>
+<pre><code>[secrets]
+OPENAI_API_KEY = "pass show openai"
+GITHUB_TOKEN = { command = "gh auth token", for = ["terraform"], keep = "1h" }</code></pre>
+<p><code>with OPENAI_API_KEY -- aider</code> 只把密钥给这一条命令。<code>for</code> 中的命令每次运行时都会得到它，无需 <code>with</code>。值在第一次需要时读取，并在内存中保留 <code>keep</code> 指定的时间（默认 15 分钟，<code>"0"</code>
+表示每次都读取）。它永远不会成为会话的变量，所以
+<code>env</code>、<code>set</code>、<code>set -x</code> 和历史记录都不会显示它。</p>
+
+<h3 id="otp">双重验证码</h3>
+<p><code>otp add github</code> 询问网站在你开启双重验证时显示的密钥：base32 文本，或其二维码中的
+<code>otpauth://</code> URL。你输入的内容不会显示，而且因为是单独询问而不是作为参数给出，所以绝不会进入历史记录。它保存在 <code>pass</code> 中（当 <code>~/.password-store</code>
+存在时）或通过 <code>secret-tool</code> 保存在系统密钥环中，并像其他密钥一样在 <code>[secrets]</code> 下命名：</p>
+<pre><code>[secrets]
+OTP_GITHUB = "secret-tool lookup hzksh-otp github"</code></pre>
+<p><code>otp github</code> 打印验证码及其剩余有效时间，
+<code>482 913  (17s left)</code>；通过管道时只输出 <code>482913</code>。
+<code>otp github -c</code> 还会复制它（需开启 <code>clipboard</code>
+插件）。单独的 <code>otp</code> 打开名称选择器。验证码是
+TOTP（RFC 6238），使用 SHA-1、SHA-256 或 SHA-512，6 到 10 位数字，由 URL
+指定；哈希在 shell 内计算。任何名为
+<code>OTP_...</code> 且能打印出密钥的 <code>[secrets]</code> 条目都可用，所以保存在别处的密钥（<code>OTP_BANK = "pass show 2fa/bank"</code>）无需 <code>otp add</code>。</p>
+
+<h2 id="sync">每台电脑上相同的配置</h2>
+<p><code>hzksh sync init URL</code> 接收一个新的空 git 仓库（任意主机上的私有仓库），并在其中保存 <code>config.toml</code>、
+<code>~/.hzkshrc</code>、你的主题、snippet、第三方插件列表和你的标记。在下一台电脑上，<code>hzksh sync clone URL</code>
+把它们全部带过来；已存在的文件会以
+<code>.before-sync</code> 保留在旁边。此后 <code>hzksh sync</code> 发送本机改动并获取别处改动；<code>hzksh sync status</code>
+显示待处理的内容。</p>
+<p>历史记录从不进入仓库，含有看起来像密钥的行（token、
+key、密码值）的文件会被排除，并在每次同步时点名。
+<code>[secrets]</code> 条目是获取密钥的命令，所以它们会同步。文件夹在本机不存在的标记仍会保存，但 Tab
+不会提供它。当同一个文件在两台电脑上都改过时，不会覆盖任何内容：同步停止并指出该文件。</p>
+<p><code>[host.&lt;name&gt;]</code> 下的表只在主机名匹配的电脑上生效，覆盖文件的其余部分：</p>
+<pre><code>[prompt]
+lines = 2
+
+[host.laptop.prompt]
+lines = 1             # the small screen gets a one-line prompt</code></pre>
+
+<h2 id="the-same-shell-on-another-machine">另一台机器上的同一个 shell</h2>
+<p><code>hzksh ssh server</code> 在 Linux 主机上打开 hzksh，带着你的配置和主题。当主机架构相同时，它发送当前的二进制文件（否则发送本版本的静态构建，从发布页面下载并用签名校验），以及你的配置文件夹，全部放入主机上的 <code>~/.cache/hzksh-remote</code>。历史记录和其他数据也留在那里，主机上的程序仍在原来的位置找到自己的配置。下次只再发送配置。主机名之前的选项会原样传给 ssh
+（<code>hzksh ssh -p 2222 me@server</code>），所有步骤共用一个连接，所以密码只询问一次。</p>
+<p><code>--rc</code> 也会带上 <code>~/.hzkshrc</code>；默认不带它，因为它常常包含密钥和本机路径。
+<code>hzksh ssh --clean server</code> 删除主机上的这个文件夹。当某一步失败时（主机不是 Linux、二进制文件在那里无法运行），会改为打开主机自己的 shell，并显示一行说明原因。</p>
+<h3 id="sshp">选择主机</h3>
+<p><code>sshp</code> 列出 ssh 主机，你连接最多的排在前面，每个附带其配置给出的用户、地址和端口，以及历史记录中使用它的频率。主机来自 <code>~/.ssh/config</code> 中的
+<code>Host</code> 行（遵循其 <code>Include</code> 行，支持
+<code>Include config.d/*</code> 这样的通配符）、
+<code>~/.ssh/known_hosts</code> 中的名称（经过哈希的行没有可显示的名称），以及历史记录中用 <code>ssh</code>、<code>scp</code>、
+<code>rsync</code>、<code>mosh</code> 或 <code>hzksh ssh</code> 连接过的主机。Enter 运行
+<code>ssh HOST</code>，Alt+S 运行 <code>hzksh ssh HOST</code>。在
+<code>ssh</code>、<code>scp</code> 和 <code>rsync</code> 之后按 Tab 会提供文件中的同一批主机。</p>
+<h3 id="tunnel">隧道</h3>
+<p><code>tunnel 5432@db</code> 在后台运行
+<code>ssh -N -L 5432:localhost:5432 db</code>，于是在
+<code>db</code> 的 5432 端口监听的数据库可在本机的
+<code>localhost:5432</code> 访问。
+<code>tunnel 15432:5432@db</code> 指定本地端口；如果它已被占用，使用下一个空闲端口，输出行会说明是哪个。不带 <code>@HOST</code> 时，在终端上会提供 <code>sshp</code> 的主机供选择。ssh 运行时不会询问任何内容，所以主机需要密钥或 <code>ssh-agent</code>
+（执行一次 <code>ssh-copy-id db</code>）；当 ssh 放弃时，会显示它的最后一条消息。</p>
+<p><code>tunnel list</code> 显示打开的隧道及其端口和已打开时长，
+<code>tunnel close 2</code> 关闭一个，
+<code>tunnel close</code> 关闭全部。shell 结束时它们会关闭，终端关闭时也是如此；<code>--keep</code> 让某个隧道在此之后保持打开。</p>

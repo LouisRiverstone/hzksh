@@ -1,0 +1,135 @@
+<h1>hzksh 的命令</h1>
+
+<p><code>hzksh</code> 程序自身的命令、如何找出慢的地方、每个退出码的含义，以及版本发布承诺保持不变的内容。</p>
+
+<h2 id="the-hzksh-commands"><code>hzksh</code> 命令</h2>
+<table>
+<tr><td><code>hzksh configure</code></td><td>一步步选择提示符的外观，逐个绘制选项，并写入 <code>config.toml</code>（旧文件保存为 <code>config.toml.bak</code>）。</td></tr>
+<tr><td><code>hzksh config get|set|unset &lt;key&gt;</code></td><td>按 <code>section.key</code> 形式读取或修改一个设置：<code>hzksh config set prompt.lines 1</code>。shell 无法使用的值会被拒绝并说明原因，注释保留，旧文件保存为 <code>config.toml.bak</code>。<code>get</code> 会标出来自默认值的值。</td></tr>
+<tr><td><code>hzksh config edit|path|reset</code></td><td>用 <code>$VISUAL</code>/<code>$EDITOR</code> 打开 <code>config.toml</code>，每次保存后检查；有问题时询问是否重新打开。<code>path</code> 打印它的位置，<code>reset</code> 恢复默认值。</td></tr>
+<tr><td><code>hzksh config migrate</code></td><td>把用旧名称设置的键改写为新名称（<code>[prompt] style</code> 现在是 <code>design</code>），保留注释；旧文件保存为 <code>config.toml.bak</code>。在此之前旧名称仍然有效，启动时会有一条提示给出新名称。重命名的键在提示首次出现后，至少在一个完整版本中仍按旧名称读取。</td></tr>
+<tr><td><code>hzksh config schema</code>, <code>--print</code></td><td>在 <code>config.toml</code> 旁写入 <code>config.schema.json</code>，并在其顶部添加 <code>#:schema ./config.schema.json</code>，让支持 TOML schema 的编辑器（taplo、VS Code 和 vim 的 TOML 扩展）补全键名、显示每个键的作用并标出错误的值。新配置已经带有这两项；更新后请再运行一次。</td></tr>
+<tr><td><code>hzksh stats</code>, <code>--here</code>, <code>--days N</code>, <code>--top N</code></td><td>根据历史记录：运行最多的命令、平均最慢的命令和失败最多的命令，可只看本目录或最近几天。</td></tr>
+<tr><td><code>hzksh suggest</code>, <code>--min N</code>, <code>--top N</code></td><td>历史记录中重复出现的长命令行（默认 5 次或以上），重复最多的排在前面，每条附带一个缩写：由每个单词首字母组成（<code>docker compose logs -f api</code> 得到 <code>dclfa</code>），且不与已有的命令、别名、函数或缩写重复；若重复则加一个数字。在终端中它们在选择器里打开：Tab 标记，Enter 把标记的作为 <code>abbr</code> 行添加到 <code>~/.hzkshrc</code>。通过管道时打印这些行，不写入任何内容。看起来含有密钥的行会被排除。在 shell 内部是 <code>abbr --suggest</code>。</td></tr>
+<tr><td><code>hzksh design list</code>, <code>show &lt;name&gt;</code></td><td>用你的颜色绘制提示符样式。</td></tr>
+<tr><td><code>hzksh design export</code>, <code>import FILE</code></td><td><code>export</code> 把你样式的 <code>[prompt]</code> 键（形状、行、括号）打印为文件；<code>import</code> 先检查，再把文件中的样式写入你的 <code>config.toml</code>。你的段保持不变。</td></tr>
+<tr><td><code>hzksh theme list</code>, <code>show &lt;name&gt;</code></td><td>列出颜色主题，或绘制其中一个。</td></tr>
+<tr><td><code>hzksh theme export [name]</code>, <code>import FILE [name] [--force]</code></td><td><code>export</code> 把一个主题打印为单个文件；当前主题会包含你自己的 <code>[colors]</code> 改动。<code>import</code> 检查主题文件，保存到 <code>~/.config/hzksh/themes/</code> 并设为当前主题；同名的自有主题只有加 <code>--force</code> 才会替换。</td></tr>
+<tr><td><code>hzksh icons</code></td><td>按名称列出每个图标的 Nerd Font、Unicode 和 ASCII 形式，以及当前的绘制方式。</td></tr>
+<tr><td><code>hzksh doctor</code></td><td>检查设置并说明每个问题如何修复，包括最近一周的内部错误。</td></tr>
+<tr><td><code>hzksh bug-report</code></td><td>打印一份 issue 文本：版本、系统、终端、<code>doctor</code> 的结果、你的 <code>config.toml</code>（看起来私密的值会被遮盖）以及最近的内部错误。主目录显示为 <code>~</code>。不会发送任何内容：请阅读后再粘贴。</td></tr>
+<tr><td><code>hzksh history import [FILE...]</code></td><td>导入另一个 shell 的历史记录：默认是 <code>$HISTFILE</code> 和 <code>~/.bash_history</code>。能识别纯文本文件、由 <code>: &lt;time&gt;:&lt;seconds&gt;;command</code> 行组成的文件和由 <code>- cmd:</code> 条目组成的文件；时间会保留，再次导入不会添加重复内容。</td></tr>
+<tr><td><code>hzksh history export [--format plain|json] [FILE]</code></td><td>把历史记录写入 <code>FILE</code>（设为私有）或标准输出。默认的 <code>plain</code> 是每行一条命令，命令内的换行写作 <code>&lt;\n&gt;</code>；<code>json</code> 是由 <code>cmd</code>、<code>time</code>、<code>cwd</code>、<code>status</code> 和 <code>duration</code> 组成的数组，省略未知项。</td></tr>
+<tr><td><code>hzksh history prune [--dry-run]</code></td><td>立即应用 <code>[history] max_entries</code> 和 <code>max_age</code>，并报告删除了多少条目；加 <code>--dry-run</code> 则报告将删除多少。</td></tr>
+<tr><td><code>hzksh uninstall</code>, <code>--purge</code>, <code>--yes</code></td><td>先恢复登录 shell（<code>hzksh set-default</code> 替换掉的那个，否则是 bash，再否则是 sh），然后删除二进制安装（发行版软件包则显示包管理器的命令）。<code>--purge</code> 还会删除配置、历史记录和缓存；<code>--yes</code> 不询问任何问题，并且除非给出 <code>--purge</code>，否则保留你的文件。</td></tr>
+<tr><td><code>hzksh set-default</code></td><td>在 <code>/etc/shells</code> 中注册 hzksh，并设为你的登录 shell。</td></tr>
+<tr><td><code>hzksh update</code>, <code>--check</code></td><td>安装最新版本，或只报告它。只安装 <code>SHA256SUMS</code> 由发布密钥签名的版本。被替换的二进制文件保存在 <code>~/.local/state/hzksh/previous</code>。已打开的 shell 继续运行启动时的版本；<code>reload</code> 切换到新版本。</td></tr>
+<tr><td><code>hzksh update --rollback</code></td><td>恢复上次更新替换掉的版本，同时保留较新的版本：再次运行即可前进。下次启动时不会再次提示更新。来自发行版软件包的二进制文件通过包管理器回退。</td></tr>
+<tr><td><code>hzksh docs [TOPIC...]</code>, <code>--text</code>, <code>--path</code></td><td>从随 hzksh 安装的副本打开本文档，无需联网：定位到最匹配 <var>TOPIC</var> 的章节（<code>hzksh docs serve</code>），规则与搜索框相同。在无法打开浏览器的环境（例如通过 SSH）或使用 <code>--text</code> 时，在终端中打印该章节。软件包把副本放在 <code>/usr/share/doc/hzksh/html</code>，<code>install.sh</code> 放在 <code>~/.local/share/doc/hzksh/html</code>；<code>HZKSH_DOC_DIR</code> 可指向别处。<code>man hzksh</code> 包含指南的相同页面。</td></tr>
+<tr><td><code>hzksh clean</code>, <code>--dry-run</code>, <code>DIR...</code></td><td>磁盘上堆积了什么、每项占多少空间，按组从大到小排列，并给出释放它的命令；在终端中，询问后释放你标记的项。参见<a href="#freeing-disk-space">释放磁盘空间</a>。</td></tr>
+<tr><td><code>hzksh profile</code>, <code>--all</code></td><td>每个插件和段耗时多少。</td></tr>
+<tr><td><code>hzksh plugin new|add|list|remove</code>, <code>hzksh rebuild</code></td><td>你自己的插件；参见<a href="plugins.html">编写插件</a>。</td></tr>
+</table>
+<p>每个命令都支持 <code>--help</code> 和 <code>-h</code>，把用法打印到标准输出，状态为 0。单独的 <code>help</code> 列出所有内置命令，在终端上使用主题颜色。</p>
+
+<h2 id="freeing-disk-space">释放磁盘空间</h2>
+<p><code>hzksh clean</code> 测量开发者机器上堆积的内容，按组从大到小列出，每行给出占用量和释放它的命令。在终端中，随后它会打开一个没有任何标记的列表：<kbd>Tab</kbd> 标记一行，
+<kbd>Enter</kbd> 显示将要运行的所有命令，并在运行任何命令前询问。项目的构建文件夹进入 shell 的回收站（<code>trash restore</code> 放回，
+<code>trash empty</code> 释放空间）；缓存用对应工具自身的命令清空或清理；系统项通过 <code>sudo</code> 或 <code>doas</code> 运行，它们会询问你的密码。除 Windows 的 <code>%TEMP%</code> 外，不删除主目录之外的任何内容。
+<code>--dry-run</code> 或输出不是终端时只列出。</p>
+<ul>
+  <li><strong>项目的构建文件夹</strong>，位于你的主目录下（或
+  <code>[clean] roots</code>，或给出的文件夹）：<code>target/</code>、
+  <code>node_modules/</code>、<code>.venv/</code>、<code>.next/</code>、
+  <code>dist/</code>、<code>build/</code> 和 <code>__pycache__/</code>。在
+  git 仓库中，只有当 git 忽略某个文件夹时才列出它，所以已提交的内容不会出现；<code>dist/</code> 和 <code>build/</code> 也是常见的源码目录名，因此只在仓库中列出。90 天没人碰过的项目排在前面，你当前所在的项目会注明。</li>
+  <li><strong>工具缓存</strong>：cargo、既非默认也非 override 的 rustup 工具链、
+  npm、pnpm、bun、yarn、pip、uv、go、gradle、
+  maven、Playwright、缩略图，以及默认版本和你项目的任何
+  <code>.nvmrc</code> 都不需要的 nvm 版本。如果工具已安装，使用它自己的命令（<code>pnpm store prune</code>、<code>go clean
+  -modcache</code>）。<code>~/.cache</code> 中属于已卸载程序且 90 天未动过的文件夹合为一行，7 天未动过的 <code>scratch</code> 文件夹也是如此，无论大小。</li>
+  <li><strong>Docker</strong>（Linux 原生或 Docker Desktop）：来自
+  <code>docker system df</code> 的镜像、已停止的容器、卷和没有容器使用的构建缓存，每项都有自己的 prune 命令。当你的用户无权访问守护进程时会说明，并且只在可读时估算
+  <code>/var/lib/docker</code> 或无根模式的
+  <code>~/.local/share/docker</code>。过大的容器日志只给出设置日志轮转的建议；它们永远不会被截断。</li>
+  <li><strong>Podman</strong>：同样来自 <code>podman system df</code>，当它没有响应时使用
+  <code>~/.local/share/containers/storage</code> 的大小。</li>
+  <li><strong>系统</strong>：journal（如果有）、apt、dnf、
+  pacman、apk、zypper 或 xbps 的软件包缓存、旧的 snap 修订版、systemd
+  coredump、<code>/var/log</code> 中轮转过的 <code>*.gz</code> 和 <code>*.1</code>
+  文件，以及回收站。Flatpak 运行时和
+  <code>apt-get autoremove</code> 会移除的软件包只做提示，你的进程仍持有的已删除文件也是如此，可用
+  <code>whouses --deleted</code> 查看它们的名称。</li>
+  <li><strong>在 WSL 下</strong>：Windows 的 <code>%TEMP%</code>，以及发行版和
+  Docker Desktop 的虚拟磁盘。<code>ext4.vhdx</code> 在内部文件删除后不会缩小，所以会显示 Windows 能收回多少空间以及操作步骤。</li>
+  <li><strong>在 macOS 上</strong>：<code>~/Library/Caches</code>、Xcode 的
+  DerivedData 和已移除运行时的模拟器、Homebrew 的下载文件和
+  Docker Desktop 的 <code>Docker.raw</code>。</li>
+</ul>
+<p><code>[clean] keep</code> 列出永远不显示的路径。小于 10&nbsp;MB 的行会省略。</p>
+<p>设置 <code>[clean] remind = "30d"</code>（或 <code>"2w"</code>、<code>"12h"</code>）后，当上次测量早于这个时间时，交互式 shell 会以最低优先级在后台重新测量，并只保留总量。当发现超过 20&nbsp;GB 时，下一个提示符会用一行告知一次。当主目录所在磁盘使用超过 90% 时，
+<code>hzksh doctor</code> 会发出警告并指向 <code>hzksh clean</code>，命令因磁盘已满而失败后的提示也是如此。</p>
+<h3 id="sizes">文件夹里什么占空间</h3>
+<p><code>sizes</code>（或 <code>sizes ~/projects</code>）列出一个文件夹中的文件夹和文件，最大的排在前面，各带大小和占比。测量方式与
+<code>hzksh clean</code> 相同，按磁盘占用并行进行：不跟随链接，链接两次的文件只计一次，位于其他磁盘的文件夹会显示但不进入。
+Enter 进入文件夹，Backspace 返回上级；浏览时会保留已测量的结果。
+Del 在询问后把选中项移到回收站，限制与 <code>hzksh clean</code> 相同：只限主目录之下，绝不删除主目录本身，也绝不删除
+<code>[clean] keep</code> 包含的内容（或包含它的文件夹）。
+<code>trash restore</code> 可以找回。<code>sizes | head</code>
+打印列表。</p>
+
+<h3 id="dupes">内容相同的文件</h3>
+<p><code>dupes</code>（或 <code>dupes ~/Downloads</code>）查找某个文件夹下内容相同的文件：保存了两次的下载、复制的照片、多处存放的同一个压缩包。只读取大小相同的文件，并用 SHA-256 比较。每组显示大小、副本数量以及多余副本占用的空间，浪费最多的排在前面。不跟随链接，不进入其他磁盘和
+<code>.git</code>，有两个硬链接的文件只计一次，空文件从不计算。
+<code>-m 1M</code>（字节、<code>K</code>、<code>M</code> 或 <code>G</code>）跳过更小的文件，对充满小文件的文件夹或 <code>/mnt/c</code> 下的目录很有用。</p>
+<p>它只做列出：删不删由你决定（<code>trash</code> 或
+<code>rm</code>）。通过管道时只打印路径（基于你给出的文件夹），组之间空一行（含换行符的名称会占两行）。没有重复时返回 1，用法错误时返回 2。</p>
+
+<h3 id="dirdiff">两个文件夹有何不同</h3>
+<p><code>dirdiff ~/project ~/backup/project</code> 比较两个文件夹：备份与原件、项目的两个副本、构建前后的构建文件夹、<code>/mnt/c</code> 下的文件夹与其
+Linux 副本。它用 <code>-</code> 列出只在第一个中的内容，<code>+</code> 列出只在第二个中的内容，<code>~</code> 列出内容不同的文件；只存在于一侧的文件夹只列一次。大小相同的文件逐字节比较，大小不同的不读取。不跟随链接（比较它们的目标），不进入其他磁盘和 <code>.git</code>。</p>
+<p>在终端中，它显示每个不同文件在两侧的大小，末尾给出计数。通过管道时只打印那些行，所以
+<code>dirdiff a b | grep '^~'</code> 保留改动过的文件。和
+<code>diff</code> 一样，文件夹相同返回 0，不同返回 1，无法比较时返回 2（用法错误、不是文件夹、有内容无法读取）；
+<code>-q</code> 不打印任何内容。它只读取：不复制也不删除任何东西。要查看某个文件内部的变化，使用
+<code>hdiff a/file b/file</code>。</p>
+
+<h3 id="tree">以树形显示文件夹</h3>
+<p><code>tree</code>（或 <code>tree src</code>）绘制一个文件夹，文件夹排在前面。在 git 仓库中只显示 git 列出的内容，所以 <code>node_modules</code>、
+<code>target</code> 和 <code>.gitignore</code> 中的其他内容不出现；在其他地方显示除隐藏文件夹外的所有内容。<code>-L 2</code> 只向下两层，
+<code>-d</code> 只显示文件夹，<code>-a</code> 显示所有内容，包括被忽略和隐藏的，但不含 <code>.git</code>。链接会显示目标但不跟随，也不进入其他磁盘。</p>
+<p>在终端中，文件夹使用主题的图标和颜色，列表末尾有计数。通过管道时只打印树，可直接粘贴到文档中。它在 2000 行处停止，并说明还剩多少行。它不认识的选项（<code>-J</code>、<code>-I</code>、<code>-h</code> 等）会交给系统的
+<code>tree</code>（如果已安装）；<code>command tree</code> 直接运行它。</p>
+
+<h3 id="chars">文件中看不见的内容</h3>
+<p><code>chars deploy.sh</code>（或 <code>cmd | chars</code>）找出编辑器隐藏、而脚本或配置会因此出错的内容：在 Windows 上保存的文件中的
+<code>\r</code>、字节顺序标记、不换行空格和零宽空格、方向标记、控制字符、非 UTF-8 的字节，以及从文档中复制时带来的弯引号和破折号。</p>
+<p>在终端中只列出这些行，每个标记用主题的错误颜色显示（<code>␍</code>、<code>&lt;NBSP&gt;</code>、<code>&lt;U+200B&gt;</code>），每个文件最多 200 处，然后一行说明行结束符、行尾空格和缺少的末尾换行。通过管道时打印 <code>file:line:column: kind</code>，输入用
+<code>-</code> 表示。发现可疑内容时返回 1（行尾空格和缺少换行不算），文本干净返回 0，用法错误或文件无法读取返回 2，所以可用于 pre-commit
+hook。含零字节的文件视为二进制并跳过。不修改任何内容。</p>
+
+<h2 id="finding-what-is-slow">找出慢在哪里</h2>
+<p><code>hzksh profile</code> 加载你的配置和 rc 文件，在当前目录中逐个运行每个提示符段，然后按耗时从长到短列出。超过提示符 20&nbsp;ms 预算的段会被标出：提示符先不带它们绘制，等它们就绪后再填入。
+<code>hzksh profile --all</code> 列出每个插件，而不只是最慢的。</p>
+
+<h2 id="exit-codes">退出码</h2>
+<table>
+<tr><td><code>0</code></td><td>成功。</td></tr>
+<tr><td><code>1</code></td><td>命令失败：内置命令出错、重定向无法打开，或某个 <code>hzksh</code> 命令无法完成其工作。</td></tr>
+<tr><td><code>2</code></td><td>用法错误：语法错误（脚本在该行停止）、<code>hzksh</code> 的未知选项、在函数外使用 <code>return</code>。</td></tr>
+<tr><td><code>70</code></td><td>脚本或 <code>-c</code> 中的内部错误。交互式 shell 会以安全模式重新打开而不是关闭。每次错误都会在 <code>~/.local/state/hzksh/crash</code> 中留下报告（保留最近 20 份）。</td></tr>
+<tr><td><code>126</code></td><td>文件存在但无法运行（不可执行，或是目录）。</td></tr>
+<tr><td><code>127</code></td><td>未找到命令或脚本。</td></tr>
+<tr><td><code>128 + N</code></td><td>被信号 N 结束：Ctrl+C 为 130，<code>kill</code>（TERM）为 143。</td></tr>
+</table>
+
+<h2 id="what-a-release-keeps">版本保持不变的内容</h2>
+<p>从 1.0 起，次版本或补丁版本不会破坏目前可用的功能：</p>
+<ul>
+<li><strong>config.toml</strong>：每个键继续有效。重命名的键在至少一个完整版本中仍按旧名称读取，启动时给出提示；<code>hzksh config migrate</code> 会改写它。</li>
+<li><strong>命令行</strong>：上述选项和命令保持名称和含义。可能新增；在主版本发布之前不会移除任何一个。</li>
+<li><strong>退出码</strong>：如上表所示。</li>
+<li><strong>历史记录</strong>：旧版本的历史记录文件可在新版本中打开。</li>
+<li><strong>插件 API</strong>：语义化版本控制，在 <code>hzksh-api</code> 文档和<a href="plugins.html">编写插件</a>中说明。</li>
+</ul>
+<p>提示符的外观、消息措辞和默认值可能在任何版本中改变。</p>

@@ -1,0 +1,76 @@
+<h1>AI ツール</h1>
+
+<p>hzksh は、すでにインストールされている AI ツール (Claude Code、Codex、
+opencode、Kiro) と連携します。シェルは API キーを保持せず、ここにある機能が勝手に何かを送ることはありません。</p>
+
+<h2 id="asking-from-the-prompt">プロンプトから尋ねる</h2>
+<pre><code>ai "why is my disk full?"          # answers in the terminal
+ai cmd "files over 100 MB here"    # the command goes to the next line
+ai fix                             # explains the last failed command and corrects it</code></pre>
+<p>行に入力した言葉は <kbd>Alt</kbd>+<kbd>I</kbd> でコマンドに変わります。提案されたコマンドは行で待ちます。<kbd>Enter</kbd> を押すまで実行されず、先に編集することもできます。スクリプトやパイプでは
+<code>ai cmd</code> はそれを出力します。<code>ai fix</code> は、
+<code>[terminal] keep_output</code> が有効で、失敗したコマンドが直前の行だった場合、その出力も送ります。<kbd>Ctrl</kbd>+<kbd>C</kbd> はツールと、そこから起動されたすべてを停止します。</p>
+
+<h2 id="choosing-the-tool">ツールを選ぶ</h2>
+<pre><code>[ai]
+harness = "auto"            # or "claude", "codex", "opencode", "kiro"
+# command = "llm {prompt}"  # any other program
+# timeout = 120             # seconds</code></pre>
+<p><code>auto</code> は <code>claude</code>、<code>codex</code>、<code>opencode</code>、
+<code>kiro-cli</code> のうち、インストールされている最初のものを使います。いずれも非対話モードで、書き込みや実行をするツールなしで動きます。</p>
+<table>
+<tr><th>ツール</th><th>実行方法</th></tr>
+<tr><td>Claude Code</td><td><code>claude -p --safe-mode --no-session-persistence --tools ""</code></td></tr>
+<tr><td>Codex</td><td><code>codex exec --sandbox read-only --skip-git-repo-check --ephemeral --color never -</code></td></tr>
+<tr><td>opencode</td><td><code>opencode run --agent plan "…"</code></td></tr>
+<tr><td>Kiro</td><td><code>kiro-cli chat --no-interactive "…"</code></td></tr>
+</table>
+<p><code>command</code> はこれらを置き換えます。<code>{prompt}</code> は質問が入る場所で、指定しないと質問はプログラムの入力に送られます。単語は空白で区切られ、引用符の中はそのまま保たれ、シェルを経由せずに実行されます。
+<code>[plugins] ai = false</code> はコマンドとキーを無効にします。</p>
+
+<h2 id="what-is-sent">送られる内容</h2>
+<p>現在のフォルダ、システム、シェルが hzksh であること、直前のコマンドとその終了状態、そして入力した言葉です。環境変数は含まれません。秘密情報のように見える行
+(履歴に残さないためのパターン。<code>[history] ignore</code> も含みます) は
+<code>[masked]</code> として送られます。ツール自体は、手で起動したときと同じように、お使いの環境で実行されます。</p>
+
+<h2 id="hzksh-ai-setup-register-it-in-your-ai-tools"><code>hzksh ai setup</code>: AI ツールに登録する</h2>
+<pre><code>hzksh ai setup          # every tool installed
+hzksh ai setup codex    # or claude, opencode, kiro
+hzksh ai status
+hzksh ai remove</code></pre>
+<p>各変更は、まず表示して確認します (<code>--yes</code> で確認を省略します)。セットアップはサーバーのスイッチである <code>[ai] mcp</code> も有効にします。ツール名を指定しない <code>hzksh ai remove</code> はこれを無効にします。サーバーは <code>hzksh</code> という名前で、実行中のバイナリを指し、引数 <code>mcp</code> を付けて登録されます。</p>
+<table>
+<tr><td>Claude Code</td><td><code>claude mcp add --scope user</code></td></tr>
+<tr><td>Codex</td><td><code>codex mcp add</code>。プログラムがない場合は <code>~/.codex/config.toml</code> の <code>[mcp_servers.hzksh]</code></td></tr>
+<tr><td>opencode</td><td><code>~/.config/opencode/opencode.json</code> の <code>mcp</code></td></tr>
+<tr><td>Kiro</td><td><code>~/.kiro/settings/mcp.json</code> の <code>mcpServers</code></td></tr>
+</table>
+<p>設定ファイルは編集前に <code>FILE.hzksh.bak</code> にコピーされ、それ以外の内容は保たれます。コメントが失われるファイルは変更せず、追加すべき行を表示します。</p>
+
+<h3>AI ツールの中で使う</h3>
+<p>シェルが Claude Code、Codex、opencode の中で動いているとき
+(<code>CLAUDECODE</code>、<code>CODEX_THREAD_ID</code>、
+<code>CODEX_SANDBOX</code>、<code>OPENCODE</code> で判別します)、ヒントやアドバイスを表示せず、更新について尋ねず、アニメーションも描きません。</p>
+
+<h2 id="hzksh-mcp-let-an-ai-tool-work-with-your-shell"><code>hzksh mcp</code>: AI ツールにシェルを扱わせる</h2>
+<p><code>hzksh mcp</code> は標準入出力で動く
+<a href="https://modelcontextprotocol.io">Model Context Protocol</a> サーバーです。このプロトコルに対応したツールは <code>hzksh mcp</code> として起動し、次のツールを利用できます。</p>
+<p>サーバーは、<code>hzksh ai setup</code> か手作業で有効にするまで無効です。</p>
+<pre><code>[ai]
+mcp = true</code></pre>
+<p>無効の場合、<code>hzksh mcp</code> は有効化の方法を示してすぐに終了し、どのシェルもそのための処理をしません。有効の場合、各対話シェルは
+<code>~/.local/share/hzksh/sessions/</code> に自分の pid とフォルダを書いた小さなファイルを置き、フォルダが変わったときだけ書き直します。また、プロンプトを描くときに提案された行があるかを確認します。</p>
+<table>
+<tr><td><code>shell_context</code></td><td>最後に使ったセッションのフォルダと最近の履歴、直前に失敗したコマンド、hzksh のバージョン、プロンプトのデザインとテーマ。秘密情報のように見えるものはマスクされます。</td></tr>
+<tr><td><code>help</code></td><td>組み込みコマンドのヘルプ、または組み込みコマンドの一覧。</td></tr>
+<tr><td><code>explain</code></td><td><code>explain</code> と同じように、コマンドラインの各部分の働き。</td></tr>
+<tr><td><code>doctor</code></td><td><code>hzksh doctor</code> のレポート。</td></tr>
+<tr><td><code>config_get</code></td><td><code>config.toml</code> の 1 つのキー、またはファイル全体。秘密情報はマスクされます。</td></tr>
+<tr><td><code>config_set</code></td><td>コメントを保ったまま 1 つのキーを変更します。値は先に確認され、古いファイルは <code>config.toml.bak</code> として残り、差分が返されます。変更できるのは <code>prompt</code>、<code>colors</code>、<code>icons</code>、<code>ui</code>、<code>editor</code>、<code>cd</code>、<code>terminal</code>、<code>diff</code>、<code>present</code>、<code>git</code>、およびプラグインの有効・無効だけです。プログラムを起動できたり保護を解除したりするものは、ご自身で変更してください。</td></tr>
+<tr><td><code>propose_command</code></td><td>最後に使った開いているセッションの次のプロンプトに 1 行を置きます。AI ツールからのものだと注記が出ます。<kbd>Enter</kbd> を押した場合だけ実行されます。</td></tr>
+<tr><td><code>run</code></td><td>エイリアスと関数を使って、時間制限付きでコマンドラインを実行します。有効にしない限り無効です。</td></tr>
+</table>
+<p><code>run</code> を使うと、ツールはあなたができることを何でも実行できます。許可するには次のようにします。</p>
+<pre><code>[ai]
+mcp_run = true</code></pre>
+<p>または <code>hzksh config set ai.mcp_run true</code> を実行します。</p>

@@ -25,30 +25,40 @@ const SEARCH: &str = include_str!("../../../docs/search.js");
 /// The pictures made by `hzksh-docs shots`, copied into the site.
 const SHOTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/shots");
 
-/// Pages written in another language: `(folder, file, body)`. A page not
-/// here is shown in English under a note, in that language, that says so.
-const TRANSLATED: &[(&str, &str, &str)] = &[
-    (
-        "pt-BR",
+/// `(folder, file, body)` of every page of `$files` in every folder of
+/// `$folders`, read from `docs/pages/<folder>/<file>`.
+macro_rules! translations {
+    ([$($folder:literal),*], $files:tt) => {
+        &[$(translations!(@one $folder, $files)),*]
+    };
+    (@one $folder:literal, [$($file:literal),*]) => {
+        &[$((
+            $folder,
+            $file,
+            include_str!(concat!("../../../docs/pages/", $folder, "/", $file)),
+        )),*]
+    };
+}
+
+/// Pages written in another language, per language: `(folder, file, body)`.
+/// A page not here is shown in English under a note, in that language, that
+/// says so.
+const TRANSLATED: &[&[(&str, &str, &str)]] = translations!(
+    ["pt-BR", "es", "fr", "de", "it", "ja", "zh-CN"],
+    [
         "index.html",
-        include_str!("../../../docs/pages/pt-BR/index.html"),
-    ),
-    (
-        "pt-BR",
-        "reference.html",
-        include_str!("../../../docs/pages/pt-BR/reference.html"),
-    ),
-    (
-        "pt-BR",
-        "changes.html",
-        include_str!("../../../docs/pages/pt-BR/changes.html"),
-    ),
-    (
-        "pt-BR",
+        "guide.html",
+        "tools.html",
+        "projects.html",
         "wsl.html",
-        include_str!("../../../docs/pages/pt-BR/wsl.html"),
-    ),
-];
+        "ai.html",
+        "commands.html",
+        "config.html",
+        "plugins.html",
+        "changes.html",
+        "contributing.html"
+    ]
+);
 
 /// The shell's catalog for the language at `index` of `site_text::LANGUAGES`.
 fn catalog(index: usize) -> Option<&'static hzksh::i18n::Catalog> {
@@ -484,6 +494,7 @@ fn body_in(file: &str, english: &'static str, lang: Option<usize>) -> String {
     let folder = site_text::LANGUAGES[index].0;
     if let Some((_, _, body)) = TRANSLATED
         .iter()
+        .flat_map(|pages| pages.iter())
         .find(|(dir, name, _)| *dir == folder && *name == file)
     {
         return (*body).to_owned();
@@ -972,6 +983,14 @@ mod tests {
                 );
                 assert!(html.contains("href=\"../style.css\""), "{folder}/{file}");
                 assert!(!html.contains("{{"), "{folder}/{file} has an unfilled slot");
+                let untranslated = site_text::text(
+                    "This page is not translated yet: what follows is in English.",
+                    Some(index),
+                );
+                assert!(
+                    !html.contains(&untranslated),
+                    "{folder}/{file} is not translated"
+                );
                 assert!(
                     !html.contains("src=\"shots/"),
                     "{folder}/{file}: pictures are one up"
@@ -1009,8 +1028,6 @@ mod tests {
         let page = |file: &str| &portuguese.iter().find(|(name, _)| *name == file).unwrap().1;
         assert!(page("index.html").contains(">Visão geral</a>"));
         assert!(page("index.html").contains("Um shell interativo rápido"));
-        assert!(page("guide.html").contains("class=\"note\">Esta página ainda não foi traduzida"));
-        assert!(!page("wsl.html").contains("class=\"note\""));
         // The help of `cd` from the shell's Portuguese catalog.
         let cd = hzksh::builtins::help_entries()
             .iter()

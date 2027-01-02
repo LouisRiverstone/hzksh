@@ -1,14 +1,14 @@
 <h1>No WSL</h1>
 
 <p>Um caminho do Windows colado num comando roda como o caminho do Linux:
-<code>cd C:\Users\eu</code> roda <code>cd /mnt/c/Users/eu</code>, e a linha
+<code>cd C:\Users\me</code> roda <code>cd /mnt/c/Users/me</code>, e a linha
 que roda aparece embaixo. Um caminho entre aspas, como o "copiar como
 caminho" do Windows entrega, também funciona, assim como os caminhos
 <code>\\wsl.localhost\&lt;distro&gt;\...</code> desta distribuição. Um
 comando terminado em <code>.exe</code> mantém os caminhos do Windows.
 <kbd>Tab</kbd> completa a partir de <code>C:\</code> como a partir de
 <code>/mnt/c/</code>.</p>
-<p><code>open arquivo</code>, <code>open .</code> ou <code>open https://...</code>
+<p><code>open file</code>, <code>open .</code> ou <code>open https://...</code>
 abre no programa do Windows, pelo <code>wslview</code> ou pelo
 <code>explorer.exe</code> (fora do WSL, pelo <code>xdg-open</code>). O
 segmento <code>wsl</code> mostra a distribuição e fica amarelo enquanto você
@@ -21,7 +21,7 @@ sessão, então um comando que não existe avisa na hora
 vêm depois dos comandos do Linux e saem da frente de um de mesmo nome:
 <code>nod</code> oferece <code>node</code>, não <code>node.exe</code>, até
 você digitar o ponto. Um nome que o Linux não tem roda o programa do Windows:
-<code>notepad notas.txt</code> roda <code>notepad.exe</code>, avisando na
+<code>notepad notes.txt</code> roda <code>notepad.exe</code>, avisando na
 primeira vez. <code>hzksh doctor</code> avisa quando um comando do Windows vem
 antes no <code>PATH</code> e esconde um do Linux de mesmo nome.</p>
 <p>A distribuição começa no locale <code>C.UTF-8</code>, seja qual for a
@@ -33,27 +33,27 @@ língua do Windows. Quando nem <code>[ui] language</code> nem
 receberam, por causa dos programas que leem a saída deles. O doctor também
 compara o fuso horário do Linux com o do Windows.</p>
 <p>Um programa do Windows recebe os caminhos do Linux que você passa já no
-formato do Windows: <code>notepad.exe ~/notas.txt</code> abre
-<code>\\wsl.localhost\&lt;distro&gt;\home\...\notas.txt</code>, e
+formato do Windows: <code>notepad.exe ~/notes.txt</code> abre
+<code>\\wsl.localhost\&lt;distro&gt;\home\...\notes.txt</code>, e
 <code>/mnt/c/...</code> vira <code>C:\...</code>. Só mudam os caminhos
 absolutos que existem (ou cuja pasta existe), então o <code>cmd.exe /c</code>
 mantém o seu <code>/c</code>. <code>cd @downloads</code>, <code>@desktop</code>,
 <code>@documents</code> e <code>@winhome</code> vão para as pastas do Windows
-(dentro do OneDrive quando foram movidas para lá), a não ser que um marcador
-seu tenha esse nome. <code>winpath [caminho]</code> mostra um caminho do jeito
+(dentro do OneDrive quando foram movidas para lá), a não ser que um marca
+sua tenha esse nome. <code>winpath [path]</code> mostra um caminho do jeito
 que o Windows escreve, <code>linpath 'C:\Users'</code> faz o contrário, e
 <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> copia a pasta atual no formato do
 Windows (<code>[plugins.clipboard] windows_path_key</code>).</p>
 <p><code>clippaste</code> mostra o que está na área de transferência do
 Windows, com as quebras de linha convertidas para as do Unix, e
-<code>pasteimg print.png</code> salva a imagem que está nela. Eles leem pelo
+<code>pasteimg shot.png</code> salva a imagem que está nela. Eles leem pelo
 <code>win32yank.exe</code> quando está instalado; senão, por um
 <code>powershell.exe</code> aberto na primeira vez e mantido durante a sessão:
 a primeira colagem leva um quarto de segundo, as seguintes alguns
 centésimos.</p>
 <p><code>hzksh wsl profile</code> cria um perfil do Windows Terminal que abre o
 hzksh nesta distribuição, com a primeira Nerd Font que o Windows tiver (ou
-<code>--font 'Nome'</code>); <code>--remove</code> o apaga. É um arquivo de
+<code>--font 'Name'</code>); <code>--remove</code> o apaga. É um arquivo de
 fragmento, então o seu <code>settings.json</code> fica intocado.
 <code>wtsplit</code> (<code>-H</code>, <code>-V</code>) e <code>wttab</code>
 abrem um painel ou uma aba na pasta atual. O Windows Terminal desenha com as

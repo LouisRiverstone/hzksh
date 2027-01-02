@@ -1,0 +1,108 @@
+<h1>发起 pull request</h1>
+<p>每个改动都通过 pull request 进入 <code>main</code>，路线图（issue #1）的每一步一个。本页说明如何建分支、推送前检查什么、如何编写提交和
+pull request，以及何时合并。pull request、提交和代码注释用英语书写。</p>
+
+<h2 id="branch">分支</h2>
+<ul>
+  <li>从最新的 <code>main</code> 开始：
+  <code>git checkout main &amp;&amp; git pull</code>。</li>
+  <li>分支命名为 <code>&lt;type&gt;/&lt;item&gt;-&lt;slug&gt;</code>，其中
+  item 是路线图编号：<code>feat/135-project-tasks</code>、
+  <code>fix/126-dir-as-command</code>。没有编号时：
+  <code>docs/pr-guide</code>。</li>
+  <li>类型：<code>feat</code>（新行为）、<code>fix</code>（bug）、
+  <code>perf</code>、<code>refactor</code>（行为不变）、
+  <code>docs</code>、<code>test</code>、<code>chore</code>（版本号提升、工具）。</li>
+  <li>每个分支一步。不要堆叠分支：删除已合并的基础分支会关闭基于它的
+  pull request。</li>
+  <li>绝不直接提交到 <code>main</code>，绝不对共享分支强制推送，绝不移动或改写已推送的标签。</li>
+</ul>
+
+<h2 id="before-pushing">推送前</h2>
+<p>运行门禁检查。它与 CI 运行的检查相同，在 CI 关闭期间它是唯一的检查：</p>
+<pre><code>set -o pipefail
+bash scripts/gate.sh --fix        # fmt, clippy -D warnings, every test, the API docs,
+                                  # cargo audit, speed and memory against the last release
+bash scripts/gate.sh --no-bench   # the same without the speed check, while iterating
+bash scripts/gate.sh --slower-ok  # reports the speed without failing, for a change slower on purpose</code></pre>
+<p>它必须以 <code>GATE OK</code> 结束。不要在没有 <code>pipefail</code> 的情况下把它通过管道交给 <code>tail</code>：那会掩盖失败。</p>
+<p>速度检查在 <code>target/bench-base/&lt;tag&gt;</code> 中构建一次上一个版本并保留，然后轮流运行两个二进制文件的新副本（链接器刚写出的二进制文件比它的副本启动最多慢 0.3 ms，这使每个新构建看起来都更慢）。当启动或某项基准测试慢超过 30%，或某个脚本或 <code>hzksh -c true</code> 的内存（15 次运行的峰值 RSS 中位数：单次运行因页缓存内容不同会波动约 8%）超过 10% 时失败。使用了
+<code>--slower-ok</code> 时，请在 PR 中说明以及原因。</p>
+<p>同一个改动还要包含：</p>
+<ul>
+  <li><strong>测试。</strong>每段逻辑（解析器、规则、转换）都有单元测试，只在提示符上才能看到的内容（按键、菜单、提问）则在
+  <code>crates/hzksh/tests/terminal.rs</code> 中写终端测试。测试用临时的
+  <code>HOME</code> 运行，只在其中创建文件，绝不向不是自己启动的进程发送信号。测试启动的东西也由它停止，通过即使断言失败也会运行
+  <code>Drop</code> 的守卫：终端测试的
+  <code>Term</code> 会杀掉 shell 及其会话中剩下的所有进程（后台任务、定时器）并删除其 <code>HOME</code>。<code>std::env::temp_dir()</code>
+  下的文件夹或文件来自
+  <code>hzksh_testdir::TempDir</code>（<code>crates/hzksh-testdir</code>
+  开发依赖，也在 <code>seg-common</code> 和 <code>lang-common</code>
+  测试辅助函数的 <code>temp()</code> 背后）：
+  <code>TempDir::new("name")</code> 创建一个空的
+  <code>hzksh-name-&lt;pid&gt;</code>，<code>TempDir::at(path)</code> 只守护测试自己创建的路径，两者都在
+  <code>Drop</code> 时删除，而不是靠失败的断言会跳过的最后一行。它可解引用为
+  <code>Path</code>；辅助函数应返回守卫，而不是其
+  <code>PathBuf</code>，否则辅助函数返回时文件夹就没了。如果测试在 <code>TMPDIR</code> 中留下新的 <code>hzksh-*</code>，门禁检查会失败。</li>
+  <li><strong>翻译。</strong>用户阅读的文字放在
+  <code>crates/hzksh/assets/i18n/en.toml</code> 和另外七个目录文件中，使用相同的 <code>{fields}</code>。<code>help</code> 中内置命令的说明放在
+  <code>whole</code> 列表中。命令名、选项、配置键和退出码从不翻译。</li>
+  <li><strong>文档。</strong>用户指南（<code>docs/pages/</code>）、README 和
+  <code>crates/hzksh/assets/config.default.toml</code> 中带注释的默认值随行为一起修改。新的 <code>hzksh</code> 子命令还要更新帮助快照：
+  <code>HZKSH_BLESS=1 cargo test -p hzksh --test cli</code>。</li>
+  <li><strong>不添加其他 Markdown 文件。</strong><code>README.md</code> 是仓库中唯一的 <code>.md</code> 文件。给审阅者的说明写在 pull request 中；给代码读者的说明写在文档注释中。</li>
+  <li><strong>中立措辞。</strong>代码、注释、文档和 pull request 描述 hzksh
+  的功能时，不提及其他交互式 shell 或其框架和主题。就脚本行为与
+  <code>bash</code> 比较是可以的。</li>
+</ul>
+
+<h2 id="commit">提交</h2>
+<ul>
+  <li>通常每个 pull request 一个提交；当每个提交都能构建并通过门禁检查时，多个也可以。</li>
+  <li>标题：<code>&lt;type&gt;: &lt;what the user can now do or no longer
+  hits&gt;</code>，冒号后小写，不加句号：
+  <code>feat: t lists the project's tasks with what each one runs</code>。</li>
+  <li>不加 AI 共同作者尾注，也不加“generated with”行。人类共同作者保留。</li>
+</ul>
+
+<h2 id="pull-request">Pull request</h2>
+<p>基础分支为 <code>main</code>。标题就是提交标题。正文按以下顺序包含这些部分；除 Database 外，为空的部分可省略：</p>
+<pre><code>## Why
+What was wrong or missing, for whom, in one or two sentences. "Item N of
+the roadmap (#1)." Never "Closes #1": the roadmap stays open.
+
+## What changed
+- One line per behavior the user sees, not per file.
+
+## Decisions / trade-offs
+- Each choice a reviewer could question, with the reason and what it costs.
+
+## How to test
+- [ ] `scripts/gate.sh` → `GATE OK` (say "run locally" while the CI is off).
+- [ ] A command or keystroke, and what it prints. Each box was checked by
+      the author before opening the pull request.
+
+## Database
+Migrations, or "Nothing", after checking the diff.
+
+## Out of scope
+What a reviewer might expect here and is left for later.</code></pre>
+<ul>
+  <li>说明哪些没有验证以及原因（“这里没有 sshd：用假的
+  <code>ssh</code> 测试”）。</li>
+  <li>数字来自本次改动中的测量，绝不把估计当作结果呈现。</li>
+  <li>用朴实的语言：不要“无缝”“健壮”“赋能”，不要一串赞美。审阅者应当能核实每一句话。</li>
+</ul>
+
+<h2 id="merging">合并</h2>
+<ul>
+  <li>门禁检查通过且 <em>How to test</em> 中每个框都勾选后，pull request
+  被合并。合并提交为
+  <code>Merge #N: &lt;title&gt;</code>；CI 关闭期间它以
+  <code>[skip ci]</code> 结尾，这样合并不会触发付费运行。</li>
+  <li>合并后删除分支，并在路线图条目上打勾并附上 pull request 编号：
+  <code>- [x] **135. Project tasks** (#190)</code>。</li>
+  <li>发布是单独进行的：<code>scripts/bump.sh X.Y.Z</code> 启动一次发布（一个 <code>chore: release X.Y.Z</code> pull request），
+  <code>scripts/release.sh</code> 在本地构建并签名，只有经所有者同意才会发布。合并提交的标题就是 pull request 的标题，因此它会显示在
+  <a href="changes.html">更新内容</a>页面上：请为使用 shell 的人书写。</li>
+</ul>

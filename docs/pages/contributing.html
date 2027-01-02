@@ -4,7 +4,7 @@ of the roadmap (issue #1). This page says how to branch, what to check
 before pushing, how to write the commit and the pull request, and when it is
 merged. Pull requests, commits and code comments are written in English.</p>
 
-<h2>Branch</h2>
+<h2 id="branch">Branch</h2>
 <ul>
   <li>Start from an up-to-date <code>main</code>:
   <code>git checkout main &amp;&amp; git pull</code>.</li>
@@ -22,7 +22,7 @@ merged. Pull requests, commits and code comments are written in English.</p>
   and never move or rewrite a tag that was pushed.</li>
 </ul>
 
-<h2>Before pushing</h2>
+<h2 id="before-pushing">Before pushing</h2>
 <p>Run the gate. It is the same check the CI runs, and while the CI is off it
 is the only one:</p>
 <pre><code>set -o pipefail
@@ -82,7 +82,7 @@ when you used <code>--slower-ok</code>, and why.</p>
   script behavior is fine.</li>
 </ul>
 
-<h2>Commit</h2>
+<h2 id="commit">Commit</h2>
 <ul>
   <li>One commit per pull request is the norm; more are fine when each one
   builds and passes the gate.</li>
@@ -93,7 +93,7 @@ when you used <code>--slower-ok</code>, and why.</p>
   co-authors stay.</li>
 </ul>
 
-<h2>Pull request</h2>
+<h2 id="pull-request">Pull request</h2>
 <p>Base <code>main</code>. The title is the commit subject. The body has
 these sections, in this order; leave out one that would be empty, except
 Database:</p>
@@ -126,7 +126,7 @@ What a reviewer might expect here and is left for later.</code></pre>
   A reviewer should be able to check every sentence.</li>
 </ul>
 
-<h2>Merging</h2>
+<h2 id="merging">Merging</h2>
 <ul>
   <li>A pull request is merged once the gate passes and every box in
   <em>How to test</em> is checked. The merge commit is

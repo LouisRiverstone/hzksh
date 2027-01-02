@@ -2,7 +2,7 @@
 
 <p>The <code>hzksh</code> program's own commands, how to find what is slow, what each exit code means and what a release promises to keep.</p>
 
-<h2>The <code>hzksh</code> commands</h2>
+<h2 id="the-hzksh-commands">The <code>hzksh</code> commands</h2>
 <table>
 <tr><td><code>hzksh configure</code></td><td>Picks the prompt's look step by step, drawing each option, and writes it into <code>config.toml</code> (the old file is kept as <code>config.toml.bak</code>).</td></tr>
 <tr><td><code>hzksh config get|set|unset &lt;key&gt;</code></td><td>Reads or changes one setting, as <code>section.key</code>: <code>hzksh config set prompt.lines 1</code>. A value the shell could not use is refused with the reason, comments stay, and the old file is kept as <code>config.toml.bak</code>. <code>get</code> marks values that come from the defaults.</td></tr>
@@ -172,14 +172,14 @@ with <code>-</code> for the input. It returns 1 when it finds something suspect
 on wrong usage or a file it cannot read, so it works in a pre-commit hook.
 Files with a zero byte are binary and skipped. Nothing is changed.</p>
 
-<h2>Finding what is slow</h2>
+<h2 id="finding-what-is-slow">Finding what is slow</h2>
 <p><code>hzksh profile</code> loads your config and rc files and runs each
 prompt segment in the current directory, one at a time, then lists how long
 each took, slowest first. Segments over the prompt's 20&nbsp;ms budget are
 marked: the prompt draws without them and fills them in when they are ready.
 <code>hzksh profile --all</code> lists every plugin, not only the slowest.</p>
 
-<h2>Exit codes</h2>
+<h2 id="exit-codes">Exit codes</h2>
 <table>
 <tr><td><code>0</code></td><td>Success.</td></tr>
 <tr><td><code>1</code></td><td>The command failed: a builtin's error, a redirection that could not open, or a <code>hzksh</code> command that could not do its job.</td></tr>
@@ -190,7 +190,7 @@ marked: the prompt draws without them and fills them in when they are ready.
 <tr><td><code>128 + N</code></td><td>Ended by signal N: 130 for Ctrl+C, 143 for <code>kill</code> (TERM).</td></tr>
 </table>
 
-<h2>What a release keeps</h2>
+<h2 id="what-a-release-keeps">What a release keeps</h2>
 <p>From 1.0, a minor or patch release does not break what works today:</p>
 <ul>
 <li><strong>config.toml</strong>: every key keeps working. A renamed key is still read under its old name, with a note at startup, for at least one whole release; <code>hzksh config migrate</code> rewrites it.</li>

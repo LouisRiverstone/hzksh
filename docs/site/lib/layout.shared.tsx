@@ -1,5 +1,5 @@
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
-import { repo, site } from './site';
+import { docsVersion, repo, site, siteRoot } from './site';
 
 export function baseOptions(lang: string): BaseLayoutProps {
   return {
@@ -10,7 +10,9 @@ export function baseOptions(lang: string): BaseLayoutProps {
             ❯
           </span>
           hzksh
-          <span className="hz-brand-version">{site.version}</span>
+          <span className="hz-brand-version">
+            {siteRoot && docsVersion === 'main' ? 'main' : site.version}
+          </span>
         </span>
       ),
       url: `/${lang}`,

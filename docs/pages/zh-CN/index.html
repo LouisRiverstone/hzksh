@@ -1,0 +1,48 @@
+<h1>hzksh</h1>
+<p class="lead">用 Rust 编写的快速交互式 shell，带自动建议、语法高亮、两行提示符，插件直接编译进二进制文件。</p>
+
+<ul>
+  <li><strong>快速</strong>：启动约 2 ms，绘制提示符约 2 ms。各段并行渲染，较慢的段会保留上一次的值，不会拖住提示符。</li>
+  <li><strong>输入时</strong>：来自历史记录的建议、标出未知命令的高亮、带说明的补全菜单、表示每个候选项类型的图标、文件图标和 <code>LS_COLORS</code>，以及按空格展开的缩写。</li>
+  <li><strong>提示符</strong>：目录、git 状态，以及
+  node、rust、go、php、python 等另外 11 种语言的版本、云上下文、系统和网络状态。之前的提示符会折叠成一行。
+  11 种样式和 11 种颜色主题可自由组合；<code>hzksh configure</code>
+  一步步选择。</li>
+  <li><strong>用 Rust 写插件</strong>：每个功能都是基于
+  <code>hzksh-api</code> 编写的插件。你的插件用
+  <code>hzksh rebuild</code> 编译进同一个二进制文件。</li>
+</ul>
+
+<h2 id="install">安装</h2>
+<pre><code>curl -fsSL https://github.com/LouisRiverstone/hzksh/releases/latest/download/install.sh | sh</code></pre>
+<p>在默认没有 <code>curl</code> 的 Alpine 上：</p>
+<pre><code>wget -qO- https://github.com/LouisRiverstone/hzksh/releases/latest/download/install.sh | sh</code></pre>
+<p>脚本会为你的系统安装 <code>.deb</code>、<code>.rpm</code>、Arch 或 Alpine
+（<code>.apk</code>）软件包，或者把静态二进制文件安装到
+<code>~/.local/bin</code>。<code>sh install.sh --from DIR</code> 从已经下载到 <code>DIR</code> 的发布文件安装，无需联网。要把
+hzksh 设为登录 shell：</p>
+<pre><code>hzksh set-default</code></pre>
+<p><code>chsh</code> 只接受 <code>/etc/shells</code> 中列出的 shell。软件包会把 hzksh 加进去；对于 <code>~/.local/bin</code> 中的二进制文件，
+<code>set-default</code> 会添加它（通过
+<code>sudo</code> 或 <code>doas</code> 询问你的密码），然后运行 <code>chsh</code>；在 Alpine 上，如果缺少 <code>chsh</code>，会先安装它（软件包 <code>shadow</code>）。作为登录 shell 时，hzksh 会先读取
+<code>/etc/profile</code> 和 <code>~/.profile</code>。
+<code>hzksh --safe</code> 在不加载插件、rc 文件和
+<code>config.toml</code> 的情况下启动，用来修复导致 shell 出问题的设置；如果在终端上发生内部错误，hzksh 会以这种方式重新打开自己（如果安全模式也失败，则以 <code>/bin/sh</code> 打开），所以终端永远不会关闭。
+<code>hzksh uninstall</code> 恢复之前的登录 shell，然后删除二进制安装（软件包安装则显示删除命令），并在你同意后删除你的配置和历史记录。
+<code>hzksh doctor</code> 检查字体、终端、<code>/etc/shells</code>、登录 shell 和 <code>config.toml</code>，并说明每个问题如何修复。</p>
+<p>每个版本都提供软件包、x86_64 和 aarch64 的静态二进制文件、
+<code>PKGBUILD</code> 和 <code>SHA256SUMS</code>。hzksh 每天在后台检查一次新版本，安装前会先询问你。运行
+<code>hzksh update</code> 可立即更新。</p>
+
+<h2 id="where-to-go-next">接下来看什么</h2>
+<ul>
+  <li><a href="guide.html">用户指南</a>：命令语法、按键、历史记录、<code>z</code>、标记，以及防止误操作的确认提问。</li>
+  <li><a href="tools.html">工具</a>：git 选择器、<code>each</code>、<code>onchange</code>、<code>serve</code>、图片、JSON、提醒和端口。</li>
+  <li><a href="projects.html">项目与机器</a>：按项目的设置和任务、密钥、同步和 <code>hzksh ssh</code>。</li>
+  <li><a href="wsl.html">WSL</a>：Windows 路径、程序、剪贴板、Windows Terminal 和网络。</li>
+  <li><a href="ai.html">AI 工具</a>：shell 与你已经在用的 AI 程序。</li>
+  <li><a href="commands.html">hzksh 的命令</a>、退出码以及版本间保持不变的内容；<a href="reference.html">内置命令参考</a>。</li>
+  <li><a href="config.html">配置</a>：<code>~/.hzkshrc</code>、<code>config.toml</code>、每个插件和段。</li>
+  <li><a href="plugins.html">编写插件</a>：插件 API、脚手架和重新构建。</li>
+  <li><a href="api/hzksh_api/index.html">插件 API 参考</a>，由 <code>cargo doc</code> 生成。</li>
+</ul>

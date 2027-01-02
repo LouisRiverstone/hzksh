@@ -1,0 +1,99 @@
+<h1>KI-Werkzeuge</h1>
+
+<p>hzksh arbeitet mit den schon installierten KI-Werkzeugen: Claude Code, Codex,
+opencode oder Kiro. Die Shell speichert keinen API-Schlüssel, und nichts hier sendet
+etwas von selbst.</p>
+
+<h2 id="asking-from-the-prompt">Vom Prompt aus fragen</h2>
+<pre><code>ai "why is my disk full?"          # answers in the terminal
+ai cmd "files over 100 MB here"    # the command goes to the next line
+ai fix                             # explains the last failed command and corrects it</code></pre>
+<p>In die Zeile getippte Wörter werden mit <kbd>Alt</kbd>+<kbd>I</kbd> zu einem Befehl.
+Ein vorgeschlagener Befehl wartet in der Zeile: er läuft erst, wenn du
+<kbd>Enter</kbd> drückst, und du kannst ihn vorher bearbeiten. In einem Skript oder einer Pipe
+gibt <code>ai cmd</code> ihn aus. <code>ai fix</code> sendet auch, was der fehlgeschlagene
+Befehl geschrieben hat, wenn <code>[terminal] keep_output</code> an ist und es die
+letzte Zeile war. <kbd>Ctrl</kbd>+<kbd>C</kbd> beendet das Werkzeug und alles, was es
+gestartet hat.</p>
+
+<h2 id="choosing-the-tool">Das Werkzeug wählen</h2>
+<pre><code>[ai]
+harness = "auto"            # or "claude", "codex", "opencode", "kiro"
+# command = "llm {prompt}"  # any other program
+# timeout = 120             # seconds</code></pre>
+<p><code>auto</code> nimmt das erste installierte von <code>claude</code>,
+<code>codex</code>, <code>opencode</code> und <code>kiro-cli</code>. Jedes
+läuft in seinem nicht interaktiven Modus, ohne Werkzeuge, die schreiben oder ausführen:</p>
+<table>
+<tr><th>Werkzeug</th><th>Ausgeführt als</th></tr>
+<tr><td>Claude Code</td><td><code>claude -p --safe-mode --no-session-persistence --tools ""</code></td></tr>
+<tr><td>Codex</td><td><code>codex exec --sandbox read-only --skip-git-repo-check --ephemeral --color never -</code></td></tr>
+<tr><td>opencode</td><td><code>opencode run --agent plan "…"</code></td></tr>
+<tr><td>Kiro</td><td><code>kiro-cli chat --no-interactive "…"</code></td></tr>
+</table>
+<p><code>command</code> ersetzt sie: <code>{prompt}</code> ist die Stelle für die
+Frage, und ohne sie wird die Frage an die Eingabe des Programms gesendet.
+Wörter werden an Leerzeichen getrennt, Anführungszeichen behalten ihre, und keine Shell führt es aus.
+<code>[plugins] ai = false</code> schaltet den Befehl und die Taste aus.</p>
+
+<h2 id="what-is-sent">Was gesendet wird</h2>
+<p>Der aktuelle Ordner, das System, dass die Shell hzksh ist, der letzte Befehl
+und sein Exit-Status und deine Worte. Umgebungsvariablen gehören nie dazu,
+und Zeilen, die nach Geheimnissen aussehen (die Muster, die sie aus dem
+Verlauf heraushalten, einschließlich <code>[history] ignore</code>), werden als
+<code>[masked]</code> gesendet. Das Werkzeug selbst läuft mit deiner Umgebung, wie wenn du
+es von Hand startest.</p>
+
+<h2 id="hzksh-ai-setup-register-it-in-your-ai-tools"><code>hzksh ai setup</code>: in deinen KI-Werkzeugen registrieren</h2>
+<pre><code>hzksh ai setup          # every tool installed
+hzksh ai setup codex    # or claude, opencode, kiro
+hzksh ai status
+hzksh ai remove</code></pre>
+<p>Jede Änderung wird vorher gezeigt und erfragt (<code>--yes</code> überspringt die
+Frage). Das Setup schaltet auch <code>[ai] mcp</code> ein, den Schalter des
+Servers, und <code>hzksh ai remove</code> ohne genanntes Werkzeug schaltet ihn aus. Der Server wird als <code>hzksh</code> registriert, zeigt auf die
+Binärdatei, die du ausführst, mit dem Argument <code>mcp</code>:</p>
+<table>
+<tr><td>Claude Code</td><td><code>claude mcp add --scope user</code></td></tr>
+<tr><td>Codex</td><td><code>codex mcp add</code>; ohne das Programm <code>[mcp_servers.hzksh]</code> in <code>~/.codex/config.toml</code></td></tr>
+<tr><td>opencode</td><td><code>mcp</code> in <code>~/.config/opencode/opencode.json</code></td></tr>
+<tr><td>Kiro</td><td><code>mcpServers</code> in <code>~/.kiro/settings/mcp.json</code></td></tr>
+</table>
+<p>Eine Konfigurationsdatei wird vor dem Bearbeiten nach <code>FILE.hzksh.bak</code> kopiert,
+und der Rest bleibt erhalten. Eine Datei mit Kommentaren, die verloren gingen, bleibt
+unberührt, und die hinzuzufügenden Zeilen werden gezeigt.</p>
+
+<h3>In einem KI-Werkzeug</h3>
+<p>Läuft die Shell innerhalb von Claude Code, Codex oder opencode (erkennbar an
+<code>CLAUDECODE</code>, <code>CODEX_THREAD_ID</code>,
+<code>CODEX_SANDBOX</code> oder <code>OPENCODE</code>), zeigt sie keine Tipps oder
+Hinweise, fragt nichts zu Updates und zeichnet keine Animationen.</p>
+
+<h2 id="hzksh-mcp-let-an-ai-tool-work-with-your-shell"><code>hzksh mcp</code>: ein KI-Werkzeug mit deiner Shell arbeiten lassen</h2>
+<p><code>hzksh mcp</code> ist ein
+<a href="https://modelcontextprotocol.io">Model Context Protocol</a>-Server auf
+Standardeingabe und -ausgabe. Ein Werkzeug, das das Protokoll spricht, startet ihn als
+<code>hzksh mcp</code> und bekommt diese Werkzeuge:</p>
+<p>Der Server ist aus, bis du ihn einschaltest, mit <code>hzksh ai setup</code> oder
+von Hand:</p>
+<pre><code>[ai]
+mcp = true</code></pre>
+<p>Ist er aus, beendet sich <code>hzksh mcp</code> sofort und sagt, wie man ihn einschaltet, und keine
+Shell tut etwas dafür. Ist er an, hält jede interaktive Shell eine kleine Datei
+mit ihrer PID und ihrem Ordner in <code>~/.local/share/hzksh/sessions/</code>,
+die nur bei Ordnerwechsel neu geschrieben wird, und sucht beim Zeichnen eines Prompts
+nach einer vorgeschlagenen Zeile.</p>
+<table>
+<tr><td><code>shell_context</code></td><td>Der Ordner und der jüngste Verlauf der zuletzt benutzten Sitzung, ihr letzter fehlgeschlagener Befehl, die hzksh-Version, das Prompt-Design und das Theme. Was nach einem Geheimnis aussieht, wird maskiert.</td></tr>
+<tr><td><code>help</code></td><td>Die Hilfe eines Builtins oder die Liste der Builtins.</td></tr>
+<tr><td><code>explain</code></td><td>Was jeder Teil einer Befehlszeile tut, wie <code>explain</code> es sagt.</td></tr>
+<tr><td><code>doctor</code></td><td>Der Bericht von <code>hzksh doctor</code>.</td></tr>
+<tr><td><code>config_get</code></td><td>Ein Schlüssel von <code>config.toml</code> oder die ganze Datei, Geheimnisse maskiert.</td></tr>
+<tr><td><code>config_set</code></td><td>Ändert einen Schlüssel und behält die Kommentare: der Wert wird vorher geprüft, die alte Datei als <code>config.toml.bak</code> aufbewahrt und der Diff zurückgegeben. Nur <code>prompt</code>, <code>colors</code>, <code>icons</code>, <code>ui</code>, <code>editor</code>, <code>cd</code>, <code>terminal</code>, <code>diff</code>, <code>present</code>, <code>git</code> sowie das Ein- oder Ausschalten eines Plugins; alles, was ein Programm starten oder einen Schutz aufheben kann, bleibt bei dir.</td></tr>
+<tr><td><code>propose_command</code></td><td>Setzt eine Zeile an den nächsten Prompt der zuletzt benutzten offenen Sitzung. Ein Hinweis sagt, dass sie von einem KI-Werkzeug kommt; sie läuft nur, wenn du <kbd>Enter</kbd> drückst.</td></tr>
+<tr><td><code>run</code></td><td>Führt eine Befehlszeile mit deinen Aliasen und Funktionen aus, mit Zeitlimit. Aus, außer du schaltest es ein.</td></tr>
+</table>
+<p><code>run</code> lässt das Werkzeug alles ausführen, was du kannst. Um es zu erlauben:</p>
+<pre><code>[ai]
+mcp_run = true</code></pre>
+<p>oder <code>hzksh config set ai.mcp_run true</code>.</p>

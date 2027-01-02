@@ -1,0 +1,76 @@
+<h1>Écrire des plugins</h1>
+<p>Un plugin est une crate Rust qui dépend de <code>hzksh-api</code>. hzksh n'a pas
+d'interpréteur. <code>hzksh rebuild</code> compile vos plugins dans un nouveau
+binaire <code>hzksh</code>, donc un appel de plugin coûte autant qu'une commande intégrée, et les
+fonctionnalités intégrées utilisent la même API.</p>
+
+<h2 id="workflow">Déroulement</h2>
+<pre><code>hzksh plugin new hello        # scaffold ./hello with an example command
+hzksh plugin add ./hello      # or a git URL, with --branch, --tag or --rev
+hzksh plugin list             # the commit each plugin from git was built at
+hzksh rebuild                 # build and install hzksh with your plugins (needs cargo)
+reload                        # restart the shell on the new binary
+hzksh plugin update [hello]   # newer commits of plugins from git, then rebuild
+hzksh plugin remove hello</code></pre>
+<p><code>add</code> vérifie avant d'écrire quoi que ce soit : le dossier ou le dépôt
+doit exister et contenir une crate qui dépend de <code>hzksh-api</code>. Un plugin
+venant de git prend le nom de la crate, sauf si <code>--name</code> en donne un.</p>
+<p><code>plugin list</code> indique quand le dépôt d'un plugin a un commit plus récent
+que celui intégré.</p>
+<p><code>rebuild</code> garde le binaire actuel si le cœur ne compile pas. Un
+plugin qui ne compile pas, par exemple écrit pour une autre version de
+<code>hzksh-api</code>, est laissé de côté avec la raison, et les autres sont quand même
+inclus. Les plugins venant de git sont toujours compilés avec le
+<code>hzksh-api</code> du shell.</p>
+
+<h2 id="what-a-plugin-can-register">Ce qu'un plugin peut enregistrer</h2>
+<p>Dans <code>init</code>, un plugin reçoit un <code>Registry</code> et ses options
+de <code>[plugins.&lt;name&gt;]</code> :</p>
+<table>
+<thead><tr><th>Appel</th><th>Ajoute</th></tr></thead>
+<tbody>
+<tr><td><code>registry.alias(name, value)</code></td><td>Un alias. Les alias de l'utilisateur l'emportent.</td></tr>
+<tr><td><code>registry.abbr(name, expansion)</code></td><td>Une abréviation qui se développe à l'appui sur espace.</td></tr>
+<tr><td><code>registry.command(name, impl Command)</code></td><td>Une commande qui s'exécute dans le shell, comme une commande intégrée.</td></tr>
+<tr><td><code>registry.bind(key, impl KeyAction)</code></td><td>Une touche qui modifie la ligne ou l'accepte.</td></tr>
+<tr><td><code>registry.segment(impl Segment)</code></td><td>Un segment du prompt.</td></tr>
+<tr><td><code>registry.completer(command, impl Completer)</code></td><td>La complétion par Tab des arguments d'une commande.</td></tr>
+<tr><td><code>registry.hook(impl Hook)</code></td><td>Du code exécuté sur <code>chpwd</code>, <code>ready</code> (une fois, après les fichiers rc), <code>precmd</code>, <code>preexec</code>, <code>postexec</code> et Entrée sur une ligne vide.</td></tr>
+</tbody>
+</table>
+
+<h2 id="the-scaffold">Le squelette</h2>
+<p><code>hzksh plugin new hello</code> écrit ce <code>src/lib.rs</code>.
+<code>hzksh rebuild</code> appelle <code>plugins()</code> :</p>
+<pre><code>{{plugin_template}}</code></pre>
+
+<h2 id="rules">Règles</h2>
+<ul>
+  <li><strong>Les erreurs sont des valeurs.</strong> Chaque appel renvoie
+  <code>Result&lt;_, PluginError&gt;</code> avec un code stable, comme
+  <code>PluginError::new("WEATHER_OFFLINE", "...")</code>. Une erreur de
+  <code>init</code> désactive le plugin, une erreur d'une commande affiche
+  <code>hzksh: message</code>, et le shell continue.</li>
+  <li><strong>Les paniques sont contenues.</strong> Un plugin qui panique est désactivé
+  avec un message.</li>
+  <li><strong>Les segments sont rapides.</strong> <code>Segment::applies</code> ne doit pas
+  faire d'entrées-sorties : il reçoit une liste déjà construite du dossier et de ses parents
+  (<code>DirCtx</code>). <code>render</code> s'exécute dans un thread avec un budget de temps.
+  Mettez en cache les recherches lentes avec <code>ctx.versions</code>.</li>
+  <li><strong>De la couleur seulement sur un terminal, dans le thème de l'utilisateur.</strong>
+  <code>ui::Colors::new(shell, io.color)</code> peint le texte avec les rôles du
+  thème (<code>colors.paint(Role::Muted, "hint")</code>) et le laisse sans couleur
+  quand <code>io.color</code> est faux. Le shell garde chaque rôle dans une
+  variable, comme <code>HZKSH_COLOR_ACCENT=38;5;39</code>.</li>
+  <li><strong>Des icônes par leur nom.</strong> <code>hzksh_api::icons</code> contient le
+  glyphe Nerd Font de chaque icône (<code>icons::GIT_STAGED</code>) ; le shell la dessine dans
+  le mode de l'utilisateur (Nerd Font, Unicode ou ASCII) ou avec son remplacement
+  <code>[icons]</code>. Mettez la constante dans le texte ou l'icône d'un segment, marquez les candidats de
+  complétion avec <code>Candidate::new(x).icon(icons::KIND_BRANCH)</code>, et
+  obtenez la forme dessinée dans une commande avec <code>shell.icon(icons::FOLDER)</code>.</li>
+</ul>
+
+<h2 id="api-reference">Référence de l'API</h2>
+<p>La <a href="api/hzksh_api/index.html">référence complète de l'API</a> est générée
+à partir des commentaires de documentation de <code>hzksh-api</code>. Vous pouvez aussi la construire localement
+avec <code>cargo doc -p hzksh-api --open</code>.</p>

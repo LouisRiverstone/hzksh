@@ -1,0 +1,70 @@
+<h1>在 WSL 下</h1>
+
+<p>粘贴到命令中的 Windows 路径会按其 Linux 路径运行：
+<code>cd C:\Users\me</code> 运行 <code>cd /mnt/c/Users/me</code>，实际运行的行显示在它下面。带引号的路径（即 Windows 的“复制文件地址”
+给出的形式）同样可用；本发行版的
+<code>\\wsl.localhost\&lt;distro&gt;\...</code> 路径也可以。以
+<code>.exe</code> 结尾的命令保留其 Windows 路径。<kbd>Tab</kbd> 从
+<code>C:\</code> 补全，和从 <code>/mnt/c/</code> 一样。</p>
+<p><code>open file</code>、<code>open .</code> 或 <code>open https://...</code>
+通过 <code>wslview</code> 或 <code>explorer.exe</code>
+用对应的 Windows 程序打开它（其他环境用 <code>xdg-open</code>）。
+<code>wsl</code> 段显示发行版名称，当你位于 Windows 磁盘上时以黄色提示，那里的 git 和补全更慢。</p>
+<p>Windows 会向 <code>PATH</code> 添加几十个它自己的文件夹，每次在其中查找都要等待 Windows 磁盘。它们的列表保存在
+<code>~/.cache/hzksh/windows-path</code> 中，并由每个会话在后台重新读取，所以不存在的命令会立即报告（<code>hash -r</code> 立即重新读取）。在 <kbd>Tab</kbd> 中，Windows
+程序排在 Linux 命令之后，并为同名的 Linux 命令让位：
+<code>nod</code> 提供 <code>node</code> 而不是 <code>node.exe</code>，除非你输入点号。Linux 中没有的名称会运行对应的 Windows 程序：
+<code>notepad notes.txt</code> 运行 <code>notepad.exe</code>，第一次时会说明。当 Windows 命令在 <code>PATH</code> 中排在前面并遮住同名的
+Linux 命令时，<code>hzksh doctor</code> 会发出警告。</p>
+<p>无论 Windows 使用什么语言，发行版都以 <code>C.UTF-8</code>
+区域设置启动。当 <code>[ui] language</code> 和
+<code>LANG</code>/<code>LC_ALL</code> 都没有指定语言时，提示符和
+<code>hzksh</code> 命令使用 Windows 的首选显示语言（保存在 <code>~/.local/share/hzksh/windows-language</code> 中，
+<code>hzksh doctor</code> 会重新询问）。脚本和 <code>-c</code> 保持传入的区域设置，以兼顾读取其输出的程序。doctor 还会比较 Linux 与
+Windows 的时区。</p>
+<p>Windows 程序得到的 Linux 路径会转换为 Windows 形式：
+<code>notepad.exe ~/notes.txt</code> 打开
+<code>\\wsl.localhost\&lt;distro&gt;\home\...\notes.txt</code>，
+<code>/mnt/c/...</code> 变为 <code>C:\...</code>。只有存在的绝对路径（或其所在文件夹存在）才会改变，所以 <code>cmd.exe /c</code> 保留它的
+<code>/c</code>。<code>cd @downloads</code>、<code>@desktop</code>、
+<code>@documents</code> 和 <code>@winhome</code> 进入 Windows 文件夹（如果它们被移到了 OneDrive 中，则进入 OneDrive 内的位置），除非你有同名的标记。<code>winpath [path]</code> 按 Windows 的写法打印路径，
+<code>linpath 'C:\Users'</code> 则反过来，
+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> 以 Windows 形式复制当前文件夹（<code>[plugins.clipboard] windows_path_key</code>）。</p>
+<p><code>clippaste</code> 打印 Windows 剪贴板中的内容，换行符转换为 Unix 格式，<code>pasteimg shot.png</code> 保存剪贴板上的图片。安装了 <code>win32yank.exe</code> 时通过它读取，否则通过一个第一次使用时启动、并在整个会话中保持打开的 <code>powershell.exe</code>：第一次粘贴需要四分之一秒，之后只需百分之几秒。</p>
+<p><code>hzksh wsl profile</code> 添加一个 Windows Terminal 配置文件，在本发行版中打开 hzksh，使用 Windows 上的第一个 Nerd Font（或
+<code>--font 'Name'</code>）；<code>--remove</code> 删除它。它是一个
+fragment 文件，所以你自己的 <code>settings.json</code> 不受影响。
+<code>wtsplit</code>（<code>-H</code>、<code>-V</code>）和 <code>wttab</code>
+在当前文件夹中打开窗格或标签页。Windows Terminal 用安装在 Windows 上的字体绘制，所以 <code>hzksh doctor</code> 在那里查找
+Nerd Font。设置 <code>theme = "auto"</code> 时，不报告背景色的终端按 Windows 的浅色或深色模式选择主题。</p>
+<p><code>port 3000</code> 也会列出占用该端口的 Windows 程序，它们同样会挡住 <code>localhost</code>，<code>--kill</code> 时会停止它们。在
+<code>[plugins.ssh-agent]</code> 下设置 <code>agent = "windows"</code> 后，
+Windows 代理（其 OpenSSH 服务，或使用同一管道的密码管理器）的密钥可在 Linux 中使用：shell 用 <code>socat</code> 和 <code>npiperelay.exe</code>
+启动一个桥接，所有会话共用它。<code>hzksh doctor</code> 有 WSL 部分：WSL 1
+还是 2、systemd、interop、<code>appendWindowsPath</code>、位于 Windows 磁盘上的仓库、WSL 可用的内存，以及 Windows 休眠后落后的时钟，并给出每一项的修复命令。</p>
+<p><code>./build.ps1</code> 通过 <code>powershell.exe -File</code> 运行，
+<code>./setup.bat</code> 或 <code>.cmd</code> 通过 <code>cmd.exe /c</code> 运行，无论有没有可执行位。<code>cmd.exe</code> 无法在 Linux 文件夹中启动，所以 hzksh 在 <code>C:</code> 上启动它，再用 <code>pushd</code> 回到你的文件夹（cmd 运行时它显示为 <code>Z:</code> 盘），脚本和交互式
+<code>cmd.exe</code> 都是如此。<code>ipconfig</code>、<code>netstat</code>、
+<code>ping</code> 和 <code>cmd /c</code> 等控制台工具使用 Windows 的控制台代码页（850 或 437）输出，重音字符会显示为 <code>�</code>；它们的输出会转换为 UTF-8，当输出到管道或文件时，<code>\r\n</code> 转换为
+<code>\n</code>。</p>
+<p><code>$WINHOST</code> 保存从 Linux 看到的 Windows 地址：
+NAT 网关，或在 <code>networkingMode=mirrored</code> 时为
+<code>127.0.0.1</code>。<code>curl $WINHOST:8080</code> 访问运行在
+Windows 上的服务器；<code>winhost 8080</code> 说明那里是否有响应，如果没有，问题出在防火墙还是绑定地址。
+<code>hzksh doctor</code> 显示网络模式并检查域名能否解析，
+Windows 上的 VPN 经常破坏这一点。该模式从 <code>.wslconfig</code>
+读取一次后保留；修改后运行
+<code>hzksh doctor</code> 重新读取。</p>
+<p>doctor 还会检查开发者在 WSL 下遇到的工具：已安装但无法访问本发行版的 Docker Desktop（它留下的 <code>docker</code> 只会报错）、Windows 上有 Git Credential Manager 而 git 没有配置凭据辅助程序、挂载时没有 <code>metadata</code> 的 Windows 盘（在那里 <code>chmod</code> 无效），以及在
+<code>/mnt/c</code> 上的仓库中，使所有文件都显示为已修改的
+<code>core.fileMode</code> 和 <code>core.autocrlf</code> 设置。每条警告都附带修复它的命令或设置。</p>
+<p>发行版存放在 Windows 上的一个 <code>ext4.vhdx</code> 中，它随写入文件而增大，删除文件时不会缩小。doctor 比较它的大小与实际使用的空间，显示可以收回空间的
+<code>wsl.exe --manage &lt;distro&gt; --set-sparse true</code>，并在磁盘超过 90% 时发出警告。</p>
+<p><code>WSLENV</code> 决定哪些变量在 Linux 和 Windows
+程序之间传递。<code>wslenv</code> 列出它们；<code>wslenv add PROJ/p</code>
+将 <code>$PROJ</code> 作为路径转换后传递，<code>/l</code> 表示路径列表，
+<code>/u</code> 仅传给 Windows，<code>/w</code> 仅从 Windows 传来；
+<code>wslenv rm
+PROJ</code> 移除一个。它只修改当前会话；在
+<code>.hzkshrc</code> 中写同样的行可以保留。</p>
+<p>在 Windows 上保存的脚本以 <code>\r\n</code> 结束每一行，于是其第一行指向一个不存在的程序。运行它时会说明这一点，并在提示符下提议修改其换行符。</p>

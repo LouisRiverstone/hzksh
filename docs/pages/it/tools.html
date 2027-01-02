@@ -1,0 +1,664 @@
+<h1>Strumenti</h1>
+
+<p>Comandi per lavori che altrimenti richiederebbero uno script o un altro programma: selettori per git, eseguire molte cose insieme o di nuovo a ogni modifica, condividere una cartella, immagini, JSON, codifiche e timestamp, promemoria e porte.</p>
+
+<h2 id="git">Git con un selettore</h2>
+<p>Alcuni alias di git aprono un elenco quando non ricevono argomenti, con un'anteprima accanto:</p>
+<ul>
+  <li><code>gsw</code> sceglie un branch, dal più recente, ognuno con il suo ultimo commit, e ci passa.</li>
+  <li><code>glog</code> sceglie un commit, lo mostra e ne copia l'hash.</li>
+  <li><code>gstash</code> sceglie uno stash e propone di applicarlo, estrarlo, mostrarlo o eliminarlo.</li>
+  <li><code>gadd</code> sceglie i file da mettere in stage e <code>grestore</code> i file le cui modifiche scartare (dopo aver chiesto), con il diff di ogni file accanto all'elenco; <kbd>Tab</kbd> ne segna più di uno.</li>
+  <li><code>gfixup</code> sceglie il commit a cui appartengono le modifiche in stage, poi esegue <code>git commit --fixup</code> e un rebase con autosquash, chiedendo prima se quel commit è già stato inviato con push.</li>
+  <li><code>gconf</code> elenca i file lasciati in conflitto da un merge, rebase, cherry-pick o revert, ognuno con le sue parti <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code> &hellip; <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code> e i loro numeri di riga accanto all'elenco. <kbd>Enter</kbd> apre il file in <code>$VISUAL</code> o <code>$EDITOR</code> al primo marcatore; <kbd>Alt</kbd>+<kbd>O</kbd> tiene il nostro lato di ogni conflitto del file e <kbd>Alt</kbd>+<kbd>T</kbd> il loro, lasciando le parti che git ha unito da sé. Un file senza più marcatori viene messo in stage con <code>git add</code> dopo aver chiesto, e quando non ne resta nessuno dice come proseguire: <code>git merge --continue</code>, <code>git rebase --continue</code>, <code>git cherry-pick --continue</code> o <code>git revert --continue</code>. Durante un rebase, il nostro è il branch su cui si fa il rebase, come lo chiama git.</li>
+  <li><code>gwt</code> elenca i worktree del repository, ognuno con il suo branch, se ha modifiche e il suo ultimo commit, con stato e commit recenti accanto all'elenco. <kbd>Enter</kbd> entra in uno; <kbd>Alt</kbd>+<kbd>N</kbd> sceglie un branch non ancora estratto e ne crea un worktree in una cartella accanto al repository (<code>app-feat-x</code> per <code>feat/x</code> vicino ad <code>app</code>) e ci entra; <kbd>Del</kbd> ne rimuove uno dopo aver chiesto, mai quello principale né uno con modifiche non committate. Dentro un worktree collegato il segmento git del prompt mostra il nome della cartella dopo il branch.</li>
+  <li><code>gbisect GOOD BAD -- COMMAND</code> cerca il commit tra GOOD e BAD che ha rotto qualcosa, come fa <code>git bisect run</code>: COMMAND viene eseguito su ogni commit estratto (stato 0 è buono, 125 salta il commit, qualsiasi altro è cattivo) e ogni passo dice quanti ne restano circa. Termina sul primo commit cattivo e ne mostra il diff. Senza <code>-- COMMAND</code> chiede a ogni passo se il commit è buono. Qualunque cosa accada, Ctrl+C compreso, finisce con <code>git bisect reset</code>, tornando al branch di partenza; non parte se ci sono modifiche non committate o un'altra bisezione in corso.</li>
+  <li><code>gblame FILE</code> elenca ogni riga del file con il suo numero, il commit che l'ha modificata per ultimo, autore e data, con il diff di quel commit accanto all'elenco. <kbd>Enter</kbd> mostra il file com'era prima di quel commit (il blame del suo genitore, con il nome che il file aveva allora), per andare più indietro; <kbd>Alt</kbd>+<kbd>C</kbd> copia l'hash. Le righe non ancora committate lo dicono. Con opzioni, o in una pipe, esegue <code>git blame</code>.</li>
+</ul>
+<p>Con argomenti eseguono <code>git switch</code>, <code>git log --oneline --decorate --graph</code>, <code>git stash</code>, <code>git add</code>, <code>git restore</code>, <code>git commit --fixup</code> e <code>git worktree</code>.</p>
+
+<p><code>standup</code> va nella direzione opposta: <a
+href="projects.html#standup">ciò che hai committato</a> dall'ultimo giorno lavorativo,
+in tutti i tuoi repository.</p>
+
+<h2 id="new">Nuovi file dai modelli</h2>
+<p><code>new deploy.sh</code> crea il file con <code>#!/bin/sh</code> e
+<code>set -eu</code> e lo rende eseguibile; <code>new main.rs</code>,
+<code>new index.html</code>, <code>new Dockerfile</code>,
+<code>new .editorconfig</code> e gli altri partono da un modello del loro
+tipo. Il modello viene scelto prima in base al nome completo del file, poi in base
+all'estensione; quelli inclusi sono <code>*.sh</code>, <code>*.bash</code>,
+<code>*.py</code>, <code>*.rs</code>, <code>*.go</code>, <code>*.html</code>,
+<code>Dockerfile</code>, <code>Makefile</code>, <code>.editorconfig</code> e
+<code>.gitignore</code> (<code>new --list</code> li mostra). Un modello che
+inizia con <code>#!</code> rende il file eseguibile, e
+<code>&#123;&#123;name}}</code> al suo interno diventa il nome del file senza estensione.</p>
+<p>I file in <code>~/.config/hzksh/templates/</code> aggiungono modelli o sostituiscono
+quelli inclusi, con gli stessi nomi: <code>templates/sh</code> per ogni
+<code>.sh</code>, <code>templates/Dockerfile</code> per i file con quel nome,
+<code>templates/txt</code> per un tipo che non ne ha. <code>new</code> non
+sovrascrive mai: un file già esistente viene lasciato com'è, e lo dice. Un
+file senza modello viene creato vuoto. Le cartelle intermedie vengono create.</p>
+
+<h2 id="each">Eseguire un comando su molti elementi</h2>
+<p><code>each -j4 'cwebp {} -o {.}.webp' *.png</code> esegue il comando una volta
+per elemento, quattro alla volta (senza <code>-j</code>, tanti quante sono le
+CPU). Senza elementi ne legge uno per riga dallo stdin:
+<code>git ls-files '*.md' | each 'markdownlint {}'</code>. Nel comando,
+<code>{}</code> è l'elemento, <code>{.}</code> l'elemento senza estensione,
+<code>{/}</code> il suo nome senza la cartella e <code>{//}</code> la sua cartella,
+ognuno tra virgolette per la shell; se non ce n'è nessuno l'elemento va in fondo. L'output di ogni
+esecuzione è tenuto separato e stampato intero quando termina, così le righe non si mescolano mai.
+Nel terminale una riga mostra a che punto è (<code>37/120, 2
+failed</code>); alla fine compare ciò che è fallito, con ogni stato di uscita, ed
+<code>each</code> restituisce 1. <kbd>Ctrl+C</kbd> ferma tutte le esecuzioni.</p>
+
+<h2 id="onchange">Rieseguire quando i file cambiano</h2>
+<p><code>onchange 'src/**/*.rs' -- cargo test</code> esegue il comando, poi
+di nuovo ogni volta che un file osservato cambia, fino a <kbd>Ctrl+C</kbd>. Senza
+schemi viene osservato ogni file sotto la cartella corrente; i file ignorati da git,
+e <code>.git</code>, <code>node_modules</code> e <code>target</code>, non lo sono
+mai. Aspetta che i salvataggi finiscano, pulisce lo schermo (<code>--no-clear</code>
+lo mantiene), nomina il file cambiato e chiude ogni esecuzione con
+<code>✓ 3s</code> o <code>✗ exit 101 after 3s</code>. Una modifica mentre il
+comando è ancora in corso lo ferma, con tutto ciò che ha avviato, e lo
+riesegue. I file vengono confrontati a intervalli invece che tramite eventi del
+file system, quindi funziona anche su <code>/mnt/c</code> sotto WSL e su macOS; la
+pausa tra un controllo e l'altro cresce con la dimensione dell'albero. Un comando che scrive
+nella cartella osservata si riavvia da sé: punta gli schemi altrove o
+aggiungi il file a <code>.gitignore</code>.</p>
+
+<h2 id="serve">Condividere una cartella in rete</h2>
+<p><code>serve</code> serve la cartella corrente via HTTP fino a
+<kbd>Ctrl+C</kbd> (<code>serve dist</code> un'altra), sulla porta 8000 o sulla
+successiva libera (<code>--port 3000</code> la sceglie). Stampa l'indirizzo per
+questa macchina, quello per la rete e un codice QR di quest'ultimo, così un telefono sulla
+stessa rete Wi-Fi lo apre con la fotocamera. Una cartella risponde con il suo
+<code>index.html</code>, o con un elenco di ciò che contiene. Legge soltanto, non
+mostra mai nulla fuori dalla cartella e registra ogni richiesta. Chiunque in
+rete può leggere ciò che serve; <code>--local</code> risponde solo a questa
+macchina. Sotto WSL con la rete NAT predefinita, l'indirizzo di rete è
+quello della macchina virtuale e gli altri dispositivi non possono raggiungerlo;
+<code>networkingMode=mirrored</code> in <code>.wslconfig</code> condivide
+l'indirizzo di Windows. <code>qr TEXT</code> disegna il codice QR di qualsiasi testo.</p>
+
+<h2 id="http">Richieste HTTP veloci</h2>
+<p><code>http :3000/api</code> interroga <code>http://localhost:3000/api</code>
+con il <code>curl</code> installato; un URL senza schema riceve
+<code>http://</code>. Dopo l'URL, <code>name=text</code> e
+<code>name:=json</code> riempiono un corpo JSON (<code>http POST :3000/users
+name=ana age:=30 admin:=true</code> invia
+<code>{"name":"ana","age":30,"admin":true}</code>), <code>name==value</code>
+aggiunge alla stringa di query e <code>Header:value</code> imposta un'intestazione. Con un
+corpo e senza metodo è una <code>POST</code>, altrimenti una
+<code>GET</code>.</p>
+<p>In un terminale la riga di stato arriva colorata secondo la sua classe, poi le
+intestazioni e il corpo, indentato e colorato quando è JSON. In una pipe esce solo il
+corpo, così com'è arrivato (<code>http :3000/api | json .items</code>).
+Una risposta 4xx o 5xx dà stato 1. <code>http --last</code> invia di nuovo
+l'ultima richiesta di questa shell, intestazioni comprese.</p>
+<p>Una riga con un'intestazione <code>Authorization</code> o <code>Cookie</code>,
+o una con un nome da token, chiave, segreto o password, resta fuori dalla
+cronologia, e così ogni riga successiva che contiene quel valore. Intestazioni e corpo arrivano
+a curl sul suo input standard, quindi non compaiono nell'elenco dei processi. Con
+un'opzione che non conosce (<code>http --form ...</code>), viene eseguito
+invece il programma <code>http</code> installato nel <code>PATH</code>.</p>
+
+<h2 id="pictures">Immagini nel terminale</h2>
+<p><code>imgcat photo.png</code> disegna un PNG o un JPEG nel terminale, adattato alla
+sua larghezza (<code>--width 40</code> per meno colonne). Usa ciò che il terminale
+capisce: il protocollo di kitty (kitty, Ghostty), quello di iTerm2 (iTerm2, WezTerm) o
+sixel (Windows Terminal 1.22 e successivi, foot, xterm, mlterm, chiesto al
+terminale quando nient'altro lo dice). Dentro tmux, in una pipe, o in un terminale che
+non ne disegna nessuno, ogni immagine è una riga:
+<code>[image 800×600, PNG, 120 KB]</code>; anche GIF, WebP e BMP hanno quella riga.
+<code>HZKSH_IMAGES=kitty</code>, <code>iterm</code>, <code>sixel</code> o
+<code>off</code> sceglie a mano.</p>
+<p>Nell'elenco dei file della shell (<kbd>Ctrl+T</kbd> senza <code>fzf</code>,
+su un terminale largo 100 colonne o più), l'anteprima disegna l'immagine selezionata
+allo stesso modo, e la prima pagina di un PDF se <code>pdftoppm</code> è
+installato.</p>
+
+<h2 id="pull-and-merge-requests">Pull request e merge request</h2>
+<p><code>gpr</code> elenca le pull request aperte del repository con lo
+stato dei loro controlli, e il diff di quella selezionata accanto all'elenco.
+Invio ne fa il checkout; Alt+O la apre nel browser. <code>gpr 12</code> fa il checkout
+direttamente della #12, e in una pipe <code>gpr</code> stampa l'elenco. Esegue
+<code>gh</code> per GitHub e <code>glab</code> per GitLab, scelto in base al
+remote <code>origin</code>, quindi uno dei due deve essere installato e autenticato.</p>
+<p>Il segmento <code>pr</code> del prompt (aggiungilo a <code>[prompt] left</code> o
+<code>right</code>) mostra il numero della richiesta del branch corrente e il suo
+stato: approvata, CI fallita, bozza, unita o chiusa (solo il numero mentre
+è aperta e in attesa). Viene chiesto in background e conservato per cinque
+minuti in <code>~/.cache/hzksh/pr</code>, così il prompt non aspetta mai la
+rete; senza <code>gh</code> o <code>glab</code>, o senza autenticazione,
+non compare.</p>
+
+
+<h2 id="json-and-tables">JSON e tabelle</h2>
+<p><code>json</code> estrae un valore da un documento JSON, da un file o
+dall'input standard, senza bisogno di altri programmi:</p>
+<pre><code>json .items[0].name data.json      # "first"
+curl -s api | json -r .items[].id  # every id, as plain text
+json keys package.json             # the keys, one per line
+json length &lt; list.json           # how many items</code></pre>
+<p>I percorsi leggono <code>.a.b</code>, <code>[0]</code>, <code>[-1]</code> per
+l'ultimo elemento, <code>[]</code> per ogni elemento e <code>.["a key"]</code> per le chiavi
+con spazi. Un percorso che non arriva a nulla stampa <code>null</code> ed esce
+con 1, quindi <code>if json .error reply.json; then</code> funziona. L'output è
+colorato con il tema; <code>-c</code> lo stampa su una riga.</p>
+<p><code>table</code> allinea le colonne: parole separate da spazi
+(<code>ps -o pid,comm | table</code>), CSV con <code>-s ,</code> (i campi
+tra virgolette restano interi), o JSON, dove un array di oggetti dà una colonna per
+chiave. Le colonne di numeri sono allineate a destra; <code>--no-header</code> lascia la
+prima riga senza colore.</p>
+
+<h2 id="highlighting-output">Evidenziare l'output</h2>
+<p><code>cmd | hl error warn 'id=\d+'</code> colora ciò che corrisponde a ogni schema
+con un colore del tema, il colore del primo schema dove due prendono lo stesso
+testo. Gli schemi sono espressioni regolari; uno senza maiuscole ignora le maiuscole,
+e uno con un gruppo colora solo il gruppo: <code>hl 'user=(\w+)'</code>.
+<code>hl -l</code> colora i livelli di log (<code>ERROR</code>, <code>WARN</code>,
+<code>INFO</code>, <code>DEBUG</code>, e <code>level=warn</code> o
+<code>[info]</code> in minuscolo) e date e orari. Ogni riga esce
+appena arriva, quindi <code>tail -f app.log | hl -l</code> funziona. I colori vengono
+usati solo su un terminale senza <code>NO_COLOR</code>; <code>--color</code>
+li mantiene per <code>less -R</code>.</p>
+
+<h2 id="freq">Contare le righe ripetute</h2>
+<p><code>cmd | freq</code> conta le righe uguali dell'input e le elenca
+dalla più alla meno frequente, a parità nell'ordine in cui sono arrivate:
+<code>history | freq</code>, <code>git log --format=%an | freq</code>.
+<code>-n 10</code> mostra solo le prime dieci, e le righe vuote non contano. In un
+terminale ogni riga ha il suo conteggio, una barra con i colori del tema rispetto alla
+più frequente e la sua quota sul totale; in una pipe, o con
+<code>NO_COLOR</code>, è <code>count&lt;TAB&gt;line</code>. Esce con 1
+quando non c'è nulla da contare; i file si leggono con
+<code>freq &lt; file</code>.</p>
+
+<h2 id="nums">Riassumere numeri</h2>
+<p><code>cmd | nums</code> legge un numero per riga (il primo campo) e mostra
+conteggio, somma, minimo, massimo, media, mediana, p90, p99 e deviazione standard:
+<code>du -sk * | nums</code>, <code>awk '{print $NF}' access.log | nums</code>.
+In un terminale i valori sono allineati, seguiti da un istogramma dal
+più piccolo al più grande con i colori del tema; in una pipe, o con
+<code>NO_COLOR</code>, è <code>name&lt;TAB&gt;value</code>. Le righe senza un
+numero (la virgola decimale non vale) vengono saltate, con un avviso che dice
+quante. Esce con 1 quando nessuna riga ha un numero; i file si leggono con
+<code>nums &lt; file</code>.</p>
+
+<h2 id="rx">Provare un'espressione regolare</h2>
+<p><code>rx PATTERN TEXT</code> (o <code>cmd | rx PATTERN</code> per ogni
+riga) prova uno schema con lo stesso motore di <code>[[ =~ ]]</code> e
+<code>hl</code>. Ogni riga che corrisponde arriva con la corrispondenza colorata
+con i colori del tema, un colore per gruppo, e sotto di essa dove si trova (in
+caratteri, da 0) e ogni gruppo per numero e nome; <code>-</code> segna
+un gruppo che non ha partecipato:</p>
+<pre><code>$ rx '(?&lt;year&gt;\d{4})-(\d\d)' 'on 2026-12'
+on 2026-12
+  [3..10] "2026-12"
+    1 year "2026"
+    2 "12"</code></pre>
+<p><code>-g</code> mostra ogni corrispondenza della riga, <code>-i</code> ignora
+le maiuscole e <code>-r '$2/${year}'</code> aggiunge la riga dopo la sostituzione.
+Uno schema che non si interpreta indica la colonna, con un <code>^</code> sotto
+di essa; se nulla corrisponde esce con 1.</p>
+
+<h2 id="conv">Convertire dati</h2>
+<p><code>conv config.toml -t json</code> legge un file e scrive gli stessi
+dati in un altro formato: JSON, TOML, YAML o <code>.env</code>.
+<code>-f</code> indica il formato dell'input quando il nome del file non lo dice
+o i dati arrivano da una pipe: <code>curl -s URL | conv -f json -t toml</code>.
+Le chiavi mantengono il loro ordine. Il JSON esce indentato, con i colori del tema su un
+terminale.</p>
+<p>Lo YAML viene letto nel modo in cui lo scrivono i file di configurazione: mappe, liste,
+scalari semplici e tra virgolette, commenti, blocchi <code>|</code> e <code>&gt;</code>
+e <code>[a, b]</code> e <code>{a: 1}</code> su una riga. Ancore,
+alias, tag e più documenti in un file vengono rifiutati. Un testo che
+non si interpreta indica dove:</p>
+<pre><code>$ conv deploy.yaml -t json
+hzksh: conv: deploy.yaml:12:9: anchors and aliases are not supported</code></pre>
+<p>Anche ciò che un formato non può contenere è un errore: TOML non ha null
+(<code>conv: TOML has no null: server.proxy</code>) e <code>.env</code>
+contiene solo nomi con valori semplici. La lettura di un <code>.env</code> segue
+le stesse regole del plugin <code>dotenv</code>.</p>
+
+<h2 id="sql">SQL sui file</h2>
+<p><code>sql sales.csv 'select region, sum(total) from sales group by 1'</code>
+esegue SQL con lo SQLite dentro hzksh, senza installare nulla. Un file CSV, TSV o
+JSON diventa una tabella in memoria con il nome del file
+(<code>sales.csv</code> è <code>sales</code>, <code>2026.csv</code> è
+<code>t_2026</code>), letta riga per riga: la prima riga del CSV dà i nomi alle
+colonne, le celle che si leggono come numeri sono numeri (<code>01234</code> resta
+testo) e quelle vuote sono <code>NULL</code>. Un <code>.csv</code> la cui prima
+riga contiene più <code>;</code> che <code>,</code> viene diviso su
+<code>;</code>. Il JSON è un array di oggetti, un oggetto che ne contiene uno, o un
+oggetto per riga; una chiave vista più avanti aggiunge una colonna, e i valori annidati restano
+testo JSON per <code>json_extract</code>.</p>
+<p>I file SQLite (<code>.db</code>, <code>.sqlite</code>, o qualsiasi file che
+inizia come tale) vengono aperti in sola lettura: il primo è <code>main</code>, gli
+altri sono collegati con il loro nome, e le tabelle CSV e JSON si uniscono a loro
+(<code>sql app.db users.csv 'select * from users u join accounts a on
+a.email = u.email'</code>). La risposta è una tabella, oppure <code>--json</code>
+e <code>--csv</code> per un altro programma. Senza una query si apre un prompt
+con Tab su tabelle, colonne e parole SQL; <code>.tables</code> elenca
+le tabelle e <code>.quit</code> o Ctrl+D esce. Con una pipe in ingresso, la query viene
+letta dall'input standard.</p>
+
+<h2 id="cal">Calendario</h2>
+<p><code>cal</code> mostra questo mese con oggi nel colore d'accento del tema;
+<code>cal -3</code> aggiunge il mese prima e quello dopo, <code>cal 2027</code>
+(o <code>cal -y</code>) mostra un anno intero e <code>cal 3 2027</code> un solo
+mese. La settimana inizia nel giorno previsto dalla tua impostazione locale, letta da
+<code>LC_ALL</code>, <code>LC_TIME</code> o <code>LANG</code>: domenica per
+<code>pt_BR</code> e <code>en_US</code>, lunedì per <code>de_DE</code> e
+<code>en_GB</code>, domenica quando non c'è una regione (<code>C.UTF-8</code>).
+<code>-m</code> e <code>-s</code> scelgono lunedì o domenica. I nomi di mesi e
+giorni seguono la lingua dei messaggi.</p>
+<p>Il builtin prende il posto del <code>cal</code> di sistema solo per
+queste forme. Qualsiasi altra opzione (<code>-j</code>, <code>-w</code>,
+<code>-n 6</code>...) e gli anni prima del 1753, quando gran parte del mondo
+usava ancora il calendario giuliano, vanno al programma <code>cal</code> installato,
+senza modifiche. <code>command cal</code> esegue sempre quel programma.</p>
+
+<h2 id="reminders-and-commands-for-later">Promemoria e comandi per dopo</h2>
+<p><code>remind 10m stretch your legs</code> lo dice al prompt quando
+arriva l'ora, e sul desktop nel modo scelto da <code>[plugins.bgnotify] method</code>
+(una notifica di Windows sotto WSL). <code>later 5m make deploy</code>
+esegue il comando a quel momento, come job in background di questa shell, quindi le tue funzioni
+e i tuoi alias vi funzionano. I ritardi si scrivono <code>90s</code>, <code>10m</code>,
+<code>1h</code> o <code>2d</code>. <code>later list</code> mostra cosa è ancora
+in attesa, con l'ora prevista; <code>later cancel 2</code> ne ferma uno. Entrambi
+finiscono con la shell: per qualcosa che deve sopravviverle, usa <code>at</code>
+o un timer del sistema.</p>
+
+<h3 id="timer">Timer, un pomodoro e un cronometro</h3>
+<p><code>timer 25m 'take a break'</code> fa il conto alla rovescia in background; quando
+finisce suona il campanello del terminale, lo dice al prompt e sul
+desktop (il testo è "time is up" se non ne dai uno). <code>timer list</code>
+mostra i timer in corso con il tempo rimanente, e <code>timer cancel</code>
+ferma quello che finisce per primo (<code>timer cancel 2</code> uno preciso). Il
+segmento <code>timer</code>, a destra per impostazione predefinita, mostra il tempo rimanente sul
+più vicino, come <code>⏲ 24m</code>. <code>later list</code> mostra anche i
+timer.</p>
+<p><code>pomodoro</code> alterna concentrazione e pausa in background,
+25 minuti e 5 per impostazione predefinita (<code>pomodoro 50m/10m</code> per altri), con una
+pausa lunga dopo ogni quarta concentrazione: lunga tre pause, o la terza durata
+indicata (<code>pomodoro 25m/5m/20m</code>). Ogni cambio suona il campanello e annuncia
+la nuova fase al prompt e sul desktop. <code>pomodoro</code> di nuovo
+mostra la fase e il tempo rimanente, <code>pomodoro stop</code> lo termina, e
+<code>pomodoro stats</code> conta i cicli di concentrazione completati oggi e questa
+settimana (da lunedì). Il segmento <code>pomodoro</code> mostra la fase e il
+tempo rimanente, come <code>◔ focus 18m</code>; <code>later list</code> mostra anche il
+pomodoro.</p>
+<p><code>notifs</code> elenca gli avvisi mostrati dalla shell, dal più recente:
+timer, promemoria, comandi <code>later</code> (con il loro stato),
+<code>waitfor</code>, il pomodoro e la fine di un comando lungo (il
+plugin <code>bgnotify</code>), ognuno con quando, cosa l'ha generato e il suo stato.
+Invio riesegue il comando che ha generato l'avviso; in una pipe li stampa. Gli
+ultimi 200 sono conservati in <code>~/.local/state/hzksh/notifs</code>.</p>
+<p><code>stopwatch</code> conta su una riga fino a Invio. Ogni Spazio annota un
+giro con il suo tempo e il totale finora:</p>
+<pre><code>lap 1  00:42.1  (00:42.1)
+lap 2  00:38.7  (01:20.8)
+total  01:31.0</code></pre>
+
+<h2 id="waiting-for-something">Aspettare qualcosa</h2>
+<p><code>waitfor port 5432</code> aspetta finché qualcosa è in ascolto sulla porta
+(<code>db:5432</code> per un altro host), <code>waitfor file build/ok</code>
+finché il file c'è, <code>waitfor url http://localhost:3000</code> finché
+l'indirizzo risponde con uno stato sotto 400, <code>waitfor pid 1234</code>
+finché il processo termina e <code>waitfor cmd 'pg_isready'</code> finché il
+comando riesce. In un terminale mostra da quanto sta aspettando.
+Ciò che segue <code>--</code> viene eseguito quando accade:
+<code>waitfor port 5432 -- npm run migrate</code>. <code>-t 60s</code> rinuncia
+dopo un minuto con stato 1. Un'attesa di più di 10 secondi termina con una
+notifica sul desktop, inviata come quelle di <code>bgnotify</code>. Gli indirizzi
+<code>http://</code> semplici vengono controllati dalla shell stessa;
+quelli <code>https://</code> richiedono <code>curl</code> o <code>wget</code>, e
+senza di essi lo dice: aspetta invece la porta.</p>
+
+<h2 id="services">Servizi</h2>
+<p><code>svc</code> elenca i servizi di systemd, di sistema e tuoi
+(<code>systemctl --user</code>, segnati <code>user:</code>), con il loro stato e
+le ultime righe del loro log accanto all'elenco. Invio mostra lo stato, poi
+propone avvio, arresto, riavvio, abilitazione, disabilitazione e il log; <code>sudo</code> viene
+aggiunto solo per un servizio di sistema quando non sei root. Senza selettore:
+<code>svc restart nginx.service</code>, <code>svc stop pipewire.service --user</code>,
+<code>svc logs cron.service</code> e <code>svc list</code> (anche ciò che
+<code>svc</code> stampa in una pipe). Dove i servizi sono gestiti da OpenRC (Alpine),
+usa <code>rc-status</code>, <code>rc-service</code> e
+<code>rc-update</code>. Sotto WSL senza systemd dice cosa aggiungere a
+<code>/etc/wsl.conf</code>.</p>
+
+<h2 id="cron">Pianificazioni</h2>
+<p><code>cron</code> elenca le righe del tuo crontab e i timer di
+systemd (di sistema e tuoi) in un unico selettore, dal più imminente, ognuno con
+la prossima esecuzione in parole semplici (<code>today 18:00</code>,
+<code>tomorrow 09:00</code>, altrimenti la data) e, per un timer, com'è andata l'ultima
+esecuzione e il suo stato di uscita. Del su una riga del crontab la rimuove dopo
+aver chiesto; un timer si disattiva con <code>svc</code>. <code>cron | grep
+backup</code> stampa l'elenco.</p>
+<pre><code>cron add 'every day 9:00' ~/bin/backup.sh
+cron add '*/15 * * * *' 'cd ~/site &amp;&amp; git pull -q'
+cron add @hourly ~/bin/sync
+cron rm</code></pre>
+<p><code>cron add</code> controlla la pianificazione, stampa la riga con le sue prossime
+tre esecuzioni e la scrive solo dopo che rispondi sì (<code>-y</code> salta
+la domanda, per gli script; senza terminale e senza <code>-y</code> non viene scritto
+nulla). Una pianificazione è formata dai cinque campi di cron, un nome come
+<code>@hourly</code>, <code>@daily</code>, <code>@weekly</code> o
+<code>@reboot</code>, oppure poche parole: <code>every day 9:00</code>,
+<code>every 15 minutes</code>, <code>every 2 hours</code>,
+<code>every monday 8:30</code>, <code>weekdays 6pm</code>, e lo stesso in
+portoghese (<code>todo dia 9:00</code>, <code>a cada 15 minutos</code>).
+<code>cron rm</code> sceglie una riga da togliere. La tabella viene letta e
+scritta con <code>crontab</code>; se non è installato, non viene scritto
+nulla e il messaggio dice quale pacchetto installare.</p>
+
+<h2 id="ports-and-processes">Porte e processi</h2>
+<p><code>port 3000</code> dice cosa è in ascolto sulla porta: il comando, il suo pid
+e la cartella in cui gira, e chiede se fermarlo.
+<code>port 3000 --kill</code> lo ferma senza chiedere. Una porta occupata dal processo di un altro
+utente lo dice, con il comando che la identifica. Tab dopo
+<code>kill</code> propone i tuoi processi, prima i più attivi, con la loro riga di
+comando, pid, CPU e memoria; sceglierne uno inserisce il suo pid.</p>
+<p><code>ptree</code> disegna i processi come un albero, ognuno con la sua CPU e
+memoria, letti da <code>/proc</code> come li legge <code>sysinfo</code>; i thread del
+kernel sono esclusi. <code>ptree node</code> mostra solo i rami dei
+processi il cui nome o la cui riga di comando contiene <code>node</code>,
+<code>ptree 4242</code> il ramo di quel pid. Nel selettore Invio stampa il
+pid e Del ferma il processo, oppure con <kbd>b</kbd> alla domanda l'intero suo
+ramo: prima TERM, KILL per ciò che c'è ancora dopo 3 secondi. Il PID 1,
+questa shell e i processi sotto cui gira la shell non vengono mai fermati. In una pipe,
+stampa pid, CPU, memoria e la riga di comando di ognuno.</p>
+<p><code>whouses</code> risponde perché un file, una porta o una cartella sono occupati.
+<code>whouses report.xlsx</code> nomina i processi che tengono aperto il file;
+<code>whouses 5432</code> (o <code>:5432</code>) quello in ascolto sulla
+porta; <code>whouses /mnt/usb</code> tutto ciò che impedisce di smontare la
+cartella: file aperti al suo interno, un processo la cui cartella corrente è
+lì, un programma eseguito da lì o un file mappato da lì. Ogni riga ha il pid,
+il nome e come lo tiene (<code>fd 4</code>, <code>folder</code>,
+<code>program</code>, <code>mapped</code>). Legge
+<code>/proc/*/fd</code> e <code>/proc/net</code>; i processi di altri utenti
+richiedono root, e lo dice quando non ha trovato nulla di tuo.</p>
+<p>Un file cancellato mentre un programma lo tiene aperto occupa ancora spazio finché
+il programma non lo chiude. <code>whouses --deleted</code> elenca quei file, dal
+più grande, con il processo e il totale che sottraggono al disco.
+<code>disks</code> lo segnala oltre i 100 MB, e <code>hzksh clean</code> lo elenca
+sotto il sistema.</p>
+
+<h2 id="logs">Log di sistema</h2>
+<p><code>logs</code> cerca nei log di sistema allo stesso modo ovunque giri:
+journald dove c'è systemd, e i file di <code>/var/log</code> dove
+non c'è, come su Alpine o WSL senza systemd. <code>logs nginx</code> mostra
+le righe dell'unità (i suoi file in <code>/var/log/nginx/</code>, o le sue
+righe <code>nginx[pid]:</code> di <code>syslog</code> o
+<code>messages</code>); una parola singola che non nomina un'unità è uno schema, quindi
+<code>logs timeout</code> cerca ovunque. <code>-p err</code> tiene gli errori
+e ciò che è peggio, <code>--since 10m</code> ciò che è più recente (<code>s</code>,
+<code>m</code>, <code>h</code>, <code>d</code>), <code>-n 50</code> le ultime
+50 righe (200 per impostazione predefinita senza <code>--since</code>), e uno schema dopo
+l'unità filtra ulteriormente:</p>
+<pre><code>logs nginx -p warning --since 1h 'upstream|timed out'
+logs -f sshd Failed</code></pre>
+<p>Le righe sono colorate come le colora <code>hl -l</code>: i livelli e
+le date con i loro colori, lo schema nel colore di errore. <code>-f</code> continua
+a seguire fino a Ctrl+C, e ricomincia quando un file viene ruotato.</p>
+
+<h2 id="pack">Archivi, checksum e password</h2>
+<p><code>pack site.tar.zst public/</code> è il contrario di
+<code>extract</code>: il nome sceglie il formato (<code>.tar.gz</code>,
+<code>.tar.zst</code>, <code>.tar.xz</code>, <code>.tar.bz2</code>, <code>.tar</code>,
+<code>.zip</code>, <code>.7z</code>) ed esegue i programmi che lo creano
+(<code>tar</code> con <code>gzip</code>, <code>zstd</code>, <code>xz</code> o
+<code>bzip2</code>, <code>zip</code>, <code>7z</code>). Uno non installato viene
+indicato prima di scrivere qualsiasi cosa, e un archivio già presente non viene mai
+sovrascritto.</p>
+<p><code>checksum ubuntu.iso</code> stampa lo SHA-256 e lo confronta con
+<code>SHA256SUMS</code> (o <code>ubuntu.iso.sha256</code>) accanto al file, se ce
+n'è uno; <code>checksum ubuntu.iso 5e3b…</code> confronta con la somma data, la cui
+lunghezza sceglie l'algoritmo. <code>-a md5|sha1|sha256|sha512</code> lo sceglie. Una
+somma diversa imposta lo stato a 1. In un terminale dice ✓ o ✗ con i
+colori del tema.</p>
+<p><code>uuid</code> stampa un UUID casuale (<code>-n 5</code> per cinque).
+<code>genpass</code> genera una password di 24 caratteri dalla sorgente casuale
+del sistema (<code>-n 40</code> per un'altra lunghezza); <code>--words</code> genera
+invece parole inventate, facili da leggere ad alta voce; <code>-c</code> la copia negli
+appunti senza mostrarla.</p>
+
+<h2 id="codec">Codifiche, token e timestamp</h2>
+<p><code>codec b64 'hello'</code> codifica in base64; <code>b64url</code>
+(l'alfabeto sicuro per URL, senza riempimento), <code>hex</code> e <code>url</code>
+(codifica con percentuale) sono gli altri formati, e <code>codec -d hex 6869</code>
+decodifica. Senza testo legge l'input standard, quindi funzionano anche i file binari:
+<code>codec b64 &lt; key.der</code>. Non serve installare altro.
+Un testo che non è nel formato imposta lo stato a 1.</p>
+<p><code>jwt "$TOKEN"</code> (o <code>echo "$TOKEN" | jwt</code>; un
+<code>Bearer</code> iniziale va bene) mostra header e payload del token come
+JSON colorato, poi <code>exp</code>, <code>iat</code> e <code>nbf</code>
+come date nel fuso locale con quanto distano da adesso
+(<code>expired 3 h ago</code>, <code>expires in 20 min</code>). La
+firma non viene mai verificata, e l'ultima riga lo dice sempre.</p>
+<p><code>ts 1767000000</code> mostra un'ora data in secondi dal 1970, o
+in millisecondi se ha 12 cifre o più, come data locale e UTC,
+con quanto dista da adesso. <code>ts now</code> (o <code>ts</code>) dà
+i secondi e i millisecondi attuali, e <code>ts '2026-12-26 10:00'</code>
+fa il contrario: una data senza offset viene letta nel fuso locale
+(<code>$TZ</code> se impostata). Quando è installato un altro <code>ts</code> (quello
+che mette l'ora davanti a ogni riga), <code>cmd | ts</code> senza
+argomenti e <code>ts -s</code> eseguono quello.</p>
+
+<h2 id="meter">Avanzamento in una pipe</h2>
+<p><code>cat big.iso | meter | gzip &gt; big.iso.gz</code> lascia passare i dati
+invariati e mostra su stderr quanto è passato, a che velocità e da quanto
+tempo. Dato un file, <code>meter big.iso | gzip &gt; big.iso.gz</code> (o
+<code>meter &lt; big.iso</code>), ne conosce la dimensione e aggiunge una barra, la quota
+fatta e il tempo rimanente. <code>meter -l</code> conta invece le righe
+(<code>tail -f app.log | meter -l &gt; /dev/null</code>). I dati passano
+a pezzi, quindi un file di qualsiasi dimensione usa la stessa memoria. Quando stderr non è un
+terminale copia soltanto, e quando il lettore si ferma presto
+(<code>meter x | head</code>) si ferma anche lui.</p>
+
+<h2 id="loc">Righe di codice</h2>
+<p><code>loc</code> (o <code>loc src</code>) conta, per ogni linguaggio,
+i file e le loro righe di codice, di commento e vuote, prima quelle con più codice,
+con il totale alla fine:</p>
+<pre><code>language  files   code  comment  blank
+Rust         96  41210     3120   5034
+TOML         12    310       64     40
+total       108  41520     3184   5074</code></pre>
+<p>In un repository git i file sono quelli elencati da git (tracciati, o nuovi e
+non ignorati), quindi <code>.gitignore</code> viene seguito esattamente come lo legge git;
+altrove ogni file sottostante, escluse le cartelle nascoste. I file vengono letti in
+parallelo, un thread per CPU, e a pezzi, quindi un file grande o una riga molto lunga
+non usano più memoria; i file binari vengono saltati. Una riga con codice e
+commento conta come codice. <code>loc --json</code> stampa lo stesso come
+<code>{"languages": [...], "total": {...}}</code> per gli script.</p>
+
+<h2 id="seek">Cercare nel progetto</h2>
+<p><code>seek PATTERN</code> (o <code>seek PATTERN src</code>) cerca
+un'espressione regolare nei file del progetto. In un repository git sono
+quelli elencati da git, quindi <code>.gitignore</code> viene seguito; altrove ogni file
+sottostante, escluse le cartelle nascoste. I file binari vengono saltati.</p>
+<p>In un terminale le corrispondenze si aprono in un elenco come <code>file:line: text</code>,
+con le righe intorno a quella selezionata accanto (su uno schermo largo almeno 100
+colonne). Invio apre <code>$VISUAL</code> o <code>$EDITOR</code> su quella
+riga: <code>+N</code>, o <code>-g file:line</code> per VS Code e Cursor.</p>
+<p>In una pipe o con redirezione stampa <code>file:line:text</code>, come
+fa <code>grep</code>:</p>
+<pre><code>$ seek -i todo src | head -2
+src/main.rs:12:    // TODO: read the flags
+src/net.rs:40:    todo!()</code></pre>
+<p><code>-i</code> ignora le maiuscole e <code>--</code> chiude le opzioni
+(<code>seek -- -x</code>). Si ferma a 2000 corrispondenze e lo dice, e cerca in
+ogni riga fino a 64&nbsp;KiB. Esce con 1 senza corrispondenze e con 2 con uno schema che
+non si interpreta, indicando la colonna.</p>
+
+<h2 id="replace">Sostituire in tutto il progetto</h2>
+<p><code>replace PATTERN REPLACEMENT [PATH...]</code> è l'altra metà di
+<code>seek</code>: sostituisce un'espressione regolare in ogni file del progetto
+(gli stessi file in cui cerca <code>seek</code>), o nelle cartelle e nei file indicati.
+<code>$1</code>, <code>${name}</code> e <code>$$</code> funzionano nella
+sostituzione; <code>-F</code> li prende entrambi come testo semplice e <code>-i</code> ignora
+le maiuscole.</p>
+<p>In un terminale le righe modificate di ogni file sono mostrate come le mostra
+<code>hdiff</code>, e non viene scritto nulla finché non rispondi <code>y</code>. In una pipe o
+con redirezione stampa <code>file:line:new text</code> e non scrive nulla se non
+si dà <code>-y</code>. <code>-n</code> mostra soltanto.</p>
+<pre><code>$ replace -F oldName newName src | cat
+src/main.rs:12:    let newName = read();
+replace: nothing changed: -y replaces without asking</code></pre>
+<p><code>^</code> e <code>$</code> sono le estremità di ogni riga, e le terminazioni di riga
+CRLF restano come sono. Uno schema attraversa più righe solo con un <code>\n</code>
+scritto al suo interno (o una classe che ne accetta uno, come <code>\s</code>). I file
+binari, i collegamenti e i file oltre 10&nbsp;MiB non vengono toccati, un'esecuzione prende fino a
+2000 file, e un file modificato dopo essere stato mostrato resta com'è. Un
+editor con uno dei file aperto segnalerà che è cambiato.</p>
+<p>Al prompt <a href="guide.html#undo"><code>undo</code></a> rimette i file
+com'erano, finché le loro copie stanno in un decimo di <code>[undo] max_size</code>. Esce
+con 1 senza corrispondenze o con un no, e con 2 con uno schema che non si interpreta, indicando
+la colonna.</p>
+
+<h2 id="hdiff">Leggere un diff</h2>
+<p><code>hdiff old.conf new.conf</code> mostra i due file affiancati,
+con i numeri di riga su ogni lato, tre righe intorno a ogni modifica e un
+<code>⋯</code> dove sono state omesse righe. Le righe rimosse sono nel colore di
+errore, quelle aggiunte nel colore di successo, e in una riga modificata solo la
+parte cambiata è in negativo (<code>let x = <b>42</b>;</code> accanto a
+<code>let x = <b>1</b>;</code>). Su uno schermo più stretto di 100 colonne la
+riga vecchia va invece sopra quella nuova; <code>-w COLUMNS</code> sceglie la
+larghezza. Esce con 0 quando i file sono uguali e con 1 quando differiscono, come
+fa <code>diff</code>. Il confronto è quello di <code>diff</code> e git
+(di Myers), scritto dentro la shell.</p>
+<p><code>git diff | hdiff -u</code> disegna allo stesso modo un diff unificato di
+qualsiasi strumento, un file dopo l'altro; le righe che non fanno parte di un diff (l'
+intestazione di un commit in <code>git show</code>) passano invariate, e i colori
+aggiunti dallo strumento vengono prima tolti.</p>
+<p>Con <code>[diff] git_pager = true</code> in <code>config.toml</code>,
+<code>git diff</code> e <code>git show</code> scritti nella shell passano
+per <code>hdiff</code> (e poi <code>less</code>). È impostato solo per il
+git eseguito da questa shell, tramite le variabili
+<code>GIT_CONFIG_COUNT</code> di git: <code>~/.gitconfig</code> non viene toccato, e un pager impostato lì
+per altri comandi funziona ancora.</p>
+
+<h2 id="color">Colori</h2>
+<p><code>color '#ff8800'</code> (o <code>f80</code>,
+<code>'rgb(255, 136, 0)'</code>, o uno dei 256 colori del terminale con il suo
+numero, da 0 a 255: fino a tre cifre da sole sono sempre quel numero, quindi
+<code>color 300</code> viene rifiutato invece di essere letto come esadecimale) mostra un campione accanto allo stesso colore scritto in ogni modo:</p>
+<pre><code>#ff8800
+rgb(255, 136, 0)
+hsl(32, 100%, 50%)
+oklch(0.744 0.181 56.5)
+256: 208 (#ff8700)</code></pre>
+<p>Il più vicino dei 256 è quello che sembra più simile (misurato in OKLab),
+escludendo i primi 16, che ogni terminale disegna a modo suo. Senza
+truecolor il campione stesso è disegnato con quel colore più vicino.</p>
+<p><code>color test</code> mostra cosa disegna il terminale: cosa dichiara di
+supportare (da <code>COLORTERM</code> e <code>TERM</code>), i 16 colori,
+i 256, una sfumatura di tonalità che è liscia solo in truecolor, e grassetto, attenuato, corsivo,
+sottolineato, sottolineato ondulato e colorato, barrato e invertito.
+<code>color theme</code> elenca ogni colore del tema attuale con la sua chiave in
+<code>[colors]</code>, con il valore e un campione, così vedi quale
+chiave cambiare.</p>
+
+<h2 id="sysinfo">Il sistema a colpo d'occhio</h2>
+<p><code>sysinfo</code> mostra, con i colori del tema e un'icona su ogni
+riga quando la modalità delle icone lo permette:</p>
+<pre><code>me@box
+──────────
+os        Ubuntu 24.04.1 LTS
+kernel    6.6.87.2-microsoft-standard-WSL2
+uptime    3h 12m
+cpu       AMD Ryzen 7 5800X 8-Core Processor (16 threads)
+gpu       the Windows GPU, through WSL (dxg)
+memory    4.1 GB of 15.6 GB (27%)
+disk      120.3 GB of 1006.9 GB (12%)  /home/me/projects
+battery   76% (discharging)
+terminal  Windows Terminal (xterm-256color)
+shell     hzksh 0.10.0
+theme     dark
+font      GeistMono Nerd Font (Nerd Font icons)
+wsl       WSL 2 (Ubuntu), WSLg 1.0.66
+windows   Windows 11 Pro 24H2 (build 26100)</code></pre>
+<p>Tutto viene da <code>/proc</code>, <code>/sys</code>,
+<code>/etc/os-release</code> e dal file di configurazione del terminale (kitty,
+Alacritty, Ghostty, foot; il <code>settings.json</code> di Windows Terminal sotto
+WSL): non viene eseguito alcun programma. La versione di Windows è l'eccezione: è chiesta al
+registro la prima volta e conservata. Memoria o disco oltre il 90% sono colorati nel
+colore di errore. La riga <code>gpu</code> nomina ogni scheda grafica di
+<code>/sys/class/drm</code> per produttore e driver (<code>NVIDIA (nvidia)</code>);
+sotto WSL, dove di solito non ce n'è nessuna, <code>/dev/dxg</code> rappresenta la
+GPU di Windows con cui disegna WSLg. La riga <code>battery</code> mostra la
+carica e lo stato della batteria della macchina in
+<code>/sys/class/power_supply</code>, nel colore di errore al 10% o meno quando
+non è in carica. Entrambe vengono omesse quando non c'è nulla da mostrare.
+<code>sysinfo --json</code> stampa lo stesso come un oggetto JSON, con le dimensioni in
+byte, il tempo di accensione in secondi, <code>gpus</code> come lista,
+<code>wsl_gpu</code> e <code>battery_percent</code> /
+<code>battery_status</code>.</p>
+
+<h2 id="net">Rete</h2>
+<p><code>net</code> elenca ogni interfaccia attiva o con un indirizzo, con il
+suo stato, l'indirizzo hardware e gli indirizzi (prima IPv4), poi i gateway
+predefiniti, i server dei nomi in uso e i domini di ricerca:</p>
+<pre><code>eth0  up  00:15:5d:15:b9:88
+      172.28.147.26/20
+      fe80::215:5dff:fe15:b988/64
+lo    up
+      127.0.0.1/8
+      ::1/128
+
+gateway  172.28.144.1 (eth0)
+dns      127.0.0.53 (systemd-resolved, asking 1.1.1.1, 9.9.9.9)
+wsl      NAT networking: Windows is 172.28.144.1 from here</code></pre>
+<p>Legge <code>/sys/class/net</code>, <code>/proc/net/route</code>,
+<code>/proc/net/ipv6_route</code> e <code>/etc/resolv.conf</code> (e,
+dietro systemd-resolved, i server a cui inoltra); gli indirizzi vengono
+da <code>getifaddrs</code> della libreria C. Non viene eseguito alcun programma e nulla
+esce sulla rete. Sotto WSL l'ultima riga dice se la rete è
+NAT o mirrored (da <code>networkingMode</code> in
+<code>.wslconfig</code>) e l'indirizzo di Windows visto dall'interno.</p>
+<p><code>net --public</code> chiede anche l'indirizzo pubblico, l'unica volta
+in cui <code>net</code> usa la rete. Interroga
+<code>[net] public_ip_url</code> (<code>https://api.ipify.org</code> per
+impostazione predefinita), che deve rispondere con il solo indirizzo: un indirizzo
+<code>http://</code> viene chiesto dalla shell stessa, uno <code>https://</code> tramite
+<code>curl</code> o <code>wget</code>. Quando non arriva un indirizzo entro 5
+secondi, <code>net</code> lo dice ed esce con 1.</p>
+<p><code>net --json</code> stampa lo stesso come un oggetto JSON per gli script:
+<code>interfaces</code> (name, <code>up</code>, <code>mac</code>,
+<code>addresses</code>), <code>gateways</code>, <code>dns</code>
+(<code>servers</code>, <code>search</code>, <code>upstream</code>),
+<code>wsl_networking</code> e <code>public</code>, null a meno che non si dia anche
+<code>--public</code>: <code>net --json | jq -r
+'.gateways[0].address'</code>.</p>
+
+<h2 id="disks">Dischi</h2>
+<p><code>disks</code> elenca i dischi montati, ogni dispositivo una volta, con una barra
+dell'uso con i colori del tema:</p>
+<pre><code>/       ext4  ██░░░░░░░░░░░░░░░░░░  70.0 GB of 955.0 GB (8%)  /dev/sdd
+/mnt/c  9p    ███████████████████░  460.0 GB of 476.0 GB (97%)  C:\
+
+Windows C:, where ext4.vhdx lives: 16.0 GB free of 476.0 GB
+
+! /mnt/c is 97% full: 16.0 GB left
+! the WSL disk has room for 885.0 GB more, but C: has only 16.0 GB: ...</code></pre>
+<p>I punti di montaggio vengono da <code>/proc/self/mounts</code>, esclusi i file system di
+memoria e del kernel (<code>tmpfs</code>, <code>proc</code>,
+<code>cgroup</code>...), i livelli dei container (<code>overlay</code>), gli snap e
+i montaggi di WSL sotto <code>/usr/lib/wsl</code> e
+<code>/mnt/wslg</code>. Oltre il 90% la barra e la dimensione passano al colore
+di errore e un avviso dice quanto resta. La barra è disegnata con
+<code>#</code> e <code>-</code> quando le icone sono ASCII.</p>
+<p>Sotto WSL, il disco virtuale della distribuzione (<code>ext4.vhdx</code>) cresce
+dentro un'unità di Windows: quella della cartella dell'utente Windows che la shell
+già conosce, altrimenti <code>C:</code>. <code>disks</code> ne mostra lo spazio
+libero e, quando l'unità supera il 90%, avvisa se il disco virtuale potrebbe
+ancora crescere oltre, perché allora le scritture falliscono da entrambe le parti. Per questo non viene eseguito nulla su Windows.</p>
+<p><code>disks --json</code> stampa un oggetto JSON: <code>disks</code>, ognuno
+con <code>mount</code>, <code>device</code>, <code>type</code> e
+<code>total</code>, <code>used</code>, <code>available</code> in byte e
+<code>percent</code>; e <code>windows</code>, l'unità di
+<code>ext4.vhdx</code> allo stesso modo, null fuori da WSL.</p>

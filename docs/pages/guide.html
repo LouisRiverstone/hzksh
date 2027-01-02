@@ -9,7 +9,7 @@ first time hzksh opens it says the tour is there.</p>
 
 <p>The other parts: <a href="tools.html">tools</a>, <a href="projects.html">projects and machines</a>, <a href="wsl.html">WSL</a>, <a href="ai.html">AI tools</a>, <a href="commands.html">the hzksh commands</a> and the <a href="reference.html">builtin reference</a>.</p>
 
-<h2>Running commands</h2>
+<h2 id="running-commands">Running commands</h2>
 <p>Commands, pipes and lists work as in other POSIX shells:</p>
 <pre><code>ls -l | grep rs &gt; out.txt
 make &amp;&amp; ./run || echo failed
@@ -139,7 +139,7 @@ recent first. A background job that ends shows at the next prompt with its exit
 status and how long it took: <code>[1]  done  make  ~/proj  exit 0 after
 3m10s</code>.</p>
 
-<h2>Editing the line</h2>
+<h2 id="editing-the-line">Editing the line</h2>
 <ul>
   <li>The default keys are the emacs ones: <kbd>Ctrl+A</kbd>/<kbd>Ctrl+E</kbd>
   line start and end, <kbd>Ctrl+W</kbd> delete the word back to the space
@@ -320,7 +320,7 @@ marked as yours. With an option (<code>cheat -l</code>), an installed
 kubectl get pods -o wide  # pods with their node and address
 kubectl rollout restart deploy/web  # restart a deployment</code></pre>
 
-<h2>History</h2>
+<h2 id="history">History</h2>
 <p>History is kept in SQLite at <code>~/.local/share/hzksh/history.db</code>,
 with each command's directory, exit status and duration.</p>
 <ul>
@@ -366,7 +366,7 @@ cd !$         # the last word of the last command
 !42  !-2      # entry 42 of fc -l, the one before the last
 echo !!:1     # one word of an event; also :$, :^ and :*</code></pre>
 
-<h2>Jumping around with <code>z</code></h2>
+<h2 id="jumping-around-with-z">Jumping around with <code>z</code></h2>
 <p>Every <code>cd</code> is recorded. <code>z</code> goes to the most frequent and
 most recent directory that matches a few letters:</p>
 <pre><code>z hz          # ~/projects/hzksh
@@ -406,7 +406,7 @@ stays there. The places are kept under
 <code>~/.local/state/hzksh/session</code>, readable by you alone. It is off by
 default.</p>
 
-<h2>Marks</h2>
+<h2 id="marks">Marks</h2>
 <p>A mark is a name for a directory you go back to often.</p>
 <pre><code>mark api                       # this directory is now @api
 mark                           # named after the directory
@@ -442,7 +442,7 @@ you in it. The ones untouched for 7 days show in <code>hzksh clean</code>,
 whatever their size. Tab after <code>up</code> offers the names of the
 folders above, the nearest first.</p>
 
-<h2>Builtins</h2>
+<h2 id="builtins">Builtins</h2>
 <p>{{builtins}}</p>
 <p>The <a href="reference.html">builtin reference</a> has the usage of each, what it does and an example; <code>help name</code> prints the same at the prompt.</p>
 <p>Plugins add more, such as <code>z</code>, <code>extract</code>,
@@ -495,7 +495,7 @@ after <code>=</code> an option offers its values (<code>ls --color=</code> gives
 <code>always</code>, <code>auto</code>, <code>never</code>). When nothing
 matches, the menu says so in your language.</p>
 
-<h2>Repeat, retry, time, record</h2>
+<h2 id="repeat-retry-time-record">Repeat, retry, time, record</h2>
 <p>Each takes a command as the rest of the line, or one quoted string of shell
 code for pipes: <code>every 2s 'ps aux | grep node'</code>. Ctrl+C stops them.</p>
 <ul>
@@ -533,7 +533,7 @@ opens a shell that starts in this mode. To have it on by itself while
 <pre><code>[present]
 auto = true</code></pre>
 
-<h2>Questions before accidents</h2>
+<h2 id="questions-before-accidents">Questions before accidents</h2>
 <p>At the prompt, a line that looks like an accident asks first, and only
 <code>y</code> runs it:</p>
 <ul>
@@ -644,7 +644,7 @@ it:</p>
 text, so they need <code>keep_output = true</code> (above). Each hint shows at
 most three times, and <code>[ui] hints = false</code> turns them all off.</p>
 
-<h2>Notifications for long commands</h2>
+<h2 id="notifications-for-long-commands">Notifications for long commands</h2>
 <p>A command that ran before in the same directory shows how long it usually
 takes in the tab title while it runs, as <code>make test ~3m10s</code>: the
 median of its last successful runs, from the history. When it ends after at

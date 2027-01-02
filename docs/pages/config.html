@@ -11,7 +11,7 @@ icons, line editor, plugins and plugin options.</td></tr>
 <p>Run <code>reload</code> after editing them; it restarts the shell in
 place.</p>
 
-<h2><code>~/.hzkshrc</code></h2>
+<h2 id="hzkshrc"><code>~/.hzkshrc</code></h2>
 <p>Read line by line with the same syntax as the command line. hzksh reads
 <code>/etc/hzkshrc</code> first, if it exists. <code>hzksh --norc</code> skips the
 rc files, <code>--rcfile &lt;file&gt;</code> reads another one, and
@@ -20,7 +20,7 @@ that fails is reported with its line number, and the rest of the file still
 runs. The default file:</p>
 <pre><code>{{default_rc}}</code></pre>
 
-<h2><code>config.toml</code></h2>
+<h2 id="config-toml"><code>config.toml</code></h2>
 <p>Every value shown is the default. Colors are 256-color numbers
 (<code>0</code>–<code>255</code>) or truecolor <code>"#rrggbb"</code>. A broken
 file is reported, and the shell starts with the defaults.</p>
@@ -146,7 +146,7 @@ mode = "nerd"
 git_staged = "+"
 dir_home = "~"</code></pre>
 
-<h2>Plugins and segments</h2>
+<h2 id="plugins-and-segments">Plugins and segments</h2>
 <p>Every built-in feature is a plugin, and every plugin can be turned off with
 <code>[plugins] name = false</code>. The table lists what each one registers.
 It is generated from the code.</p>
@@ -211,7 +211,7 @@ them is deleted for good. <code>hzksh history prune --dry-run</code> says how
 many entries that would be. Imported entries without a time only count
 towards <code>max_entries</code>.</p>
 
-<h2>Accessibility and languages</h2>
+<h2 id="accessibility-and-languages">Accessibility and languages</h2>
 <ul>
   <li><code>[ui] screen_reader = true</code> draws the prompt on one line, left
   to right, in ASCII, with no motion and no transient prompt. It turns on by

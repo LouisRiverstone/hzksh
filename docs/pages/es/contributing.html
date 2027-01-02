@@ -1,0 +1,143 @@
+<h1>Abrir un pull request</h1>
+<p>Todo cambio llega a <code>main</code> mediante un pull request, uno por cada paso
+de la hoja de ruta (issue #1). Esta página explica cómo crear la rama, qué comprobar
+antes de hacer push, cómo escribir el commit y el pull request, y cuándo se
+fusiona. Los pull requests, los commits y los comentarios del código se escriben en inglés.</p>
+
+<h2 id="branch">Rama</h2>
+<ul>
+  <li>Parte de un <code>main</code> actualizado:
+  <code>git checkout main &amp;&amp; git pull</code>.</li>
+  <li>Nombra la rama <code>&lt;type&gt;/&lt;item&gt;-&lt;slug&gt;</code>, donde
+  el elemento es el número en la hoja de ruta: <code>feat/135-project-tasks</code>,
+  <code>fix/126-dir-as-command</code>. Sin elemento:
+  <code>docs/pr-guide</code>.</li>
+  <li>Tipos: <code>feat</code> (comportamiento nuevo), <code>fix</code> (un error),
+  <code>perf</code>, <code>refactor</code> (sin cambios de comportamiento),
+  <code>docs</code>, <code>test</code>, <code>chore</code> (cambios de versión,
+  herramientas).</li>
+  <li>Un paso por rama. No apiles ramas: borrar una rama base ya fusionada
+  cierra el pull request construido sobre ella.</li>
+  <li>Nunca hagas commit en <code>main</code>, nunca hagas force push a una rama compartida,
+  y nunca muevas ni reescribas una etiqueta ya enviada.</li>
+</ul>
+
+<h2 id="before-pushing">Antes de hacer push</h2>
+<p>Ejecuta el control. Es la misma comprobación que ejecuta la CI, y mientras la CI esté desactivada
+es la única:</p>
+<pre><code>set -o pipefail
+bash scripts/gate.sh --fix        # fmt, clippy -D warnings, every test, the API docs,
+                                  # cargo audit, speed and memory against the last release
+bash scripts/gate.sh --no-bench   # the same without the speed check, while iterating
+bash scripts/gate.sh --slower-ok  # reports the speed without failing, for a change slower on purpose</code></pre>
+<p>Debe terminar con <code>GATE OK</code>. No lo pases por una tubería a
+<code>tail</code> sin <code>pipefail</code>: eso oculta un fallo.</p>
+<p>La comprobación de velocidad compila la última versión una vez en
+<code>target/bench-base/&lt;tag&gt;</code> y la conserva, y después ejecuta por turnos copias
+nuevas de ambos binarios (un binario que el enlazador acaba de escribir arranca hasta 0,3 ms
+más lento que una copia suya, lo que hacía que cada compilación nueva pareciera más lenta). Falla cuando el arranque o un benchmark son más de un 30% más lentos, o cuando un
+script o la memoria de <code>hzksh -c true</code> (la mediana del pico de RSS de 15
+ejecuciones: una sola ejecución varía cerca de un 8% según lo que haya en la caché de páginas) lo son más
+de un 10%. Di en el PR
+cuándo has usado <code>--slower-ok</code>, y por qué.</p>
+<p>El mismo cambio lleva además:</p>
+<ul>
+  <li><strong>Pruebas.</strong> Una prueba unitaria para cada pieza de lógica (un analizador,
+  una regla, una conversión), y una prueba de terminal en
+  <code>crates/hzksh/tests/terminal.rs</code> para lo que solo se ve en el
+  prompt (teclas, menús, preguntas). Las pruebas se ejecutan con un <code>HOME</code>
+  temporal, crean archivos solo dentro de él y nunca envían señales a un proceso
+  que no hayan arrancado. Lo que una prueba arranca también lo detiene, desde una guarda cuyo
+  <code>Drop</code> se ejecuta incluso cuando falla una aserción: el <code>Term</code>
+  de las pruebas de terminal mata el shell y lo que quede en su sesión
+  (trabajos en segundo plano, temporizadores) y borra su <code>HOME</code>. Una carpeta o
+  un archivo bajo <code>std::env::temp_dir()</code> viene de
+  <code>hzksh_testdir::TempDir</code> (la dependencia de desarrollo
+  <code>crates/hzksh-testdir</code>, que también está detrás de <code>temp()</code> en las
+  utilidades de prueba de <code>seg-common</code> y <code>lang-common</code>):
+  <code>TempDir::new("name")</code> crea un
+  <code>hzksh-name-&lt;pid&gt;</code> vacío, <code>TempDir::at(path)</code> solo
+  protege una ruta que la propia prueba crea, y ambos la borran en
+  <code>Drop</code>, no en una última línea que la aserción fallida se salta. Se desreferencia
+  a <code>Path</code>; una función auxiliar devuelve la guarda, no un
+  <code>PathBuf</code> de ella, o la carpeta desaparece al volver la función.
+  El control falla cuando las pruebas dejan un <code>hzksh-*</code> nuevo en
+  <code>TMPDIR</code>.</li>
+  <li><strong>Traducciones.</strong> El texto que lee el usuario va en
+  <code>crates/hzksh/assets/i18n/en.toml</code> y en los otros siete
+  catálogos, con los mismos <code>{fields}</code>. Las descripciones de los
+  builtins en <code>help</code> van en la lista <code>whole</code>. Los nombres de
+  comandos, opciones, claves de configuración y códigos de salida nunca se traducen.</li>
+  <li><strong>Documentación.</strong> La guía de usuario
+  (<code>docs/pages/</code>), el README y los valores por defecto comentados en
+  <code>crates/hzksh/assets/config.default.toml</code> cambian junto con el
+  comportamiento. Un nuevo subcomando de <code>hzksh</code> también actualiza la captura
+  de la ayuda: <code>HZKSH_BLESS=1 cargo test -p hzksh --test cli</code>.</li>
+  <li><strong>Ningún otro archivo Markdown.</strong> <code>README.md</code> es el
+  único archivo <code>.md</code> del repositorio. Las notas para quien revisa van en el
+  pull request; las notas para quien lee el código van en comentarios de documentación.</li>
+  <li><strong>Redacción neutral.</strong> El código, los comentarios, la documentación y los pull
+  requests describen lo que hace hzksh sin nombrar otros shells interactivos
+  ni sus frameworks y temas. Comparar con <code>bash</code> el
+  comportamiento de los scripts está bien.</li>
+</ul>
+
+<h2 id="commit">Commit</h2>
+<ul>
+  <li>Lo normal es un commit por pull request; está bien que haya más cuando cada uno
+  compila y pasa el control.</li>
+  <li>Asunto: <code>&lt;type&gt;: &lt;what the user can now do or no longer
+  hits&gt;</code>, en minúscula después de los dos puntos, sin punto final:
+  <code>feat: t lists the project's tasks with what each one runs</code>.</li>
+  <li>Sin líneas de coautoría de IA ni líneas "generated with". Los coautores
+  humanos se mantienen.</li>
+</ul>
+
+<h2 id="pull-request">Pull request</h2>
+<p>Base <code>main</code>. El título es el asunto del commit. El cuerpo tiene
+estas secciones, en este orden; omite las que quedarían vacías, excepto
+Database:</p>
+<pre><code>## Why
+What was wrong or missing, for whom, in one or two sentences. "Item N of
+the roadmap (#1)." Never "Closes #1": the roadmap stays open.
+
+## What changed
+- One line per behavior the user sees, not per file.
+
+## Decisions / trade-offs
+- Each choice a reviewer could question, with the reason and what it costs.
+
+## How to test
+- [ ] `scripts/gate.sh` → `GATE OK` (say "run locally" while the CI is off).
+- [ ] A command or keystroke, and what it prints. Each box was checked by
+      the author before opening the pull request.
+
+## Database
+Migrations, or "Nothing", after checking the diff.
+
+## Out of scope
+What a reviewer might expect here and is left for later.</code></pre>
+<ul>
+  <li>Di lo que no se verificó y por qué ("no sshd here: tested with a fake
+  <code>ssh</code>").</li>
+  <li>Las cifras salen de mediciones hechas en este cambio, nunca de estimaciones
+  presentadas como resultados.</li>
+  <li>Palabras llanas: nada de "seamless", "robust", "leverage" ni listas de elogios.
+  Quien revisa debe poder comprobar cada frase.</li>
+</ul>
+
+<h2 id="merging">Fusión</h2>
+<ul>
+  <li>Un pull request se fusiona cuando pasa el control y todas las casillas de
+  <em>How to test</em> están marcadas. El commit de fusión es
+  <code>Merge #N: &lt;title&gt;</code>; mientras la CI esté desactivada termina en
+  <code>[skip ci]</code>, para que la fusión no arranque ejecuciones de pago.</li>
+  <li>La rama se borra tras la fusión, y el elemento de la hoja de ruta se marca
+  con el número del pull request: <code>- [x] **135. Project tasks** (#190)</code>.</li>
+  <li>Las versiones van aparte: <code>scripts/bump.sh X.Y.Z</code> inicia una
+  (un pull request <code>chore: release X.Y.Z</code>), <code>scripts/release.sh</code>
+  la compila y firma en local, y una versión solo se publica con el visto bueno del
+  propietario. El título del commit de fusión es el título del pull request, así que
+  es lo que muestra la página <a href="changes.html">Qué ha cambiado</a>: escríbelo
+  para la persona que usa el shell.</li>
+</ul>

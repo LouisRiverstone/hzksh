@@ -1,0 +1,65 @@
+<h1>hzksh</h1>
+<p class="lead">Un shell interactif rapide écrit en Rust, avec des suggestions automatiques,
+la coloration syntaxique, un prompt sur deux lignes et des plugins compilés dans le
+binaire.</p>
+
+<ul>
+  <li><strong>Rapide</strong> : démarre en environ 2 ms et dessine le prompt en environ 2 ms. Les segments
+  s'affichent en parallèle, et un segment lent garde sa dernière valeur au lieu de retenir le prompt.</li>
+  <li><strong>Pendant la frappe</strong> : des suggestions tirées de l'historique, une coloration
+  qui signale les commandes inconnues, un menu de complétion avec des descriptions, une icône
+  pour le type de chaque candidat, des icônes de fichiers et <code>LS_COLORS</code>, et
+  des abréviations qui se développent à l'appui sur espace.</li>
+  <li><strong>Prompt</strong> : le dossier, le statut git, et les versions de
+  node, rust, go, php, python et 11 autres langages, les contextes cloud,
+  l'état du système et du réseau. Les prompts précédents se réduisent à une ligne.
+  11 styles et 11 thèmes de couleurs se combinent librement ; <code>hzksh configure</code>
+  les choisit pas à pas.</li>
+  <li><strong>Des plugins en Rust</strong> : chaque fonctionnalité est un plugin écrit avec
+  <code>hzksh-api</code>. Les vôtres se compilent dans le même binaire avec
+  <code>hzksh rebuild</code>.</li>
+</ul>
+
+<h2 id="install">Installation</h2>
+<pre><code>curl -fsSL https://github.com/LouisRiverstone/hzksh/releases/latest/download/install.sh | sh</code></pre>
+<p>Sur Alpine, qui n'a pas <code>curl</code> par défaut :</p>
+<pre><code>wget -qO- https://github.com/LouisRiverstone/hzksh/releases/latest/download/install.sh | sh</code></pre>
+<p>Le script installe le paquet <code>.deb</code>, <code>.rpm</code>, Arch ou Alpine
+(<code>.apk</code>) de votre système, ou un binaire statique dans
+<code>~/.local/bin</code>. <code>sh install.sh --from DIR</code> installe à partir
+de fichiers de release déjà téléchargés dans <code>DIR</code>, sans internet. Pour faire de
+hzksh votre shell de connexion :</p>
+<pre><code>hzksh set-default</code></pre>
+<p><code>chsh</code> n'accepte que les shells listés dans <code>/etc/shells</code>. Les
+paquets y ajoutent hzksh ; pour un binaire dans <code>~/.local/bin</code>,
+<code>set-default</code> l'ajoute (en demandant votre mot de passe via
+<code>sudo</code> ou <code>doas</code>) puis lance <code>chsh</code> ; sur Alpine,
+il installe d'abord <code>chsh</code> (paquet <code>shadow</code>) s'il manque. En tant que shell de connexion, hzksh lit d'abord
+<code>/etc/profile</code> et <code>~/.profile</code>.
+<code>hzksh --safe</code> démarre sans plugins, fichiers rc ni
+<code>config.toml</code>, pour réparer une configuration qui casse le shell ; après une
+erreur interne dans le terminal, hzksh se rouvre de lui-même ainsi (et en
+<code>/bin/sh</code> si le mode sans échec échoue aussi), donc le terminal ne se ferme jamais.
+<code>hzksh uninstall</code> rend le shell de connexion précédent, puis supprime
+une installation binaire (pour un paquet, la commande de suppression est affichée) et, si vous dites
+oui, votre configuration et votre historique.
+<code>hzksh doctor</code> vérifie la police, le terminal, <code>/etc/shells</code>,
+le shell de connexion et <code>config.toml</code>, et dit comment corriger chaque
+problème.</p>
+<p>Chaque release fournit les paquets, des binaires statiques pour x86_64 et aarch64, un
+<code>PKGBUILD</code> et <code>SHA256SUMS</code>. hzksh cherche une nouvelle version
+une fois par jour en arrière-plan et demande avant de l'installer. Lancez
+<code>hzksh update</code> pour mettre à jour tout de suite.</p>
+
+<h2 id="where-to-go-next">Pour aller plus loin</h2>
+<ul>
+  <li><a href="guide.html">Guide de l'utilisateur</a> : la syntaxe des commandes, les touches, l'historique, <code>z</code>, les marques et les questions avant les accidents.</li>
+  <li><a href="tools.html">Outils</a> : les sélecteurs git, <code>each</code>, <code>onchange</code>, <code>serve</code>, les images, le JSON, les rappels et les ports.</li>
+  <li><a href="projects.html">Projets et machines</a> : les réglages et les tâches par projet, les secrets, la synchronisation et <code>hzksh ssh</code>.</li>
+  <li><a href="wsl.html">WSL</a> : les chemins Windows, les programmes, le presse-papiers, Windows Terminal et le réseau.</li>
+  <li><a href="ai.html">Outils d'IA</a> : le shell et les programmes d'IA que vous utilisez déjà.</li>
+  <li><a href="commands.html">Les commandes hzksh</a>, les codes de sortie et ce qu'une version conserve ; la <a href="reference.html">référence des commandes intégrées</a>.</li>
+  <li><a href="config.html">Configuration</a> : <code>~/.hzkshrc</code>, <code>config.toml</code>, chaque plugin et segment.</li>
+  <li><a href="plugins.html">Écrire des plugins</a> : l'API des plugins, le squelette et la recompilation.</li>
+  <li><a href="api/hzksh_api/index.html">Référence de l'API des plugins</a>, générée par <code>cargo doc</code>.</li>
+</ul>

@@ -2,7 +2,7 @@
 
 <p>Settings, tasks and functions that belong to one project, secrets read only when needed, and the same config on every computer and server.</p>
 
-<h2>Settings for one project</h2>
+<h2 id="settings-for-one-project">Settings for one project</h2>
 <p>A <code>.hzksh.toml</code> in a project holds while the shell is inside
 it (or below it) and is undone when you leave. The first time, the shell
 asks; "always" and "never" are kept in the same list as
@@ -95,7 +95,7 @@ commits and stashes are left out, and so are commits past the first 200 of a
 repository. Piped, each commit is one line: project, hash, date and time, and
 subject, separated by tabs. The status is 1 when there is nothing to list.</p>
 
-<h2>Functions and plugins in files</h2>
+<h2 id="functions-and-plugins-in-files">Functions and plugins in files</h2>
 <p>A function kept in <code>~/.config/hzksh/functions/&lt;name&gt;.sh</code>
 is read the first time <code>&lt;name&gt;</code> runs, so a long list of
 functions does not slow down opening the shell. Each
@@ -104,7 +104,7 @@ startup, before <code>~/.hzkshrc</code>: a plugin you can write without
 compiling anything. <code>[plugins] &lt;name&gt; = false</code> turns one
 off, like any plugin.</p>
 
-<h2>Secrets on demand</h2>
+<h2 id="secrets-on-demand">Secrets on demand</h2>
 <p>An API key does not need to live in <code>.hzkshrc</code>. Name, under
 <code>[secrets]</code> in <code>config.toml</code>, the command that prints
 it: <code>pass</code>, <code>secret-tool lookup</code>, <code>op read</code>,
@@ -162,7 +162,7 @@ lines = 2
 [host.laptop.prompt]
 lines = 1             # the small screen gets a one-line prompt</code></pre>
 
-<h2>The same shell on another machine</h2>
+<h2 id="the-same-shell-on-another-machine">The same shell on another machine</h2>
 <p><code>hzksh ssh server</code> opens hzksh on a Linux host, with your
 config and theme. It sends this binary when the host has the same
 architecture (else the static build of this version, downloaded from the

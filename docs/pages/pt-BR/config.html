@@ -1,0 +1,234 @@
+<h1>Configuração</h1>
+<p>A primeira execução interativa cria dois arquivos, ambos comentados com todos
+os padrões:</p>
+<table>
+<tr><td><code>~/.hzkshrc</code></td><td>Comandos do shell rodados no início de todo
+shell interativo: ambiente, <code>PATH</code>, aliases, abreviações, atalhos de
+teclado.</td></tr>
+<tr><td><code>~/.config/hzksh/config.toml</code></td><td>O prompt, cores,
+ícones, editor de linha, plugins e opções de plugins.</td></tr>
+</table>
+<p>Rode <code>reload</code> depois de editá-los; ele reinicia o shell no mesmo
+lugar.</p>
+
+<h2 id="hzkshrc"><code>~/.hzkshrc</code></h2>
+<p>Lido linha a linha com a mesma sintaxe da linha de comando. O hzksh lê
+primeiro o <code>/etc/hzkshrc</code>, se existir. <code>hzksh --norc</code> pula
+os arquivos rc, <code>--rcfile &lt;file&gt;</code> lê outro, e
+<code>-c</code> e scripts não leem nenhum, a não ser que <code>-i</code> seja
+dado. Uma linha que falha é informada com o número, e o resto do arquivo ainda
+roda. O arquivo padrão:</p>
+<pre><code>{{default_rc}}</code></pre>
+
+<h2 id="config-toml"><code>config.toml</code></h2>
+<p>Todo valor mostrado é o padrão. As cores são números de 256 cores
+(<code>0</code>–<code>255</code>) ou truecolor <code>"#rrggbb"</code>. Um arquivo
+quebrado é informado, e o shell inicia com os padrões.</p>
+<pre><code>{{default_config}}</code></pre>
+
+<h3>Designs de prompt</h3>
+<p>O design é o formato do prompt; o tema são as cores, e qualquer design
+funciona com qualquer tema. <code>hzksh configure</code> pergunta passo a passo e
+desenha cada opção; <code>hzksh design list</code> desenha todos os designs nas
+suas cores.</p>
+<table>
+<tr><td><code>lean</code></td><td>Texto colorido, sem fundo, duas linhas (o padrão).</td></tr>
+<tr><td><code>classic</code></td><td>Um fundo para a linha inteira (<code>[colors] prompt_bg</code>), separadores finos.</td></tr>
+<tr><td><code>rainbow</code></td><td>Cada segmento num fundo da própria cor, separadores em seta.</td></tr>
+<tr><td><code>minimal</code></td><td>Uma linha, só o lado esquerdo.</td></tr>
+<tr><td><code>powerline</code></td><td>Como o <code>rainbow</code>, com as pontas externas arredondadas.</td></tr>
+<tr><td><code>pills</code></td><td>Cada segmento na sua própria cápsula arredondada.</td></tr>
+<tr><td><code>slanted</code></td><td>Cortes diagonais entre os segmentos.</td></tr>
+<tr><td><code>flames</code></td><td>Separadores em forma de chama.</td></tr>
+<tr><td><code>frame</code></td><td><code>╭─</code> e <code>╰─</code> unem as duas linhas; uma linha preenche o espaço até o lado direito.</td></tr>
+<tr><td><code>brackets</code></td><td><code>[dir] [git]</code>.</td></tr>
+<tr><td><code>arrows</code></td><td><code>❮</code> antes dos segmentos, espaços largos.</td></tr>
+</table>
+<p>Cada design no tema dark, desenhado por <code>hzksh design show</code> com os ícones Unicode (os separadores que precisam de uma Nerd Font se encostam sem eles):</p>
+{{design_gallery}}
+<p>Escolha um com <code>[prompt] design</code> e depois mude qualquer parte dele:</p>
+<pre><code>[prompt]
+design = "rainbow"
+separator = "round"   # arrow, round, slant, flame, pixel, none
+head = "round"        # outer ends
+tail = "arrow"        # inner ends
+lines = 2
+line1_prefix = "╭─ "
+line2_prefix = "╰─"
+fill = "·"</code></pre>
+<p>As setas e pontas arredondadas precisam de uma Nerd Font. Com
+<code>icons = "unicode"</code> ou <code>"ascii"</code>, os blocos se encostam sem
+elas, e o separador fino vira <code>│</code> ou
+<code>|</code>.</p>
+
+<h3>Temas</h3>
+<p><code>[colors] theme</code> escolhe <code>dark</code>, <code>light</code>,
+<code>auto</code> (claro ou escuro, conforme o fundo do terminal, perguntado
+quando o shell inicia), um tema que vem pronto ou um seu.
+<code>hzksh theme list</code> os lista e
+<code>hzksh theme show &lt;name&gt;</code> desenha um prompt de exemplo, como
+abaixo.</p>
+{{theme_gallery}}
+<p>Um arquivo de tema
+fica em <code>~/.config/hzksh/themes/&lt;name&gt;.toml</code>. Ele substitui um
+tema pronto de mesmo nome:</p>
+<pre><code>base = "dark"               # or "light": colors not given come from it
+
+[palette]                   # every 256-color the prompt uses is drawn with
+red = "#ff5555"             # the entry of nearest hue, so segments and git
+orange = "#ffb86c"          # states follow the theme
+yellow = "#f1fa8c"
+green = "#50fa7b"
+cyan = "#8be9fd"
+blue = "#bd93f9"
+purple = "#bd93f9"
+pink = "#ff79c6"
+foreground = "#f8f8f2"      # light grays
+muted = "#6272a4"           # dark grays: comments, suggestions, stale segments
+
+[colors]                    # any key of [colors]; derived from the palette otherwise
+keyword = "#ff79c6"
+
+[segments]                  # one color for a whole segment
+node = "#50fa7b"</code></pre>
+<p>Os papéis vêm da paleta: verde para comandos e sucesso, vermelho para erros e
+comandos desconhecidos, azul e ciano para a pasta, roxo para palavras-chave,
+amarelo para strings, laranja para variáveis. Os seus
+<code>[colors]</code> e <code>[colors.segments]</code> no
+<code>config.toml</code> valem por cima do tema.</p>
+<p><code>hzksh theme check [name]</code> mede cada cor contra o
+<code>background</code> do tema e cita as difíceis de ler: texto precisa de um
+contraste de 4.5:1, dicas como sugestões e comentários, 3:1.
+<code>--background '#rrggbb'</code> compara com o fundo do seu próprio
+terminal.</p>
+
+<h3>O terminal</h3>
+<p><code>[terminal]</code> define o que o shell informa ao terminal, tudo ligado
+menos o separador:</p>
+<pre><code>[terminal]
+integration = true   # the directory for new tabs, marks around each command
+title = true         # the directory, and the command while it runs
+links = true         # click the prompt's directory to open it, the branch for its page
+progress = true      # the tab shows a running command, and stays red when it failed
+separator = false    # a thin line under each command's output</code></pre>
+<p>O branch tem um link para a sua página no host do <code>origin</code>
+(GitHub, GitLab, Bitbucket ou outro com os mesmos caminhos). O progresso na aba
+aparece no Windows Terminal, WezTerm, ConEmu e Ghostty; o shell só o envia
+nesses. No console do Linux, o shell não envia nada disso.</p>
+
+<h3>Diffs</h3>
+<p><code>[diff] git_pager = true</code> faz o <code>git diff</code> e o
+<code>git show</code> passarem pelo <code>hdiff</code>, lado a lado, só para o
+git rodado a partir deste shell (pelas variáveis <code>GIT_CONFIG_COUNT</code>
+do próprio git): o <code>~/.gitconfig</code> fica como está.</p>
+<pre><code>[diff]
+git_pager = true</code></pre>
+
+<h3>Ícones e fontes</h3>
+<p>O prompt e o menu de completions usam os ícones de uma
+<a href="https://www.nerdfonts.com/font-downloads">Nerd Font</a>.
+A FiraCode Nerd Font e a JetBrainsMono Nerd Font também têm ligaduras, e o
+realce nunca separa <code>&amp;&amp;</code>, <code>||</code>,
+<code>!=</code> ou <code>==</code> com uma troca de cor. Sem uma Nerd Font, use
+<code>icons = "unicode"</code> ou <code>icons = "ascii"</code>; no modo ASCII,
+os símbolos dos segmentos também viram ASCII (<code>✘</code> como
+<code>x</code>, o <code>⇣⇡</code> do git como <code>v^</code>). Quando
+<code>NO_COLOR</code> está definido, builtins e erros são impressos sem
+cores.</p>
+<p>Os ícones aparecem no estado do git, na pasta (a pessoal, a raiz de um
+repositório, <code>/</code> e um cadeado onde você não pode gravar), no status,
+na duração e nos jobs, no tipo de cada completion, e na própria saída do shell
+num terminal: erros, <code>jobs</code>, <code>dirs -v</code>, <code>z</code>,
+dicas, <code>hzksh doctor</code> e os passos do <code>hzksh update</code>.
+A saída para um arquivo ou pipe não tem nenhum.</p>
+<p><code>hzksh icons</code> lista todos os ícones por nome, com as três formas e
+como cada um é desenhado agora. Para trocar alguns, escreva uma tabela
+<code>[icons]</code> no lugar da linha <code>icons</code>. Uma troca vale em
+todos os modos:</p>
+<pre><code>[icons]
+mode = "nerd"
+git_staged = "+"
+dir_home = "~"</code></pre>
+
+<h2 id="plugins-and-segments">Plugins e segmentos</h2>
+<p>Cada recurso que vem pronto é um plugin, e todo plugin pode ser desligado com
+<code>[plugins] name = false</code>. A tabela lista o que cada um registra.
+Ela é gerada a partir do código.</p>
+{{plugins_table}}
+
+<h3>Segmentos do prompt</h3>
+<p>Ponha nomes de segmentos em <code>[prompt] left</code> ou <code>right</code>.
+Os segmentos disponíveis:</p>
+<p>{{segment_names}}</p>
+<p>Os segmentos de linguagem só aparecem dentro de um projeto daquela linguagem e
+seguem os gerenciadores de versão (nvm, nodenv, goenv, phpenv, jenv, rbenv, rvm,
+luaenv, perlbrew, plenv, scalaenv, asdf, fvm). Os segmentos <code>aws</code>,
+<code>kube</code>, <code>gcloud</code>, <code>azure</code> e
+<code>terraform</code> aparecem enquanto você digita um comando da ferramenta
+deles, também por um alias como <code>alias k=kubectl</code>. Os segmentos leem
+variáveis de ambiente e arquivos. A única exceção é o nome de exibição do
+projeto do gcloud, pedido ao <code>gcloud</code> uma vez por projeto em segundo
+plano e guardado em cache; o prompt nunca espera por ele. Versões que precisam
+de um binário (<code>rustc --version</code>) ficam em cache por binário.</p>
+<p>Um contexto do <code>kube</code> cujo nome ou cluster contenha
+<code>prod</code> é desenhado em vermelho. <code>[plugins.kube] alert = ["prod",
+"live"]</code> muda a lista, e <code>alert = []</code> desliga. O segmento
+<code>wifi</code> mostra o nome da rede antes do sinal;
+<code>[plugins.wifi] ssid = false</code> deixa só o sinal.</p>
+
+<h3>Segmentos seus</h3>
+<p>Um segmento pode ser a primeira linha que um comando imprime, sem escrever
+Rust. Dê um nome a ele em <code>[segments.custom]</code> e ponha esse nome em
+<code>[prompt] left</code> ou <code>right</code>. O comando pode ser uma função
+do seu <code>.hzkshrc</code>.</p>
+<pre><code>[prompt]
+right = ["status", "duration", "weather", "time"]
+
+[segments.custom.weather]
+command = "curl -s 'wttr.in?format=%t'"
+cache = 600                 # seconds the last answer is reused
+when_file = ["Cargo.toml"]  # only where one of these is, here or above
+when_var = ["WORK"]         # only while one of these is set
+on_command = ["curl"]       # only while typing one of these
+color = 6                   # 0-255; "#rrggbb" in [colors.segments]
+icon = "*"</code></pre>
+<p>Um comando que leva mais de 2 segundos ou não imprime nada deixa o segmento
+de fora. Dois segmentos já vêm prontos: <code>histcmd</code>, o número que o
+próximo comando ganha no histórico, e <code>profile</code>, o
+<a href="projects.html#profiles">perfil de ambiente</a> ligado.</p>
+
+<h3>Repositórios grandes</h3>
+<pre><code>[plugins.git-status]
+untracked = false             # do not count untracked files
+max_index = 100000            # above this many tracked files, no counting</code></pre>
+<p>Acima de <code>max_index</code>, o segmento git mostra o branch e um
+<code>?</code> esmaecido. Um repositório também pode pular os arquivos não
+versionados com o <code>status.showUntrackedFiles=no</code> do próprio git, ou
+com <code>git config hzksh.untracked false</code>.</p>
+
+<h3>Limpando o histórico</h3>
+<pre><code>[history]
+max_entries = 100000          # keep the newest
+max_age = "365d"              # and nothing older: d, w, mo or y</code></pre>
+<p>Os dois vêm desligados. Uma vez por dia, quando um shell inicia, o que passa
+deles é apagado de vez. <code>hzksh history prune --dry-run</code> diz quantas
+entradas seriam. Entradas importadas sem horário só contam para
+<code>max_entries</code>.</p>
+
+<h2 id="accessibility-and-languages">Acessibilidade e idiomas</h2>
+<ul>
+  <li><code>[ui] screen_reader = true</code> desenha o prompt numa linha só, da
+  esquerda para a direita, em ASCII, sem movimento e sem prompt transitório. Liga
+  sozinho quando o desktop define <code>ACCESSIBILITY_ENABLED=1</code>.</li>
+  <li>Com <code>NO_COLOR</code> definido, nada é dito só pela cor: um comando que
+  falhou mostra o código de saída e <code>!❯</code>, as contagens do git mantêm
+  os símbolos e um comando que não existe fica em negrito e sublinhado.</li>
+  <li><code>[ui] motion = false</code> desliga todos os efeitos.</li>
+  <li>Erros, avisos, dicas, perguntas, a mensagem da primeira execução e o
+  <code>hzksh doctor</code> seguem o idioma do sistema (<code>LC_ALL</code>,
+  <code>LC_MESSAGES</code>, <code>LANG</code>): português (Brasil), espanhol,
+  francês, alemão, italiano, japonês e chinês simplificado.
+  <code>[ui] language</code> escolhe um, e <code>"en"</code> mantém o inglês.
+  Nomes de comandos, opções, chaves de configuração e códigos de saída nunca
+  mudam.</li>
+</ul>

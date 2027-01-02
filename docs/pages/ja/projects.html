@@ -1,0 +1,135 @@
+<h1>プロジェクトとマシン</h1>
+
+<p>1 つのプロジェクトに属する設定、タスク、関数、必要なときだけ読み込む秘密情報、そしてすべてのコンピューターとサーバーで同じ設定を使う方法です。</p>
+
+<h2 id="settings-for-one-project">1 つのプロジェクトの設定</h2>
+<p>プロジェクトの <code>.hzksh.toml</code> は、シェルがその中 (またはその下) にいる間だけ有効で、外に出ると元に戻ります。初回はシェルが確認します。「always」と「never」の回答は <code>dotenv</code> の回答と同じ一覧に保存されるので、再び尋ねられることはありません。</p>
+<pre><code>[aliases]
+ct = "cargo test"
+[abbr]
+gb = "git branch"
+[env]
+RUST_LOG = "debug"
+[prompt]
+right = ["rust"]            # added to your own segments
+[snippets]
+migrate = "cargo run --bin migrate -- &#123;&#123;direction:up}}"</code></pre>
+
+<h2 id="profiles">環境プロファイル</h2>
+<p>プロファイルは、まとめて切り替える変数の組です。AWS のプロファイル、kube の設定、コミットのメールアドレスなどです。<code>profile use work</code> は
+<code>config.toml</code> の <code>[profiles.work]</code> の変数をエクスポートし、
+<code>profile off</code> はすべてを元の状態に正確に戻します (値、または未設定、エクスポートされていたかどうか)。<code>profile</code> はプロファイルを一覧表示し、有効なものに <code>*</code> を付けます。</p>
+<pre><code>[profiles.work]
+dirs = ["~/work/**"]               # on by itself in ~/work and below
+AWS_PROFILE = "work"
+KUBECONFIG = "~/.kube/work"        # ~/ is your home
+GIT_AUTHOR_EMAIL = "me@company.example"
+
+[profiles.oss]
+AWS_PROFILE = "personal"</code></pre>
+<p><code>dirs</code> を指定すると、シェルがそのフォルダに入ると自動で有効になり、出ると無効になります。複数が一致する場合は、最も具体的なパターンが優先されます。手動で有効にしたプロファイルはどこに移動しても有効のままで、プロファイルのフォルダ内で
+<code>profile off</code> すると、そのフォルダを出るまで無効のままになります。
+<code>$HZKSH_PROFILE</code> が有効なプロファイル名を示し、
+<code>profile</code> セグメントに表示されます。</p>
+<p><code>git commit</code> の前に、git が書き込むメールアドレスが期待するものと違う場合、シェルは確認します。期待する値は、有効なプロファイルの <code>GIT_AUTHOR_EMAIL</code>、それがなければ、<code>dir</code> が現在のフォルダを含む最初の
+<code>[git] identity</code> ルールです。</p>
+<pre><code>[git]
+identity = [
+  { dir = "~/work/**", email = "me@company.example" },
+  { dir = "~/oss/**", email = "me@example.org" },
+]</code></pre>
+
+<h2 id="tasks">プロジェクトのタスク</h2>
+<p><code>t</code> はプロジェクトのタスクを実行します。タスクは <code>.hzksh.toml</code> の
+<code>[tasks]</code> (<code>dev = "cargo run -- serve"</code>)、
+<code>package.json</code> のスクリプト (ロックファイルに応じて bun、pnpm、yarn、npm で実行)、
+Makefile のターゲット、justfile のレシピ、Taskfile のタスク、
+<code>.cargo/config.toml</code> のエイリアスから集められます。名前が重複する場合は、この順で決まります。各ファイルは現在のフォルダから上に向かって探し、タスクはそのファイルがあるフォルダで実行されます。そのため <code>t dev</code> はどのサブフォルダからでも使え、実行後も元の場所に残ります。名前の後の引数は引き渡されます: <code>t test --watch</code>。</p>
+<ul>
+  <li><code>t &lt;Tab&gt;</code> は名前を補完し、それぞれのコマンドも表示します。</li>
+  <li><code>t</code> だけを実行すると一覧が開き、各タスクのコマンドと前回の実行結果が表示されます: 履歴から <code>last time 12s</code> や <code>last time failed with 2
+  after 12s</code> のように示します。</li>
+  <li><code>t -l</code> は、端末ではテーマの色で、それぞれの取得元ファイルとともに出力します。</li>
+</ul>
+
+<h2 id="proj">プロジェクトに移動する</h2>
+<p><code>proj</code> は <code>[projects]
+roots</code> (未設定なら <code>~/projects</code>) の下にある git リポジトリを、よく入るものから順に一覧表示します。それぞれブランチ (変更があれば <code>*</code>)、最後のコミットの日付と件名を示し、状態と最近のコミットは一覧の横に表示します。Enter でプロジェクトに入り、Alt+E で <code>$VISUAL</code> または <code>$EDITOR</code> で開きます。
+<code>proj api</code> は <code>api</code> と入力した状態で始まります。</p>
+<pre><code>[projects]
+roots = ["~/projects", "~/work"]</code></pre>
+<p>一覧はキャッシュから作るので、開くときにディスクを走査しません。キャッシュが
+1 分より古い場合は、そのまま表示してからバックグラウンドで更新します。
+<code>proj --refresh</code> は今すぐフォルダを走査し、<code>proj -l</code> は一覧を出力します。
+roots は 4 階層まで調べ、隠しフォルダ、<code>node_modules</code>、
+<code>target</code> は飛ばします。この一覧は <code>[clean] roots</code> とは別のものです。</p>
+
+<h3 id="standup">何をしたか</h3>
+<p><code>standup</code> は、前の営業日 (月曜日や週末なら金曜日) 以降の自分のコミットを、
+<code>proj</code> が知っているすべてのリポジトリと現在いるリポジトリの全ブランチから、プロジェクトごとにまとめて一覧表示します。
+<code>standup 7</code> は直近 7 日間を調べます (最大 365 日)。「自分の」とは、git がそのリポジトリに設定している <code>user.email</code> を作者とするコミットです。マージコミットと
+stash は除かれ、各リポジトリの最初の 200 件より後のコミットも除かれます。パイプした場合、コミットごとに 1 行で、プロジェクト、ハッシュ、日時、件名をタブで区切ります。一覧にするものがない場合の状態は 1 です。</p>
+
+<h2 id="functions-and-plugins-in-files">ファイルに置く関数とプラグイン</h2>
+<p><code>~/.config/hzksh/functions/&lt;name&gt;.sh</code> に置いた関数は、
+<code>&lt;name&gt;</code> を初めて実行したときに読み込まれます。そのため関数が多くてもシェルの起動は遅くなりません。各
+<code>~/.config/hzksh/plugins/&lt;name&gt;/plugin.sh</code> は起動時に
+<code>~/.hzkshrc</code> より先に読み込まれます。何もコンパイルせずに書けるプラグインです。
+<code>[plugins] &lt;name&gt; = false</code> は、ほかのプラグインと同じように無効にします。</p>
+
+<h2 id="secrets-on-demand">必要なときに読む秘密情報</h2>
+<p>API キーを <code>.hzkshrc</code> に置く必要はありません。<code>config.toml</code> の
+<code>[secrets]</code> に、キーを出力するコマンドを名前を付けて書きます:
+<code>pass</code>、<code>secret-tool lookup</code>、<code>op read</code>、
+<code>gh auth token</code>。</p>
+<pre><code>[secrets]
+OPENAI_API_KEY = "pass show openai"
+GITHUB_TOKEN = { command = "gh auth token", for = ["terraform"], keep = "1h" }</code></pre>
+<p><code>with OPENAI_API_KEY -- aider</code> は、そのコマンドだけにキーを渡します。
+<code>for</code> に書いたコマンドは、<code>with</code> なしで実行のたびに受け取ります。値は最初に必要になったときに読み込み、<code>keep</code> の時間だけメモリに保持します
+(既定は 15 分。<code>"0"</code> は毎回読み込みます)。セッションの変数にはならないので、
+<code>env</code>、<code>set</code>、<code>set -x</code>、履歴に表示されることはありません。</p>
+
+<h3 id="otp">二要素認証コード</h3>
+<p><code>otp add github</code> は、二要素認証を有効にするときにサイトが表示するシークレットを尋ねます。base32 のテキストか、QR コードの中の
+<code>otpauth://</code> URL です。入力した内容は表示されず、引数ではなく入力で尋ねるので、履歴に残ることはありません。<code>pass</code>
+(<code>~/.password-store</code> がある場合) か、<code>secret-tool</code> を通じてシステムのキーリングに保存し、ほかのキーと同じように <code>[secrets]</code> に名前を付けます。</p>
+<pre><code>[secrets]
+OTP_GITHUB = "secret-tool lookup hzksh-otp github"</code></pre>
+<p><code>otp github</code> はコードと残り時間を出力します:
+<code>482 913  (17s left)</code>。パイプした場合は <code>482913</code> だけです。
+<code>otp github -c</code> はコピーもします (<code>clipboard</code>
+プラグインが有効な場合)。<code>otp</code> だけを実行すると名前の選択画面が開きます。コードは
+SHA-1、SHA-256、SHA-512 と 6 から 10 桁の TOTP (RFC 6238) で、URL の指定に従います。ハッシュ計算はシェル内で行います。シークレットを出力する <code>OTP_...</code> という名前の
+<code>[secrets]</code> の項目はどれも使えるので、別の場所に保存しているもの
+(<code>OTP_BANK = "pass show 2fa/bank"</code>) は <code>otp add</code> が不要です。</p>
+
+<h2 id="sync">どのコンピューターでも同じ設定</h2>
+<p><code>hzksh sync init URL</code> は、新しい空の git リポジトリ (どのホストでもよいプライベートなもの) を受け取り、<code>config.toml</code>、
+<code>~/.hzkshrc</code>、テーマ、スニペット、サードパーティ製プラグインの一覧、印を保存します。次のコンピューターでは <code>hzksh sync clone URL</code> ですべてを取り込みます。すでに存在したファイルは、隣に <code>.before-sync</code> として残します。それ以降は <code>hzksh sync</code> が、ここで変更した内容を送り、別の場所で変更された内容を取り込みます。<code>hzksh sync status</code> は待ち状態のものを表示します。</p>
+<p>履歴は同期されません。秘密情報のように見える行 (トークン、キー、パスワードの値) を含むファイルは除外され、同期のたびに名前が示されます。
+<code>[secrets]</code> の項目はキーを取得するコマンドなので、同期されます。このコンピューターにフォルダがない印は保存されたままですが、Tab には表示されません。同じファイルが 2 台のコンピューターで変更された場合は、何も上書きせず、同期を停止してファイル名を示します。</p>
+<p><code>[host.&lt;name&gt;]</code> の下の表は、そのホスト名のコンピューターだけで適用され、ファイルの残りの部分より優先されます。</p>
+<pre><code>[prompt]
+lines = 2
+
+[host.laptop.prompt]
+lines = 1             # the small screen gets a one-line prompt</code></pre>
+
+<h2 id="the-same-shell-on-another-machine">別のマシンで同じシェル</h2>
+<p><code>hzksh ssh server</code> は、Linux のホストで、お使いの設定とテーマを使って
+hzksh を開きます。ホストのアーキテクチャが同じならこのバイナリを (違う場合は、リリースからダウンロードして署名を確認した、このバージョンの静的ビルドを)、設定フォルダとともに、ホストの <code>~/.cache/hzksh-remote</code> に送ります。履歴などのデータもそこに保存され、ホスト上のプログラムは、これまでどおり自分の設定を元の場所から見つけます。次回は設定だけを送り直します。ホストの前に指定したオプションはそのまま ssh に渡されます (<code>hzksh ssh -p 2222 me@server</code>)。すべての手順は 1 つの接続を共有するので、パスワードを尋ねるのは 1 回です。</p>
+<p><code>--rc</code> を付けると <code>~/.hzkshrc</code> も送ります。このマシンのキーやパスが含まれていることが多いため、既定では送りません。
+<code>hzksh ssh --clean server</code> はホストからフォルダを削除します。途中の手順が失敗した場合 (ホストが Linux でない、バイナリがそこで動かない) は、理由を 1 行示して、代わりにホスト自身のシェルを開きます。</p>
+<h3 id="sshp">ホストを選ぶ</h3>
+<p><code>sshp</code> は ssh のホストを、よく接続するものから順に一覧表示します。それぞれ、設定で指定されたユーザー、アドレス、ポート、履歴で使った回数を示します。ホストは <code>~/.ssh/config</code> の <code>Host</code> 行
+(<code>Include config.d/*</code> のようなワイルドカードを含む <code>Include</code> 行もたどります)、<code>~/.ssh/known_hosts</code> の名前 (ハッシュ化された行には表示する名前がありません)、履歴で <code>ssh</code>、<code>scp</code>、
+<code>rsync</code>、<code>mosh</code>、<code>hzksh ssh</code> を使って接続したホストです。
+Enter は <code>ssh HOST</code>、Alt+S は <code>hzksh ssh HOST</code> を実行します。
+<code>ssh</code>、<code>scp</code>、<code>rsync</code> の後の Tab は、ファイルにある同じホストを候補に出します。</p>
+<h3 id="tunnel">トンネル</h3>
+<p><code>tunnel 5432@db</code> は <code>ssh -N -L 5432:localhost:5432 db</code> をバックグラウンドで実行します。これで <code>db</code> のポート 5432 で待ち受けるデータベースが、ここの <code>localhost:5432</code> で応答します。
+<code>tunnel 15432:5432@db</code> はローカルのポートを指定します。使用中の場合は、次の空きポートを使い、どれを使ったかを表示します。<code>@HOST</code> を省くと、端末では <code>sshp</code> のホストが候補に出ます。ssh は何も尋ねずに実行されるので、ホストには鍵か <code>ssh-agent</code> が必要です
+(一度 <code>ssh-copy-id db</code> を実行します)。ssh が接続を断念した場合は、最後のメッセージを表示します。</p>
+<p><code>tunnel list</code> は、開いているトンネルのポートと開いている時間を表示し、
+<code>tunnel close 2</code> は 1 つを、<code>tunnel close</code> はすべてを閉じます。トンネルはシェルの終了時、端末を閉じた場合にも閉じます。<code>--keep</code> を付けると、その後も開いたままにします。</p>

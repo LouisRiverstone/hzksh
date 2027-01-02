@@ -1,0 +1,670 @@
+<h1>Benutzerhandbuch</h1>
+
+<p>Neu in der Shell? <code>hzksh tour</code> ist eine Lektion von fünf Minuten in einer
+Übungs-Shell: Vorschläge, Tab, Suche im Verlauf, Abkürzungen,
+<code>z</code> und die Palette. Sie läuft in einem temporären Ordner mit einem eigenen
+Verlauf. Nichts, was du dort tust, berührt deine Dateien oder deinen Verlauf.
+Tippe <code>next</code> für jeden Schritt und <code>exit</code> zum Verlassen. Wenn
+hzksh zum ersten Mal startet, sagt es dir, dass es die Tour gibt.</p>
+
+<p>Die anderen Teile: <a href="tools.html">Werkzeuge</a>, <a href="projects.html">Projekte und Rechner</a>, <a href="wsl.html">WSL</a>, <a href="ai.html">KI-Werkzeuge</a>, <a href="commands.html">die hzksh-Befehle</a> und die <a href="reference.html">Builtin-Referenz</a>.</p>
+
+<h2 id="running-commands">Befehle ausführen</h2>
+<p>Befehle, Pipes und Listen funktionieren wie in anderen POSIX-Shells:</p>
+<pre><code>ls -l | grep rs &gt; out.txt
+make &amp;&amp; ./run || echo failed
+cd src; ls
+NAME=x env | grep NAME          # variables for one command</code></pre>
+
+<h3>Tippfehler und <code>fix</code></h3>
+<p>Bei einem vertippten Befehl wird gefragt, bevor der richtige ausgeführt wird:
+<code>gti status</code> → <em>run git status? [Y/n]</em>. Enter führt ihn aus.
+<code>[plugins.command-not-found] correct = false</code> schlägt ihn nur vor.
+Gibt es keinen ähnlichen Namen, sagt die Shell, welches Paket zu installieren ist: über den
+Helfer von Debian/Ubuntu, sonst (am Prompt) über <code>dnf</code>,
+<code>pkgfile</code>, <code>apk</code>, <code>cnf</code> von openSUSE oder
+<code>nix-locate</code>, sofern installiert. Dabei werden nur deren lokale Indizes gelesen.</p>
+<p><code>fix</code> führt den letzten fehlgeschlagenen Befehl korrigiert erneut aus: ein vertippter
+Befehl, ein fehlendes <code>sudo</code> bei Paketmanagern und
+<code>systemctl</code>, <code>git push</code> auf einem Branch ohne Upstream,
+<code>git checkout</code> eines Branches, den es nicht gibt. Es fragt vorher
+(<code>-y</code> fragt nicht, <code>-p</code> gibt nur aus), und der Verlauf behält
+den ausgeführten Befehl.</p>
+
+<h3>Umleitungen</h3>
+<table>
+<tr><td><code>&gt; file</code>, <code>&gt;&gt; file</code></td><td>stdout schreiben oder anhängen.</td></tr>
+<tr><td><code>&lt; file</code></td><td>stdin aus einer Datei lesen.</td></tr>
+<tr><td><code>2&gt; file</code>, <code>2&gt;&amp;1</code></td><td>Einen beliebigen Deskriptor umleiten oder duplizieren.</td></tr>
+<tr><td><code>&amp;&gt; file</code>, <code>&amp;&gt;&gt; file</code></td><td>stdout und stderr zusammen schreiben oder anhängen.</td></tr>
+<tr><td><code>&lt;&lt;EOF</code>, <code>&lt;&lt;-EOF</code>, <code>&lt;&lt;&lt; word</code></td><td>Here-Document (<code>-</code> entfernt führende Tabs) und Here-String.</td></tr>
+<tr><td><code>&lt;(cmd)</code>, <code>&gt;(cmd)</code></td><td>Ausgabe oder Eingabe eines Befehls als Dateiname.</td></tr>
+</table>
+
+<h3>Expansionen</h3>
+<table>
+<tr><td><code>$VAR</code>, <code>${VAR}</code></td><td>Eine Variable. Werte ohne Anführungszeichen werden nicht in Wörter zerlegt.</td></tr>
+<tr><td><code>${VAR:-x}</code>, <code>${VAR:=x}</code>, <code>${VAR:+x}</code>, <code>${#VAR}</code></td><td>Standardwert, Standardwert zuweisen, Alternative, Länge.</td></tr>
+<tr><td><code>${VAR#p}</code>, <code>${VAR##p}</code>, <code>${VAR%p}</code>, <code>${VAR%%p}</code></td><td>Den kürzesten oder längsten Treffer eines Musters am Anfang oder am Ende entfernen.</td></tr>
+<tr><td><code>${VAR/a/b}</code>, <code>${VAR//a/b}</code>, <code>${VAR:2:3}</code></td><td>Den ersten oder jeden Treffer ersetzen; ein Teilstring.</td></tr>
+<tr><td><code>a=(1 2 3)</code>, <code>${a[1]}</code>, <code>${a[@]}</code>, <code>${#a[@]}</code></td><td>Arrays.</td></tr>
+<tr><td><code>{a,b}</code>, <code>{1..10}</code></td><td>Klammerexpansion.</td></tr>
+<tr><td><code>$?</code>, <code>$$</code>, <code>$!</code></td><td>Letzter Status, PID der Shell, PID des letzten Hintergrundprozesses.</td></tr>
+<tr><td><code>$1</code>…, <code>$#</code>, <code>"$@"</code></td><td>Argumente eines Skripts oder einer Funktion.</td></tr>
+<tr><td><code>$(command)</code></td><td>Die Ausgabe des Befehls; ohne Anführungszeichen in Wörter zerlegt. NUL-Bytes werden verworfen, da kein Wort eines enthalten kann.</td></tr>
+<tr><td><code>$((1 + 2))</code>, <code>$((10 / 3.0))</code></td><td>Arithmetik: ganze Zahlen, oder Dezimalzahlen, wenn eine der Zahlen einen Punkt hat (<code>printf "%.2f"</code> rundet sie). Im posix-Modus bricht ein Fehler in <code>$((1/0))</code> ein Skript ab, wie in bash; in einer Ganzzahl- oder Array-Zuweisung, einem Here-Document oder einem Here-String schlägt nur der Befehl fehl. Ohne posix-Modus läuft das Skript mit dem nächsten Befehl weiter.</td></tr>
+<tr><td><code>${VAR^^}</code>, <code>${VAR,,}</code>, <code>${VAR~~}</code>, <code>${VAR@P}</code>, <code>${VAR@a}</code></td><td>Großbuchstaben, Kleinbuchstaben, Groß- und Kleinschreibung vertauscht; wie ein Prompt expandiert (<code>\u</code>, <code>\w</code>, <code>\t</code>...); die Attributbuchstaben der Variable (<code>a</code>, <code>A</code>, <code>i</code>, <code>r</code>, <code>x</code>, <code>l</code>, <code>u</code>).</td></tr>
+<tr><td><code>~</code>, <code>~/src</code>, <code>~user</code></td><td>Dein Home-Verzeichnis oder das eines anderen Benutzers, am Anfang eines Wortes.</td></tr>
+<tr><td><code>*.rs</code>, <code>?</code>, <code>[ab]</code></td><td>Globs, sortiert. Am Prompt ist ein Glob ohne Treffer ein Fehler; in Skripten bleibt er wie geschrieben. <code>shopt -s nullglob</code> entfernt ihn, und <code>shopt -s failglob</code> macht ihn überall zu einem Fehler.</td></tr>
+<tr><td><code>*(.)</code>, <code>src/**/*.rs(om[1,5])</code></td><td>Filter am Ende eines Globs, in einer Gruppe kombiniert: <code>.</code> Dateien, <code>/</code> Verzeichnisse, <code>@</code> Links, <code>*</code> ausführbare Dateien; <code>Lk+100</code> größer als 100 KB (<code>L</code> Bytes, <code>Lm</code>, <code>Lg</code>; <code>-</code> kleiner); <code>mh-2</code> in den letzten 2 Stunden geändert (<code>m</code> Tage, <code>ms</code>, <code>mm</code>, <code>mw</code>, <code>mM</code>; <code>+</code> länger her); <code>on</code>, <code>oL</code>, <code>om</code> nach Name, Größe oder neueste zuerst sortiert (<code>O</code> kehrt um); <code>[1,5]</code> die ersten fünf (<code>[-1]</code> das letzte); <code>N</code> nichts, wenn nichts passt, <code>D</code> auch versteckte Namen.</td></tr>
+<tr><td><code>$BASH_SOURCE</code>, <code>$BASH_LINENO</code>, <code>$HZKSH_SUBSHELL</code></td><td>Die laufenden Dateien (die innerste zuerst), die Zeile, aus der jede Funktion aufgerufen wurde, und wie viele Subshells tief der Befehl läuft.</td></tr>
+</table>
+
+<h3>Rechner</h3>
+<p>Eine Zeile, die mit <code>=</code> beginnt, ist eine Rechnung, kein Befehl: <code>= 2^10 / 3</code> gibt <code>341.333333333333</code> aus und kopiert das Ergebnis (wenn das clipboard-Plugin an ist). <code>^</code> ist eine Potenz, und die Division behält die Nachkommastellen; Variablen lassen sich verwenden (<code>= total / 4</code>) und werden nie geändert. Während du die Zeile tippst, erscheint ihr Wert dahinter.</p>
+<p>Er rechnet auch Einheiten um, verschiebt Daten und schreibt Zahlen in anderen Basen:</p>
+<ul>
+  <li><code>= 5 km in mi</code>, <code>= 3 GiB in MB</code>, <code>= 2h30m in min</code>, <code>= 72 F in C</code>. Längen (mm bis mi, ft, inch, nmi), Massen (mg bis t, oz, lb), Daten (B, KB bis TB, KiB bis TiB), Zeit (ms, s, min, h, d, w) und Temperaturen (C, F, K) werden innerhalb ihrer Art umgerechnet; <code>m</code> ist eine Minute, wenn die andere Seite eine Zeit ist.</li>
+  <li><code>= now + 90d</code> und <code>= today + 2w</code> geben Datum und Wochentag aus; <code>= 2027-03-01 - today</code> gibt die Tage dazwischen.</li>
+  <li><code>= 0x1f + 0b101</code> liest hexadezimale, binäre und oktale Zahlen (<code>0o17</code>), und <code>= 255 in hex</code> schreibt sie (<code>bin</code>, <code>oct</code>, <code>dec</code>).</li>
+</ul>
+
+<h3>Skripte für sh oder bash</h3>
+<p>Ein Skript, dessen erste Zeile <code>#!/bin/sh</code> oder <code>#!/bin/bash</code> ist (auch <code>#!/usr/bin/env bash</code>), eine Datei mit so einer Zeile, die mit <code>source</code> ausgeführt wird, und jedes Skript, das mit <code>hzksh --posix</code> oder nach <code>set -o posix</code> läuft, folgen den sh-Regeln: ein <code>$x</code> ohne Anführungszeichen wird an <code>IFS</code> getrennt und seine Platzhalter passen auf Dateien, <code>echo</code> lässt <code>\t</code> wie geschrieben, außer mit <code>-e</code>, und ein Builtin in einer Pipeline (<code>echo 1 | read x</code>) läuft in einer Subshell. Nach den hzksh-Regeln läuft nur das letzte Builtin oder die letzte Funktion einer Pipeline in der Shell selbst, also setzt <code>echo 1 | read x</code> die Variable <code>x</code>; eines davor läuft in einer Subshell, und Ausgaben jeder Größe fließen zwischen ihnen. Am Prompt gelten die Regeln oben. <code>hzksh doctor --script FILE</code> listet die Zeilen eines Skripts auf, die unter den anderen Regeln ein anderes Ergebnis liefern.</p>
+<p><code>hzksh lint FILE...</code> listet diese Zeilen auf, zusammen mit der Schreibweise, bei der beide Regeln dasselbe Ergebnis liefern (<code>"$x"</code> für ein Wort, ein Array für eine Liste, <code>printf</code> statt <code>echo</code> mit Backslashes, eine Umleitung statt einer Pipe in <code>read</code>), und endet mit 1, wenn es welche findet. <code>hzksh fmt FILE</code> gibt das Skript neu eingerückt aus, mit zwei Leerzeichen pro Block und <code>then</code> und <code>do</code> in der Zeile ihres <code>if</code>, <code>while</code> oder <code>for</code>; <code>-w</code> schreibt es zurück, und <code>--check</code> listet die Dateien, die es ändern würde. Kommentare, Leerzeilen, Here-Documents, mehrzeilige Zeichenketten und das Innere von <code>$( )</code> bleiben wie geschrieben, und das Ergebnis muss zu denselben Befehlen geparst werden wie das Original, sonst bleibt die Datei unverändert. <code>hzksh doctor</code> führt beides für <code>~/.hzkshrc</code> aus.</p>
+
+<h3>Kontrollfluss und Funktionen</h3>
+<pre><code>if [ -f Cargo.toml ]; then cargo build; elif [ -f package.json ]; then npm i; else echo none; fi
+
+for file in *.log; do gzip "$file"; done
+while read -r line; do echo "$line"; done &lt; list.txt
+until ping -c1 host &gt;/dev/null; do sleep 1; done
+
+case "$1" in
+  start|run) echo starting ;;
+  *) echo "unknown: $1" ;;
+esac
+
+greet() {
+  local name=${1:-world}
+  echo "hello $name"
+  return 0
+}
+
+(( count += 1 ))
+[[ $file == *.rs &amp;&amp; -f $file ]] &amp;&amp; echo rust   # patterns, no word splitting
+{ echo a; echo b; } &gt; both.txt     # group
+(cd /tmp &amp;&amp; ls)                     # subshell
+[ -o errexit ] || set -e            # is a set option on?
+set -Eeuo pipefail                  # strict mode; -E: the ERR trap reaches functions
+set -a; . ./.env; set +a            # export everything the file assigns
+f() { local -; set -u; ...; }       # the set options come back when f returns</code></pre>
+<p><kbd>Ctrl+C</kbd> beendet eine laufende Schleife. Eine Zeile mit einem offenen Block oder
+Anführungszeichen fragt nach der nächsten Zeile. Innerhalb von <code>if</code>, <code>for</code>,
+<code>while</code>, <code>case</code> oder <code>{</code> beginnt die nächste Zeile
+eingerückt, und eine Zeile, die mit <code>fi</code>, <code>done</code>,
+<code>else</code> oder <code>}</code> beginnt, rückt beim Drücken von Enter eine Ebene zurück. Eine Verschachtelung, die tiefer ist als in jedem echten Skript (128 ineinander
+liegende Befehle, 100 Ebenen <code>eval</code>, <code>source</code> oder
+<code>$(...)</code>, 1000 Operatoren in einem <code>$(( ))</code>), ist ein Fehler
+mit Meldung, nie ein Absturz.</p>
+
+<h3 id="ask">Fragen in Skripten</h3>
+<pre><code>name=$(ask 'Your name?' -d guest)       # Enter alone gives guest
+token=$(ask 'Token:' --secret)          # what is typed does not show
+confirm 'Delete the build?' &amp;&amp; rm -r build
+branch=$(git branch --format='%(refname:short)' | choose)
+spin 'Downloading' -- curl -sO https://example.com/big.iso</code></pre>
+<p>Die Fragen werden in den Farben des Themes auf stderr geschrieben, sodass
+<code>$( )</code> nur die Antwort aufnimmt. <code>confirm</code> endet mit 0 für
+Ja und mit 1 für alles andere. <code>choose</code> nimmt seine Einträge aus den
+Argumenten oder eine Zeile der Eingabe pro Eintrag und öffnet den Picker; Esc endet mit 1.
+<code>spin</code> dreht einen Spinner neben der Beschriftung, bis der Befehl endet,
+und zeigt dann einen Haken oder ein Kreuz; was der Befehl ausgegeben hat, erscheint nur,
+wenn er fehlschlägt, und <code>spin</code> gibt seinen Status zurück. Anderswohin
+geschickte Ausgabe, wie in <code>x=$(spin ...)</code>, geht weiterhin dorthin. Mit
+<code>[ui] motion = false</code> erscheint nur die letzte Zeile.</p>
+<p>Ohne Terminal (Pipe, cron, CI) wartet nichts auf eine Taste:
+<code>ask</code> gibt seinen <code>-d</code>-Standardwert aus oder endet mit 2, wenn es
+keinen gibt, <code>confirm</code> antwortet mit Nein, <code>choose</code> gibt den ersten
+Eintrag aus und <code>spin</code> führt nur den Befehl aus.
+<code>command choose</code> führt stattdessen ein Programm gleichen Namens aus.</p>
+
+<h3>Jobs</h3>
+<p>Beende einen Befehl mit <code>&amp;</code>, um ihn im Hintergrund auszuführen. <kbd>Ctrl+Z</kbd>
+hält den Vordergrundjob an; beim ersten Mal sagt eine Zeile, wie du ihn zurückholst.
+<code>jobs</code> listet die Jobs mit dem Ordner, in dem jeder gestartet wurde, und wie lange er
+schon läuft, und <code>fg</code> und <code>bg</code> setzen einen fort (<code>fg %2</code>).
+Ohne Nummer und bei mehreren Jobs zur Auswahl öffnen sie eine Liste, die neuesten
+zuerst. Ein beendeter Hintergrundjob erscheint beim nächsten Prompt mit seinem
+Exit-Status und seiner Dauer: <code>[1]  done  make  ~/proj  exit 0 after
+3m10s</code>.</p>
+
+<h2 id="editing-the-line">Die Zeile bearbeiten</h2>
+<ul>
+  <li>Die Standardtasten sind die von emacs: <kbd>Ctrl+A</kbd>/<kbd>Ctrl+E</kbd>
+  Zeilenanfang und -ende, <kbd>Ctrl+W</kbd> löscht das Wort zurück bis zum Leerzeichen
+  (einen ganzen Pfad auf einmal), <kbd>Alt+Backspace</kbd> einen Teil eines Pfads
+  (<code>~/src/app</code> wird zu <code>~/src/</code>), <kbd>Ctrl+U</kbd> löscht
+  bis zum Zeilenanfang. <code>hzksh keys</code> listet jede Taste auf, die etwas tut:
+  die der Shell, die der Plugins und die, die du mit <code>bind</code> belegst. Mit <code>[editor] mode = "vi"</code> bekommst du vi-Tasten. Das Zeichen im Prompt
+  zeigt dann den Modus: <code>❯</code> Einfügen, <code>❮</code> Normal,
+  <code>V</code> Visuell.</li>
+  <li>Der graue Vorschlag stammt aus dem Verlauf: zuerst das, was du gewöhnlich
+  direkt nach dem letzten Befehl ausführst (in diesem Verzeichnis vor anderen), dann der
+  letzte Befehl hier, dann der letzte überhaupt. <kbd>→</kbd> oder <kbd>End</kbd>
+  übernimmt ihn, ebenso <kbd>Ctrl+E</kbd> und <kbd>Ctrl+F</kbd>.</li>
+  <li><kbd>Tab</kbd> öffnet das Vervollständigungsmenü, <kbd>Shift+Tab</kbd> geht
+  zurück. Mit einer Nerd Font hat jeder Kandidat ein Symbol für seine Art: Programm,
+  Builtin, Alias, Funktion, Plugin-Befehl, Variable, git-Branch, Tag oder
+  Remote, Host, Prozess, <code>package.json</code>-Skript, make-Ziel und
+  bei Pfaden den Dateityp. Vervollständigt werden Befehle, Pfade, <code>$VARS</code> und die Argumente von
+  git, docker/podman/nerdctl, npm/bun/pnpm/yarn (mit den
+  <code>package.json</code>-Skripten), npx/bunx/pnpx/<code>pnpm dlx</code>
+  (die Programme in <code>node_modules/.bin</code>), <code>journalctl</code>
+  (Units, Prioritäten, Zeiten),
+  cargo (Crates nach <code>-p</code>, Ziele nach <code>--bin</code> und
+  <code>--example</code>), make-Ziele, ssh/scp/rsync-Hosts aus
+  <code>~/.ssh/config</code> und <code>known_hosts</code>, <code>kill</code>
+  mit deinen Prozessen, <code>systemctl</code>-Units und <code>kubectl</code>-Ressourcen
+  des aktuellen Kontexts, <code>gh</code> und <code>helm</code>
+  (beim Programm selbst erfragt), die Pakete von <code>apt</code>,
+  <code>dnf</code>, <code>pacman</code> und <code>apk</code> (verfügbare
+  zum Installieren, installierte zum Entfernen), <code>rustup</code>-Toolchains,
+  -Komponenten und -Ziele sowie <code>terraform</code>-Befehle, -Workspaces und
+  -Ressourcen. Jeder andere Befehl nutzt das Vervollständigungsskript, das sein Paket
+  für bash in <code>/usr/share/bash-completion/completions</code> installiert hat
+  (bash führt es aus, nur wenn du diesen Befehl vervollständigst); ohne eines bekommt er
+  seine Optionen und Unterbefehle aus seiner Manpage oder aus <code>--help</code>,
+  wenn es ein installiertes Programm ist (nie ein Skript des Projekts). Diese Liste
+  wird in <code>~/.cache/hzksh/help</code> zwischengespeichert, bis sich das Programm ändert.
+  Optionen, deren Hilfe ihre Werte auflistet, werden auch mit diesen vervollständigt:
+  <code>grep --color=</code><kbd>Tab</kbd> bietet <code>never</code>,
+  <code>always</code> und <code>auto</code> an.</li>
+  <li><code>task</code> und <code>just</code> vervollständigen die Aufgaben des
+  Taskfile oder justfile des Projekts, jede mit ihrer Beschreibung.
+  <code>scp</code> und <code>rsync</code> vervollständigen Pfade auf dem anderen Rechner:
+  <code>scp pi:/var/lo</code><kbd>Tab</kbd> fragt <code>pi</code> über ssh
+  (nie nach einem Passwort) und behält die Antwort 30 Sekunden lang.</li>
+  <li>Das Menü lernt: die Argumente erfolgreicher Befehle werden gezählt,
+  und die am häufigsten benutzten kommen zuerst (gespeichert in
+  <code>~/.local/share/hzksh/completion-use</code>).</li>
+  <li>Ein Befehl, der über <code>sudo</code>, <code>doas</code>,
+  <code>env</code>, <code>nohup</code>, <code>time</code>, <code>nice</code>,
+  <code>ionice</code>, <code>timeout</code>, <code>watch</code>,
+  <code>xargs</code>, <code>command</code>, <code>exec</code>,
+  <code>stdbuf</code>, <code>chrt</code>, <code>taskset</code>,
+  <code>strace</code> oder <code>with NAME --</code> läuft, wird wie gewohnt vervollständigt:
+  <code>timeout 5 cargo b</code><kbd>Tab</kbd> bietet die Unterbefehle von cargo an.
+  Listen, die bei einem Programm erfragt werden (Container, Units, Ressourcen), werden
+  10 Sekunden lang wiederverwendet.</li>
+  <li><code>complete</code> gibt jedem Befehl einfache Vervollständigungen ohne
+  Plugin: <code>complete -W 'start stop status' svc</code> bietet diese Wörter
+  nach <code>svc</code> an, <code>complete -d goto</code> Verzeichnisse und
+  <code>complete -f open</code> Dateien. Sie haben Vorrang vor den Vervollständigungen eines Plugins.
+  <code>complete -F _svc svc</code> ruft stattdessen eine Shell-Funktion auf, mit
+  <code>COMP_WORDS</code>, <code>COMP_CWORD</code>, <code>COMP_LINE</code>,
+  <code>COMP_POINT</code> und dem Befehl, dem aktuellen und dem vorherigen Wort als
+  <code>$1</code> <code>$2</code> <code>$3</code>, und bietet an, was sie in
+  <code>COMPREPLY</code> schreibt. Sie läuft in einer Kopie der Shell, höchstens 300 ms:
+  was sie ändert oder ausgibt, wird verworfen.
+  <code>complete -p</code> listet sie auf, <code>complete -r svc</code> entfernt
+  eine.</li>
+  <li><kbd>Alt+E</kbd> öffnet die Zeile in <code>$VISUAL</code> oder
+  <code>$EDITOR</code> (<code>vi</code>, wenn keines gesetzt ist); der bearbeitete Text
+  kommt an den Prompt zurück.</li>
+  <li><kbd>Alt+.</kbd> tippt das letzte Argument des vorherigen Befehls; drücke es
+  erneut, um es gegen das des Befehls davor zu tauschen. <kbd>Ctrl+Z</kbd>
+  macht rückgängig und <kbd>Alt+_</kbd> stellt wieder her; ist die Zeile leer, holt <kbd>Ctrl+Z</kbd>
+  den angehaltenen Job zurück. <kbd>Alt+Enter</kbd> beginnt eine neue Zeile,
+  ohne den Befehl auszuführen, eingerückt innerhalb eines offenen <code>if</code>,
+  <code>for</code>, <code>case</code> oder <code>{</code>. Eine mehrzeilige Eingabe,
+  getippt oder eingefügt, sagt, wie viele Zeilen Enter ausführen wird; eingefügte Zeilen
+  laufen nie vor Enter.</li>
+  <li>Steht der Cursor auf einer Klammer, werden sie und die schließende (oder öffnende)
+  unterstrichen, Anführungszeichen ausgenommen. Ein noch offenes Anführungszeichen, <code>$(</code>, <code>${</code>,
+  <code>(</code> oder <code>{</code> wird in der Fehlerfarbe gezeichnet, bis
+  es geschlossen ist.</li>
+  <li>Klammern und Anführungszeichen werden paarweise getippt (das Plugin <code>autopair</code>):
+  <code>(</code> tippt auch <code>)</code> hinter den Cursor, ein
+  <code>)</code> darüber geht daran vorbei, und <kbd>Backspace</kbd> in einem leeren
+  Paar löscht beide. Vor einem Wort, nach einem Backslash oder für ein
+  Anführungszeichen direkt nach einem Buchstaben (<code>don't</code>) wird kein Paar eingefügt. Eingefügter Text wird nie
+  geändert. <code>[plugins.autopair] pairs = "()[]{}"</code> legt die Paare fest.</li>
+</ul>
+
+<h3>Tasten, die Plugins hinzufügen</h3>
+{{keys_table}}
+
+<h3>Eigene Tasten und Abkürzungen</h3>
+<pre><code>bind ctrl-g 'lazygit'           # run a command
+bind alt-v --edit 'code -w'     # open the line in another editor
+bind -e ctrl-g                  # remove
+abbr gco 'git checkout'         # "gco " becomes "git checkout "
+abbr gcm='git commit -m "%"'    # the cursor lands where the % was
+abbr -g L='| less'              # global: "cat log L " anywhere in the line
+abbr -e gco
+bind; abbr                      # list (plugin ones say which plugin)</code></pre>
+<p>Eine Abkürzung wird dort expandiert, wo ein Befehl beginnt: am Anfang, nach
+<code>|</code>, <code>&amp;&amp;</code>, <code>;</code> und nach
+<code>sudo</code>, <code>doas</code>, <code>command</code>,
+<code>time</code>, <code>nice</code>, <code>nohup</code> oder
+<code>env</code>. Eine globale wird überall expandiert. Ein <code>%</code>, auf das
+kein Buchstabe folgt, markiert den Cursor, sodass <code>printf %s</code> und
+<code>date +%F</code> bleiben, wie sie sind.</p>
+<p>Tastennamen sind Modifikatoren (<code>ctrl</code>, <code>alt</code>,
+<code>shift</code>), mit <code>-</code> an eine Taste gefügt: ein Buchstabe,
+<code>space</code>, <code>minus</code>, <code>left</code>…<code>down</code>,
+<code>home</code>, <code>end</code>, <code>enter</code>, <code>tab</code>,
+<code>esc</code>, <code>backspace</code>, <code>delete</code> oder
+<code>f1</code>…<code>f12</code>.</p>
+
+<h3>Die Palette</h3>
+<p>Alt+P öffnet eine Liste mit allem, was die Shell kann, durchsuchbar beim Tippen:
+ihre Tasten, die Builtins, die <code>hzksh</code>-Befehle, die Plugins zum Ein- oder
+Ausschalten, die Themes und die Prompt-Designs. Ctrl+K, Ctrl+O und Ctrl+S zeigen
+nur Tasten, Befehle oder Einstellungen. Wählst du eine Taste, wird sie ausgeführt, und es steht dabei,
+welche Taste es ist, damit du sie beim nächsten Mal drücken kannst. Alles andere kommt in die Zeile, damit du
+es lesen und mit Enter ausführen kannst.</p>
+
+<h3>Was eine Zeile tut</h3>
+<p><code>explain</code> geht eine Befehlszeile Teil für Teil durch: jede
+Option mit ihrer Beschreibung aus der installierten Manpage oder
+<code>--help</code> (<code>-xzf</code> gelesen als <code>-x -z -f</code>, die Optionen
+eines Unterbefehls aus dessen eigener Seite, wie <code>git-push</code>), was Pipes und
+Umleitungen tun und warum die Shell vor dem Ausführen nachfragen würde. Nichts wird
+aus dem Netz geholt. Alt+W zeigt die einzeilige Zusammenfassung des Befehls
+unter dem Cursor.</p>
+<pre><code>explain tar -xzf a.tgz -C /tmp
+explain 'grep -rn TODO . 2&gt;/dev/null | sort -u &gt; todo.txt'</code></pre>
+
+<h3 id="recent">Hier benutzte Dateien</h3>
+<p><code>recent</code> listet die Dateien, die kürzlich in diesem Ordner ausgeführte
+Befehle genannt haben (<code>vim src/main.rs</code>, <code>cat .env</code>) und die
+noch existieren, die neuesten zuerst, mit dem Anfang jeder Datei neben der Liste und dem
+Befehl, der sie zuletzt benutzt hat. Enter öffnet die Datei in <code>$VISUAL</code> oder
+<code>$EDITOR</code>. Am Prompt öffnet Alt+R dieselbe Liste und setzt die
+gewählte Datei in die Zeile, bei Bedarf in Anführungszeichen.</p>
+
+<h3>Snippets</h3>
+<p>Ein Snippet ist ein gespeicherter Befehl mit Lücken. Alt+S listet sie auf; das
+gewählte kommt in die Zeile, mit der ersten Lücke ausgewählt, sodass dein Getipptes
+den Standardwert der Lücke ersetzt. Tab geht zur nächsten Lücke und nach der letzten
+ans Ende des Snippets. Sobald du den Text um die Lücken herum änderst,
+vervollständigt Tab wieder.</p>
+<pre><code>snip add drun 'docker run --rm -it &#123;&#123;image}} &#123;&#123;cmd:bash}}'
+snip add klogs 'kubectl -n &#123;&#123;ns:default}} logs -f &#123;&#123;pod}}'
+snip list                       # the project's too, marked
+snip rm klogs</code></pre>
+<p>Sie liegen in <code>~/.config/hzksh/snippets.toml</code>, die du
+auch von Hand bearbeiten kannst. Ein Projekt fügt eigene unter <code>[snippets]</code>
+in seiner <code>.hzksh.toml</code> hinzu; bei gleichem Namen gewinnt das des Projekts.</p>
+
+<h3>Beispiele für Befehle</h3>
+<p><code>cheat tar</code> zeigt praktische Beispiele für <code>tar</code> in einem
+Picker: etwa hundert gängige Befehle (<code>find</code>,
+<code>git</code>, <code>docker</code>, <code>rsync</code>,
+<code>ffmpeg</code>...) sind in der Shell enthalten, in deiner Sprache beschrieben, und
+funktionieren offline. Deine Snippets mit demselben Befehl kommen auch dazu. Enter setzt
+das Beispiel in die nächste Zeile, damit du es vor dem Ausführen bearbeiten kannst. <code>cheat
+docker</code> zeigt auch <code>docker compose</code>; <code>cheat</code>
+allein durchsucht alle Beispiele. In einer Pipe gibt <code>cheat tar</code> sie als
+<code>example  # description</code> aus und <code>cheat</code> die Namen der
+Befehle.</p>
+<p>Deine eigenen Beispiele gehören nach <code>~/.config/hzksh/cheats/</code>: eine Datei,
+benannt nach dem Befehl, ein Beispiel pro Zeile, dann ein Tab oder <code> # </code> und
+was es tut. Zeilen wie <code># helm</code> legen das Folgende unter einem anderen
+Befehl ab, sodass eine Datei viele enthalten kann. Sie kommen vor den eingebauten
+und sind als deine markiert. Mit einer Option (<code>cheat -l</code>) läuft stattdessen ein installiertes
+Programm <code>cheat</code>.</p>
+<pre><code># ~/.config/hzksh/cheats/kubectl
+kubectl get pods -o wide  # pods with their node and address
+kubectl rollout restart deploy/web  # restart a deployment</code></pre>
+
+<h2 id="history">Verlauf</h2>
+<p>Der Verlauf liegt in SQLite unter <code>~/.local/share/hzksh/history.db</code>,
+mit Verzeichnis, Exit-Status und Dauer jedes Befehls.</p>
+<ul>
+  <li><kbd>↑</kbd>/<kbd>↓</kbd> gehen durch die Befehle, die das Getippte enthalten.</li>
+  <li><kbd>Ctrl+R</kbd> durchsucht den Verlauf, <kbd>Ctrl+T</kbd> fügt Dateien ein
+  (in einem Repository folgen sie der <code>.gitignore</code>) und <kbd>Alt+C</kbd>
+  wechselt in ein Verzeichnis, zuerst die, die <code>z</code> kennt. Ist
+  <code>fzf</code> installiert, nutzen sie es; ohne fzf zeigt die Shell eine eigene
+  Liste unter dem Prompt, in den Farben des Themes. Tippe zum Filtern (jedes Wort muss
+  passen, ein Großbuchstabe macht es exakt), <kbd>↑</kbd>/<kbd>↓</kbd> zum
+  Bewegen, <kbd>Enter</kbd> zum Wählen, <kbd>Esc</kbd> zum Schließen. Im Verlauf
+  behält <kbd>Ctrl+D</kbd> die in diesem Verzeichnis ausgeführten Befehle,
+  <kbd>Ctrl+S</kbd> die aus dieser Sitzung und <kbd>Ctrl+O</kbd> die
+  erfolgreichen; <kbd>Shift+Del</kbd> vergisst den ausgewählten Befehl (jede
+  Ausführung davon); jede Zeile zeigt, vor wie langer Zeit er lief, wie lange er dauerte und
+  seinen Exit-Code, wenn er fehlschlug. Bei Dateien und Verzeichnissen steht auf einem breiten Terminal
+  ihr Anfang neben der Liste, und <kbd>Tab</kbd> markiert mehrere Dateien.
+  <code>[plugins.fzf] native = true</code> nutzt diese Liste auch mit
+  <code>fzf</code>.</li>
+  <li><kbd>Ctrl+G</kbd> wechselt zwischen allen Befehlen und denen aus dem
+  aktuellen Verzeichnis. Der Prompt zeigt <code>local</code>, solange der Verzeichnisverlauf
+  an ist.</li>
+  <li><code>history [n]</code> gibt die letzten <var>n</var> Befehle aus, jeden mit
+  seiner Nummer, dem Startzeitpunkt, der Dauer und dem Exit-Code, wenn er
+  fehlschlug. <code>-t '%H:%M'</code> ändert die Schreibweise der Zeit
+  (<code>-t ''</code> lässt sie weg). <code>history -d N</code> löscht den Eintrag
+  <var>N</var> (die anderen Nummern bleiben), <code>history -c</code> löscht
+  alles.</li>
+</ul>
+<p>Eine Zeile mit einem Geheimnis wird nicht gespeichert: <code>TOKEN=</code>, <code>PASSWORD=</code>
+und Ähnliches, AWS- und GitHub-Schlüssel, <code>Authorization:</code>-Header und
+<code>--password</code>. <code>[history] ignore</code> fügt eigene reguläre
+Ausdrücke hinzu; eine Zeile, die mit einem Leerzeichen beginnt, wird auch nie gespeichert.</p>
+<p>Jeder Tab sieht seine eigenen Befehle und die von vor seinem Öffnen, bis er
+geschlossen wird. <code>[history] share = true</code> zeigt die Befehle jedes Tabs sofort
+in den anderen.</p>
+<p>Ein <code>!</code> außerhalb von Anführungszeichen verwendet frühere Befehle wieder. Die expandierte Zeile
+wird vor dem Ausführen ausgegeben, und sie ist das, was der Verlauf behält:</p>
+<pre><code>sudo !!       # the last command again, with sudo
+cd !$         # the last word of the last command
+!git          # the last command starting with "git"
+!?build?      # the last command containing "build"
+!42  !-2      # entry 42 of fc -l, the one before the last
+echo !!:1     # one word of an event; also :$, :^ and :*</code></pre>
+
+<h2 id="jumping-around-with-z">Mit <code>z</code> herumspringen</h2>
+<p>Jedes <code>cd</code> wird aufgezeichnet. <code>z</code> geht zu dem häufigsten und
+zuletzt benutzten Verzeichnis, das zu ein paar Buchstaben passt:</p>
+<pre><code>z hz          # ~/projects/hzksh
+z proj src    # a path with "proj" then "src"; the last term matches the last part
+z -l rust     # list matches with their scores
+z -e hz       # print the best match, stay here
+z -x          # forget the current directory
+z -c src      # only directories below the current one
+z -           # back to the previous directory
+z some/dir    # a path that exists is just cd'd to</code></pre>
+<p><kbd>Alt+←</kbd> und <kbd>Alt+→</kbd> gehen durch die besuchten Verzeichnisse zurück und vor,
+und <kbd>Alt+↑</kbd> geht zum übergeordneten Verzeichnis.</p>
+<p>Am Prompt wechselt ein allein getipptes Verzeichnis dorthin (<code>shopt -u
+autocd</code> schaltet das ab). In einem Skript oder mit <code>-c</code> ist es ein Fehler mit
+Status 126, wie in bash, außer das Skript führt <code>shopt -s autocd</code> aus.
+<code>...</code> geht zwei Ebenen hoch, <code>....</code> drei, und
+<code>-</code> zurück zum vorherigen Verzeichnis. <code>take dir</code> legt ein
+Verzeichnis an und wechselt hinein; <code>take URL.git</code> klont ein Repository hinein,
+und <code>take URL.tar.gz</code> (oder <code>.zip</code>) lädt ein Archiv herunter und
+entpackt es dort. Am Prompt bietet <code>cd</code> zu einem Verzeichnis, das es nicht
+gibt, das naheliegende an (<code>cd /usr/shrae</code> → <code>/usr/share? [Y/n]</code>),
+oder, wenn es keines gibt, das beste Verzeichnis, das <code>z</code> unter diesem Namen kennt
+(<code>cd hzksh</code> von überall → <code>~/projects/hzksh? [Y/n]</code>).
+<code>cd notes.txt</code> geht in das Verzeichnis, in dem die Datei liegt (am Prompt;
+ein Skript bekommt den Fehler).
+In <code>config.toml</code> listet <code>[cd] list = true</code> jedes Verzeichnis auf,
+das du betrittst (höchstens <code>list_lines</code> Zeilen), und <code>restore = true</code>
+öffnet neue Shells im zuletzt benutzten Verzeichnis.
+<code>[session] restore = true</code> geht weiter: ein neues Terminal öffnet sich dort, wo
+das letzte war, mit seinem <code>pushd</code>-Stapel (Ordner, die weg sind, werden
+ausgelassen). Jeder Windows-Terminal-Tab, jedes tmux-Pane oder kitty-Fenster behält seinen eigenen
+Ort, anhand der ID, die das Terminal ihm gibt (<code>WT_SESSION</code>,
+<code>TMUX_PANE</code>, <code>KITTY_WINDOW_ID</code>); ohne eine solche oder bei einem
+zum ersten Mal gesehenen Tab ist es der Ort des letzten Terminals. Nur eine Shell,
+die in deinem Home-Verzeichnis startet, wechselt, sodass ein Split, der in einem Ordner öffnet,
+dort bleibt. Die Orte liegen unter
+<code>~/.local/state/hzksh/session</code>, nur für dich lesbar. Standardmäßig ist das
+aus.</p>
+
+<h2 id="marks">Marken</h2>
+<p>Eine Marke ist ein Name für ein Verzeichnis, in das du oft zurückgehst.</p>
+<pre><code>mark api                       # this directory is now @api
+mark                           # named after the directory
+cd @api                        # from anywhere
+cd @api/src/routes             # inside it
+marks                          # list them; a directory that is gone says so
+unmark api</code></pre>
+<p>Tab nach <code>cd @</code> bietet die Marken mit ihren Verzeichnissen an.
+Ein Verzeichnis, das im aktuellen wirklich <code>@api</code> heißt, hat weiterhin Vorrang.
+Marken liegen in <code>~/.local/share/hzksh/marks.toml</code>. Um ein
+Verzeichnis beim Betreten aufzulisten, setze <code>list = true</code> unter
+<code>[cd]</code>.</p>
+<p>In einem Terminal zeigt <code>marks</code> die Namen und den Hinweis
+<code>(missing)</code> in den Farben des Themes. <code>dirs</code>,
+<code>pushd</code> und <code>popd</code> heben das aktuelle Verzeichnis hervor,
+und <code>dirs -v</code> dimmt die Nummern. In einer Pipe oder Datei oder mit
+gesetztem <code>NO_COLOR</code> ist die Ausgabe schlicht.</p>
+
+<h3 id="scratch">Notizordner und nach oben gehen</h3>
+<pre><code>scratch                        # a new empty folder, and you are in it
+scratch list                   # the ones there are, newest first
+scratch keep                   # worth keeping: moved to ~/scratch/&lt;name&gt;
+scratch keep ~/projects/demo   # or to a place of your choosing
+up                             # one folder up
+up 3                           # three up
+up src                         # up to the nearest folder above named src</code></pre>
+<p><code>scratch</code> legt <code>~/.cache/hzksh/scratch/2026-12-26-1</code> an
+(das Datum und die nächste Nummer des Tages; <code>$XDG_CACHE_HOME</code>, wenn
+gesetzt) und wechselt hinein. <code>scratch list</code> zeigt jeden mit Größe und letzter
+Änderung; in einem Terminal wechselt Enter in einen davon. <code>scratch keep</code>,
+aus einem heraus (oder aus einem Ordner darin) ausgeführt, verschiebt ihn dorthin, wo er bleibt,
+und du bleibst darin. Die seit 7 Tagen unberührten erscheinen in <code>hzksh clean</code>,
+unabhängig von ihrer Größe. Tab nach <code>up</code> bietet die Namen der
+Ordner darüber an, die nächsten zuerst.</p>
+
+<h2 id="builtins">Builtins</h2>
+<p>{{builtins}}</p>
+<p>Die <a href="reference.html">Builtin-Referenz</a> enthält zu jedem den Aufruf, was es tut und ein Beispiel; <code>help name</code> gibt am Prompt dasselbe aus.</p>
+<p>Plugins fügen weitere hinzu, etwa <code>z</code>, <code>extract</code>,
+<code>history</code> und <code>nvm</code>. <code>type name</code> sagt, was ein
+Name ausführt, und <code>declare -f name</code> gibt die Definition einer Funktion aus.
+In einem Terminal färben <code>type</code>, <code>declare -f</code> und <code>alias</code>
+den Rumpf einer Funktion und den Wert eines Alias wie die Befehlszeile (ein Alias
+mit einem <code>'</code> darin bleibt schlicht). In einer Pipe oder Datei oder mit
+<code>NO_COLOR</code> ist die Ausgabe schlicht, sodass
+<code>declare -f name > file</code> wieder eingelesen werden kann.
+<code>explain</code> und <code>snip list</code> folgen derselben Regel: die Zeile
+und die Vorlagen farbig, die Bedeutungen und <code>(.hzksh.toml)</code>
+ausgegraut.</p>
+<h3>PATH und Variablen</h3>
+<pre><code>path add ~/bin ~/.cargo/bin   # to the front; one already there moves, never twice
+path add -a /opt/tools/bin    # to the end
+path rm ~/old/bin
+path list                     # marks (missing) and (again)
+path clean                    # drops missing and repeated directories
+vared PATH                    # edit a value in the line editor
+envs                          # the exported variables in a list, secrets masked
+env diff                      # exported variables added (+), changed (~), removed (-) since the shell started</code></pre>
+<p>Weil <code>path add</code> nie ein Verzeichnis doppelt einträgt, lässt das Neuladen von
+<code>~/.hzkshrc</code> den <code>$PATH</code> wie er war. Ein geändertes
+<code>*PATH</code> in <code>env diff</code> zeigt nur die hinzugefügten und entfernten
+Verzeichnisse. In einem Terminal nutzen beide die Farben des Themes: <code>path list</code> markiert
+fehlende und leere Einträge als Fehler und graut Wiederholungen aus, und <code>env diff</code>
+unterscheidet Hinzugefügtes, Geändertes und Entferntes. In einer Pipe oder Datei oder mit
+<code>NO_COLOR</code> ist die Ausgabe schlicht.</p>
+<p><code>envs</code> zeigt jede exportierte Variable mit ihrem Wert daneben
+und rechts den ganzen Wert (bei <code>PATH</code> ein Ordner pro Zeile).
+Werte, die nach Geheimnissen aussehen, nach denselben Mustern, die eine Zeile aus
+dem Verlauf heraushalten (<code>*_TOKEN</code>, <code>*_PASSWORD</code>, <code>ghp_…</code>,
+<code>AKIA…</code>), erscheinen als <code>••••••</code>. Enter bearbeitet die Variable mit
+<code>vared</code>, Alt+C kopiert ihren echten Wert und Del entfernt sie.
+<code>envs | grep AWS</code> gibt die Liste aus, genauso maskiert.</p>
+<p>Die üblichen Shell-Variablen sind gesetzt: <code>$RANDOM</code> und
+<code>$SRANDOM</code>, <code>$SECONDS</code>, <code>$PPID</code>,
+<code>$LINENO</code>, <code>$EPOCHSECONDS</code>, <code>$UID</code>,
+<code>$HOSTNAME</code>, <code>$HOSTTYPE</code>, <code>$OSTYPE</code>,
+<code>$COLUMNS</code> und <code>$LINES</code>. <code>$BASHPID</code> ist der
+Prozess, der den Befehl ausführt; in einer Subshell unterscheidet er sich von <code>$$</code>.</p>
+
+<p>Tab kennt noch ein paar Ecken mehr: <code>chmod &lt;Tab&gt;</code> bietet die
+üblichen Modi an (<code>+x</code>, <code>644</code>, <code>755</code>…), jeweils mit dem, was
+er tut; kurze Optionen, die ein Vervollständigungsskript ohne Text auflistet (<code>tar -c -t
+-x</code>), bekommen ihre Beschreibung aus der Manpage oder <code>--help</code>; und
+nach <code>=</code> bietet eine Option ihre Werte an (<code>ls --color=</code> ergibt
+<code>always</code>, <code>auto</code>, <code>never</code>). Passt nichts,
+sagt das Menü es in deiner Sprache.</p>
+
+<h2 id="repeat-retry-time-record">Wiederholen, erneut versuchen, messen, aufzeichnen</h2>
+<p>Jeder dieser Befehle nimmt als Rest der Zeile einen Befehl oder eine Zeichenkette in Anführungszeichen mit Shell-Code
+für Pipes: <code>every 2s 'ps aux | grep node'</code>. Ctrl+C beendet sie.</p>
+<ul>
+  <li><code>every 2s df -h</code> führt den Befehl alle zwei Sekunden auf einem geleerten
+  Bildschirm aus und zeigt die seit dem letzten Lauf geänderten Zeilen invertiert.
+  <code>-n 5</code> hört nach fünf Läufen auf. Zeiten: <code>500ms</code>,
+  <code>2s</code>, <code>1m</code> oder eine reine Zahl von Sekunden.</li>
+  <li><code>retry curl -f https://api.example/health</code> führt ihn aus, bis er klappt,
+  höchstens fünfmal, mit 1s Wartezeit, dann 2s, 4s… bis zu einer Minute. <code>-n 10</code>
+  und <code>-d 500ms</code> ändern beides. Der Status ist der des letzten Laufs.</li>
+  <li><code>bench cargo check</code> führt ihn zehnmal aus, verwirft die Ausgabe
+  und gibt Mittelwert, Abweichung, Minimum und Maximum aus. <code>-n 50</code> Läufe,
+  <code>-w 2</code> Aufwärmläufe, die nicht zählen.</li>
+  <li><code>hzksh record</code> öffnet eine Shell, deren Bildschirm in
+  <code>hzksh-DATE.cast</code> (oder der genannten Datei) gespeichert wird, bis du <code>exit</code> eingibst.
+  Es ist das Format asciicast v2, das Terminal-Player abspielen.</li>
+</ul>
+
+<h2 id="present">Den Bildschirm teilen</h2>
+<p><code>present</code> (oder <code>hzksh present</code>) schaltet vor einer Demo oder einem Gespräch
+den Präsentationsmodus ein:</p>
+<ul>
+  <li>Der Prompt zeigt nur den letzten Ordner (<code>…/app</code>), nie den Benutzer,
+  den Host oder den Anfang des Pfads, und der Fenstertitel ebenso.</li>
+  <li>Vorschläge aus dem Verlauf hören auf, sodass beim Tippen nichts früher Ausgeführtes erscheint.</li>
+  <li><code>env</code> und <code>export -p</code> maskieren Werte, die nach
+  Geheimnissen aussehen (Tokens, Passwörter, Schlüssel), mit <code>••••••</code>, wie es
+  <code>envs</code> immer tut.</li>
+  <li>Die ausgeführten Zeilen werden nicht in der Verlaufsdatei gespeichert.</li>
+</ul>
+<p>Ein kleines <code>● present</code> am Anfang des Prompts zeigt, dass er an ist;
+<code>present off</code> beendet ihn. Außerhalb von hzksh ausgeführt, öffnet <code>hzksh present</code>
+eine Shell, die in diesem Modus startet. Damit er während
+<code>hzksh record</code> von selbst an ist:</p>
+<pre><code>[present]
+auto = true</code></pre>
+
+<h2 id="questions-before-accidents">Fragen vor Unfällen</h2>
+<p>Am Prompt fragt eine Zeile, die nach einem Unfall aussieht, erst nach, und nur
+<code>y</code> führt sie aus:</p>
+<ul>
+  <li><code>rm -rf</code> auf <code>/</code>, <code>~</code>, <code>$HOME</code>,
+  <code>.</code>, <code>..</code> oder <code>*</code> im Home-Verzeichnis oder in
+  <code>/</code>.</li>
+  <li><code>git push --force</code> (oder <code>-f</code> oder ein <code>+ref</code>)
+  auf <code>main</code> oder <code>master</code>. <code>--force-with-lease</code>
+  fragt nicht.</li>
+  <li><code>kubectl</code>- und <code>helm</code>-Befehle, die etwas ändern,
+  und <code>terraform apply</code>/<code>destroy</code>, wenn der Kontext oder
+  Workspace <code>prod</code> im Namen hat. Die Segmente <code>kube</code> und
+  <code>terraform</code> werden dort rot.</li>
+  <li>Eine Zeile mit unsichtbaren Zeichen (Leerzeichen ohne Breite, Richtungsmarken)
+  oder Buchstaben eines anderen Alphabets in einem lateinischen Wort, wie in einem eingefügten
+  <code>pаypal.com</code> mit kyrillischem <code>а</code>.</li>
+  <li><code>curl … | sh</code>: <code>v</code> lädt das Skript herunter und öffnet es
+  in <code>$PAGER</code>; sagst du dann Ja, läuft genau diese Datei.</li>
+  <li><code>git commit</code>, wenn die E-Mail, die git schreiben würde, nicht die ist, die
+  das aktive Profil oder eine Regel <code>[git] identity</code> in diesem Ordner erwartet
+  (siehe <a href="projects.html#profiles">Umgebungsprofile</a>).</li>
+</ul>
+<p>Skripte fragen nie. In <code>config.toml</code>:</p>
+<pre><code>[safety]
+enabled = true              # false: no questions
+trash = true                # rm moves files to the trash
+production = ["prod", "live"]
+branches = ["main", "master", "release"]</code></pre>
+<p>Mit <code>trash = true</code> verschiebt eine einfache <code>rm</code>-Zeile die Dateien in den
+Papierkorb des Desktops (<code>~/.local/share/Trash</code>, wo der Dateimanager sie
+sieht). <code>trash list</code> zeigt, was darin ist, <code>trash restore
+NAME</code> stellt eine Datei wieder her (nach Name oder altem Pfad), und <code>trash
+empty</code> entfernt alles endgültig. <code>command rm</code> löscht weiterhin
+wirklich, ebenso <code>rm -i</code>.</p>
+
+<h2 id="undo">Eine Dateioperation rückgängig machen</h2>
+<p><code>undo</code> macht das letzte <code>mv</code>, <code>rm</code>,
+<code>mkdir</code>, <code>chmod</code>, <code>chown</code>/<code>chgrp</code> oder
+<code>cp</code> rückgängig, das am Prompt getippt wurde: eine verschobene Datei bekommt ihren Namen zurück (und die
+ersetzte Datei kommt auch zurück), eine entfernte Datei kehrt mit Modus und Zeit zurück, ein neuer
+leerer Ordner verschwindet, Modus oder Besitzer gehen auf den alten Stand, und eine von <code>cp</code>
+überschriebene Datei ist wieder die alte. <code>undo list</code> zeigt die
+letzten 20 mit Ordner und Zeit.</p>
+<p>Die Dateien, die <a href="tools.html#replace"><code>replace</code></a> am Prompt
+schreibt, kommen auf dieselbe Weise zurück.</p>
+<p>Bevor eines dieser Programme startet, merkt sich die Shell, was es ändern wird, und behält
+eine Kopie jeder Datei, die es entfernt oder überschreibt; nur was sich wirklich geändert hat, wird
+gespeichert. Sie tut nur, was sie versprechen kann: ein Befehl mit einer Option, die sie nicht
+kennt (<code>mv -t</code>, <code>cp -l</code>), <code>-R</code>, <code>rm -r</code>
+eines Ordners mit Dateien darin, eine Datei über einem Zehntel von <code>max_size</code> oder eine
+Zeile, die über <code>sudo</code> läuft, wird nicht notiert, und eine Datei, die sich nach dem
+Befehl geändert hat, bleibt, wie sie ist, mit Angabe des Grundes. Skripte und die rc-Datei werden
+nie notiert.</p>
+<pre><code>[undo]
+enabled = true
+max_size = "500MB"          # copies kept under ~/.local/share/hzksh/undo, 7 days</code></pre>
+<p><code>bak nginx.conf</code> kopiert sie (oder einen Ordner) nach
+<code>nginx.conf.20261226-103000.bak</code>; <code>bak -r nginx.conf</code> stellt die
+neueste Kopie wieder her, und <code>undo</code> macht auch das rückgängig. Ein ersetzter Ordner
+kommt zuerst in den Papierkorb.</p>
+
+<h3 id="rename">Viele Dateien umbenennen</h3>
+<p><code>rename 's/IMG_/photo-/' *.jpg</code> ändert die Namen mit einem Ausdruck
+(<code>g</code> für jeden Treffer, <code>i</code> ohne Beachtung der Groß-/Kleinschreibung, <code>\1</code> oder
+<code>$1</code> für eine Gruppe, <code>&amp;</code> für den Treffer); <code>rename -e</code>
+öffnet die Namen in <code>$VISUAL</code> oder <code>$EDITOR</code>, einen pro Zeile (ohne
+Dateien die des aktuellen Ordners). In beiden Fällen zeigt es jedes
+<code>old → new</code> und fragt vorher (<code>-y</code> fragt nicht, <code>-n</code>
+zeigt nur). Nur der letzte Teil jedes Pfads ändert sich. Zwei Namen, die zu
+einem würden, oder ein schon vergebener neuer Name stoppen es, bevor etwas verschoben wird; ein Kreis
+wie <code>a → b</code> mit <code>b → a</code> läuft über temporäre Namen.
+<code>undo</code> gibt alle alten Namen auf einmal zurück.</p>
+<p>Jede andere Verwendung, etwa <code>rename FROM TO FILE…</code>, führt das
+Programm <code>rename</code> des Systems aus, und <code>command -p rename</code> oder
+<code>/usr/bin/rename</code> tut das immer.</p>
+
+<h2 id="output">Die Ausgabe des letzten Befehls</h2>
+<p>Mit <code>keep_output = true</code> unter <code>[terminal]</code> behält die Shell,
+was jede der letzten fünf Befehlszeilen geschrieben hat (bis zu 128 KB jeweils, das
+Ende). <code>out</code> gibt die letzte als reinen Text ohne Farben aus, sodass
+<code>out | grep error</code> funktioniert, ohne den Build erneut auszuführen;
+<code>out 2</code> ist die davor. <kbd>Alt+O</kbd> kopiert die letzte.</p>
+<p>Die Ausgabe läuft durch ein eigenes pty, sodass Programme weiterhin ein
+Terminal sehen: Farben, Spalten und <code>[ -t 1 ]</code> verhalten sich wie vorher, und
+Tasten, <kbd>Ctrl+C</kbd> und <kbd>Ctrl+Z</kbd> gehen direkt an das Programm. Ein
+Programm, das in den Vollbildmodus wechselt (Editoren, Pager, <code>top</code>),
+wird nicht gespeichert, und die üblichen (<code>vim</code>, <code>less</code>,
+<code>htop</code>, <code>ssh</code>, <code>tmux</code>…) laufen ganz ohne pty;
+<code>keep_output_skip = ["mytui"]</code> fügt weitere hinzu.</p>
+
+<h2 id="hints">Ein Hinweis nach einem Fehler</h2>
+<p>Manche Fehler haben einen offensichtlichen nächsten Schritt, und danach sagt ihn eine
+gedämpfte Zeile:</p>
+<ul>
+  <li>ein schon belegter Port: <code>port 3000</code> zeigt, was ihn belegt;</li>
+  <li><code>Permission denied</code>: <kbd>Esc</kbd> <kbd>Esc</kbd> setzt
+  <code>sudo</code> vor die Zeile;</li>
+  <li>ein <code>git push</code>, das abgelehnt wurde, weil das Remote neue Commits hat:
+  <code>git pull --rebase</code>;</li>
+  <li>eine volle Platte: die Befehle, die den freien Platz und die größten
+  Ordner zeigen;</li>
+  <li>ein Befehl aus einem anderen System, den es hier nicht gibt (<code>brew</code>,
+  <code>winget</code>, <code>pbcopy</code>, <code>ifconfig</code>,
+  <code>cls</code>…): was hier seine Aufgabe erledigt, etwa <code>sudo apt install
+  ripgrep</code> für <code>brew install ripgrep</code>.</li>
+</ul>
+<p>Nur der letzte funktioniert allein anhand des Befehls; die anderen lesen den Fehlertext,
+brauchen also <code>keep_output = true</code> (oben). Jeder Hinweis erscheint höchstens
+dreimal, und <code>[ui] hints = false</code> schaltet alle ab.</p>
+
+<h2 id="notifications-for-long-commands">Benachrichtigungen bei langen Befehlen</h2>
+<p>Ein Befehl, der schon einmal im selben Verzeichnis lief, zeigt im Tab-Titel, während er läuft,
+wie lange er gewöhnlich dauert, als <code>make test ~3m10s</code>: der
+Median seiner letzten erfolgreichen Läufe aus dem Verlauf. Dauert er am Ende mindestens
+doppelt so lange, sagt es die Dauer im Prompt:
+<code>40s (usually ~12s)</code>.</p>
+<p>Läuft ein Befehl 30&nbsp;Sekunden oder länger, schickt das Plugin <code>bgnotify</code>
+beim Ende eine Desktop-Benachrichtigung: <em>Finished in 1m 2s</em> oder
+<em>Failed (status 2) after 1m 2s</em>, mit dem Befehl. Unter WSL zeigt es eine
+Windows-Benachrichtigung; sonst nutzt es <code>notify-send</code> oder, wenn das fehlt,
+eine Escape-Sequenz für Terminal-Benachrichtigungen. Editoren, Pager, <code>ssh</code> und
+andere Programme, in denen du arbeitest, bleiben außen vor.</p>
+<pre><code>[plugins.bgnotify]
+threshold = 60              # seconds
+ignore = ["vim", "ssh"]     # replaces the built-in list
+method = "terminal"         # auto, notify-send, windows or terminal</code></pre>
+
+<h2 id="tips">Ein Tipp pro Tag</h2>
+<p>Sobald der Verlauf etwas Nutzung enthält, zeigt der erste Prompt jedes Tages eine
+gedämpfte Zeile über etwas, das die Shell kann und das du laut Verlauf nie
+benutzt hast: <code>z</code> für jemanden, der oft <code>cd</code> tippt,
+<code>dsh</code> für jemanden, der <code>docker</code> benutzt, eine Taste wie
+<kbd>Alt+P</kbd>. Ein Tipp wird nie zweimal gezeigt. <code>hzksh tips</code> listet
+alle auf, mit <code>✓</code> für die schon gezeigten, und
+<code>[ui] tips = false</code> schaltet sie ab.</p>
