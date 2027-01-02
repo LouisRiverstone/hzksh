@@ -43,10 +43,7 @@ pub(crate) fn paths(config: &Config, key: &str, home: &Path) -> Vec<PathBuf> {
 fn windows() -> Option<Windows> {
     let distro = crate::wsl::distro(&var)?;
     let data = hzksh_api::paths::data_home(&var).map(|dir| dir.join("hzksh"));
-    let used = nix::sys::statvfs::statvfs("/").map_or(0, |stat| {
-        let block = stat.fragment_size();
-        (stat.blocks() - stat.blocks_free()) * block
-    });
+    let used = crate::sysread::space(std::path::Path::new("/")).map_or(0, |space| space.used);
     // Counted by Windows: through /mnt/c it takes minutes.
     let temp_bytes = crate::clean::output_within(
         &[
